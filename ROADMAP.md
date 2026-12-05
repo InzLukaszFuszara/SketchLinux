@@ -8,7 +8,8 @@ changes are made by pull requests that edit this file.
 | **Status** | planning — no code yet |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
-| **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#9-licensing)) |
+| **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
+| **Distribution** | AppImage and Flatpak (Flathub) |
 | **Executable scenarios** | [`features/`](features/) |
 
 ## Contents
@@ -17,12 +18,13 @@ changes are made by pull requests that edit this file.
 2. [Guiding principles](#2-guiding-principles)
 3. [Core concepts and mathematics](#3-core-concepts-and-mathematics) — normative
 4. [Architecture and technology](#4-architecture-and-technology)
-5. [Quality: BDD, mathematical verification, performance](#5-quality)
-6. [Milestones](#6-milestones)
-7. [Feature parity map](#7-feature-parity-map)
-8. [After 1.0](#8-after-10)
-9. [Licensing](#9-licensing)
-10. [Risks](#10-risks)
+5. [User interface and experience](#5-user-interface-and-experience)
+6. [Quality: BDD, mathematical verification, performance](#6-quality)
+7. [Milestones](#7-milestones)
+8. [Feature parity map](#8-feature-parity-map)
+9. [After 1.0](#9-after-10)
+10. [Licensing](#10-licensing)
+11. [Risks](#11-risks)
 
 ---
 
@@ -46,13 +48,16 @@ SketchLinux is a native Linux 3D sketching program in the spirit of SketchUp, bu
 On top of this curve-first core SketchLinux takes the **speed of SketchUp** (inferences,
 Push/Pull, Follow Me, components, scenes), the **precision of Fusion 360** (constraints,
 parameters, history timeline, solid operations, Form modelling) and the **2D editing power of
-Inkscape** (node tools, path operations, non-destructive effects, tracing). It ships as one
-**AppImage**, renders with **Vulkan** and behaves like a proper **GNOME** application.
+Inkscape** (node tools, path operations, non-destructive effects, tracing). It ships as an
+**AppImage** and a **Flatpak**, renders with **Vulkan** and is designed as a first-class **GNOME**
+application that is easy to learn, fast for experts and accessible to everyone.
 
 ## 2. Guiding principles
 
 - **Curves are the source of truth.** Meshes remember their source curves and can be re-woven.
 - **One selection model.** Every tool uses the same selection rules (§3.4).
+- **Designed with people, not only for them.** GNOME HIG, accessibility and usability tests
+  with real users are part of every milestone (§5).
 - **Numbers over gizmos when precision matters.** Every value can be typed, including POVs and
   expressions with user parameters.
 - **Behaviour first.** Every user-visible feature starts as a Gherkin scenario, executed through
@@ -69,7 +74,7 @@ Inkscape** (node tools, path operations, non-destructive effects, tracing). It s
 
 These definitions are **normative**: the program, the Ruby API, the BDD scenarios and the
 mathematical oracle all implement them. Formula IDs (`[MATH-x.y]`) are referenced by the
-verification suite (§5.2).
+verification suite (§6.2).
 
 ### 3.1 Percent-Offset Vector (POV) `[MATH-1]`
 
@@ -300,7 +305,9 @@ feature size.
 | Native extensions | `magnus` + `rb-sys`, `rake-compiler`, `rb-sys-dock`; links `sketch-core`, `sketch-solver`, `sketch-ops` |
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
 | Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-mutants`, `cargo-fuzz`; Mesa lavapipe in CI |
-| Packaging, CI | AppImage (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers); GitHub Actions; `cargo-deny`; REUSE |
+| Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and **Flatpak** (GNOME runtime, Rust SDK extension, `flatpak-builder`, `flatpak-cargo-generator`; published on Flathub) |
+| CI | GitHub Actions (incl. `flatpak-github-actions`); `cargo-deny`; REUSE |
+| Design | Penpot (open source) files in `design/`; GNOME Icon Library style symbolic icons |
 | Later | OpenCASCADE (LGPL) for B-rep/STEP; slicer hand-off only via the slicer's own CLI |
 
 ```
@@ -310,19 +317,154 @@ SketchLinux/
 ├── features/      *.feature · step_definitions/ (public gem only) · support/ · reference/ (images)
 ├── verification/  oracle/ (pure Ruby) · fixtures/ (closed-form TOML) · spec/
 ├── ruby/          sketchlinux/ (gem, ext/sketchlinux_native) · extensions/ (bundled)
-├── po/ · assets/ (CC) · data/ (.desktop, AppStream, GSettings) · packaging/appimage/ · docs/
+├── design/      personas, journeys, Penpot mockups, HIG checklist, usability-test reports (CC BY-SA)
+├── packaging/   appimage/ · flatpak/ (manifest, cargo and gem sources)
+├── po/ · assets/ (CC) · data/ (.desktop, AppStream, GSettings) · docs/
 └── tests/bdd.rs   fast Rust runner for @core scenarios
 ```
 
 ---
 
-## 5. Quality
+## 5. User interface and experience
 
-A milestone is **done** only when, in CI: its scenarios pass in both BDD runners, the API
-coverage report has no gaps, its formulas pass mathematical verification, and benchmarks meet
-their targets.
+The UI follows the **GNOME Human Interface Guidelines** and libadwaita patterns, and the
+established usability heuristics (visibility of state, match with the real world, user control
+and undo, consistency, error prevention, recognition over recall, flexibility for experts,
+minimalism, helpful errors, help in context). Rules in this section are binding for every
+milestone, like §3.
 
-### 5.1 BDD through the Ruby API
+### 5.1 Who we design for
+
+| Persona | Comes from | Needs most |
+|---|---|---|
+| **Maker** — hobbyist printing functional parts | Tinkercad, slicers | quick results, printability, multi-material, guidance |
+| **Sketcher** — architect / interior designer | SketchUp | inferences, Push/Pull, components, scenes, speed |
+| **Designer** — illustrator moving to 3D | Inkscape | node tools, curves, effects, tracing |
+| **Engineer** — precise parts | Fusion 360 | constraints, parameters, timeline, exact numbers |
+| **Scripter** — automates and extends | Ruby | API, console, reproducibility |
+
+Key journeys (`design/journeys/`), each turned into usability-test tasks: *first sketch in five
+minutes*, *curves to woven mesh*, *slice-by-slice selection and sculpting*, *parametric part
+with constraints*, *two-colour print export*, *write a first extension*.
+
+### 5.2 Principles
+
+- **Learnable in minutes, fast for years.** Sensible defaults, the **context bar** always says
+  what the active tool expects next ("Click the second point or type a length"), and every action
+  also has a shortcut, a command-palette entry and a Ruby call.
+- **Progressive disclosure.** Basic options visible, advanced ones in expanders or the inspector;
+  the timeline, constraints and accuracy settings stay out of the way until used.
+- **Direct manipulation + exact input.** Drag with live preview and snapping, or type values
+  (expressions, units) into the Measurements box at any moment; both give the same result.
+- **Always visible state.** Active plane (with its POV), slab, selection filter, operator,
+  units and timeline position are shown in the context bar — never hidden modes.
+- **Forgiveness instead of confirmation.** Everything is undoable (model and selection), so no
+  "Are you sure?" dialogs except for irreversible data loss; destructive actions show a toast
+  with *Undo*.
+- **Prevent errors, explain the rest.** Invalid input is refused inline (e.g. a zero-length POV)
+  with a reason and a fix; errors never block the window; messages are short, in plain language,
+  in both UI languages.
+- **Consistency.** One selection model (§3.4), one transform gizmo, one Measurements box, the same
+  shortcuts in 2D and 3D, the same terms in UI, docs and Ruby API.
+- **Respect the user's focus.** No pop-ups during work; long operations (weaving, Booleans,
+  export) run in the background with progress and *Cancel*; autosave and crash recovery.
+- **Responsiveness is a feature.** Visual feedback < 100 ms, previews at interactive rates,
+  60 fps navigation; if something takes longer, show it.
+
+### 5.3 Main window
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ☰  [Open] [Save]  ↶ ↷        model.skl — SketchLinux       [⌕ Command] [⚙] [◧] │ header bar
+├────┬─────────────────────────────────────────────────────────┬───────────────┤
+│ ↖  │                                                         │ Inspector     │
+│ ✎  │                                                         │  Selection    │
+│ 〰  │                    3D viewport                          │  Plane & POV  │
+│ ▭  │        (trackball orbit, ViewCube-like navigator,       │  Slab         │
+│ ⬚  │         axis gizmo, on-canvas handles)                  │  Weave / Mesh │
+│ ⇕  │                                                         │  Materials    │
+│ ◍  │                                                         │ ───────────── │
+│ …  │                                                         │ Outliner ·    │
+│    │                                                         │ History ·     │
+│    │                                                         │ Timeline      │
+├────┴─────────────────────────────────────────────────────────┴───────────────┤
+│ ⓘ Click the second point or type a length │ Length [ 120 mm ] │ Plane: Floor  │ context bar
+│   (0,0,0) │ Slab: off │ Filter: auto │ Op: replace │ mm                       │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Header bar**: file actions, undo/redo, document title, command palette, primary menu, sidebar toggle.
+- **Tool palette** (left, vertical, grouped: select · draw · edit · weave · transform · sculpt ·
+  solids · measure); tooltips show name, shortcut and a one-line hint; tools with options open a
+  popover, never a modal dialog.
+- **Viewport**: navigation never needs a tool switch (middle-drag orbit, Shift+middle pan, wheel
+  zoom to cursor, touchpad gestures, navigator widget); hover pre-highlights what a click would pick.
+- **Inspector** (right, `AdwOverlaySplitView`): context-sensitive properties of the selection
+  and active tool; panels for plane/POV, slab, weave settings, materials; outliner, selection
+  history and timeline as tabs.
+- **Context bar** (bottom): instruction text, Measurements box, active plane/slab/filter/operator,
+  units; clicking any item opens its setting.
+- **Timeline** strip (when enabled) along the bottom, Fusion-style.
+- Standard libadwaita components: `AdwToast` for notifications, `AdwPreferencesDialog`,
+  `AdwAboutDialog`, `AdwStatusPage` for empty states, `GtkShortcutsWindow`.
+
+### 5.4 Adaptive and multi-device
+
+- Breakpoints (`AdwBreakpoint`): wide — all panels; medium — inspector as overlay; narrow
+  (≥ 360 px, tablets, convertibles) — palette in a bottom bar, inspector as a bottom sheet.
+- Touch and pen: targets ≥ 44 × 44 px in touch mode, two-finger orbit/zoom, pen pressure for
+  pencil and sculpt brushes, palm rejection while drawing.
+- HiDPI and fractional scaling; light, dark and high-contrast styles; system accent colour.
+
+### 5.5 Accessibility and internationalisation
+
+- Every control has an accessible name, role and description (AT-SPI); tested with **Orca** and
+  Accerciser; `@a11y` scenarios in CI.
+- **Complete keyboard operation**, including the viewport: move a 3D cursor, pick, type
+  coordinates; visible focus everywhere.
+- Information is never carried by colour alone: axes have letters as well as colours, selection
+  uses outline + tint, heat maps offer colour-blind-safe palettes and a numeric readout.
+- Respect system settings: text size, reduced motion (no animated transitions), high contrast.
+- Screen-reader announcements for measurements, snapping results and errors.
+- Layouts tolerate ~30 % longer Polish strings; number input follows the locale (**decimal comma**
+  in Polish, both separators accepted); units and plural forms via gettext; no text in images.
+
+### 5.6 Design process
+
+1. **Before implementation**: user journey → low-fidelity sketch → Penpot mockup in `design/`,
+   linked from the feature's PR together with its `.feature` file.
+2. **Design review** in the PR: HIG checklist, heuristics, accessibility, both languages,
+   screenshots in light and dark style.
+3. **Usability test per milestone**: 5 participants from the matching personas (Polish and
+   English speakers), think-aloud, journey tasks; measured task success, time on task, errors and
+   SUS; findings filed as issues, critical ones block the milestone. Report in `design/usability/`.
+4. **Measure, then change defaults**: opt-in, local-only usage statistics (never uploaded
+   without explicit consent) and test results decide defaults and tool placement.
+5. **Help in context**: tooltips, context-bar hints, *Learn more* links to Yelp/HTML help pages,
+   short interactive tutorials for each key journey, sample files on the welcome screen.
+
+### 5.7 Distribution as part of the experience
+
+- **AppImage**: one file, no installation, works on any recent distribution.
+- **Flatpak** on Flathub: sandboxed and auto-updated, same features as the AppImage.
+  Permissions are minimal — `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`,
+  `--device=dri`; files through the **file-chooser portal**, slicer hand-off through the
+  **OpenURI portal** ("open with"), no home-directory access and no host commands. Ruby, the
+  gem and its precompiled native extension are built inside the Flatpak; user extensions live
+  in the app's data directory.
+- Both builds carry the same AppStream metadata (screenshots, release notes, OARS rating),
+  desktop file, icons and translations.
+
+---
+
+## 6. Quality
+
+A milestone is **done** only when, in CI: its scenarios pass in both BDD runners (on the native
+build, the AppImage and the Flatpak), the API coverage report has no gaps, its formulas pass
+mathematical verification, and benchmarks meet their targets — **and** its UI passed the design
+review and usability test of §5.6.
+
+### 6.1 BDD through the Ruby API
 
 1. Every feature starts as a `.feature` file in [`features/`](features/) (English Gherkin),
    reviewed in a PR before implementation; files are tagged with their milestone (`@M7`).
@@ -338,12 +480,13 @@ their targets.
 | `@i18n` | run in `en` and `pl`; Polish text must exist and differ |
 | `@render` | Vulkan on lavapipe, perceptual diff against `features/reference/` |
 | `@ui` | widgets driven through AT-SPI |
+| `@a11y` | every reachable widget has an accessible name/role, is keyboard reachable, meets contrast |
 | `@core`, `@slow` | Rust runner only · nightly only |
 
 Fresh document per scenario (`SketchLinux.reset!`); on failure the document, RPC log and a
 screenshot are kept as CI artefacts. The RPC host records called methods; unexercised public
 methods fail CI. Exported files are checked by independent tools (3MF validator, mesh validity,
-parsing SVG/DXF back). Expected numbers come from the oracle (§5.2) unless trivially obvious.
+parsing SVG/DXF back). Expected numbers come from the oracle (§6.2) unless trivially obvious.
 
 ```ruby
 # features/step_definitions/plane_steps.rb
@@ -356,7 +499,7 @@ Then("the sketch plane normal should be approximately {vector}") do |expected|
 end
 ```
 
-### 5.2 Independent mathematical verification
+### 6.2 Independent mathematical verification
 
 BDD proves behaviour; this proves the **geometry**. It runs without GTK, Vulkan or the program
 (`bundle exec rake verify:math`, `cargo test -p sketch-core`).
@@ -386,7 +529,7 @@ RSpec.describe "[MATH-2.1] plane normal" do
 end
 ```
 
-### 5.3 Performance and native Ruby extensions
+### 6.3 Performance and native Ruby extensions
 
 - The gem ships `sketchlinux_native` built from the **same crates as the program**: identical
   results at native speed (POV maths, Bézier sampling/fitting, k-d queries, weave previews,
@@ -408,15 +551,15 @@ doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
 
 ---
 
-## 6. Milestones
+## 7. Milestones
 
 Each milestone builds only on earlier ones. Versions follow SemVer; the file format may change
 before 1.0, with a migration tool from M2 onwards.
 
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
-| M0 | 0.0.x | Foundation, test and verification harness | `version`, `reset!`, `Testing` | — |
-| M1 | 0.1 | Vulkan viewport, trackball orbit | `Camera`, `View#screenshot` | — |
+| M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
+| M1 | 0.1 | Application shell (UI layout) and Vulkan viewport | `Camera`, `View#screenshot` | — |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
 | M3 | 0.3 | Planes, POV, section slabs, soft falloff | `Pov`, `Plane`, `SectionSlab`, `SoftFalloff` | `planes`, `selection_slabs` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
@@ -441,18 +584,30 @@ before 1.0, with a migration tool from M2 onwards.
 - [ ] `verification/` harness: oracle, fixtures, `rantly`, differential test, formula coverage; nightly mutants and fuzzing
 - [ ] gettext with `en`/`pl`, untranslated-string check
 - [ ] GitHub Actions (build, lint, tests, BDD, verification, nightly AppImage); CONTRIBUTING, templates
+- [ ] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the
+      Rust SDK extension, Ruby built as a module, vendored Cargo and gem sources for offline
+      builds, minimal permissions (§5.7); nightly Flatpak bundle in CI; BDD run against it
+- [ ] **Design base** in `design/`: personas, key user journeys, HIG checklist, first Penpot
+      mockups of the main window, recruitment list of test users (English and Polish speakers)
 
-**Exit:** the AppImage opens an empty libadwaita window titled "SketchLinux" in English or Polish,
-and all three test suites run in CI.
+**Exit:** the AppImage and the Flatpak open an empty libadwaita window titled "SketchLinux" in
+English or Polish, and all three test suites run in CI against both.
 
-### M1 — Viewport and Vulkan renderer
+### M1 — Application shell and Vulkan viewport
+
+- [ ] **Main window per §5.3**: header bar, tool palette, viewport, inspector sidebar, context bar
+      with instructions and Measurements box; adaptive breakpoints (§5.4)
+- [ ] Command palette, keyboard shortcuts window, preferences dialog, about dialog, toasts,
+      empty state with sample files and a first-run welcome
+- [ ] Units and number input per locale (decimal comma in Polish), unit switching
 
 - [ ] Device selection, off-screen rendering, dma-buf to GTK, CPU-copy fallback, diagnostics page
 - [ ] Grid, RGB axes, horizon, MSAA, thick anti-aliased lines; light/dark theme
 - [ ] **Trackball orbit**, pan, zoom to cursor, zoom extents, standard views, ortho/perspective
 - [ ] GPU picking (ID buffer) for points, curves, edges, faces
 
-**Exit:** 60 fps orbiting of 1 M segments on a mid-range iGPU; `@render` scenarios work on lavapipe.
+**Exit:** 60 fps orbiting of 1 M segments on a mid-range iGPU; `@render` and `@a11y` scenarios
+work on lavapipe; first usability test of navigation (orbit, pan, zoom, standard views).
 
 ### M2 — Document, undo, timeline and universal selection
 
@@ -605,12 +760,15 @@ slicers and passes the 3MF Consortium validator.
 
 - [ ] Complete `en`/`pl` translations (UI, help, API messages); user guide (English) and Polish quick start
 - [ ] Accessibility review (keyboard-only, screen reader); performance and memory pass; opt-in local crash reports
-- [ ] Signed AppImage with zsync updates, AppStream metadata
+- [ ] Signed AppImage with zsync updates; **Flatpak published on Flathub** (stable and beta
+      channels); AppStream metadata with screenshots, release notes and content rating
+- [ ] Final accessibility audit (Orca screen reader, keyboard-only, high contrast, large text) and
+      usability study; **SUS score ≥ 75** and all critical findings fixed
 - [ ] `.skl` format v1 and Ruby API v1 frozen
 
 ---
 
-## 7. Feature parity map
+## 8. Feature parity map
 
 | Capability | SketchUp | Fusion 360 | Inkscape | SketchLinux |
 |---|:-:|:-:|:-:|---|
@@ -633,15 +791,15 @@ slicers and passes the 3MF Consortium validator.
 | 3D-print prep, multi-material 3MF | ext. | partial | – | M13 |
 | Drawings, assemblies, CAM | ✔ / – / – | ✔ | – | after 1.0 |
 
-## 8. After 1.0
+## 9. After 1.0
 
-- Flatpak; OpenCASCADE B-rep with NURBS conversion and STEP/IGES
+- OpenCASCADE B-rep with NURBS conversion and STEP/IGES
 - Technical drawings (views, sections, dimensions, title block → PDF/SVG)
 - Assemblies and joints with motion studies; laser/CNC paths and 2.5D CAM (G-code)
 - Advanced printing: material gradients (3MF Volumetric), full-colour textures, Beam Lattice infill
 - Texture painting and UV unwrapping; CRDT-based collaborative editing; curated extension repository
 
-## 9. Licensing
+## 10. Licensing
 
 | Part | Licence |
 |---|---|
@@ -652,7 +810,7 @@ slicers and passes the 3MF Consortium validator.
 
 Every file carries an SPDX header (REUSE).
 
-## 10. Risks
+## 11. Risks
 
 | Risk | Mitigation |
 |---|---|
@@ -664,6 +822,8 @@ Every file carries an SPDX header (REUSE).
 | End-to-end BDD is slow | Program reused with `reset!`, parallel workers, `@core` locally, `@slow` nightly |
 | lavapipe renders differently from GPUs | Perceptual diff with tolerance; references generated on lavapipe |
 | Slicer 3MF metadata is unstandardised | Standard Materials extension first; per-slicer adapters; STL + manifest fallback |
+| Flatpak sandbox limits slicer hand-off, extensions and native gems | Portals (file chooser, OpenURI "open with"), extensions in the app's data dir, precompiled native gems; no `--filesystem=home`, no host spawn |
+| Feature richness overwhelms new users | Progressive disclosure, task-based onboarding, usability tests every milestone, defaults chosen from test results |
 | Timeline may confuse SketchUp users | Direct modelling is the default; timeline opt-in per document |
 | Constraint solver on Bézier handles | Property tests; partial solutions with highlighted conflicts |
 | Booleans on non-manifold woven meshes | Validation and repair step first; clear messages |

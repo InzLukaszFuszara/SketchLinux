@@ -38,12 +38,17 @@ with Vulkan and scriptable in Ruby.
   history timeline; Push/Pull, Follow Me, Loft, Revolve, Fillet, Booleans, Form mode.
 - **3D printing, multi-material** — printability checks and repair, painted materials, 3MF with
   materials, STL per material, slicer hand-off.
-- **Ruby scripting** accelerated by native Rust extensions; **English and Polish** UI; **AppImage**.
+- **Designed for people** — GNOME HIG and libadwaita, a context bar that tells you the next step,
+  typed values everywhere, undo instead of confirmations, adaptive layout for tablets and pens,
+  full keyboard and screen-reader support, usability-tested with real users every milestone.
+- **Ruby scripting** accelerated by native Rust extensions; **English and Polish** UI;
+  **AppImage** and **Flatpak** (Flathub).
 
 ## Technology
 
 Rust · GTK 4 + libadwaita · Vulkan (`ash`) · Ruby (JSON-RPC, native extensions via `magnus` +
-`rb-sys`) · gettext · AppImage. Details: [ROADMAP § 4](ROADMAP.md#4-architecture-and-technology).
+`rb-sys`) · gettext · AppImage · Flatpak. Details: [ROADMAP § 4](ROADMAP.md#4-architecture-and-technology),
+UI and UX rules: [ROADMAP § 5](ROADMAP.md#5-user-interface-and-experience).
 
 **Requirements (target):** x86_64 Linux, glibc ≥ 2.35, Vulkan 1.2 driver, Wayland or X11
 (GNOME 45+ recommended), Ruby ≥ 3.3 (bundled in the full AppImage).
@@ -52,7 +57,8 @@ Rust · GTK 4 + libadwaita · Vulkan (`ash`) · Ruby (JSON-RPC, native extension
 
 ```bash
 # run (once releases exist); LANGUAGE=pl or LANGUAGE=en forces the UI language
-chmod +x SketchLinux-x86_64.AppImage && ./SketchLinux-x86_64.AppImage
+flatpak install flathub io.github.inzlukaszfuszara.SketchLinux     # Flatpak
+chmod +x SketchLinux-x86_64.AppImage && ./SketchLinux-x86_64.AppImage   # or AppImage
 
 # build (Fedora package names; Debian/Ubuntu in docs/building.md)
 sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
@@ -68,6 +74,8 @@ bundle exec rake verify:math      # independent mathematical verification
 
 # package
 ./packaging/appimage/build.sh
+flatpak-builder --user --install --force-clean build-flatpak \
+    packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml
 ```
 
 ## Scripting
@@ -98,20 +106,23 @@ creates your own native extension.
   shape — closed-form results, invariants, differential and metamorphic tests, mutation testing and
   fuzzing — separately from the program and from BDD.
 
-See [ROADMAP § 5](ROADMAP.md#5-quality).
+- **Usability:** design review in every PR and a usability test with real users every milestone.
+
+See [ROADMAP § 6](ROADMAP.md#6-quality).
 
 ## Contributing
 
 Code, comments, commits and docs in **English**; every UI string translatable with **English and
 Polish** entries; `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, all test suites and
-`reuse lint` must pass; behaviour changes come with scenarios. Milestones `M0`–`M14` are labels
+`reuse lint` must pass; behaviour changes come with scenarios, UI changes with a mockup or
+screenshots (light and dark, English and Polish). Milestones `M0`–`M14` are labels
 on issues.
 
 ## Licence
 
 **GPL-3.0-or-later**; geometry crates and the Ruby gem with its native extension
 **LGPL-3.0-or-later**; assets and documentation **CC BY-SA 4.0**. Dependencies must be
-GPL-3.0-compatible ([details](ROADMAP.md#9-licensing)).
+GPL-3.0-compatible ([details](ROADMAP.md#10-licensing)).
 
 SketchLinux is independent and not affiliated with Trimble (SketchUp), Autodesk (Fusion 360) or
 the Inkscape project; these names only describe comparable features.
