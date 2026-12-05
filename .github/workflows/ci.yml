@@ -62,12 +62,12 @@ jobs:
         with: { ruby-version: "3.3", bundler-cache: true }
       - run: bundle exec rake gem:stage
       - name: Cross-compile with rb-sys-dock
-        # Only the platform gem: `rake gem` (rb-sys-dock --build) also packs the source gem, which
-        # compiles for the container's own Ruby with the cross target and the host linker.
+        # Several Ruby versions give one binary per version (lib/sketchlinux/3.3/…); with a single
+        # version the cross binary shares the host path and rake-compiler also builds for the
+        # container's own Ruby with the host linker.
         run: >-
-          bundle exec rb-sys-dock --platform ${{ matrix.platform }} --ruby-versions 3.3
-          --directory pkg/gem-stage -- 'bundle install && bundle exec rake native:$RUBY_TARGET
-          pkg/sketchlinux-0.0.1-$RUBY_TARGET.gem'
+          bundle exec rb-sys-dock --platform ${{ matrix.platform }} --ruby-versions 3.3,3.4,4.0
+          --directory pkg/gem-stage --build
       - name: Source gem
         if: matrix.platform == 'x86_64-linux'
         working-directory: pkg/gem-stage
