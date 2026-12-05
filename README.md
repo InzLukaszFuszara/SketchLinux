@@ -33,7 +33,11 @@ with Vulkan and scriptable in Ruby.
 - **One selection model everywhere** — window/crossing, lasso, paint, query, **section slabs with
   depth**; the selection is kept while rotating slabs, views, tools and planes; editable history,
   own undo, live selection sets.
-- **Sculpting in rotated space** — sharp in the centre of the selection, soft at its edges.
+- **Modelling tools in the same percent-offset frame** — Extrude (also oblique), Push/Pull,
+  Revolve, Sweep, Loft, Move/Rotate/Scale, Mirror, Array, Shell, Draft, Split and deformers take
+  their direction, axis or plane from one tool frame set like a sketch plane; picking a face
+  shows its POV as numbers.
+- **Sculpting in the same frame** — sharp in the centre of the selection, soft at its edges.
 - **Fusion 360-style precision** — constraints, driving dimensions, user parameters, optional
   history timeline; Push/Pull, Follow Me, Loft, Revolve, Fillet, Booleans, Form mode.
 - **3D printing, multi-material** — printability checks and repair, painted materials, 3MF with

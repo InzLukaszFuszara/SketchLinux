@@ -42,7 +42,8 @@ SketchLinux is a native Linux 3D sketching program in the spirit of SketchUp, bu
    with controlled **density** and **accuracy**;
 5. **densify** and **sculpt** the mesh in a space rotated by another percent-offset vector —
    **sharp in the centre of the selection, soft at its edges**;
-6. turn it into solids, paint **print materials** and export for **multi-material 3D printing**;
+6. turn it into solids with **Extrude, Revolve, Sweep, Loft and other tools that work in the same
+   percent-offset frame**, paint **print materials** and export for **multi-material 3D printing**;
 7. automate everything with **Ruby**, accelerated by native Rust extensions.
 
 On top of this curve-first core SketchLinux takes the **speed of SketchUp** (inferences,
@@ -115,11 +116,20 @@ point(s, t) = o + s·u + t·w                        plane (origin o, POV p)
 
 Every orientation is reachable; the zero-length vector is the only degenerate input.
 
-### 3.3 Rotated space (POV frame) `[MATH-3]`
+### 3.3 POV frame — one frame for every tool `[MATH-3]`
 
-`R(p)` is the minimal rotation (Rodrigues) mapping `x̂` onto `n`; for `n = −x̂` it is the 180° turn
-about `ẑ`. Frame axes: `R·x̂ = n`, `R·ŷ`, `R·ẑ` — "along X in the rotated space" means along `n`,
-and the zero POV gives the world axes. Plane-relative tools may use the plane frame `(u, w, m)`.
+The plane basis of §3.2 is also **the** rotated coordinate frame of the program:
+
+```
+F(p) = [ u  w  m ]          right-handed orthonormal (u × w = m)                  [MATH-3.1]
+axes:  U = u,  W = w,  N = m
+local → world:  x = o + F(p) · (a, b, c)
+```
+
+"Along X / Y / Z in the rotated space" means along `U` / `W` / `N`. The zero POV gives the world
+axes (`U = x̂`, `W = ŷ`, `N = ẑ`), so world-aligned work needs no special case. Sketch planes,
+section slabs, soft-selection deformation and **all modelling tools** (§3.13) use this frame;
+no tool has hidden world-axis assumptions.
 
 ### 3.4 Universal selection model `[MATH-4]`
 
@@ -238,7 +248,7 @@ deviation from the source curves `[MATH-7.1]`.
 
 ### 3.8 Soft-selection deformation `[MATH-8]`
 
-With selection centre `c`, inner radius `r_in`, outer radius `r_out`, POV frame `R`, displacement `Δ`:
+With selection centre `c`, inner radius `r_in`, outer radius `r_out`, POV frame `R = F(p)` (§3.3), displacement `Δ` in frame coordinates:
 
 ```
 dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A        (A = optional ellipsoid radii)
@@ -280,6 +290,50 @@ specific wins): body → painted face region → modifier volume. Before export 
 overlap. Painted regions travel as per-triangle materials or are extruded into volumes for
 per-body formats. A **printer profile** holds build volume, tool count, nozzle and minimum
 feature size.
+
+### 3.13 Modelling tools in POV space `[MATH-13]`
+
+Every 3D modelling tool works in a **tool frame** `(origin o, POV p)` with axes `U, W, N`
+(§3.3) — exactly like sketch planes and slabs. The frame is set with the **same widget in every
+tool**: three percentage fields, origin, and a source:
+
+| Source | Result |
+|---|---|
+| active sketch plane (default) | its POV and origin — extruding a sketch goes "straight out" of its plane |
+| typed POV / expression | any direction, e.g. `0 %, 0 %, 100 %` |
+| picked face, edge, two or three points | converted to the **canonical POV** below and shown as numbers |
+| view / world | POV of the view direction / zero POV |
+
+**Canonical POV of a direction** (used whenever geometry is picked): for a wanted normal `m`,
+`n = Q⁻¹·m = (m_z, m_y, −m_x)`, and
+
+```
+p = 100 · (0, n_y / n_x, n_z / n_x)        if n_x ≥ 1/2      (offsets from the floor plan only)
+p = 100 · (n_x − 1, n_y, n_z)              otherwise                                [MATH-13.1]
+```
+
+so a face tilted 45° up towards +X reads `0 %, 0 %, 100 %`, a front face `−100 %, −100 %, 0 %`,
+matching the presets. The frame is drawn as a gizmo, can be **locked** across tool switches,
+and is always visible in the context bar. The Measurements box accepts frame coordinates
+(`u; w; n`) and an inline override (`pov 0 0 100`).
+
+| Tool | Use of the tool frame | Main options |
+|---|---|---|
+| **Extrude** (closed/open curves, sketch regions, text, mesh faces) | along `N` — perpendicular to the profile's plane by default, **oblique** for any other POV | distance, two-sided / symmetric, taper angle, up to point / face / body, new body / join / cut / intersect, **soft extrude** with the selection falloff (§3.8) |
+| **Push/Pull** | extrude of a face along its own canonical POV | typed distance, pull to point, Ctrl = keep original face |
+| **Revolve** | axis = `N` through `o` (or a picked edge → POV) | angle, full / partial, both directions |
+| **Sweep / Follow Me** | profile in its POV plane; orientation kept relative to the frame or the path | twist, scale along path |
+| **Loft** | sections on POV planes (e.g. a POV array, §3.11) | guide rails, closed loft |
+| **Move / Rotate / Scale** | along / about `U`, `W`, `N` | copies, non-uniform scale in the frame, typed values |
+| **Mirror** | across the `U–W` plane | keep original, merge seam |
+| **Array** | linear along `U`/`W`/`N`, circular about `N`, along a path | count, spacing, angle |
+| **Shell, Offset faces, Thicken** | thickness along face normals; `N` for directional thickening | inside / outside / both |
+| **Draft** | pull direction = `N` | angle, neutral plane = `U–W` |
+| **Split / Slice, Section** | the `U–W` plane (same as a slab mid-plane) | keep both, cap |
+| **Project, Intersect with plane** | curves projected along `N`; intersection with the `U–W` plane | onto faces / bodies |
+| **Mesh tools** (face extrude, inset, bevel, bridge, knife) | along `N` or along face normals | per face / region |
+| **Deformers** (bend, twist, taper, stretch) | axis `N`, bend plane `U–N` | angle, falloff, POV interpolation |
+| **Align / Orient** | turns an object so a picked face matches the frame's `U–W` plane | flip, keep position |
 
 ---
 
@@ -561,14 +615,14 @@ before 1.0, with a migration tool from M2 onwards.
 | M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
 | M1 | 0.1 | Application shell (UI layout) and Vulkan viewport | `Camera`, `View#screenshot` | — |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
-| M3 | 0.3 | Planes, POV, section slabs, soft falloff | `Pov`, `Plane`, `SectionSlab`, `SoftFalloff` | `planes`, `selection_slabs` |
+| M3 | 0.3 | Planes, POV, tool frame, slabs, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
 | M5 | 0.5 | Advanced plane editing (Inkscape) | `Shape`, `CurveEffect`, `ReferenceImage` | `curve_preparation`, `node_editing`, `path_operations` |
 | M6 | 0.6 | Constraints and user parameters | `Constraint`, `Dimension`, `Parameter` | `constraints_parameters` |
 | M7 | 0.7 | Weaving with density, accuracy, selection | `Mesh`, `weave`, `WeaveSettings` | `weaving` |
 | M8 | 0.8 | Densification and Form mode | `densify`, `FormCage` | — |
 | M9 | 0.9 | Sculpting in rotated space | `Sculpt`, `Brush` | `soft_deformation` |
-| M10 | 0.10 | Solid operations | `PushPull`, `Sweep`, `Loft`, `Revolve`, `Boolean` | `solids_timeline` |
+| M10 | 0.10 | Solid and modelling operations in the tool frame | `Extrude`, `PushPull`, `Revolve`, `Sweep`, `Loft`, `Shell`, `Draft`, `Split`, `Boolean` | `solids_timeline`, `modelling_pov` |
 | M11 | 0.11 | Ruby extension platform | `extension`, `Ui`, `Native` (complete) | extension features |
 | M12 | 0.12 | Interoperability and presentation | importers, exporters, `Scene`, `Style` | — |
 | M13 | 0.13 | 3D printing, multi-material | `PrintMaterial`, `PrinterProfile`, `export_3mf` | `print_export` |
@@ -635,6 +689,9 @@ work on lavapipe; first usability test of navigation (orbit, pan, zoom, standard
 - [ ] **Section planes** (cut view, section fill, outline export as curves)
 - [ ] **Soft falloff core** `[MATH-8.1]`: standard profiles, Euclidean metric in the POV frame,
       heat map, on-canvas radius rings
+- [ ] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
+      canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
+- [ ] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
 
 **Exit:** `planes.feature` and `selection_slabs.feature` pass.
 
@@ -689,6 +746,8 @@ Works in plane coordinates `(s, t)`; `u`/`w` play Inkscape's horizontal/vertical
 - [ ] Curve resampling and re-weave; midpoint, Loop, Catmull-Clark on all or a selection
 - [ ] Projection of new boundary vertices onto source curves `[MATH-7.1]`
 - [ ] **Form mode**: edit the cage, live limit surface, creases, insert/delete edge loops
+- [ ] **Mesh tools in the tool frame**: face extrude (along `N` or normals), inset, bevel,
+      bridge, knife projected along `N`
 
 ### M9 — Sculpting in rotated space
 
@@ -697,16 +756,24 @@ Works in plane coordinates `(s, t)`; `u`/`w` play Inkscape's horizontal/vertical
 - [ ] Geodesic metric, ellipsoid radii, user-drawn Bézier falloff, falloff preview
 - [ ] **Brush presets** (files), tablet pressure for strength/radius, live symmetry
 - [ ] POV interpolation across a selection (twist, bend); sculpting preserved through re-weave
+- [ ] **Deformers** bend, twist, taper, stretch about the tool frame's `N` axis
 
 **Exit:** `soft_deformation.feature` passes.
 
 ### M10 — Solid operations
 
-- [ ] `sketch-ops`: manifold solids; **Push/Pull** (typed distance, pull to point), **Follow Me /
-      Sweep** (twist, scale), **Loft** with rails, **Revolve** about a POV axis, **Shell**,
-      **Fillet**, **Chamfer**, **Boolean** (Manifold) — all editable timeline features
+- [ ] `sketch-ops`: manifold solids; every tool takes its direction, axis or plane from the
+      **tool frame** (§3.13)
+- [ ] **Extrude** (perpendicular and oblique, two-sided, taper, up to, new/join/cut/intersect,
+      soft extrude) and **Push/Pull**
+- [ ] **Revolve** about `N`, **Sweep / Follow Me** (twist, scale), **Loft** with rails
+- [ ] **Shell**, **Thicken**, **Offset faces**, **Draft**, **Split / Slice**, **Project**,
+      **Intersect with plane**, **Align / Orient**
+- [ ] **Fillet**, **Chamfer**, **Boolean** (Manifold)
+- [ ] All are editable timeline features; their frame (POV + origin) is a feature parameter that
+      can reference user parameters
 
-**Exit:** `solids_timeline.feature` passes.
+**Exit:** `solids_timeline.feature` and `modelling_pov.feature` pass.
 
 ### M11 — Ruby extension platform
 
@@ -785,7 +852,8 @@ slicers and passes the 3MF Consortium validator.
 | Subdivision Form modelling | – | ✔ | – | M8 |
 | Sculpting in POV space | – | partial | – | **M9 (unique)** |
 | Section planes | ✔ | ✔ | – | M3 |
-| Push/Pull, Follow Me, Loft, Revolve, Boolean, Fillet | partial | ✔ | – | M10 |
+| Push/Pull, Extrude, Follow Me, Loft, Revolve, Boolean, Fillet | partial | ✔ | – | M10 |
+| Every modelling tool in a typed percent-offset frame (oblique extrude, POV axes) | – | partial | – | **M3, M10 (unique)** |
 | Ruby API | ✔ | Python | Python | M0–M11 |
 | Scenes, styles, shadows, analysis | ✔ | partial | – | M12 |
 | 3D-print prep, multi-material 3MF | ext. | partial | – | M13 |
