@@ -1,0 +1,175 @@
+# SketchLinux
+
+**A free 3D sketching program for Linux, built around Bézier curves.**
+SketchLinux takes the friendly, "draw it and it is 3D" feel of SketchUp and puts curves first:
+you draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densify it and
+sculpt it with soft, falloff-based deformations — all in a native GNOME application rendered
+with Vulkan and extensible with Ruby.
+
+> **Status: planning.** There is no usable code yet. See [ROADMAP.md](ROADMAP.md) for the plan,
+> the milestones and the exact mathematical definitions used throughout the project.
+
+---
+
+## Features (planned)
+
+- **Percent-offset sketch planes** — a plane is defined by a vector given as percentage offsets
+  of its coordinates relative to the default X axis, e.g. `0 % X, 100 % Y, 0 % Z` tilts the
+  plane by 45° towards Y. The resulting angles are always shown next to the inputs.
+- **Bézier curve tools** — pen and edit tools, corner/smooth/symmetric anchors, shape-preserving
+  **point insertion** anywhere on a curve, snapping and typed measurements.
+- **Weaving** — orbit the view on a trackball sphere, select curves, and SketchLinux connects the
+  points that lie **closest to each other** on neighbouring curves with straight 3D lines,
+  producing a quad/triangle mesh. The mesh remembers its source curves and can be re-woven.
+- **Densification** — resample curves (uniform, arc-length, curvature-adaptive) or subdivide the
+  mesh (midpoint, Loop, Catmull-Clark).
+- **Soft-selection sculpting in rotated space** — move, rotate, scale or inflate a selection
+  inside a coordinate frame rotated by another percent-offset vector. The change is **sharp and
+  full-strength in the centre** of the selection and **fades softly towards its edges**
+  (smoothstep, cosine, Gaussian, linear or a custom Bézier falloff).
+- **Ruby scripting** — extensions add menus, tools and generators through the `sketchlinux` gem.
+- **Import/export** — SVG, glTF 2.0, OBJ, STL, PLY.
+- **Bilingual interface** — English and Polish.
+- **AppImage** — one file, runs on most modern Linux distributions.
+
+## How it works — in four steps
+
+```
+ 1. Choose a plane          2. Draw curves           3. Weave                 4. Sculpt
+    POV (0 %, 100 %, 0 %)      ╭──╮   ╭──╮              ●──●──●──●               soft selection
+         ╱                     │  ╰───╯  │              │╲ │╲ │╲ │          r_in: full strength
+        ╱  45°                 ╰─────────╯              ●──●──●──●          r_out: fades to zero
+   ────●──────► X              + add points             nearest points       in the rotated frame
+                                                        joined in 3D
+```
+
+The precise definitions (percent-offset vectors, plane basis, weaving algorithm, falloff
+formula) are in [ROADMAP.md → Core concepts](ROADMAP.md#core-concepts-and-mathematics).
+
+## Technology
+
+| Area        | Choice                                                    |
+|-------------|-----------------------------------------------------------|
+| Language    | Rust                                                      |
+| Scripting   | Ruby (out-of-process, JSON-RPC over stdio)                |
+| UI          | GTK 4 + libadwaita (GNOME)                                |
+| Rendering   | Vulkan (`ash`)                                            |
+| Tests       | BDD with Cucumber/Gherkin (Rust `cucumber` crate, Ruby `cucumber` gem), unit and property tests |
+| i18n        | GNU gettext — English and Polish                          |
+| Packaging   | AppImage                                                  |
+
+## System requirements (target)
+
+- x86_64 Linux with glibc ≥ 2.35 (Ubuntu 22.04, Fedora 38, Debian 12 or newer)
+- GPU and driver with **Vulkan 1.2** (Mesa RADV/ANV/NVK or the NVIDIA proprietary driver)
+- Wayland or X11; best experience on GNOME 45+
+- Ruby ≥ 3.3 for scripting (bundled in the "full" AppImage)
+
+## Getting started
+
+### Running the AppImage (once releases exist)
+
+```bash
+chmod +x SketchLinux-x86_64.AppImage
+./SketchLinux-x86_64.AppImage
+```
+
+The interface language follows your system locale. To force one:
+
+```bash
+LANGUAGE=pl ./SketchLinux-x86_64.AppImage   # Polski
+LANGUAGE=en ./SketchLinux-x86_64.AppImage   # English
+```
+
+### Building from source
+
+Dependencies (Fedora names; Debian/Ubuntu equivalents in `docs/building.md`):
+
+```bash
+sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
+                 vulkan-validation-layers glslc gettext ruby ruby-devel
+```
+
+Build and run:
+
+```bash
+git clone https://github.com/InzLukaszFuszara/SketchLinux.git
+cd SketchLinux
+cargo run --release -p sketch-app
+```
+
+Run the tests:
+
+```bash
+cargo test --workspace            # unit and property tests
+cargo test --test bdd             # Gherkin scenarios (Rust)
+cd ruby/sketchlinux && bundle exec cucumber   # Ruby API scenarios
+```
+
+Build the AppImage:
+
+```bash
+./packaging/appimage/build.sh     # produces SketchLinux-x86_64.AppImage
+```
+
+## Scripting with Ruby
+
+Extensions are ordinary Ruby files using the `sketchlinux` gem:
+
+```ruby
+require "sketchlinux"
+
+SketchLinux.extension "Lofted vase" do
+  menu _("Extensions/Lofted vase") do |doc|
+    ground = doc.planes.add(origin: [0, 0, 0], pov: [-100, 0, 100])  # Z-up ground plane
+    rings = [1.0, 1.4, 0.8, 1.2].each_with_index.map do |r, i|
+      ground.curves.add_circle(center: [0, 0], radius: r).tap { |c| c.translate(z: i) }
+    end
+    mesh = doc.weave(rings, monotonic: true)
+    mesh.densify(method: :catmull_clark, levels: 1)
+  end
+end
+```
+
+Place extensions in `~/.local/share/sketchlinux/extensions/` or install them from
+*Preferences → Extensions*. The API reference will live in `docs/ruby-api/`.
+
+## Behaviour-driven development
+
+Every feature is first described as a scenario in `features/`, for example:
+
+```gherkin
+Feature: Weaving curves into a mesh
+
+  Scenario: Two parallel lines become a strip of quads
+    Given a straight curve from (0, 0, 0) to (4, 0, 0) with 5 points
+    And a straight curve from (0, 1, 0) to (4, 1, 0) with 5 points
+    When I select both curves and weave them
+    Then the mesh should have 10 vertices and 4 quad faces
+    And every edge between the curves should connect nearest points
+```
+
+Pull requests that add behaviour must add or update scenarios.
+
+## Contributing
+
+Contributions are welcome — code, translations, icons, documentation and bug reports.
+
+- Code, comments, commit messages and documentation are written in **English**.
+- UI strings must be translatable (gettext) and need both an English and a **Polish** entry.
+- Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and all tests before opening a PR.
+- Add an SPDX licence header to every new file (`reuse lint` must pass).
+- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10`.
+
+## Licence
+
+- **Code:** [GNU General Public License v3.0 or later](https://www.gnu.org/licenses/gpl-3.0.html)
+  (`GPL-3.0-or-later`).
+- **Ruby API gem:** `LGPL-3.0-or-later`, so third-party extensions may choose their own licence.
+- **Assets** (icons, cursors, sample models) and **documentation:**
+  [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+  (`CC-BY-SA-4.0`); CC BY 4.0 and CC0 contributions are also accepted.
+- Dependencies must be GPL-3.0-compatible; this is checked in CI with `cargo-deny`.
+
+SketchLinux is an independent project and is not affiliated with or endorsed by Trimble Inc.,
+the owner of the SketchUp trademark.

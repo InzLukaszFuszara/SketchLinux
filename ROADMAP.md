@@ -1,0 +1,417 @@
+# SketchLinux Roadmap
+
+This document describes the planned path from an empty repository to SketchLinux 1.0 and beyond.
+It is a living document: milestones are re-ordered or split when development reveals something new,
+and every change to scope is made through a pull request that edits this file.
+
+- **Status:** planning (no code yet)
+- **Language of code, comments, commits and documentation:** English
+- **User interface languages:** English (`en`) and Polish (`pl`) from the very first release
+- **Licence:** code under GPL-3.0-or-later, assets under Creative Commons (see [Licensing](#licensing-policy))
+
+---
+
+## Table of contents
+
+1. [Vision](#vision)
+2. [Guiding principles](#guiding-principles)
+3. [Core concepts and mathematics](#core-concepts-and-mathematics)
+4. [Technology stack](#technology-stack)
+5. [Repository layout](#repository-layout)
+6. [Development process (BDD)](#development-process-bdd)
+7. [Milestones](#milestones)
+8. [Post-1.0 ideas](#post-10-ideas)
+9. [Licensing policy](#licensing-policy)
+10. [Risks and open questions](#risks-and-open-questions)
+
+---
+
+## Vision
+
+SketchLinux is a native Linux 3D sketching program in the spirit of SketchUp, but built around
+**Bézier curves instead of push/pull faces**. The user:
+
+1. picks a **sketch plane**, defined by a vector given as **percentage offsets of its coordinates
+   relative to the default X axis**;
+2. draws **Bézier curves** on that plane, and adds extra points to them whenever needed;
+3. orbits the scene on a **trackball sphere** and selects several curves;
+4. lets SketchLinux **weave** them: the points lying closest to each other on the selected curves
+   are joined with straight 3D lines, producing a **3D mesh**;
+5. **densifies** the mesh where more detail is needed;
+6. **sculpts** the mesh inside a space rotated by another percent-offset vector, with a deformation
+   that is **sharp (full strength) in the centre of the selection and soft at its edges**;
+7. extends everything with **Ruby scripts**.
+
+SketchLinux ships as a single **AppImage**, renders with **Vulkan** and looks and behaves like a
+proper **GNOME** application.
+
+## Guiding principles
+
+- **Curves are the source of truth.** Meshes remember which curves (and which curve parameters)
+  they were woven from, so editing a curve can re-weave the mesh.
+- **Numbers over gizmos when precision matters.** Every interactive tool also accepts typed values
+  (SketchUp-style "Measurements" box), including percent-offset vectors.
+- **Behaviour first.** Every user-visible feature starts life as a Gherkin scenario.
+- **Deterministic geometry.** The same input always gives the same mesh (stable ordering, no
+  hash-map iteration order in geometry code), so tests and scripts are reproducible.
+- **Free software all the way down.** Only GPL-3.0-compatible dependencies; only Creative Commons
+  (or more permissive) assets.
+- **Bilingual from day one.** No string reaches the UI without going through the translation layer.
+
+---
+
+## Core concepts and mathematics
+
+These definitions are normative: tests, the UI and the Ruby API all use them.
+
+### 1. Percent-Offset Vector (POV)
+
+A POV is a triple of percentages `p = (pₓ, p_y, p_z)` describing how far a direction is shifted
+away from the default X axis `x̂ = (1, 0, 0)`:
+
+```
+v = x̂ + p / 100 = (1 + pₓ/100,  p_y/100,  p_z/100)
+n = v / |v|                         (unit direction)
+```
+
+| POV `(pₓ, p_y, p_z)` | Resulting direction `n` | Meaning                    |
+|----------------------|-------------------------|----------------------------|
+| `(0, 0, 0)`          | `(1, 0, 0)`             | default X axis             |
+| `(0, 100, 0)`        | `(0.707, 0.707, 0)`     | rotated 45° towards Y      |
+| `(-100, 100, 0)`     | `(0, 1, 0)`             | Y axis                     |
+| `(-100, 0, 100)`     | `(0, 0, 1)`             | Z axis (up, ground normal) |
+| `(0, 0, 50)`         | `(0.894, 0, 0.447)`     | tilted ≈26.6° upwards      |
+
+Rules:
+
+- `|v| < ε` (e.g. `(-100, 0, 0)`) is invalid; the UI refuses it and explains why.
+- Percentages are unbounded (`250 %` is legal); the UI shows the resulting azimuth/elevation
+  angles next to the inputs so the user always sees what a POV means.
+- Named presets (*Front*, *Right*, *Top*, …) are just stored POVs.
+
+### 2. Sketch plane
+
+A sketch plane is `(origin o, POV p)`. Its **normal is `n`** from the POV. The in-plane basis is
+
+```
+u = normalize(ẑ × n)     (fallback: ŷ × n when n ∥ ẑ)
+w = n × u
+```
+
+so a 2D point `(s, t)` on the plane is `o + s·u + t·w`. The world is **Z-up** (like SketchUp).
+The default plane is `o = (0,0,0)`, `p = (0,0,0)`, i.e. the YZ plane facing +X.
+
+### 3. Rotated space (POV frame)
+
+The same POV also defines a **rotated coordinate frame** used by the deformation tools:
+`R(p)` is the minimal rotation (Rodrigues formula) that maps `x̂` onto `n`. The frame axes are
+`R·x̂ = n`, `R·ŷ` and `R·ẑ`. Moving "along X in the rotated space" therefore means moving along `n`.
+
+### 4. Curves
+
+- Piecewise **cubic Bézier splines** stored in plane coordinates `(s, t)` plus a plane reference,
+  so a curve can be moved to another plane by changing one POV.
+- Anchor types: *corner*, *smooth* (collinear handles), *symmetric*.
+- **Adding a point** splits a segment at parameter `t` with de Casteljau subdivision, which
+  **keeps the curve shape exactly**. Points can also be appended at either end.
+- Extra **weave points**: markers placed on a curve at parameter `t` that do not change its shape
+  but take part in weaving (see below).
+
+### 5. Weaving (curves → 3D mesh)
+
+Input: an **ordered** list of selected curves `C₁ … C_k` (selection order, or automatic ordering by
+centroid along the view direction), each turned into a point list: anchors + weave points
+(+ optional uniform/arc-length samples).
+
+For every consecutive pair `(Cᵢ, Cᵢ₊₁)`:
+
+1. Build a k-d tree on the points of `Cᵢ₊₁`; for every point `a ∈ Cᵢ` find the **nearest point**
+   `b ∈ Cᵢ₊₁` and create the 3D edge `a–b`.
+2. Do the same in reverse so that no point of `Cᵢ₊₁` is left unconnected.
+3. Optional **monotonic mode** (default on): matching is computed with a dynamic-time-warping
+   pass so edges never cross; plain nearest-neighbour mode is kept for free-form results.
+4. Fill each "ladder rung" quadrilateral (two consecutive points on each curve) with a quad, or
+   two triangles when it is non-planar beyond a tolerance.
+
+Options: *close loop* (join `C_k` back to `C₁`), *cap ends*, *closed-curve handling* (tubes),
+*max edge length* (refuse edges longer than a threshold).
+The resulting mesh stores, per vertex, the source `(curve id, t)` so that it can be **re-woven**
+when a curve changes.
+
+### 6. Densification
+
+- **Curve-side densify:** resample the source curves (uniform, arc-length or curvature-adaptive)
+  and re-weave. Keeps the link to curves.
+- **Mesh-side densify:** midpoint / Loop subdivision for triangles, Catmull-Clark for quads,
+  applied to the whole mesh or to a selection; new boundary vertices can be **projected back onto
+  their Bézier curves**.
+
+### 7. Soft-selection deformation
+
+Given a selection with centre `c`, an inner (sharp) radius `r_in`, an outer radius `r_out`, a POV
+frame `R` and a displacement `Δ` expressed in that frame:
+
+```
+dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A                (distance in the rotated space, A = optional ellipsoid radii)
+τᵢ  = clamp((dᵢ − r_in) / (r_out − r_in), 0, 1)
+wᵢ  = 1 − f(τᵢ)                         (f = falloff profile, f(0)=0, f(1)=1)
+xᵢ' = xᵢ + wᵢ · R · Δ
+```
+
+- Inside `r_in` the weight is exactly 1 → the change is **sharp and full-strength in the centre**.
+- Between `r_in` and `r_out` the weight fades smoothly → **soft edges**.
+- Falloff profiles: smoothstep (default), cosine, Gaussian, linear ("cone"), constant, and a
+  **user-drawn Bézier falloff curve**.
+- Distance metric: Euclidean in the rotated space (default) or geodesic along the mesh surface.
+- Operations: translate, scale and rotate in the POV frame, plus *inflate* along vertex normals.
+
+---
+
+## Technology stack
+
+| Area                 | Choice                                                                                 |
+|----------------------|----------------------------------------------------------------------------------------|
+| Language             | Rust (stable, edition 2024), MSRV pinned in `rust-toolchain.toml`                       |
+| UI toolkit           | GTK 4 + libadwaita via `gtk4-rs` / `libadwaita-rs` (GNOME HIG)                          |
+| Rendering            | Vulkan 1.2+ via `ash`, memory via `gpu-allocator`, shaders in GLSL → SPIR-V (`shaderc`) |
+| Vulkan ↔ GTK         | Off-screen Vulkan rendering exported as dma-buf and shown with `GdkDmabufTexture` (GTK ≥ 4.14); fallback: CPU copy into `GdkMemoryTexture` |
+| Maths                | `glam` (f64 for document data, f32 on the GPU)                                          |
+| Spatial queries      | `kiddo` (k-d tree)                                                                      |
+| Serialisation        | `serde` + RON (human-readable) / CBOR inside a zip container (`.skl`)                  |
+| i18n                 | GNU gettext (`gettext-rs`), `po/en.po`, `po/pl.po`; Ruby side uses the same catalogues  |
+| Scripting            | Ruby ≥ 3.3, out-of-process, JSON-RPC 2.0 over stdio; `sketchlinux` Ruby gem              |
+| BDD                  | `cucumber` crate (Rust), `cucumber` gem (Ruby API), shared `.feature` files              |
+| Other tests          | `cargo test`, `proptest` (geometry invariants), `insta` (snapshots), `criterion` (benchmarks) |
+| Packaging            | AppImage via `linuxdeploy` + `linuxdeploy-plugin-gtk` + `appimagetool`                  |
+| CI                   | GitHub Actions: fmt, clippy, tests, BDD, `cargo-deny`, AppImage artefact                |
+
+The Vulkan loader and GPU drivers are **not** bundled in the AppImage; the host's ICDs are used.
+
+## Repository layout
+
+```
+SketchLinux/
+├── Cargo.toml                 # workspace
+├── crates/
+│   ├── sketch-core/           # POV, planes, Bézier, mesh, weaving, deformation (no UI, no GPU)
+│   ├── sketch-doc/            # document model, undo/redo, file format
+│   ├── sketch-render/         # Vulkan renderer (ash)
+│   ├── sketch-scripting/      # JSON-RPC host for Ruby
+│   └── sketch-app/            # GTK4/libadwaita application, tools, i18n
+├── features/                  # Gherkin .feature files (shared by Rust and Ruby runners)
+│   └── step_definitions/      # Ruby steps for API scenarios
+├── tests/bdd.rs               # Rust cucumber runner
+├── ruby/
+│   ├── sketchlinux/           # the Ruby gem (API client)
+│   └── extensions/            # bundled example extensions
+├── po/                        # en.po, pl.po, POTFILES
+├── assets/                    # icons, cursors, sample models (Creative Commons)
+├── data/                      # .desktop, AppStream metainfo, GSettings schema
+├── packaging/appimage/        # AppImage recipe
+└── docs/                      # user guide, developer guide, Ruby API reference
+```
+
+## Development process (BDD)
+
+1. A feature starts as a `.feature` file in `features/`, written in English Gherkin.
+2. The scenario is reviewed in a pull request **before** implementation.
+3. Step definitions drive `sketch-core` / `sketch-doc` directly (fast, headless); a smaller set of
+   UI scenarios drives the application through an accessibility-based harness (AT-SPI).
+4. A milestone is done when all its scenarios are green in CI, together with unit and property
+   tests.
+
+Example:
+
+```gherkin
+Feature: Sketch plane from a percent-offset vector
+
+  Scenario: Tilting the default plane by 100 % towards Y
+    Given a new empty document
+    When I set the sketch plane vector to 0 % X, 100 % Y, 0 % Z
+    Then the sketch plane normal should be approximately (0.7071, 0.7071, 0.0)
+    And the vector readout should show an azimuth of 45°
+
+  Scenario: Rejecting a degenerate vector
+    Given a new empty document
+    When I set the sketch plane vector to -100 % X, 0 % Y, 0 % Z
+    Then the sketch plane should be unchanged
+    And I should see the message "The vector has zero length"
+```
+
+```gherkin
+Feature: Soft-selection deformation
+
+  Scenario: Full strength in the centre, fading at the edges
+    Given a flat 21 by 21 grid mesh in the ground plane
+    And a soft selection centred at (0, 0, 0) with inner radius 2 and outer radius 6
+    And the deformation space vector is -100 % X, 0 % Y, 100 % Z
+    When I move the selection by 1 along the rotated X axis
+    Then every vertex within distance 2 of the centre should rise by exactly 1
+    And every vertex farther than 6 from the centre should not move
+    And vertex heights should decrease monotonically between distance 2 and 6
+```
+
+---
+
+## Milestones
+
+Version numbers follow SemVer; until 1.0 every minor version may break the file format
+(a migration tool is provided from 0.6 onwards).
+
+### M0 — Foundation · `v0.0.x`
+
+- [ ] Cargo workspace with the crates listed above; `rust-toolchain.toml`, `rustfmt`, `clippy` config
+- [ ] `LICENSE` (GPL-3.0-or-later), `assets/LICENSE` (CC BY-SA 4.0), REUSE-compliant headers (`reuse lint` in CI)
+- [ ] `cargo-deny` licence allow-list (GPL-3.0-compatible only)
+- [ ] Cucumber runner wired into `cargo test --test bdd`; first trivial scenario green
+- [ ] gettext scaffolding, `po/pl.po` and `po/en.po`, CI check for untranslated strings
+- [ ] GitHub Actions: build, test, BDD, lint, nightly AppImage artefact
+- [ ] `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and PR templates
+
+**Exit criteria:** an AppImage that opens an empty libadwaita window titled "SketchLinux" in English or Polish depending on `LANG`.
+
+### M1 — Viewport and Vulkan renderer · `v0.1`
+
+- [ ] Vulkan device selection, swap-less off-screen rendering, dma-buf export to GTK
+- [ ] Fallback CPU-copy path; diagnostics page in *About → Troubleshooting*
+- [ ] Ground grid, RGB axes, horizon, MSAA, anti-aliased thick lines
+- [ ] **Trackball (sphere) orbit**, pan, zoom-to-cursor, zoom extents; standard views
+- [ ] Orthographic / perspective toggle
+- [ ] GPU picking (ID buffer) for points, curves, edges and faces
+- [ ] Light/dark theme following GNOME settings
+
+**Exit criteria:** smooth 60 fps orbiting of 1 M line segments on a mid-range iGPU.
+
+### M2 — Sketch planes and percent-offset vectors · `v0.2`
+
+- [ ] `Pov` type and plane maths in `sketch-core` (with property tests: unit length, presets, degenerate input)
+- [ ] Plane panel: three percentage spin buttons, live azimuth/elevation readout, presets
+- [ ] Plane origin by click (snap to existing points) or typed coordinates
+- [ ] On-canvas plane gizmo with grid aligned to the plane
+- [ ] "Look at plane" (camera aligned with the plane normal)
+- [ ] Multiple named planes stored in the document
+
+### M3 — Bézier curve tools · `v0.3`
+
+- [ ] Pen tool: click for corner, drag for smooth anchors; close path
+- [ ] Edit tool: move anchors/handles, convert anchor type, delete anchor
+- [ ] **Add point** on a segment (de Casteljau split, shape-preserving) and at either end
+- [ ] **Weave points** (shape-neutral markers) with adjustable `t`
+- [ ] Snapping/inference: endpoints, midpoints, on-curve, plane axes, angle steps
+- [ ] Measurements box for typed lengths/angles
+- [ ] Move a curve to another plane (re-project) or keep its 3D position (convert)
+
+### M4 — Document model, undo and files · `v0.4`
+
+- [ ] Command-based undo/redo with merging of drag operations
+- [ ] Selection model (points, curves, mesh elements), groups and layers ("tags")
+- [ ] `.skl` file format (zip: `document.ron`, `meshes.cbor`, thumbnail), autosave, crash recovery
+- [ ] Recent files via GNOME portal; drag-and-drop open
+- [ ] Outliner panel (curves, meshes, planes)
+
+### M5 — Weaving curves into a 3D mesh · `v0.5`
+
+- [ ] Half-edge mesh structure in `sketch-core`
+- [ ] Nearest-point matching with k-d trees, both directions
+- [ ] Monotonic (non-crossing) matching mode
+- [ ] Quad/triangle filling, close loop, end caps, max edge length
+- [ ] Selection-order and automatic curve ordering
+- [ ] Live preview while choosing curves on the orbiting view
+- [ ] Mesh ↔ curve link; **re-weave on curve edit** (optional, per mesh)
+- [ ] Benchmarks: 100 curves × 500 points woven in < 50 ms
+
+### M6 — Densification · `v0.6`
+
+- [ ] Curve resampling: uniform, arc-length, curvature-adaptive
+- [ ] Midpoint, Loop and Catmull-Clark subdivision (whole mesh or selection)
+- [ ] Project new boundary vertices back onto source curves
+- [ ] File-format migration tool (`sketchlinux --migrate`)
+
+### M7 — Soft-selection sculpting in rotated space · `v0.7`
+
+- [ ] Soft selection with inner/outer radius, on-canvas radius rings, scroll-to-resize
+- [ ] Deformation POV frame (independent of the sketch plane, or linked to it)
+- [ ] Falloff profiles incl. user-drawn Bézier falloff; falloff preview widget
+- [ ] Euclidean and geodesic distance
+- [ ] Translate / rotate / scale / inflate in the rotated frame, typed or by gizmo
+- [ ] Weight visualisation (heat-map overlay)
+- [ ] Symmetry (mirror across a POV-defined plane)
+
+### M8 — Ruby scripting · `v0.8`
+
+- [ ] JSON-RPC 2.0 protocol specification (`docs/ruby-api/protocol.md`)
+- [ ] `sketchlinux` gem: `Document`, `Plane`, `Pov`, `Curve`, `Mesh`, `Selection`, `Tool`, `Ui`
+- [ ] Extension manifest (`extension.toml`), install from file, enable/disable in Preferences
+- [ ] Menu items, toolbar buttons and dialogs contributed by scripts
+- [ ] Each script call is a single undo step; batched geometry calls for speed
+- [ ] Ruby console panel (REPL)
+- [ ] Bundled examples: parametric spiral, loft-from-CSV, random terrain
+- [ ] BDD scenarios for the API run with the Ruby `cucumber` gem
+
+Example of the target API:
+
+```ruby
+require "sketchlinux"
+
+SketchLinux.extension "Spiral" do
+  menu _("Extensions/Spiral") do |doc|
+    plane = doc.planes.add(origin: [0, 0, 0], pov: [-100, 0, 100])   # ground plane
+    curves = (0...8).map do |i|
+      plane.curves.add_circle(center: [0, 0], radius: 1 + i * 0.25)
+           .tap { |c| c.translate(z: i * 0.5) }
+    end
+    doc.weave(curves, monotonic: true, close_loop: false)
+  end
+end
+```
+
+### M9 — Interoperability · `v0.9`
+
+- [ ] Import SVG paths as Bézier curves onto the current plane
+- [ ] Export glTF 2.0, OBJ, STL, PLY; export curves to SVG (per plane)
+- [ ] Import OBJ/glTF meshes for reference and sculpting
+- [ ] Screenshot / high-resolution render export (PNG)
+
+### M10 — Release 1.0
+
+- [ ] Complete Polish and English translations (UI, help, Ruby API messages)
+- [ ] User guide (Yelp/Mallard or HTML) in English, quick-start in Polish
+- [ ] Accessibility review (keyboard-only workflow, screen-reader labels)
+- [ ] Performance pass and memory budget; crash reporter (local only, opt-in)
+- [ ] Signed AppImage with zsync update information; AppStream metadata
+- [ ] Frozen `.skl` format v1 and Ruby API v1 (SemVer from here on)
+
+---
+
+## Post-1.0 ideas
+
+- Flatpak build alongside the AppImage
+- NURBS conversion of woven surfaces; export to STEP (via an LGPL/GPL-compatible kernel)
+- Curve offset, fillet and Boolean operations on planar curve regions
+- Texture painting and UV unwrapping
+- Stylus pressure support (Wayland tablet protocol) for freehand Bézier fitting
+- Collaborative editing over a CRDT-based document model
+- Extension repository (curated, GPL/CC licensed)
+
+## Licensing policy
+
+| Part                              | Licence                                   |
+|-----------------------------------|-------------------------------------------|
+| Rust source code                  | GPL-3.0-or-later                          |
+| Bundled Ruby extensions           | GPL-3.0-or-later                          |
+| `sketchlinux` Ruby gem (API)      | LGPL-3.0-or-later (so third-party scripts may choose their own licence) |
+| Icons, cursors, sample models     | CC BY-SA 4.0 (CC BY 4.0 and CC0 also accepted) |
+| Documentation                     | CC BY-SA 4.0                              |
+| Third-party dependencies          | must be GPL-3.0-compatible (MIT, Apache-2.0, BSD, MPL-2.0, LGPL, GPL-3.0); enforced by `cargo-deny` |
+
+Every file carries an SPDX header; the repository follows the [REUSE](https://reuse.software) specification.
+
+## Risks and open questions
+
+| Risk / question | Mitigation / decision path |
+|-----------------|----------------------------|
+| Vulkan ↔ GTK 4 integration is young (dma-buf textures need GTK ≥ 4.14) | CPU-copy fallback; consider `wgpu` with Vulkan backend if `ash` maintenance cost is too high |
+| AppImage + GTK 4 + Ruby is large | Bundle Ruby optionally; default to system Ruby, with a "full" AppImage variant |
+| Nearest-point weaving can produce crossing or degenerate faces | Monotonic matching by default; max edge length; validation pass with warnings |
+| Out-of-process Ruby may be slow for heavy geometry | Batched RPC calls; shared-memory buffers for large arrays (post-1.0) |
+| Should the default sketch plane be the ground plane instead of YZ? | Keep the POV definition relative to X (normative); ship *Top* as the default preset in the UI if user testing prefers it |
