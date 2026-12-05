@@ -27,6 +27,15 @@ with Vulkan and extensible with Ruby.
 - **Weaving** — orbit the view on a trackball sphere, select curves, and SketchLinux connects the
   points that lie **closest to each other** on neighbouring curves with straight 3D lines,
   producing a quad/triangle mesh. The mesh remembers its source curves and can be re-woven.
+  **Density** is set along the curves (spacing, point count or curvature-adaptive) and across them
+  (intermediate rows, linear or smooth), with local multipliers; **accuracy** is controlled by
+  chordal, welding, edge-length, planarity and angular tolerances, and every weave reports its
+  maximum deviation from the curves.
+- **Section (slab) selection** — select points inside a slab of space of a given **depth**,
+  oriented by a percent-offset vector; rotate and move the slab, or step it through the model,
+  and the **selection is kept and accumulated** (add, subtract, intersect) between positions.
+  The slab history can be edited, and selections are saved as named sets for weaving, sculpting
+  and material painting.
 - **Densification** — resample curves (uniform, arc-length, curvature-adaptive) or subdivide the
   mesh (midpoint, Loop, Catmull-Clark).
 - **Soft-selection sculpting in rotated space** — move, rotate, scale or inflate a selection
