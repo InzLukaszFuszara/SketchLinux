@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC0-1.0
+#
+# Publishes a GitHub Release: runs the full CI on the chosen commit and attaches exactly the
+# packages it built and tested. Run it from Actions → Release → "Run workflow" (version without
+# "v"); the notes come from docs/releases/<version>.md. Pushing a tag v<version> works too.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.0.1"
+        required: true
+        default: "0.0.1"
+      prerelease:
+        description: "Mark as pre-release"
+        type: boolean
+        default: true
+  push:
+    tags: ["v*"]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version matches the sources
+        run: |
+          VERSION="${VERSION#v}"; echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          grep -q "^version = \"$VERSION\"" Cargo.toml || { echo "Cargo.toml is not at $VERSION"; exit 1; }
+          test -f "docs/releases/$VERSION.md" || { echo "missing docs/releases/$VERSION.md"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with: { path: raw }
+      - name: Collect the packages
+        run: |
+          mkdir dist
+          cp raw/SketchLinux-AppImage/SketchLinux-x86_64.AppImage "dist/SketchLinux-$VERSION-x86_64.AppImage"
+          cp raw/flatpak-bundle/SketchLinux.flatpak "dist/SketchLinux-$VERSION-x86_64.flatpak"
+          cp raw/gems-x86_64-linux/sketchlinux-$VERSION.gem dist/
+          cp raw/gems-x86_64-linux/sketchlinux-$VERSION-x86_64-linux.gem dist/
+          cp raw/gems-aarch64-linux/sketchlinux-$VERSION-aarch64-linux.gem dist/
+          chmod +x dist/*.AppImage
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - name: Create the release
+        run: |
+          flags=""
+          if [ "${{ inputs.prerelease }}" != "false" ]; then flags="--prerelease"; fi
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" \
+            --title "SketchLinux $VERSION" --notes-file "docs/releases/$VERSION.md" $flags

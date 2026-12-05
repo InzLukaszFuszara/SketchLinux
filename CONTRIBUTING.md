@@ -50,3 +50,11 @@ Translations are compiled into the binary at build time.
 ## Code of conduct
 
 Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## Releasing
+
+1. Set the version in `Cargo.toml` (`[workspace.package]`) and `ruby/sketchlinux/lib/sketchlinux/version.rb`.
+2. Write the notes in `docs/releases/<version>.md`.
+3. Actions → **Release** → *Run workflow* with the version (or push a tag `v<version>`). The
+   workflow runs the full CI on that commit and attaches exactly the packages it tested
+   (AppImage, Flatpak bundle, precompiled and source gems, `SHA256SUMS`).

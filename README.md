@@ -78,9 +78,12 @@ UI and UX rules: [ROADMAP § 5](ROADMAP.md#5-user-interface-and-experience).
 ## Getting started
 
 ```bash
-# run (once releases exist); LANGUAGE=pl or LANGUAGE=en forces the UI language
-flatpak install flathub io.github.inzlukaszfuszara.SketchLinux     # Flatpak
-chmod +x SketchLinux-x86_64.AppImage && ./SketchLinux-x86_64.AppImage   # or AppImage
+# run a release from https://github.com/InzLukaszFuszara/SketchLinux/releases
+# (LANGUAGE=pl or LANGUAGE=en forces the UI language)
+chmod +x SketchLinux-0.0.1-x86_64.AppImage && ./SketchLinux-0.0.1-x86_64.AppImage   # AppImage
+flatpak install --user SketchLinux-0.0.1-x86_64.flatpak                            # or Flatpak bundle
+flatpak run io.github.inzlukaszfuszara.SketchLinux
+gem install sketchlinux-0.0.1-x86_64-linux.gem                     # Ruby scripting gem
 
 # build (Fedora package names; Debian/Ubuntu in docs/building.md)
 sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
