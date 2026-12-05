@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M2
+@M2 @pending
 Feature: One selection model for the whole program
   As a designer
   I want selection to behave the same way in every tool

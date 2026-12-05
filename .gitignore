@@ -1,0 +1,14 @@
+/target/
+**/*.rs.bk
+/build-flatpak/
+/.flatpak-builder/
+/AppDir/
+*.AppImage
+/locale/
+ruby/**/tmp/
+ruby/**/*.so
+ruby/**/*.bundle
+ruby/**/Gemfile.lock
+/vendor/bundle/
+/.bundle/
+/artifacts/

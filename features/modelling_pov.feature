@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M10
+@M10 @pending
 Feature: Modelling tools work in the percent-offset tool frame
   As a designer
   I want Extrude, Revolve, Array and every other modelling tool to use a POV frame

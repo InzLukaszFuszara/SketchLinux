@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+[package]
+name = "sketch-core"
+description = "Geometry kernel of SketchLinux: percent-offset vectors, planes, frames, slabs, falloff, Bézier curves"
+license = "LGPL-3.0-or-later"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+approx.workspace = true
+glam = { workspace = true, features = ["approx"] }
+
+[lints]
+workspace = true

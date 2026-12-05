@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 SketchLinux contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#62a0ea"/>
+      <stop offset="1" stop-color="#1c71d8"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="12" width="112" height="104" rx="18" fill="url(#bg)"/>
+  <path d="M20 92 L64 70 L108 92 L64 114 Z" fill="#ffffff" fill-opacity="0.18"/>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="5">
+    <path d="M26 84 C 40 30, 70 30, 82 56 S 104 72, 104 40"/>
+    <path d="M30 96 C 46 52, 72 52, 86 74" stroke-opacity="0.55"/>
+  </g>
+  <g stroke="#ffffff" stroke-opacity="0.7" stroke-width="2">
+    <line x1="40" y1="56" x2="54" y2="74"/><line x1="58" y1="44" x2="70" y2="62"/>
+    <line x1="76" y1="48" x2="84" y2="70"/>
+  </g>
+  <circle cx="26" cy="84" r="6" fill="#f6d32d"/><circle cx="104" cy="40" r="6" fill="#f6d32d"/>
+</svg>

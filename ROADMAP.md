@@ -5,7 +5,7 @@ changes are made by pull requests that edit this file.
 
 | | |
 |---|---|
-| **Status** | planning — no code yet |
+| **Status** | M0 (foundation) in progress — see the M0 checklist |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
@@ -374,7 +374,7 @@ SketchLinux/
 ├── design/      personas, journeys, Penpot mockups, HIG checklist, usability-test reports (CC BY-SA)
 ├── packaging/   appimage/ · flatpak/ (manifest, cargo and gem sources)
 ├── po/ · assets/ (CC) · data/ (.desktop, AppStream, GSettings) · docs/
-└── tests/bdd.rs   fast Rust runner for @core scenarios
+└── crates/sketch-doc/tests/bdd.rs   fast Rust runner for @core scenarios
 ```
 
 ---
@@ -525,7 +525,7 @@ review and usability test of §5.6.
 2. **Ruby step definitions drive the real program** — `sketchlinux --headless --rpc=stdio`, or
    the AppImage in release jobs — **only through the public gem**. No back doors: if a step needs
    something the API cannot do, the API is extended. A feature that is not scriptable is not done.
-3. The fast Rust runner (`cargo test --test bdd`) runs `@core` scenarios against the crates.
+3. The fast Rust runner (`cargo test -p sketch-doc --test bdd`) runs `@core` scenarios against the crates.
 
 | Tag | Extra check performed by the runner |
 |---|---|
@@ -630,19 +630,23 @@ before 1.0, with a migration tool from M2 onwards.
 
 ### M0 — Foundation
 
-- [ ] Cargo workspace with all crates; `rustfmt`, `clippy`, `cargo-deny`, REUSE headers, `LICENSE` files
-- [ ] `sketchlinux --headless --rpc=stdio`, JSON-RPC framing, `sketch-scripting` host, gem skeleton
-      with `SketchLinux::Testing`; Ruby cucumber runner green on a first scenario; API coverage report
-- [ ] Rust cucumber runner; lavapipe CI image
-- [ ] Native extension skeleton exposing a first `sketch-core` function; precompiled-gem CI job; benchmark harness
-- [ ] `verification/` harness: oracle, fixtures, `rantly`, differential test, formula coverage; nightly mutants and fuzzing
-- [ ] gettext with `en`/`pl`, untranslated-string check
-- [ ] GitHub Actions (build, lint, tests, BDD, verification, nightly AppImage); CONTRIBUTING, templates
-- [ ] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the
+- [x] Cargo workspace with all crates; `rustfmt`, `clippy`, `cargo-deny`, REUSE headers, `LICENSE` files
+- [x] `sketchlinux --headless --rpc=stdio`, JSON-RPC framing, `sketch-scripting` host, gem skeleton
+      with `SketchLinux::Testing`; Ruby cucumber runner green on `planes.feature` (en + pl)
+- [x] API coverage report (warning now; `SKETCHLINUX_STRICT_API_COVERAGE` makes it fail)
+- [x] Rust cucumber runner for `@core`; lavapipe in CI
+- [x] Native extension exposing `sketch-core` (plane frame, canonical POV, slab, falloff, Bézier)
+- [ ] Precompiled-gem CI job; benchmark harness
+- [x] `verification/` harness: exact oracle, fixtures, `rantly`, differential tests against the native
+      extension, formula coverage (11/11 implemented formulas verified)
+- [ ] Nightly `cargo-mutants` and `cargo-fuzz` jobs
+- [x] Translations `en`/`pl` embedded at build time, completeness check (`rake i18n:check`)
+- [x] GitHub Actions (build, lint, tests, BDD, verification, licences, AppImage, Flatpak); CONTRIBUTING, templates
+- [x] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the
       Rust SDK extension, Ruby built as a module, vendored Cargo and gem sources for offline
       builds, minimal permissions (§5.7); nightly Flatpak bundle in CI; BDD run against it
-- [ ] **Design base** in `design/`: personas, key user journeys, HIG checklist, first Penpot
-      mockups of the main window, recruitment list of test users (English and Polish speakers)
+- [x] **Design base** in `design/`: personas, key user journeys, HIG checklist, M0 screenshots
+- [ ] First Penpot mockups of the main window; recruitment list of test users (English and Polish speakers)
 
 **Exit:** the AppImage and the Flatpak open an empty libadwaita window titled "SketchLinux" in
 English or Polish, and all three test suites run in CI against both.

@@ -1,0 +1,52 @@
+# Translation template for SketchLinux.
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC-BY-SA-4.0
+msgid ""
+msgstr ""
+"Project-Id-Version: sketchlinux 0.0.1\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "SketchLinux"
+msgstr ""
+
+msgid "Untitled"
+msgstr ""
+
+msgid "Start sketching"
+msgstr ""
+
+msgid "The floor plan is ready. Choose a tool to draw your first curve."
+msgstr ""
+
+msgid "Click to place the first point or type a value"
+msgstr ""
+
+msgid "Plane"
+msgstr ""
+
+msgid "Floor plan"
+msgstr ""
+
+msgid "Main Menu"
+msgstr ""
+
+msgid "About SketchLinux"
+msgstr ""
+
+msgid "Quit"
+msgstr ""
+
+msgid "3D sketching with Bézier curves"
+msgstr ""
+
+msgid "The vector has zero length"
+msgstr ""
+
+msgid "Nothing to undo"
+msgstr ""
+
+msgid "Change plane vector"
+msgstr ""

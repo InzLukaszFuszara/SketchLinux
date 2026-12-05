@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+max_width = 100
+use_field_init_shorthand = true

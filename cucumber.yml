@@ -1,0 +1,3 @@
+# Features tagged @pending describe later milestones and have no step definitions yet.
+default: --strict --format progress --publish-quiet --tags "not @pending"
+pl: --strict --format progress --publish-quiet --tags "@i18n and not @pending"

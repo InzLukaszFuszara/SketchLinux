@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+//! Section slabs of the universal selection model (ROADMAP §3.4).
+
+use glam::DVec3;
+use serde::{Deserialize, Serialize};
+
+use crate::frame::Frame;
+use crate::pov::{Pov, PovError};
+
+/// Where the slab lies relative to its mid-plane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum SlabMode {
+    /// `−D/2 ≤ δ ≤ D/2`.
+    #[default]
+    Centred,
+    /// `0 ≤ δ ≤ D`.
+    InFront,
+}
+
+/// A layer of space between two parallel planes oriented by a POV.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slab {
+    /// Frame of the slab's reference plane.
+    pub frame: Frame,
+    /// Depth `D ≥ 0`.
+    pub depth: f64,
+    /// Centred or in front of the reference plane.
+    pub mode: SlabMode,
+}
+
+impl Slab {
+    /// Creates a slab.
+    pub fn new(origin: DVec3, pov: Pov, depth: f64, mode: SlabMode) -> Result<Self, PovError> {
+        Ok(Self {
+            frame: Frame::new(origin, pov)?,
+            depth: depth.max(0.0),
+            mode,
+        })
+    }
+
+    /// Signed distance `δ(x) = m · (x − o)` — `[MATH-4.1]`.
+    pub fn signed_distance(&self, x: DVec3) -> f64 {
+        self.frame.n.dot(x - self.frame.origin)
+    }
+
+    /// Whether a point lies inside the slab (boundaries included) — `[MATH-4.1]`.
+    pub fn contains(&self, x: DVec3) -> bool {
+        let d = self.signed_distance(x);
+        let tol = 1e-9 * (1.0 + self.depth);
+        match self.mode {
+            SlabMode::Centred => d.abs() <= self.depth / 2.0 + tol,
+            SlabMode::InFront => d >= -tol && d <= self.depth + tol,
+        }
+    }
+
+    /// Window test for an element: all its vertices inside — `[MATH-4.2]`.
+    pub fn contains_all(&self, points: &[DVec3]) -> bool {
+        !points.is_empty() && points.iter().all(|p| self.contains(*p))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn horizontal_slab_at_height_50() {
+        let slab = Slab::new(
+            DVec3::new(0.0, 0.0, 50.0),
+            Pov::FLOOR_PLAN,
+            4.0,
+            SlabMode::Centred,
+        )
+        .unwrap();
+        assert!(slab.contains(DVec3::new(3.0, -7.0, 48.0)));
+        assert!(slab.contains(DVec3::new(0.0, 0.0, 52.0)));
+        assert!(!slab.contains(DVec3::new(0.0, 0.0, 52.1)));
+    }
+
+    #[test]
+    fn vertical_slab_is_a_band_on_the_floor_plan() {
+        let slab = Slab::new(
+            DVec3::new(20.0, 0.0, 0.0),
+            Pov::RIGHT,
+            5.0,
+            SlabMode::Centred,
+        )
+        .unwrap();
+        let selected: Vec<i32> = (0..50)
+            .filter(|x| slab.contains(DVec3::new(f64::from(*x), 0.0, 0.0)))
+            .collect();
+        assert_eq!(selected, vec![18, 19, 20, 21, 22]);
+    }
+
+    #[test]
+    fn in_front_mode() {
+        let slab = Slab::new(DVec3::ZERO, Pov::FLOOR_PLAN, 10.0, SlabMode::InFront).unwrap();
+        assert!(slab.contains(DVec3::new(0.0, 0.0, 10.0)));
+        assert!(!slab.contains(DVec3::new(0.0, 0.0, -0.5)));
+    }
+}

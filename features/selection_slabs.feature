@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M3
+@M3 @pending
 Feature: Section slabs in the universal selection
   As a designer
   I want to pick elements slice by slice inside a slab of given depth

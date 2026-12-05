@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+[package]
+name = "sketch-app"
+description = "SketchLinux — 3D sketching with Bézier curves for GNOME"
+license = "GPL-3.0-or-later"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "sketchlinux"
+path = "src/main.rs"
+
+[dependencies]
+sketch-core.workspace = true
+sketch-doc.workspace = true
+sketch-render.workspace = true
+sketch-scripting.workspace = true
+gettext = "0.4"
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 SketchLinux contributors -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.inzlukaszfuszara.SketchLinux</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>SketchLinux</name>
+  <summary>3D sketching with Bézier curves</summary>
+  <summary xml:lang="pl">Szkicowanie 3D krzywymi Béziera</summary>
+  <description>
+    <p>Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, sculpt it,
+      turn it into solids and print it in several materials.</p>
+    <p xml:lang="pl">Rysuj krzywe Béziera na pochylanych płaszczyznach, łącz je w siatkę 3D,
+      rzeźb ją, zamieniaj w bryły i drukuj w kilku materiałach.</p>
+  </description>
+  <launchable type="desktop-id">io.github.inzlukaszfuszara.SketchLinux.desktop</launchable>
+  <url type="homepage">https://github.com/InzLukaszFuszara/SketchLinux</url>
+  <url type="bugtracker">https://github.com/InzLukaszFuszara/SketchLinux/issues</url>
+  <developer id="io.github.inzlukaszfuszara">
+    <name>SketchLinux contributors</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="0.0.1" date="2026-12-05" type="development">
+      <description><p>Project foundation: empty main window, headless JSON-RPC, test harness.</p></description>
+    </release>
+  </releases>
+</component>

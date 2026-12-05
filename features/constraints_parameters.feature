@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M6
+@M6 @pending
 Feature: Sketch constraints and user parameters
 
   Scenario: A driving dimension follows a user parameter

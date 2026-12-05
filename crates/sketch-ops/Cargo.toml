@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+[package]
+name = "sketch-ops"
+description = "Solid and modelling operations of SketchLinux in the POV tool frame"
+license = "LGPL-3.0-or-later"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+sketch-core.workspace = true
+
+[lints]
+workspace = true

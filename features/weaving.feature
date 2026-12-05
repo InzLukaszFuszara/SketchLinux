@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M7
+@M7 @pending
 Feature: Weaving curves into a 3D mesh
   As a designer
   I want the nearest points of neighbouring curves joined in 3D

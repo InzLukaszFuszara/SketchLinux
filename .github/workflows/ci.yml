@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC0-1.0
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 2 * * *" # nightly: fresh property-test seeds, AppImage
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: Rust BDD runner (@core)
+        run: cargo test -p sketch-doc --test bdd
+      - name: Vulkan probe on lavapipe
+        run: cargo run -p sketch-app -- --probe-vulkan
+
+  bdd-and-verification:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - name: Translations complete
+        run: bundle exec rake i18n:check
+      - name: BDD through the Ruby API (en + pl)
+        run: bundle exec rake bdd
+      - name: Independent mathematical verification
+        env:
+          RANTLY_SEED: ${{ github.event_name == 'schedule' && github.run_id || '20261205' }}
+        run: bundle exec rake verify:math
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: bdd-artifacts, path: artifacts/ }
+
+  licences:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: fsfe/reuse-action@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with: { command: check licenses }
+
+  appimage:
+    if: github.event_name != 'pull_request'
+    needs: [rust, bdd-and-verification]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS file librsvg2-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: packaging/appimage/build.sh
+      - name: BDD against the AppImage
+        env: { SKETCHLINUX_BIN: "./SketchLinux-x86_64.AppImage --appimage-extract-and-run" }
+        run: bundle exec cucumber
+      - uses: actions/upload-artifact@v4
+        with: { name: SketchLinux-AppImage, path: SketchLinux-x86_64.AppImage }
+
+  flatpak:
+    needs: [rust]
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vendor Cargo sources for the offline build
+        run: |
+          pip install --quiet aiohttp tomlkit
+          curl -fsSL -o /tmp/flatpak-cargo-generator.py \
+            https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
+          python3 /tmp/flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
+        with:
+          bundle: SketchLinux.flatpak
+          manifest-path: packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml
+          cache-key: flatpak-${{ hashFiles('Cargo.lock') }}

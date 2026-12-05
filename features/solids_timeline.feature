@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M10
+@M10 @pending
 Feature: Push/Pull and the history timeline
 
   Scenario: Editing an earlier feature updates the solid

@@ -1,0 +1,44 @@
+# Contributing to SketchLinux
+
+Thank you for helping! Code, translations, icons, documentation, usability-test participation
+and bug reports are all welcome.
+
+## Ground rules
+
+- Code, comments, commit messages and documentation are in **English**; the UI is in **English
+  and Polish** — every new string goes into `po/sketchlinux.pot`, `po/en.po` and `po/pl.po`.
+- Behaviour first: describe a change as a scenario in `features/` before implementing it.
+  Ruby step definitions may use **only the public `sketchlinux` gem** (ROADMAP §6.1).
+- Geometry is proven: every formula has a `[MATH-x.y]` ID in ROADMAP §3, a Rust implementation
+  with that ID in its docs, and an independent oracle spec in `verification/spec/` (ROADMAP §6.2).
+- UI follows the GNOME HIG and ROADMAP §5; include screenshots or a mockup for UI changes.
+- Every file carries an SPDX header or is covered by `REUSE.toml`; dependencies must be
+  GPL-3.0-compatible (`deny.toml`).
+
+## Set-up (Ubuntu 24.04)
+
+```bash
+sudo apt install libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext ruby-dev
+bundle install
+```
+
+See [docs/building.md](docs/building.md) for other distributions.
+
+## Before opening a pull request
+
+```bash
+cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                 # unit, property and Rust BDD (@core) tests
+bundle exec rake bdd                   # BDD through the Ruby API, English and Polish
+bundle exec rake verify:math           # independent mathematical verification
+reuse lint
+```
+
+## Translations
+
+Edit `po/pl.po` (or add a language to `po/LINGUAS`); `msgfmt --check po/pl.po` must pass.
+Translations are compiled into the binary at build time.
+
+## Code of conduct
+
+Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

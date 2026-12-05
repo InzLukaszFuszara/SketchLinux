@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[workspace]
+resolver = "3"
+members = [
+    "crates/sketch-core",
+    "crates/sketch-solver",
+    "crates/sketch-ops",
+    "crates/sketch-print",
+    "crates/sketch-doc",
+    "crates/sketch-render",
+    "crates/sketch-scripting",
+    "crates/sketch-app",
+    "ruby/sketchlinux/ext/sketchlinux_native",
+]
+default-members = [
+    "crates/sketch-core",
+    "crates/sketch-solver",
+    "crates/sketch-ops",
+    "crates/sketch-print",
+    "crates/sketch-doc",
+    "crates/sketch-render",
+    "crates/sketch-scripting",
+    "crates/sketch-app",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.85"
+repository = "https://github.com/InzLukaszFuszara/SketchLinux"
+authors = ["SketchLinux contributors"]
+
+[workspace.dependencies]
+sketch-core = { path = "crates/sketch-core" }
+sketch-solver = { path = "crates/sketch-solver" }
+sketch-ops = { path = "crates/sketch-ops" }
+sketch-print = { path = "crates/sketch-print" }
+sketch-doc = { path = "crates/sketch-doc" }
+sketch-render = { path = "crates/sketch-render" }
+sketch-scripting = { path = "crates/sketch-scripting" }
+glam = { version = "0.30", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+proptest = "1"
+approx = "0.5"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+float_cmp = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

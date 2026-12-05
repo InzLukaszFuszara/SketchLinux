@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M9
+@M9 @pending
 Feature: Soft-selection deformation in rotated space
 
   Scenario: Full strength in the centre, fading at the edges

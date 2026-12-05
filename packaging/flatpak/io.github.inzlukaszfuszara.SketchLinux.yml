@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Flatpak manifest (ROADMAP §5.7): minimal permissions, files via portals, no home access.
+# Offline builds use vendored sources: `flatpak-cargo-generator Cargo.lock -o cargo-sources.json`.
+app-id: io.github.inzlukaszfuszara.SketchLinux
+runtime: org.gnome.Platform
+runtime-version: "48"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: sketchlinux
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/sketchlinux/cargo
+modules:
+  - name: ruby
+    config-opts: [--disable-install-doc, --enable-shared]
+    sources:
+      - type: archive
+        url: https://cache.ruby-lang.org/pub/ruby/3.3/ruby-3.3.6.tar.gz
+        sha256: 8dc48fffaf270f86f1019053f28e51e4da4cce32a36760a0603a9aee67d7fd8d
+  - name: sketchlinux
+    buildsystem: simple
+    build-options:
+      env:
+        CARGO_NET_OFFLINE: "true"
+    build-commands:
+      - cargo --offline build --release -p sketch-app
+      - install -Dm755 target/release/sketchlinux /app/bin/sketchlinux
+      - install -Dm644 data/io.github.inzlukaszfuszara.SketchLinux.desktop /app/share/applications/io.github.inzlukaszfuszara.SketchLinux.desktop
+      - install -Dm644 data/io.github.inzlukaszfuszara.SketchLinux.metainfo.xml /app/share/metainfo/io.github.inzlukaszfuszara.SketchLinux.metainfo.xml
+      - install -Dm644 data/icons/io.github.inzlukaszfuszara.SketchLinux.svg /app/share/icons/hicolor/scalable/apps/io.github.inzlukaszfuszara.SketchLinux.svg
+    sources:
+      - type: dir
+        path: ../..
+      - cargo-sources.json

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SketchLinux
+Comment=3D sketching with Bézier curves
+Comment[pl]=Szkicowanie 3D krzywymi Béziera
+Exec=sketchlinux %F
+Icon=io.github.inzlukaszfuszara.SketchLinux
+Terminal=false
+Categories=Graphics;3DGraphics;Engineering;GTK;GNOME;
+Keywords=3D;CAD;sketch;Bezier;mesh;3D printing;modelling;
+Keywords[pl]=3D;CAD;szkic;Bézier;siatka;druk 3D;modelowanie;
+StartupNotify=true
+DBusActivatable=false

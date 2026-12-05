@@ -6,9 +6,12 @@ Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densif
 turn it into solids and print it in several materials — in a native GNOME application rendered
 with Vulkan and scriptable in Ruby.
 
-> **Status: planning — no usable code yet.** The plan, the milestones and the normative
-> mathematics are in **[ROADMAP.md](ROADMAP.md)**; executable scenarios are in
-> [`features/`](features/).
+> **Status: milestone M0 (foundation).** The window opens in English or Polish, the headless
+> JSON-RPC mode drives the floor-plan/POV maths from Ruby, and the BDD, Rust and mathematical
+> verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
+> executable scenarios: [`features/`](features/).
+
+![SketchLinux main window in Polish](design/screenshots/m0-main-window-pl.png)
 
 ## How it works
 
@@ -70,11 +73,11 @@ sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
 git clone https://github.com/InzLukaszFuszara/SketchLinux.git && cd SketchLinux
 cargo run --release -p sketch-app
 
-# test
-cargo test --workspace            # unit and property tests
-bundle exec cucumber              # BDD: the real program driven through the Ruby API
-cargo test --test bdd             # fast Rust runner (@core scenarios)
+# test (Ubuntu: also libvulkan-dev mesa-vulkan-drivers; then `bundle install`)
+cargo test --workspace            # unit, property and Rust BDD (@core) tests
+bundle exec rake bdd              # BDD: the real program driven through the Ruby API (en + pl)
 bundle exec rake verify:math      # independent mathematical verification
+bundle exec rake i18n:check       # translations complete
 
 # package
 ./packaging/appimage/build.sh

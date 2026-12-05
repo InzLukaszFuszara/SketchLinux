@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! SketchLinux entry point.
+//!
+//! * `sketchlinux` — the GNOME application;
+//! * `sketchlinux --headless --rpc=stdio` — no window, JSON-RPC on stdin/stdout (Ruby, BDD);
+//! * `sketchlinux --probe-vulkan` — lists Vulkan devices;
+//! * `--locale=pl|en` overrides the language.
+
+mod i18n;
+mod ui;
+
+use std::process::ExitCode;
+
+/// Application ID used by GTK, the desktop file, AppStream and Flatpak.
+pub const APP_ID: &str = "io.github.inzlukaszfuszara.SketchLinux";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let locale = args
+        .iter()
+        .find_map(|a| a.strip_prefix("--locale="))
+        .map(i18n::normalise)
+        .unwrap_or_else(i18n::detect_locale);
+
+    if args.iter().any(|a| a == "--version") {
+        println!("sketchlinux {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    if args.iter().any(|a| a == "--probe-vulkan") {
+        return match sketch_render::probe() {
+            Ok(devices) => {
+                for d in devices {
+                    println!("{} ({}, Vulkan {})", d.name, d.kind, d.api_version);
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.iter().any(|a| a == "--headless") {
+        if !args.iter().any(|a| a == "--rpc=stdio") {
+            eprintln!("--headless currently requires --rpc=stdio");
+            return ExitCode::from(2);
+        }
+        let mut host = sketch_scripting::Host::new(&locale, Box::new(i18n::tr));
+        let stdin = std::io::stdin();
+        return match host.serve(stdin.lock(), std::io::stdout().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("RPC transport error: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    ui::run(locale)
+}

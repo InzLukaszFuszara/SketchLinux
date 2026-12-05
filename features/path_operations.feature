@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M5
+@M5 @pending
 Feature: Path operations and curve effects on the sketch plane
 
   @persist

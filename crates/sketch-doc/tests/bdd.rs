@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Fast Rust runner for `@core` scenarios of `features/` (ROADMAP §6.1): the same Gherkin
+//! files as the Ruby suite, executed directly against the crates for quick feedback.
+#![allow(missing_docs)]
+
+use cucumber::{World, given, then, when};
+use sketch_core::Pov;
+use sketch_doc::{DocError, Document, SetActivePlanePov};
+
+const TOL: f64 = 1e-4;
+
+#[derive(Debug, Default, World)]
+struct CoreWorld {
+    doc: Document,
+    initial_hash: String,
+    error: Option<DocError>,
+}
+
+fn close(a: [f64; 3], b: [f64; 3]) -> bool {
+    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= TOL)
+}
+
+fn axis(s: &str) -> [f64; 3] {
+    let v = match &s[1..] {
+        "X" => [1.0, 0.0, 0.0],
+        "Y" => [0.0, 1.0, 0.0],
+        _ => [0.0, 0.0, 1.0],
+    };
+    if s.starts_with('-') { v.map(|c| -c) } else { v }
+}
+
+#[given("a new empty document")]
+fn new_document(w: &mut CoreWorld) {
+    w.doc = Document::new();
+    w.initial_hash = w.doc.state_hash();
+}
+
+#[when(regex = r"^I set the sketch plane vector to (\S+) % X, (\S+) % Y, (\S+) % Z$")]
+fn set_vector(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    w.error = w
+        .doc
+        .execute(Box::new(SetActivePlanePov::new(Pov::new(x, y, z))))
+        .err();
+}
+
+#[then(regex = r"^the active sketch plane vector should be (\S+) % X, (\S+) % Y, (\S+) % Z$")]
+fn vector_is(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let p = w.doc.active_plane().pov;
+    assert!(close([p.x, p.y, p.z], [x, y, z]));
+}
+
+#[then(regex = r"^the sketch plane normal should be approximately \((\S+), (\S+), (\S+)\)$")]
+fn normal_is(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let n = w.doc.active_plane().frame().n;
+    assert!(close(n.to_array(), [x, y, z]), "normal {n:?}");
+}
+
+#[then("the plane axes u and w should be the world X and Y axes")]
+fn axes_are_world(w: &mut CoreWorld) {
+    let f = w.doc.active_plane().frame();
+    assert!(close(f.u.to_array(), [1.0, 0.0, 0.0]) && close(f.w.to_array(), [0.0, 1.0, 0.0]));
+}
+
+#[then(regex = r"^the plane axis w should point up along ([+-][XYZ])$")]
+fn w_points(w: &mut CoreWorld, a: String) {
+    assert!(close(w.doc.active_plane().frame().w.to_array(), axis(&a)));
+}
+
+#[then(regex = r"^the vector readout should show a tilt of (\S+)° rising towards ([+-][XYZ])$")]
+fn tilt_is(w: &mut CoreWorld, angle: f64, a: String) {
+    let tilt = w.doc.active_plane().pov.tilt().unwrap();
+    assert!((tilt.angle_deg - angle).abs() <= TOL);
+    let r = tilt.rising_towards.expect("tilted plane");
+    let e = axis(&a);
+    assert!(close([r.x, r.y, 0.0], [e[0], e[1], 0.0]));
+}
+
+#[then("the sketch plane should be unchanged")]
+fn unchanged(w: &mut CoreWorld) {
+    assert_eq!(w.doc.state_hash(), w.initial_hash);
+}
+
+#[then(regex = r#"^I should see the message "(.+)"$"#)]
+fn message(w: &mut CoreWorld, text: String) {
+    assert_eq!(
+        w.error.as_ref().map(DocError::message_id),
+        Some(text.as_str())
+    );
+}
+
+fn main() {
+    let features = concat!(env!("CARGO_MANIFEST_DIR"), "/../../features");
+    futures::executor::block_on(CoreWorld::cucumber().fail_on_skipped().filter_run_and_exit(
+        features,
+        |feature, _, scenario| {
+            let tagged = |tags: &[String]| tags.iter().any(|t| t == "core");
+            (tagged(&feature.tags) || tagged(&scenario.tags))
+                && !feature.tags.iter().any(|t| t == "pending")
+        },
+    ));
+}

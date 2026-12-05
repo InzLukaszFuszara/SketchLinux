@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M13
+@M13 @pending
 Feature: Multi-material 3D-print export
 
   Scenario: Two painted materials end up on two tools in 3MF

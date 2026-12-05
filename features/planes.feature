@@ -1,5 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M3
+@M3 @core
 Feature: Sketch planes from percent-offset vectors
   As a designer
   I want to tilt the floor plan by typing percentage offsets

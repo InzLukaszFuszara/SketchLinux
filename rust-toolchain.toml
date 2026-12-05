@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]

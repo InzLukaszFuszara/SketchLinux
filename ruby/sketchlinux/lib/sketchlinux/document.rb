@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+module SketchLinux
+  # Tilt of a plane relative to the floor plan.
+  Tilt = Struct.new(:angle_deg, :rising_towards)
+
+  # Live proxy of the document's active sketch plane; every reader asks the program.
+  class Plane
+    def initialize(client)
+      @client = client
+    end
+
+    def name = data["name"]
+    def origin = data["origin"]
+    # Percent-offset vector `[x, y, z]` (zero = floor plan).
+    def pov = data["pov"]
+    # Plane normal `N` (ROADMAP [MATH-2.1]).
+    def normal = data["normal"]
+    def u = data["u"]
+    def w = data["w"]
+
+    # @return [Tilt]
+    def tilt
+      t = data["tilt"]
+      Tilt.new(t["angle_deg"], t["rising_towards"])
+    end
+
+    # Sets the percent-offset vector; raises {ApiError} for invalid vectors (nothing changes).
+    def pov=(value)
+      @client.call("plane.set_pov", { pov: value.map(&:to_f) })
+    end
+
+    private
+
+    def data = @client.call("plane.active")
+  end
+
+  # The open document.
+  class Document
+    def initialize(client)
+      @client = client
+    end
+
+    # @return [Plane]
+    def active_plane = Plane.new(@client)
+
+    def undo = @client.call("document.undo")
+    def redo = @client.call("document.redo")
+
+    # Deterministic hash of the document state.
+    def state_hash = @client.call("document.state_hash")
+  end
+end
