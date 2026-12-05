@@ -42,7 +42,13 @@ with Vulkan and extensible with Ruby.
   watertightness check and repair before 3D printing.
 - **Ruby scripting** — extensions add menus, tools and generators through the `sketchlinux` gem,
   with naming close to the SketchUp Ruby API for easy porting.
-- **Import/export** — SVG, DXF, glTF 2.0, OBJ, STL, PLY, 3MF (STEP/IGES planned after 1.0).
+- **3D printing, including multi-material** — printer profiles, printability checks with
+  one-click repair, orientation and part splitting; assign materials to bodies, **paint them onto
+  faces** or use modifier volumes; overlaps are resolved by material priority; colours are mapped
+  to the printer's tools (extruders, MMU/AMS slots). Export as **3MF with the Materials and
+  Production extensions**, slicer-friendly 3MF metadata, one STL per material with a manifest,
+  AMF or OBJ+MTL, and optionally open or slice the result in an installed slicer.
+- **Import/export** — SVG, DXF, glTF 2.0, OBJ, STL, PLY, 3MF, AMF (STEP/IGES planned after 1.0).
 - **Bilingual interface** — English and Polish.
 - **AppImage** — one file, runs on most modern Linux distributions.
 
@@ -173,7 +179,7 @@ Contributions are welcome — code, translations, icons, documentation and bug r
 - UI strings must be translatable (gettext) and need both an English and a **Polish** entry.
 - Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and all tests before opening a PR.
 - Add an SPDX licence header to every new file (`reuse lint` must pass).
-- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10` (including `M3.5` and `M7.5`).
+- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10` (including `M3.5`, `M7.5` and `M9.5`).
 
 ## Licence
 

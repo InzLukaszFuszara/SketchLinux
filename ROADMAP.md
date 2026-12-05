@@ -73,7 +73,9 @@ subdivision "Form" modelling, analysis and manufacturing-oriented export).
 | 3MF / DXF / STEP exchange          | partial  | ✔          | M9 / post-1.0         |
 | Technical drawings (LayOut / Drawings) | ✔    | ✔          | post-1.0              |
 | Assemblies and joints              | –        | ✔          | post-1.0              |
-| Manufacturing (3D print prep, CAM paths) | –  | ✔          | post-1.0              |
+| 3D-print preparation and repair    | partial (ext.) | ✔    | M9.5                  |
+| Multi-material painting and 3MF materials | – | partial   | M9.5                  |
+| Manufacturing (CAM paths)          | –        | ✔          | post-1.0              |
 
 ## Guiding principles
 
@@ -224,6 +226,24 @@ xᵢ' = xᵢ + wᵢ · R · Δ
 - **POV interpolation** of a deformation frame over a selection gives twist and bend effects.
 - **Mirror / symmetry** across a POV-defined plane, live while drawing and sculpting.
 
+### 11. Print materials and multi-material models
+
+- A **print material** is a document resource: name, display colour, filament/resin type
+  (PLA, PETG, ABS/ASA, TPU, PA, PVA, HIPS, resin…), optional density, optional brand, and the
+  **tool index** (extruder / AMS slot / MMU channel) it is printed with in a given printer profile.
+- Material is assigned at three levels, the most specific one wins:
+  **body** (whole solid) → **face region** (painted triangles) → **modifier volume**
+  (a closed mesh whose interior overrides the material of whatever it intersects).
+- Before export, all bodies of one print job are made **disjoint**: overlapping volumes are
+  resolved by Boolean subtraction according to a **material priority** list, so no point of space
+  belongs to two materials. An optional **interface overlap** (e.g. 0.1–0.2 mm) can be kept
+  between touching materials for better bonding.
+- Painted face regions are turned into material volumes either by the slicer (when the target
+  format can carry per-triangle materials) or by SketchLinux itself (**region extrusion** to a
+  chosen depth) for formats that only carry per-body materials.
+- A **printer profile** stores build volume, number of tools, nozzle diameter and minimum
+  feature size; it drives the printability checks and the tool-index mapping.
+
 ---
 
 ## Technology stack
@@ -239,6 +259,8 @@ xᵢ' = xᵢ + wᵢ · R · Δ
 | Constraint solver    | own Levenberg–Marquardt solver in `sketch-solver`, linear algebra via `nalgebra`        |
 | Mesh Booleans        | Manifold library (Apache-2.0) through C bindings; own fallback for simple cases          |
 | B-rep / STEP (post-1.0) | OpenCASCADE (LGPL-2.1 with exception, GPL-compatible) through Rust bindings          |
+| 3D-print formats     | own 3MF writer/reader (`zip` + `quick-xml`) in `sketch-print`, validated in CI against lib3mf (BSD-2-Clause) and the 3MF Consortium test suite; STL, AMF, OBJ+MTL writers |
+| Slicer hand-off      | optional, through the slicer's own CLI or `xdg-open`/Flatpak; no slicer code is bundled  |
 | Serialisation        | `serde` + RON (human-readable) / CBOR inside a zip container (`.skl`)                  |
 | i18n                 | GNU gettext (`gettext-rs`), `po/en.po`, `po/pl.po`; Ruby side uses the same catalogues  |
 | Scripting            | Ruby ≥ 3.3, out-of-process, JSON-RPC 2.0 over stdio; `sketchlinux` Ruby gem              |
@@ -258,6 +280,7 @@ SketchLinux/
 │   ├── sketch-core/           # POV, planes, Bézier, mesh, weaving, deformation (no UI, no GPU)
 │   ├── sketch-solver/         # 2D constraint solver, expressions and user parameters
 │   ├── sketch-ops/            # solid operations: Push/Pull, Follow Me, Loft, Revolve, Boolean, Fillet
+│   ├── sketch-print/          # print materials, printability checks, 3MF/STL/AMF/OBJ export
 │   ├── sketch-doc/            # document model, timeline, components, undo/redo, file format
 │   ├── sketch-render/         # Vulkan renderer (ash)
 │   ├── sketch-scripting/      # JSON-RPC host for Ruby
@@ -341,6 +364,34 @@ Feature: Push/Pull and the history timeline
     When I edit the circle feature in the timeline and set its radius to 15 mm
     Then the solid should be a cylinder of radius 15 mm and height 30 mm
     And the timeline should contain 2 features without errors
+```
+
+```gherkin
+Feature: Multi-material 3D-print export
+
+  Scenario: Two painted materials end up on two tools in 3MF
+    Given a printer profile "Generic 4-slot" with 4 tools
+    And a material "White PLA" on tool 1 and a material "Red PLA" on tool 2
+    And a closed cube of size 20 mm with material "White PLA"
+    When I paint the top face of the cube with "Red PLA"
+    And I export the model as 3MF
+    Then the 3MF file should pass the 3MF Consortium validator
+    And it should contain a basematerials group with 2 materials
+    And the top-face triangles should reference "Red PLA"
+    And all other triangles should reference "White PLA"
+
+  Scenario: Overlapping bodies are made disjoint by priority
+    Given a sphere with material "Red PLA" overlapping a cube with material "White PLA"
+    And the material priority is "Red PLA" before "White PLA"
+    When I export the model as one STL per material
+    Then the "White PLA" STL should not intersect the "Red PLA" STL
+    And the manifest should map "Red PLA" to tool 2 and "White PLA" to tool 1
+
+  Scenario: Thin walls are reported before export
+    Given a printer profile with a 0.4 mm nozzle
+    And a body with a wall 0.2 mm thick
+    When I run the printability check
+    Then I should see a "Wall thinner than nozzle" warning highlighting that wall
 ```
 
 ```gherkin
@@ -527,8 +578,56 @@ end
 - [ ] **Styles**: shaded, X-ray, hidden line, profile edges, monochrome, hand-drawn sketch style
 - [ ] **Sun shadows** by date, time and geographic location
 - [ ] **Analysis**: zebra stripes, curvature map, draft angle, wall thickness
-- [ ] **3D-print preparation**: watertightness check, hole and self-intersection repair,
-      units and scale check before STL/3MF export
+
+### M9.5 — 3D printing and multi-material export · `v0.95`
+
+**Print preparation**
+
+- [ ] `sketch-print` crate; *File → Export for 3D printing…* dialog with live preview
+- [ ] Printer profiles (build volume, tool count, nozzle, min. feature size); bundled generic
+      profiles for single-tool, 2-tool (IDEX), 4-/5-/8-slot (MMU/AMS-style) and resin printers
+- [ ] Printability checks with on-model highlighting: watertightness, holes, self-intersections,
+      flipped normals, thin walls (per material), small features below nozzle size,
+      overhangs above a chosen angle, model outside build volume, units/scale sanity check
+- [ ] One-click repair: close holes, fix normals, remove self-intersections, merge duplicate
+      vertices (Manifold library)
+- [ ] Orientation helper (minimise overhang area or height) and placement on the build plate
+- [ ] Splitting large models into parts with alignment pins or dovetails, cut by a POV plane
+- [ ] Optional hollowing with wall thickness and drain holes (resin printing)
+
+**Multi-material**
+
+- [ ] Material library panel (create, edit, import/export as `.toml`), Creative Commons swatches
+- [ ] Assign materials to bodies, components and tags
+- [ ] **Material painting** of face regions with brush (reusing M7 soft-selection radii),
+      fill-by-angle, fill-by-connected-region and fill-by-section-plane (height bands)
+- [ ] **Modifier volumes** that override material inside their interior
+- [ ] Material priority list, automatic disjoint resolution, optional interface overlap
+- [ ] **Colour reduction**: map many display colours to the N available tools (nearest colour in
+      CIELAB, user-editable mapping table)
+- [ ] Assignment of **support / soluble interface material** (e.g. PVA, HIPS) as a hint for the slicer
+- [ ] Per-material preview: show / isolate one material, exploded view, volume and estimated
+      mass per material (from density)
+
+**Export formats**
+
+- [ ] **3MF Core** with units, multiple objects and build items
+- [ ] **3MF Materials and Properties extension**: `basematerials` per object and per triangle,
+      display colours; one shared mesh with per-triangle material indices
+- [ ] **3MF Production extension**: components and multiple build plates/items with UUIDs
+- [ ] Slicer-oriented 3MF metadata (best effort, documented per slicer and covered by
+      round-trip tests): object/volume names, tool index per volume, painted-region data
+      where the slicer publishes its format (PrusaSlicer, OrcaSlicer, Bambu Studio, Cura)
+- [ ] **Multi-file STL**: one STL per material with a shared origin, plus a `manifest.json`
+      describing material ↔ file ↔ tool index (for slicers without 3MF material support)
+- [ ] **AMF** with `<material>` and per-volume material ids (legacy multi-material workflow)
+- [ ] **OBJ + MTL** with per-material groups and colours (full-colour printing services)
+- [ ] Optional **slicer hand-off**: open the exported 3MF in an installed slicer, or slice
+      head-less via its CLI with a chosen profile and save G-code / BGCode
+- [ ] Ruby API: `doc.print_materials`, `body.material=`, `doc.export_3mf(path, printer:, tools:)`
+
+**Exit criteria:** a two-colour model painted in SketchLinux opens in at least two open-source
+slicers with the correct colours on the correct tools, and passes the 3MF Consortium validator.
 
 ### M10 — Release 1.0
 
@@ -550,7 +649,11 @@ end
   title block, PDF/SVG output
 - **Assemblies and joints**: rigid, revolute, slider, cylindrical, ball; motion study animation
 - **Manufacturing**: 2D cutting paths (SVG/DXF) for laser and CNC, simple 2.5D CAM toolpaths
-  (G-code), slicer hand-off
+  (G-code)
+- **Advanced multi-material printing**: material gradients and blends between tools
+  (3MF Volumetric extension once widely supported by slicers), full-colour texture export
+  (3MF texture groups, VRML/PLY with vertex colours) for colour-jet and PolyJet services,
+  lattice infill bodies (3MF Beam Lattice extension)
 - Curve offset, fillet and Boolean operations on planar curve regions
 - Texture painting and UV unwrapping
 - Stylus pressure support (Wayland tablet protocol) for freehand Bézier fitting
@@ -578,6 +681,7 @@ Every file carries an SPDX header; the repository follows the [REUSE](https://re
 | AppImage + GTK 4 + Ruby is large | Bundle Ruby optionally; default to system Ruby, with a "full" AppImage variant |
 | Nearest-point weaving can produce crossing or degenerate faces | Monotonic matching by default; max edge length; validation pass with warnings |
 | Out-of-process Ruby may be slow for heavy geometry | Batched RPC calls; shared-memory buffers for large arrays (post-1.0) |
+| Slicer-specific 3MF metadata is not standardised and changes between slicer versions | Standard 3MF Materials extension first; vendor metadata behind a per-slicer adapter with round-trip tests; multi-file STL as universal fallback |
 | Parametric timeline vs. direct modelling may confuse SketchUp users | Direct mode is the default for new users; timeline is opt-in per document |
 | Constraint solver robustness on Bézier handles | Property tests with random sketches; fall back to "partially solved" with highlighted conflicts |
 | Mesh Booleans on non-manifold woven meshes | Validation and repair step before Booleans; clear error messages |
