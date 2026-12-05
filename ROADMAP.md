@@ -36,8 +36,10 @@ SketchLinux is a native Linux 3D sketching program in the spirit of SketchUp, bu
 1. pick a **sketch plane** — the **floor plan** by default, tilted by a vector given as
    **percentage offsets relative to the default X axis**;
 2. draw **Bézier curves** on it and add points whenever needed;
-3. orbit on a **trackball sphere**, select curves (or just regions of them, slice by slice with
-   **section slabs**);
+3. see the **3D object rendered** in the main window and orbit it on a **quaternion trackball
+   sphere**, as in typical 3D graphics programs; select curves (or just regions of them, slice by
+   slice with **section slabs**, whose inside is **highlighted within the object** in the chosen
+   section mode);
 4. **weave** them: the nearest points of neighbouring curves are joined with straight 3D lines,
    with controlled **density** and **accuracy**;
 5. **densify** and **sculpt** the mesh in a space rotated by another percent-offset vector —
@@ -335,6 +337,104 @@ and is always visible in the context bar. The Measurements box accepts frame coo
 | **Deformers** (bend, twist, taper, stretch) | axis `N`, bend plane `U–N` | angle, falloff, POV interpolation |
 | **Align / Orient** | turns an object so a picked face matches the frame's `U–W` plane | flip, keep position |
 
+### 3.14 Camera and quaternion trackball `[MATH-14]`
+
+The camera is `(pivot c, orientation q, distance d, projection)`. Orientation is a **unit
+quaternion** — never Euler angles — so orbiting has no gimbal lock, no flips over the poles and
+can be interpolated smoothly. It is stored as `[w, x, y, z]` in `.skl` and in the Ruby API.
+
+**Mapping the pointer to the sphere** (Shoemake arcball with Bell's hyperbolic sheet, so dragging
+outside the sphere still rotates smoothly). For a viewport `W × H`, `S = min(W, H)` and trackball
+radius `r` (default 0.9):
+
+```
+x = (2·px − W) / S,   y = (H − 2·py) / S,   d² = x² + y²
+z = √(r² − d²)            if d² ≤ r²/2                                      [MATH-14.1]
+z = (r²/2) / √d²          otherwise
+p = normalize(x, y, z)
+```
+
+**Drag rotation** from the press point `p₀` to the current point `p₁` (half-angle form: rotates by
+exactly the angle between `p₀` and `p₁` about `p₀ × p₁`, in view coordinates):
+
+```
+q_drag = normalize(1 + p₀·p₁,  p₀ × p₁)                                    [MATH-14.2]
+```
+
+**Orientation update** — computed from the orientation at the press, not accumulated per event,
+so a drag that returns to its start restores the view exactly and rounding cannot drift:
+
+```
+q = normalize(q_press ⊗ q_drag⁻¹)                                          [MATH-14.3]
+eye = c + q ⊗ (0, 0, d) ⊗ q*,   view matrix = rotation(q*) · translation(−eye)
+```
+
+**Animated transitions** (standard views, *look at plane*, navigation cube, zoom extents) use
+**slerp** along the shortest arc, eased over 250 ms, and are instant when the system asks for
+reduced motion:
+
+```
+if q₀·q₁ < 0: q₁ ← −q₁ ;  Ω = acos(q₀·q₁)
+slerp(q₀, q₁, t) = (sin((1−t)Ω)·q₀ + sin(tΩ)·q₁) / sin Ω     (nlerp when Ω < 10⁻⁶)   [MATH-14.4]
+```
+
+Behaviour, as in common 3D programs:
+
+- **Orbit** — middle-drag (or the orbit tool / two-finger touch); **pivot** = the surface point
+  under the cursor at press time (depth buffer), else the selection centre, else the view centre.
+- **Free trackball** (default) or **turntable** mode (keeps world `Z` up: yaw about `Z`, pitch
+  about the view's `U` axis, both composed as quaternions); *level horizon* removes roll.
+- **Pan** Shift+middle-drag, **zoom to cursor** with the wheel, **zoom extents**, **dolly**;
+  orthographic / perspective switch keeps the visible scale at the pivot.
+- **Navigation cube** in a corner: faces, edges and corners slerp to the 26 standard views;
+  dragging it orbits like the trackball.
+- Keyboard orbit in 15° steps (quaternion products), useful for accessibility and tests.
+- Optional inertia after release (off by default).
+
+### 3.15 Rendering the 3D object and section display modes `[MATH-15]`
+
+The **main window renders the document's 3D objects** — woven meshes, solids, curves on their
+planes, planes, construction geometry and gizmos — with a headlight plus hemisphere lighting,
+edge and silhouette lines, a distinct back-face colour (so the inside is readable when cut), MSAA
+and thick anti-aliased lines. Selected and hovered elements get an outline **and** a tint, never
+colour alone.
+
+When a section slab (§3.4) is active, the user chooses a **section display mode** (context bar,
+shortcut, or `view.section_mode =` in Ruby). The mode decides how the object is drawn so that the
+**operations inside the object are emphasised**:
+
+| Mode | Above the slab (`δ > D/2`) | Inside the slab | Below the slab | Cut faces |
+|---|---|---|---|---|
+| **Off** | normal | normal | normal | — (slab drawn as two planes) |
+| **Highlight** | dimmed | **highlighted** | dimmed | section outline |
+| **X-ray** | translucent | **highlighted**, hidden edges dashed | translucent | section outline |
+| **Cut** | hidden | **highlighted** | normal | capped with section fill |
+| **Slab** | hidden | **highlighted** | hidden | both sides capped |
+
+Rules:
+
+- **Operations are highlighted inside the object.** While a tool works on elements inside the
+  slab — selecting, soft deformation (heat map), extrude or weave preview, node sculpting,
+  material painting — the affected elements and the preview are drawn in a separate
+  **see-through pass** on top of the outer surfaces (reduced intensity and dashed where they are
+  hidden), so the user sees what happens *inside* the object without cutting it.
+- **The accumulated selection stays visible.** Elements selected at earlier slab positions keep a
+  "selected elsewhere" marker even outside the current slab; ghosts of earlier slab positions can
+  be shown from the selection history.
+- **Section outline** — where the slab's two planes cut a mesh, closed polylines are computed
+  (plane–triangle intersection, chained by shared edges) `[MATH-15.1]`, drawn as thick lines and
+  exportable as curves.
+- **Clipping** uses GPU clip distances for the two slab planes,
+  `c_top = D/2 − δ(x)`, `c_bottom = δ(x) + D/2` (centred mode; `D − δ`, `δ` in front mode),
+  where a negative value clips the fragment `[MATH-15.2]`; caps are drawn with the stencil buffer
+  for watertight meshes, outline-only otherwise.
+- **X-ray** uses weighted blended order-independent transparency.
+- **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
+  *Slab* mode reaches the inside of the object.
+- Colours come from a colour-blind-safe palette; highlighted elements also get outlines and,
+  for faces, a hatch pattern; the active mode is shown and announced for screen readers.
+- Target: 60 fps with any section mode on 1 M triangles on a mid-range iGPU.
+
 ---
 
 ## 4. Architecture and technology
@@ -352,7 +452,7 @@ and is always visible in the context bar. The Measurements box accepts frame coo
 |---|---|
 | Language | Rust (stable, edition 2024, MSRV in `rust-toolchain.toml`) |
 | UI | GTK 4 + libadwaita (`gtk4-rs`, `libadwaita-rs`), GNOME HIG |
-| Rendering | Vulkan 1.2+ via `ash`, `gpu-allocator`, GLSL → SPIR-V; shown in GTK via dma-buf `GdkDmabufTexture` (GTK ≥ 4.14), CPU-copy fallback |
+| Rendering | Vulkan 1.2+ via `ash`, `gpu-allocator`, GLSL → SPIR-V; shown in GTK via dma-buf `GdkDmabufTexture` (GTK ≥ 4.14), CPU-copy fallback; quaternion camera (`glam::DQuat`), clip distances and stencil caps for sections, weighted blended OIT for X-ray, compute shader for section outlines, ID buffer for picking |
 | Geometry | `glam` (`f64` document, `f32` GPU), `kiddo` k-d tree, own LM solver on `nalgebra`, Manifold (Apache-2.0) for mesh Booleans |
 | Files | `.skl` = zip of RON + CBOR; 3MF via own writer (`zip` + `quick-xml`) validated against lib3mf; STL, AMF, OBJ, glTF, PLY, SVG, DXF |
 | Scripting | Ruby ≥ 3.3, out of process, JSON-RPC 2.0 over stdio with binary attachments / `memfd` shared memory |
@@ -443,7 +543,7 @@ with constraints*, *two-colour print export*, *write a first extension*.
 │    │                                                         │ Timeline      │
 ├────┴─────────────────────────────────────────────────────────┴───────────────┤
 │ ⓘ Click the second point or type a length │ Length [ 120 mm ] │ Plane: Floor  │ context bar
-│   (0,0,0) │ Slab: off │ Filter: auto │ Op: replace │ mm                       │
+│   (0,0,0) │ Slab: off │ View: Highlight │ Filter: auto │ Op: replace │ mm        │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -451,8 +551,13 @@ with constraints*, *two-colour print export*, *write a first extension*.
 - **Tool palette** (left, vertical, grouped: select · draw · edit · weave · transform · sculpt ·
   solids · measure); tooltips show name, shortcut and a one-line hint; tools with options open a
   popover, never a modal dialog.
-- **Viewport**: navigation never needs a tool switch (middle-drag orbit, Shift+middle pan, wheel
-  zoom to cursor, touchpad gestures, navigator widget); hover pre-highlights what a click would pick.
+- **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
+  trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
+  cursor, touchpad gestures, navigation cube with animated views (§3.14); hover pre-highlights what
+  a click would pick.
+- **Section display mode** switch (Off · Highlight · X-ray · Cut · Slab) in the context bar next
+  to the slab, with a shortcut to cycle modes; operations inside the slab are highlighted within
+  the object.
 - **Inspector** (right, `AdwOverlaySplitView`): context-sensitive properties of the selection
   and active tool; panels for plane/POV, slab, weave settings, materials; outliner, selection
   history and timeline as tabs.
@@ -613,9 +718,9 @@ before 1.0, with a migration tool from M2 onwards.
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
 | M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
-| M1 | 0.1 | Application shell (UI layout) and Vulkan viewport | `Camera`, `View#screenshot` | — |
+| M1 | 0.1 | Application shell, 3D object rendering, quaternion trackball | `Camera` (quaternion, pivot, `slerp_to`), `View#screenshot` | `viewport_navigation` |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
-| M3 | 0.3 | Planes, POV, tool frame, slabs, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs` |
+| M3 | 0.3 | Planes, POV, tool frame, slabs with section display modes, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs`, `section_rendering` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
 | M5 | 0.5 | Advanced plane editing (Inkscape) | `Shape`, `CurveEffect`, `ReferenceImage` | `curve_preparation`, `node_editing`, `path_operations` |
 | M6 | 0.6 | Constraints and user parameters | `Constraint`, `Dimension`, `Parameter` | `constraints_parameters` |
@@ -660,12 +765,20 @@ English or Polish, and all three test suites run in CI against both.
 - [ ] Units and number input per locale (decimal comma in Polish), unit switching
 
 - [ ] Device selection, off-screen rendering, dma-buf to GTK, CPU-copy fallback, diagnostics page
-- [ ] Grid, RGB axes, horizon, MSAA, thick anti-aliased lines; light/dark theme
-- [ ] **Trackball orbit**, pan, zoom to cursor, zoom extents, standard views, ortho/perspective
+- [ ] **3D object rendering in the main window** (§3.15): mesh pipeline (headlight + hemisphere
+      lighting, back-face colour, edges, silhouettes), curves and planes, selection/hover outline
+      and tint; built-in sample objects (torus, woven vase) on the welcome screen
+- [ ] Grid, RGB axes with letters, horizon, MSAA, thick anti-aliased lines; light/dark theme
+- [ ] **Quaternion camera** `[MATH-14]` in `sketch-core`: arcball mapping, drag quaternion,
+      orientation from the press state, slerp transitions; oracle and differential tests
+- [ ] **Trackball orbit** about the point under the cursor, free / turntable modes, level horizon,
+      pan, zoom to cursor, dolly, zoom extents, ortho/perspective, keyboard orbit in 15° steps
+- [ ] **Navigation cube** with 26 standard views (slerp, reduced-motion aware)
 - [ ] GPU picking (ID buffer) for points, curves, edges, faces
 
-**Exit:** 60 fps orbiting of 1 M segments on a mid-range iGPU; `@render` and `@a11y` scenarios
-work on lavapipe; first usability test of navigation (orbit, pan, zoom, standard views).
+**Exit:** `viewport_navigation.feature` passes; 60 fps orbiting of 1 M segments on a mid-range
+iGPU; `@render` and `@a11y` scenarios work on lavapipe; first usability test of navigation
+(orbit, pan, zoom, standard views).
 
 ### M2 — Document, undo, timeline and universal selection
 
@@ -690,6 +803,14 @@ work on lavapipe; first usability test of navigation (orbit, pan, zoom, standard
 - [ ] **Construction planes**: three points, tangent, angle to edge, mid-plane, offset — each
       convertible to a POV
 - [ ] **Section slabs** `[MATH-4]`: depth, modes, isolate, follow view, slice-through, band on sketches
+- [ ] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab; clip distances
+      `[MATH-15.2]`, stencil caps with section fill, weighted blended OIT for X-ray, mode switch
+      in the context bar
+- [ ] **See-through highlight pass**: elements and previews of the active operation inside the
+      slab drawn on top of outer surfaces; "selected elsewhere" markers and ghosts of earlier slab
+      positions
+- [ ] **Section outline** polylines `[MATH-15.1]` (compute shader for display, CPU for export)
+- [ ] Picking respects clipping; screen-reader announcement of the section mode
 - [ ] **Section planes** (cut view, section fill, outline export as curves)
 - [ ] **Soft falloff core** `[MATH-8.1]`: standard profiles, Euclidean metric in the POV frame,
       heat map, on-canvas radius rings
@@ -697,7 +818,8 @@ work on lavapipe; first usability test of navigation (orbit, pan, zoom, standard
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
 - [ ] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
 
-**Exit:** `planes.feature` and `selection_slabs.feature` pass.
+**Exit:** `planes.feature`, `selection_slabs.feature` and `section_rendering.feature` pass; 60 fps
+in every section mode on 1 M triangles.
 
 ### M4 — Bézier curve tools
 
@@ -856,6 +978,8 @@ slicers and passes the 3MF Consortium validator.
 | Subdivision Form modelling | – | ✔ | – | M8 |
 | Sculpting in POV space | – | partial | – | **M9 (unique)** |
 | Section planes | ✔ | ✔ | – | M3 |
+| Quaternion trackball, orbit about cursor, navigation cube | partial | ✔ | – | M1 |
+| Section display modes with operations highlighted inside the object | – | partial | – | **M3 (unique)** |
 | Push/Pull, Extrude, Follow Me, Loft, Revolve, Boolean, Fillet | partial | ✔ | – | M10 |
 | Every modelling tool in a typed percent-offset frame (oblique extrude, POV axes) | – | partial | – | **M3, M10 (unique)** |
 | Ruby API | ✔ | Python | Python | M0–M11 |
@@ -896,6 +1020,9 @@ Every file carries an SPDX header (REUSE).
 | Slicer 3MF metadata is unstandardised | Standard Materials extension first; per-slicer adapters; STL + manifest fallback |
 | Flatpak sandbox limits slicer hand-off, extensions and native gems | Portals (file chooser, OpenURI "open with"), extensions in the app's data dir, precompiled native gems; no `--filesystem=home`, no host spawn |
 | Feature richness overwhelms new users | Progressive disclosure, task-based onboarding, usability tests every milestone, defaults chosen from test results |
+| Section caps fail on non-manifold or open woven meshes | Outline-only fallback with a hint; capping enabled per watertight body |
+| Order-independent transparency is heavy on integrated GPUs | Weighted blended OIT (single pass); quality setting; X-ray off by default |
+| Free trackball introduces unwanted roll for SketchUp users | Turntable mode as a one-click option; *level horizon*; usability test decides the default |
 | Timeline may confuse SketchUp users | Direct modelling is the default; timeline opt-in per document |
 | Constraint solver on Bézier handles | Property tests; partial solutions with highlighted conflicts |
 | Booleans on non-manifold woven meshes | Validation and repair step first; clear messages |

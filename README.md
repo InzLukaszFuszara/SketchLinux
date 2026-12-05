@@ -33,6 +33,10 @@ with Vulkan and scriptable in Ruby.
 - **Weaving** — nearest points of neighbouring curves joined in 3D, with **density** (along and
   across curves) and **accuracy** (chordal, welding, edge, planarity, angle tolerances) and a
   deviation report.
+- **3D object in the main window** — orbit it on a **quaternion trackball** around the point under
+  the cursor (no gimbal lock), navigation cube with smooth slerp transitions, turntable option.
+- **Section display modes** — Off, Highlight, X-ray, Cut, Slab: the slab's inside and the
+  operation in progress are **highlighted within the object**, with section outlines and caps.
 - **One selection model everywhere** — window/crossing, lasso, paint, query, **section slabs with
   depth**; the selection is kept while rotating slabs, views, tools and planes; editable history,
   own undo, live selection sets.
