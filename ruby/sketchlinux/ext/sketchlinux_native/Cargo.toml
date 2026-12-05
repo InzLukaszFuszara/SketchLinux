@@ -17,7 +17,7 @@ crate-type = ["cdylib"]
 [dependencies]
 sketch-core.workspace = true
 glam.workspace = true
-magnus = "0.7"
+magnus = "0.9"
 
 [lints.rust]
 missing_docs = "allow" # #[magnus::init] generates an undocumented function

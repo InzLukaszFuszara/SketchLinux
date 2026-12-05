@@ -65,7 +65,7 @@ task :stage do
     [dependencies]
     sketch-core = { path = "vendor/sketch-core" }
     glam = "0.30"
-    magnus = "0.7"
+    magnus = "0.9"
 
     [workspace]
 

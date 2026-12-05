@@ -51,6 +51,7 @@ jobs:
   gems:
     # Precompiled native gems (rb-sys-dock) and the source gem, built from the standalone stage.
     strategy:
+      fail-fast: false
       matrix:
         platform: [x86_64-linux, aarch64-linux]
     runs-on: ubuntu-24.04
@@ -142,22 +143,35 @@ jobs:
           bundle: SketchLinux.flatpak
           manifest-path: packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml
           cache-key: flatpak-${{ hashFiles('Cargo.lock') }}
-      - name: Install the bundle and test tools
+      - uses: actions/upload-artifact@v4
+        with: { name: flatpak-bundle, path: SketchLinux.flatpak }
+
+  flatpak-test:
+    # The build container has no package manager for test tools, so the bundle is installed on a
+    # plain runner with the GNOME runtime from Flathub — as a user would install it.
+    needs: [flatpak]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: flatpak-bundle }
+      - name: Install Flatpak, the runtime and the bundle
         run: |
-          flatpak install -y --noninteractive --user --bundle SketchLinux.flatpak || flatpak install -y --noninteractive --bundle SketchLinux.flatpak
-          dnf install -y ruby ruby-devel rubygem-bundler gcc gcc-c++ make redhat-rpm-config xorg-x11-server-Xvfb xdotool ImageMagick
+          sudo apt-get update && sudo apt-get install -y flatpak xvfb xdotool imagemagick
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install -y --noninteractive --user --bundle SketchLinux.flatpak
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
       - name: Window opens in Polish and English (M0 exit criterion)
         run: |
-          packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run io.github.inzlukaszfuszara.SketchLinux
-          packaging/smoke-test.sh en smoke-flatpak-en.png flatpak run io.github.inzlukaszfuszara.SketchLinux
+          packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
+          packaging/smoke-test.sh en smoke-flatpak-en.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
       - name: BDD against the Flatpak (en + pl; @render needs the host GPU stack and runs on the other builds)
         env:
-          SKETCHLINUX_BIN: "flatpak run --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
+          SKETCHLINUX_BIN: "flatpak run --user --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
         run: |
-          bundle config set --local without development
-          bundle install
           bundle exec cucumber --tags "not @pending and not @render"
-          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl
+          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl --tags "not @render"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: flatpak-smoke, path: "smoke-flatpak-*.png" }

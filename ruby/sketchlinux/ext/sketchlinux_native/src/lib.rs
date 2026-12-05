@@ -236,12 +236,12 @@ fn curve_list(ruby: &Ruby, curves: RArray) -> Result<Vec<CubicBezier>, Error> {
 }
 
 /// Packs `f64` values as little-endian bytes into a Ruby String (one allocation, one copy).
-fn packed(values: &[f64]) -> magnus::RString {
+fn packed(ruby: &Ruby, values: &[f64]) -> magnus::RString {
     let mut bytes = Vec::with_capacity(values.len() * 8);
     for v in values {
         bytes.extend_from_slice(&v.to_le_bytes());
     }
-    magnus::RString::from_slice(&bytes)
+    ruby.str_from_slice(&bytes)
 }
 
 /// `Bezier.sample_many_packed(curves, chordal_tolerance) → String` of little-endian `f64`
@@ -257,7 +257,7 @@ fn bezier_sample_many(ruby: &Ruby, curves: RArray, eps: f64) -> Result<magnus::R
             values.push(p.y);
         }
     }
-    Ok(packed(&values))
+    Ok(packed(ruby, &values))
 }
 
 /// `Section.total_length_packed(positions_packed, triangles_packed, normal, offset)` — total length
