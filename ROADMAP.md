@@ -94,6 +94,10 @@ subdivision "Form" modelling, analysis and manufacturing-oriented export).
 - **Free software all the way down.** Only GPL-3.0-compatible dependencies; only Creative Commons
   (or more permissive) assets.
 - **Bilingual from day one.** No string reaches the UI without going through the translation layer.
+- **Shapes are proven, not just clicked.** The geometry of every shape is verified mathematically
+  by an independent reference implementation, separately from the program and its BDD tests.
+- **Fast scripts through native code.** Performance-critical script work runs in native Rust
+  Ruby extensions built from the same crates as the program, not in pure Ruby loops.
 
 ---
 
@@ -111,38 +115,53 @@ v = x̂ + p / 100 = (1 + pₓ/100,  p_y/100,  p_z/100)
 n = v / |v|                         (unit direction)
 ```
 
-| POV `(pₓ, p_y, p_z)` | Resulting direction `n` | Meaning                    |
-|----------------------|-------------------------|----------------------------|
-| `(0, 0, 0)`          | `(1, 0, 0)`             | default X axis             |
-| `(0, 100, 0)`        | `(0.707, 0.707, 0)`     | rotated 45° towards Y      |
-| `(-100, 100, 0)`     | `(0, 1, 0)`             | Y axis                     |
-| `(-100, 0, 100)`     | `(0, 0, 1)`             | Z axis (up, ground normal) |
-| `(0, 0, 50)`         | `(0.894, 0, 0.447)`     | tilted ≈26.6° upwards      |
-
 Rules:
 
 - `|v| < ε` (e.g. `(-100, 0, 0)`) is invalid; the UI refuses it and explains why.
-- Percentages are unbounded (`250 %` is legal); the UI shows the resulting azimuth/elevation
-  angles next to the inputs so the user always sees what a POV means.
-- Named presets (*Front*, *Right*, *Top*, …) are just stored POVs.
+- Percentages are unbounded (`250 %` is legal); the UI shows the resulting tilt angles next to
+  the inputs so the user always sees what a POV means.
+- Named presets (*Floor plan*, *Front*, *Right*, …) are just stored POVs.
 
-### 2. Sketch plane
+### 2. Sketch plane — the floor plan is the default
 
-A sketch plane is `(origin o, POV p)`. Its **normal is `n`** from the POV. The in-plane basis is
+The world is **Z-up** (like SketchUp). The **default plane of the program is the floor plan**
+(the XY ground plane, normal `ẑ`): new documents open with it active, and it corresponds to the
+**zero POV** `(0 %, 0 %, 0 %)`. Percent offsets therefore always mean *"tilt away from the floor
+plan"*.
+
+To achieve this, the POV direction `n` is read in the **plan frame**, in which the default X axis
+stands for the floor normal. The fixed rotation `Q` (−90° about Y) maps `x̂ → ẑ`:
 
 ```
-u = normalize(ẑ × n)     (fallback: ŷ × n when n ∥ ẑ)
-w = n × u
+m = Q · n = (−n_z, n_y, n_x)                       plane normal
+u = normalize(x̂ − (x̂·m) m)                        in-plane "right" axis
+    (fallback when m ∥ x̂:  u = sign(m_x) · ŷ)
+w = m × u                                          in-plane "up" axis
 ```
 
-so a 2D point `(s, t)` on the plane is `o + s·u + t·w`. The world is **Z-up** (like SketchUp).
-The default plane is `o = (0,0,0)`, `p = (0,0,0)`, i.e. the YZ plane facing +X.
+A sketch plane is `(origin o, POV p)`; a 2D point `(s, t)` on it is `o + s·u + t·w`.
+On the floor plan `u = x̂`, `w = ŷ`, so plane coordinates equal world X and Y.
+
+| POV `(pₓ, p_y, p_z)` | Plane normal `m`        | Meaning                                         |
+|----------------------|-------------------------|-------------------------------------------------|
+| `(0, 0, 0)`          | `(0, 0, 1)`             | **floor plan** (default)                        |
+| `(0, 0, 50)`         | `(−0.447, 0, 0.894)`    | floor tilted ≈26.6°, rising towards +X          |
+| `(0, 0, 100)`        | `(−0.707, 0, 0.707)`    | floor tilted 45°, rising towards +X             |
+| `(0, 100, 0)`        | `(0, 0.707, 0.707)`     | floor tilted 45°, rising towards −Y             |
+| `(−100, −100, 0)`    | `(0, −1, 0)`            | *Front* (vertical XZ plane, facing −Y)          |
+| `(−100, 0, −100)`    | `(1, 0, 0)`             | *Right* (vertical YZ plane, facing +X)          |
+| `(−100, 0, 0)`       | —                       | invalid (zero-length vector)                    |
+
+Every orientation is reachable and the only degenerate input is the zero-length vector.
 
 ### 3. Rotated space (POV frame)
 
 The same POV also defines a **rotated coordinate frame** used by the deformation tools:
 `R(p)` is the minimal rotation (Rodrigues formula) that maps `x̂` onto `n`. The frame axes are
-`R·x̂ = n`, `R·ŷ` and `R·ẑ`. Moving "along X in the rotated space" therefore means moving along `n`.
+`R·x̂ = n`, `R·ŷ` and `R·ẑ`. Moving "along X in the rotated space" therefore means moving along `n`;
+with the zero POV the rotated space equals the world axes. (For `n = −x̂` the rotation is the
+180° turn about `ẑ`.) Tools that work relative to a plane can alternatively use the **plane
+frame** `(u, w, m)` of §2.
 
 ### 4. Curves
 
@@ -317,7 +336,8 @@ xᵢ' = xᵢ + wᵢ · R · Δ
 ### 10. POV-driven patterns and animation
 
 - **POV array:** copy a curve onto `N` planes whose POV is interpolated between two values
-  (e.g. `p_y` from 0 % to 100 % in 10 steps), then weave the copies — a fast rotated loft.
+  (e.g. `p_z` from 0 % to 100 % in 10 steps — planes fanning up from the floor plan like the
+  pages of a book), then weave the copies — a fast rotated loft.
 - **POV interpolation** of a deformation frame over a selection gives twist and bend effects.
 - **Mirror / symmetry** across a POV-defined plane, live while drawing and sculpting.
 
@@ -359,6 +379,9 @@ xᵢ' = xᵢ + wᵢ · R · Δ
 | Serialisation        | `serde` + RON (human-readable) / CBOR inside a zip container (`.skl`)                  |
 | i18n                 | GNU gettext (`gettext-rs`), `po/en.po`, `po/pl.po`; Ruby side uses the same catalogues  |
 | Scripting            | Ruby ≥ 3.3, out-of-process, JSON-RPC 2.0 over stdio; `sketchlinux` Ruby gem              |
+| Native Ruby extensions | Rust via `magnus` + `rb-sys`, built with `rake-compiler`, cross-compiled with `rb-sys-dock`; links `sketch-core`, `sketch-solver` and parts of `sketch-ops` |
+| Bulk data to/from scripts | binary RPC attachments (packed `f64`/`u32` arrays, MessagePack) and shared memory (`memfd`) for large meshes |
+| Math verification    | independent pure-Ruby oracle (`Rational` exact arithmetic, `BigDecimal` for roots/trig), `rantly` property tests in Ruby, `proptest` in Rust, `cargo-mutants`, `cargo-fuzz` |
 | BDD                  | primary: `cucumber` gem + RSpec matchers driving the real program through the Ruby API; secondary: `cucumber` crate (Rust) on the core crates; shared `.feature` files |
 | Head-less GPU in CI  | Mesa lavapipe (software Vulkan); reference-image comparison for `@render` scenarios     |
 | Other tests          | `cargo test`, `proptest` (geometry invariants), `insta` (snapshots), `criterion` (benchmarks) |
@@ -386,8 +409,13 @@ SketchLinux/
 │   ├── support/               # env.rb (launches the real program), hooks, parameter types
 │   └── reference/             # reference images for @render scenarios
 ├── tests/bdd.rs               # Rust cucumber runner
+├── verification/              # independent mathematical verification (no GTK, no Vulkan)
+│   ├── oracle/                # pure-Ruby reference implementation of the normative formulas
+│   ├── fixtures/              # closed-form expected values (TOML), reviewed by hand
+│   └── spec/                  # property, differential and metamorphic tests
 ├── ruby/
 │   ├── sketchlinux/           # the Ruby gem (API client)
+│   │   └── ext/sketchlinux_native/   # native Rust extension (magnus + rb-sys)
 │   └── extensions/            # bundled example extensions
 ├── po/                        # en.po, pl.po, POTFILES
 ├── assets/                    # icons, cursors, sample models (Creative Commons)
@@ -409,7 +437,107 @@ SketchLinux/
    against `sketch-core` / `sketch-doc` directly, for quick feedback while developing.
    A small set of `@ui` scenarios drives widgets through an accessibility harness (AT-SPI).
 5. A milestone is done when all its scenarios are green **in both runners** in CI, together with
-   unit and property tests, and the API coverage report shows no gaps.
+   unit and property tests, the API coverage report shows no gaps, and the **independent
+   mathematical verification** of every shape it introduces passes (see below).
+
+### Independent mathematical verification
+
+BDD proves that a feature *behaves* as described; it does not prove that the geometry behind it
+is *correct*. Therefore the logic of every shape the program creates (planes, curves, offsets,
+Booleans, woven meshes, densification, deformation, slabs, solids, print volumes) is verified
+mathematically, **independently of the program, the UI and the BDD suite**.
+
+- **Independent oracle.** `verification/oracle/` is a pure-Ruby reference implementation written
+  from the normative formulas in this document — never ported from the Rust code, and preferably
+  written by a different contributor than the Rust implementation of the same formula. It uses
+  exact `Rational` arithmetic wherever the formula is rational (POV vectors before
+  normalisation, Bézier evaluation, de Casteljau, slab membership, polygon areas, orientation
+  predicates) and `BigDecimal` with 50 digits for square roots and trigonometry.
+- **Formula IDs.** Every normative formula carries an ID (e.g. `[MATH-2.1]` plane normal,
+  `[MATH-5.3a]` chordal bound, `[MATH-7.1]` falloff weight). Oracle tests reference these IDs and
+  a coverage report lists formulas that are not yet verified; CI fails on gaps for finished
+  milestones.
+- **Kinds of checks**
+  - *Closed-form fixtures* (`verification/fixtures/*.toml`): circle and sphere areas/volumes,
+    cylinder volume, Bézier points at given `t`, exact POV normals, offset of a square, stroke
+    outline area `L·w`, hand-reviewed numbers with their derivation.
+  - *Invariants* (property tests, `rantly` in Ruby, `proptest` in Rust): `|m| = 1`,
+    `u ⊥ w ⊥ m` and right-handed; de Casteljau split reproduces the original curve; falloff
+    weights lie in `[0, 1]` and decrease monotonically; woven meshes are manifold with the
+    expected Euler characteristic (`V − E + F = 2` closed, `0` tube, `1` disc); Boolean areas obey
+    `|A ∪ B| = |A| + |B| − |A ∩ B|`; chordal deviation ≤ `ε_chord`; densification never
+    increases the deviation from the source curves.
+  - *Differential tests*: the Rust implementation (called through the native Ruby extension)
+    and the oracle are run on the same random inputs — thousands per CI run with fixed seeds,
+    plus a nightly run with fresh seeds; any difference above the declared tolerance fails and
+    the input is saved as a regression fixture.
+  - *Metamorphic tests*: rotating or translating the input transforms the output identically;
+    scaling by `k` scales lengths by `k`, areas by `k²`, volumes by `k³`; reversing curve order
+    gives the same mesh up to face orientation; re-weaving unchanged curves is bit-identical.
+  - *Hausdorff distance* between generated meshes and analytic surfaces (sphere, cylinder,
+    cone, torus) stays within the declared accuracy.
+  - *Robust predicates*: floating-point orientation and in-circle tests used by Booleans and
+    triangulation are compared with the exact `Rational` oracle on adversarial near-degenerate
+    inputs.
+  - *Mutation testing* (`cargo-mutants`) on `sketch-core`, `sketch-solver`, `sketch-ops`: mutants
+    that survive both the Rust tests and the oracle comparison are tracked as test gaps.
+  - *Fuzzing* (`cargo-fuzz`): no panics, NaNs or infinite loops on arbitrary curves and meshes.
+- **Runs on its own**: `bundle exec rake verify:math` and `cargo test -p sketch-core` need neither
+  GTK, Vulkan nor a running program, and are a required CI job of their own.
+- **Expected values in BDD** come from the oracle (or from fixtures) rather than from numbers
+  typed into scenarios by hand, whenever the value is not trivially obvious.
+- A shape feature is done only when **both** its BDD scenarios **and** its mathematical
+  verification pass.
+
+```ruby
+# verification/spec/plane_spec.rb
+RSpec.describe "[MATH-2.1] plane normal from POV" do
+  it "is exact for the presets" do
+    expect(Oracle::Plane.normal(pov: [0, 0, 0])).to eq([0, 0, 1])
+    expect(Oracle::Plane.normal(pov: [-100, -100, 0])).to eq([0, -1, 0])
+  end
+
+  it "matches the native implementation on random POVs" do
+    property_of { array(3) { range(-500, 500) } }.check(5_000) do |pov|
+      next if Oracle::Pov.degenerate?(pov)
+      expected = Oracle::Plane.frame(pov: pov)            # exact / BigDecimal
+      actual   = SketchLinux::Native::Plane.frame(pov)    # Rust, sketch-core
+      expect(actual).to be_within(1e-12).of_frame(expected)
+    end
+  end
+end
+```
+
+### Native Ruby extensions for fast scripts
+
+Ruby is the scripting language, but heavy geometry is not computed in Ruby loops:
+
+- The `sketchlinux` gem ships a **native Rust extension** (`sketchlinux_native`, `magnus` +
+  `rb-sys`) built from the **same crates as the program** (`sketch-core`, `sketch-solver`, parts
+  of `sketch-ops`). Scripts can therefore compute locally, at native speed and with results
+  identical to the program: POV and plane maths, Bézier sampling and fitting, k-d tree queries,
+  weaving previews, offsets and Booleans, noise, mesh analysis.
+- Large results travel to the program as **binary attachments** (packed `f64`/`u32` arrays) or
+  through **shared memory** instead of JSON, and come back the same way.
+- Long native calls **release the GVL**, so the Ruby UI thread and other Ruby threads keep running.
+- **Optimisation rule**: when profiling shows a hot loop in a script or in a bundled extension,
+  it is moved into a Rust function of the native extension (with a Rust test, an oracle test and
+  a benchmark) rather than micro-optimised in Ruby or written as ad-hoc C.
+- Extension authors get a template (`rake sketchlinux:new_native_extension`) to write **their own
+  native Rust extensions** against the published `sketch-core` crate.
+- Precompiled native gems for `x86_64-linux` and `aarch64-linux` are built in CI; the AppImage
+  contains the one matching its bundled Ruby ABI. If no matching binary exists, the gem builds
+  from source with Cargo.
+- Benchmarks (`criterion` + `benchmark-ips`) compare pure Ruby with the native path; targets:
+  ≥ 20× for Bézier sampling and weaving, ≥ 10× for mesh analysis.
+
+```ruby
+require "sketchlinux"
+
+pts  = SketchLinux::Native::Bezier.sample_many(curves, chordal_tolerance: 0.01) # Rust, GVL released
+mesh = SketchLinux::Native::Weave.preview(pts, h_across: 2.0)                   # Rust
+doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)                        # binary RPC attachment
+```
 
 ### Ruby API as the BDD driver
 
@@ -494,11 +622,23 @@ Example:
 ```gherkin
 Feature: Sketch plane from a percent-offset vector
 
-  Scenario: Tilting the default plane by 100 % towards Y
+  Scenario: The default plane is the floor plan
     Given a new empty document
-    When I set the sketch plane vector to 0 % X, 100 % Y, 0 % Z
-    Then the sketch plane normal should be approximately (0.7071, 0.7071, 0.0)
-    And the vector readout should show an azimuth of 45°
+    Then the active sketch plane vector should be 0 % X, 0 % Y, 0 % Z
+    And the sketch plane normal should be approximately (0.0, 0.0, 1.0)
+    And the plane axes u and w should be the world X and Y axes
+
+  Scenario: Tilting the floor plan by 100 % Z
+    Given a new empty document
+    When I set the sketch plane vector to 0 % X, 0 % Y, 100 % Z
+    Then the sketch plane normal should be approximately (-0.7071, 0.0, 0.7071)
+    And the vector readout should show a tilt of 45° rising towards +X
+
+  Scenario: Reaching the Front plane
+    Given a new empty document
+    When I set the sketch plane vector to -100 % X, -100 % Y, 0 % Z
+    Then the sketch plane normal should be approximately (0.0, -1.0, 0.0)
+    And the plane axis w should point up along +Z
 
   Scenario: Rejecting a degenerate vector
     Given a new empty document
@@ -511,7 +651,7 @@ Feature: Sketch plane from a percent-offset vector
 Feature: Soft-selection deformation
 
   Scenario: Full strength in the centre, fading at the edges
-    Given a flat 21 by 21 grid mesh in the ground plane
+    Given a flat 21 by 21 grid mesh on the floor plan
     And a soft selection centred at (0, 0, 0) with inner radius 2 and outer radius 6
     And the deformation space vector is -100 % X, 0 % Y, 100 % Z
     When I move the selection by 1 along the rotated X axis
@@ -525,7 +665,7 @@ Feature: Sketch constraints and user parameters
 
   Scenario: A driving dimension follows a user parameter
     Given a user parameter "width" equal to 40 mm
-    And a closed rectangle of Bézier segments on the ground plane
+    And a closed rectangle of Bézier segments on the floor plan
     And the bottom edge has a driving dimension "width"
     When I change the user parameter "width" to 60 mm
     Then the bottom edge should be 60 mm long
@@ -541,7 +681,7 @@ Feature: Sketch constraints and user parameters
 Feature: Push/Pull and the history timeline
 
   Scenario: Editing an earlier feature updates the solid
-    Given a closed circle of radius 10 mm on the ground plane
+    Given a closed circle of radius 10 mm on the floor plan
     And I push/pull the circle by 30 mm
     When I edit the circle feature in the timeline and set its radius to 15 mm
     Then the solid should be a cylinder of radius 15 mm and height 30 mm
@@ -618,7 +758,7 @@ Feature: Path operations on the plane
     And its enclosed area should be approximately 400 mm²
 
   Scenario: Interpolating between two curves
-    Given a circle of radius 10 mm and a square of side 30 mm on the ground plane
+    Given a circle of radius 10 mm and a square of side 30 mm on the floor plan
     When I interpolate between them with 3 intermediate steps
     Then there should be 5 curves in total
     And the intermediate curves should be editable as one effect in the timeline
@@ -654,16 +794,16 @@ Feature: Section (slab) selection
     Given a woven cylinder of radius 20 mm and height 100 mm with 2 mm density
 
   Scenario: Selecting points in a slab of given depth
-    When I place a section slab at height 50 mm with vector -100 % X, 0 % Y, 100 % Z and depth 4 mm
+    When I place a section slab at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and depth 4 mm
     And I select all points in the slab
     Then every selected point should lie between height 48 mm and 52 mm
     And no point outside the slab should be selected
 
   @undoable @persist
   Scenario: Selection is kept between slab rotations
-    Given a section slab at height 50 mm with vector -100 % X, 0 % Y, 100 % Z and depth 4 mm
+    Given a section slab at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and depth 4 mm
     And I select all points in the slab
-    When I rotate the slab to vector 0 % X, 0 % Y, 0 % Z
+    When I rotate the slab to vector -100 % X, -100 % Y, 0 % Z
     And I add all points in the slab to the selection
     Then the selection should contain the points of both slab positions
     And the slab history should list 2 entries
@@ -686,9 +826,9 @@ Feature: POV array
 
   Scenario: Ten copies of a curve on interpolated planes
     Given a closed curve on the plane with vector 0 % X, 0 % Y, 0 % Z
-    When I create a POV array from 0 % Y to 100 % Y with 10 copies
+    When I create a POV array from 0 % Z to 100 % Z with 10 copies
     Then there should be 10 curves
-    And the last copy's plane normal should be approximately (0.7071, 0.7071, 0.0)
+    And the last copy's plane normal should be approximately (-0.7071, 0.0, 0.7071)
 ```
 
 ---
@@ -711,6 +851,11 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] Ruby cucumber runner (`bundle exec cucumber`) green on the first scenario, driving the
       real binary; API coverage report wired into CI
 - [ ] CI image with Mesa **lavapipe** for head-less Vulkan
+- [ ] **Native Ruby extension skeleton** (`magnus` + `rb-sys`) exposing the first `sketch-core`
+      function; precompiled gem job in CI; benchmark harness
+- [ ] **Mathematical verification harness**: `verification/` with oracle, fixtures, `rantly`
+      property tests, differential test against the native extension, formula-ID coverage
+      report, `cargo-mutants` and `cargo-fuzz` jobs (nightly)
 - [ ] gettext scaffolding, `po/pl.po` and `po/en.po`, CI check for untranslated strings
 - [ ] GitHub Actions: build, test, BDD, lint, nightly AppImage artefact
 - [ ] `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and PR templates
@@ -732,7 +877,8 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 ### M2 — Sketch planes and percent-offset vectors · `v0.2`
 
 - [ ] `Pov` type and plane maths in `sketch-core` (with property tests: unit length, presets, degenerate input)
-- [ ] Plane panel: three percentage spin buttons, live azimuth/elevation readout, presets
+- [ ] Plane panel: three percentage spin buttons, live tilt readout, presets
+      (*Floor plan* default, *Front*, *Right*, …); new documents open on the floor plan
 - [ ] Plane origin by click (snap to existing points) or typed coordinates
 - [ ] On-canvas plane gizmo with grid aligned to the plane
 - [ ] "Look at plane" (camera aligned with the plane normal)
@@ -935,6 +1081,11 @@ M3.5 `Constraint`/`Parameter`, M4 `Selection`/`Component`/`Timeline`, M5 `Sectio
       exercises it
 - [ ] Review the API grown in M0–M7.5 for consistency: `Document`, `Plane`, `Pov`, `Curve`,
       `Mesh`, `Selection`, `Tool`, `Ui`
+- [ ] Complete the **native extension** (`SketchLinux::Native`): Bézier sampling/fitting,
+      weaving preview, offsets, Booleans, noise, mesh analysis; GVL release; binary RPC
+      attachments and shared-memory transfer; benchmarks meet the targets
+- [ ] Profile the bundled extensions and move every hot loop into native Rust
+- [ ] Template and guide for third-party native Rust extensions
 - [ ] Extension manifest (`extension.toml`), install from file, enable/disable in Preferences
 - [ ] Menu items, toolbar buttons and dialogs contributed by scripts
 - [ ] Each script call is a single undo step; batched geometry calls for speed
@@ -954,7 +1105,7 @@ require "sketchlinux"
 
 SketchLinux.extension "Spiral" do
   menu _("Extensions/Spiral") do |doc|
-    plane = doc.planes.add(origin: [0, 0, 0], pov: [-100, 0, 100])   # ground plane
+    plane = doc.planes.floor_plan                                     # default, POV (0, 0, 0)
     curves = (0...8).map do |i|
       plane.curves.add_circle(center: [0, 0], radius: 1 + i * 0.25)
            .tap { |c| c.translate(z: i * 0.5) }
@@ -1059,7 +1210,10 @@ slicers with the correct colours on the correct tools, and passes the 3MF Consor
 
 | Part                              | Licence                                   |
 |-----------------------------------|-------------------------------------------|
-| Rust source code                  | GPL-3.0-or-later                          |
+| Rust application code (`sketch-app`, `sketch-render`, `sketch-doc`, `sketch-scripting`, `sketch-print`) | GPL-3.0-or-later |
+| Geometry crates linked into the native Ruby extension (`sketch-core`, `sketch-solver`, `sketch-ops`) | LGPL-3.0-or-later, so the gem and third-party scripts are not forced under the GPL |
+| Native Ruby extension (`sketchlinux_native`) | LGPL-3.0-or-later                  |
+| Verification oracle and tests     | GPL-3.0-or-later                          |
 | Bundled Ruby extensions           | GPL-3.0-or-later                          |
 | `sketchlinux` Ruby gem (API)      | LGPL-3.0-or-later (so third-party scripts may choose their own licence) |
 | Icons, cursors, sample models     | CC BY-SA 4.0 (CC BY 4.0 and CC0 also accepted) |
@@ -1076,10 +1230,12 @@ Every file carries an SPDX header; the repository follows the [REUSE](https://re
 | AppImage + GTK 4 + Ruby is large | Bundle Ruby optionally; default to system Ruby, with a "full" AppImage variant |
 | Nearest-point weaving can produce crossing or degenerate faces | Monotonic matching by default; max edge length; validation pass with warnings |
 | Out-of-process Ruby may be slow for heavy geometry | Batched RPC calls; shared-memory buffers for large arrays (post-1.0) |
+| Native extension binaries must match the Ruby ABI and platform | Precompiled gems per Ruby minor version and architecture; source build with Cargo as fallback; AppImage bundles a matching pair |
+| Oracle and Rust implementation could share the same misunderstanding of a formula | Oracle written from this document by a different contributor; closed-form fixtures with hand derivations; formula IDs reviewed in PRs |
+| Changing POV semantics to the floor-plan convention breaks earlier assumptions | Done before any code exists; §2 is normative and covered by `[MATH-2.x]` tests from M0 |
 | Slicer-specific 3MF metadata is not standardised and changes between slicer versions | Standard 3MF Materials extension first; vendor metadata behind a per-slicer adapter with round-trip tests; multi-file STL as universal fallback |
 | End-to-end BDD through the Ruby API is slower than in-process tests | Persistent program process reused between scenarios (`reset!`), parallel workers, `@core` scenarios on the Rust runner for fast local feedback, `@slow` only in nightly CI |
 | Software Vulkan (lavapipe) renders slightly differently from GPUs | Perceptual image diff with tolerance; reference images generated on lavapipe only |
 | Parametric timeline vs. direct modelling may confuse SketchUp users | Direct mode is the default for new users; timeline is opt-in per document |
 | Constraint solver robustness on Bézier handles | Property tests with random sketches; fall back to "partially solved" with highlighted conflicts |
 | Mesh Booleans on non-manifold woven meshes | Validation and repair step before Booleans; clear error messages |
-| Should the default sketch plane be the ground plane instead of YZ? | Keep the POV definition relative to X (normative); ship *Top* as the default preset in the UI if user testing prefers it |

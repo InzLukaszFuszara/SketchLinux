@@ -14,8 +14,10 @@ with Vulkan and extensible with Ruby.
 ## Features (planned)
 
 - **Percent-offset sketch planes** — a plane is defined by a vector given as percentage offsets
-  of its coordinates relative to the default X axis, e.g. `0 % X, 100 % Y, 0 % Z` tilts the
-  plane by 45° towards Y. The resulting angles are always shown next to the inputs.
+  of its coordinates relative to the default X axis. The default — `0 % X, 0 % Y, 0 % Z` — is
+  the **floor plan**, and offsets tilt away from it: `0 % X, 0 % Y, 100 % Z` gives a 45° slope
+  rising towards +X, `-100 % X, -100 % Y, 0 % Z` the vertical *Front* plane. The resulting angles
+  are always shown next to the inputs.
 - **Bézier curve tools** — pen and edit tools, corner/smooth/symmetric anchors, shape-preserving
   **point insertion** anywhere on a curve, snapping and typed measurements.
 - **Inkscape-class plane editing** — Spiro, B-Spline and freehand pencil, parametric shapes,
@@ -71,7 +73,7 @@ with Vulkan and extensible with Ruby.
 
 ```
  1. Choose a plane          2. Draw curves           3. Weave                 4. Sculpt
-    POV (0 %, 100 %, 0 %)      ╭──╮   ╭──╮              ●──●──●──●               soft selection
+    POV (0 %, 0 %, 100 %)      ╭──╮   ╭──╮              ●──●──●──●               soft selection
          ╱                     │  ╰───╯  │              │╲ │╲ │╲ │          r_in: full strength
         ╱  45°                 ╰─────────╯              ●──●──●──●          r_out: fades to zero
    ────●──────► X              + add points             nearest points       in the rotated frame
@@ -89,7 +91,8 @@ formula) are in [ROADMAP.md → Core concepts](ROADMAP.md#core-concepts-and-math
 | Scripting   | Ruby (out-of-process, JSON-RPC over stdio) — also the BDD test driver |
 | UI          | GTK 4 + libadwaita (GNOME)                                |
 | Rendering   | Vulkan (`ash`)                                            |
-| Tests       | BDD with Cucumber/Gherkin (Rust `cucumber` crate, Ruby `cucumber` gem), unit and property tests |
+| Native extensions | Rust → Ruby (`magnus` + `rb-sys`), same geometry crates as the program |
+| Tests       | BDD with Cucumber/Gherkin (Rust `cucumber` crate, Ruby `cucumber` gem), unit and property tests, **independent mathematical verification** (pure-Ruby exact oracle, differential, metamorphic and mutation tests) |
 | i18n        | GNU gettext — English and Polish                          |
 | Packaging   | AppImage                                                  |
 
@@ -140,6 +143,7 @@ cargo test --workspace            # unit and property tests
 cargo build                       # the BDD suite drives this binary
 bundle exec cucumber              # main BDD suite: real program driven through the Ruby API
 cargo test --test bdd             # fast Rust runner on the core crates (@core scenarios)
+bundle exec rake verify:math      # independent mathematical verification of all shapes
 SKETCHLINUX_BIN=./SketchLinux-x86_64.AppImage bundle exec cucumber   # test the AppImage itself
 ```
 
@@ -158,7 +162,7 @@ require "sketchlinux"
 
 SketchLinux.extension "Lofted vase" do
   menu _("Extensions/Lofted vase") do |doc|
-    ground = doc.planes.add(origin: [0, 0, 0], pov: [-100, 0, 100])  # Z-up ground plane
+    ground = doc.planes.floor_plan                                  # default plane, POV (0, 0, 0)
     rings = [1.0, 1.4, 0.8, 1.2].each_with_index.map do |r, i|
       ground.curves.add_circle(center: [0, 0], radius: r).tap { |c| c.translate(z: i) }
     end
@@ -170,6 +174,34 @@ end
 
 Place extensions in `~/.local/share/sketchlinux/extensions/` or install them from
 *Preferences → Extensions*. The API reference will live in `docs/ruby-api/`.
+
+### Fast scripts with native Rust extensions
+
+Heavy geometry should not run in Ruby loops. The gem contains a native Rust extension,
+`SketchLinux::Native`, built from the same crates as the program, so results are identical and
+computed at native speed (the GVL is released during long calls). Large meshes travel to the
+program as packed binary arrays instead of JSON:
+
+```ruby
+pts  = SketchLinux::Native::Bezier.sample_many(curves, chordal_tolerance: 0.01)
+mesh = SketchLinux::Native::Weave.preview(pts, h_across: 2.0)
+doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
+```
+
+When a script is slow, profile it and move the hot loop into Rust: run
+`rake sketchlinux:new_native_extension` for a template that builds your own native extension
+against the `sketch-core` crate.
+
+## Mathematical verification
+
+Every shape SketchLinux creates — planes, curves, offsets, Booleans, woven meshes, deformations,
+slabs, solids — is checked **independently of the program and of the BDD tests** by
+`verification/`: a pure-Ruby reference implementation written from the formulas in
+[ROADMAP.md](ROADMAP.md#core-concepts-and-mathematics), using exact rational arithmetic where
+possible. It checks closed-form results, invariants (unit normals, manifold meshes, Euler
+characteristic, area identities), compares the Rust implementation with the reference on
+thousands of random inputs, and applies metamorphic tests (rotating, moving or scaling the input
+must transform the output the same way). Mutation testing and fuzzing run nightly.
 
 ## Behaviour-driven development
 
@@ -221,7 +253,9 @@ Contributions are welcome — code, translations, icons, documentation and bug r
 
 - **Code:** [GNU General Public License v3.0 or later](https://www.gnu.org/licenses/gpl-3.0.html)
   (`GPL-3.0-or-later`).
-- **Ruby API gem:** `LGPL-3.0-or-later`, so third-party extensions may choose their own licence.
+- **Geometry crates used by the native Ruby extension** (`sketch-core`, `sketch-solver`,
+  `sketch-ops`) and the **Ruby API gem** with its native extension: `LGPL-3.0-or-later`, so
+  third-party extensions may choose their own licence.
 - **Assets** (icons, cursors, sample models) and **documentation:**
   [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
   (`CC-BY-SA-4.0`); CC BY 4.0 and CC0 contributions are also accepted.
