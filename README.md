@@ -33,11 +33,14 @@ with Vulkan and extensible with Ruby.
   (intermediate rows, linear or smooth), with local multipliers; **accuracy** is controlled by
   chordal, welding, edge-length, planarity and angular tolerances, and every weave reports its
   maximum deviation from the curves.
-- **Section (slab) selection** — select points inside a slab of space of a given **depth**,
-  oriented by a percent-offset vector; rotate and move the slab, or step it through the model,
-  and the **selection is kept and accumulated** (add, subtract, intersect) between positions.
-  The slab history can be edited, and selections are saved as named sets for weaving, sculpting
-  and material painting.
+- **One selection model for the whole program** — the same rules in 2D sketching, curves,
+  weaving, meshes, sculpting, solids, material painting, export and Ruby. Pick anything inside a
+  **section slab** of a given **depth**, oriented by a percent-offset vector (on a flat sketch it
+  becomes a band); rotate and move the slab, or step it through the model, and the **selection
+  is kept and accumulated** with the add / subtract / toggle / intersect operators. A selection
+  is never lost by orbiting, switching tools or planes; its history can be edited and
+  recomputed, it has its own undo, carries an optional soft falloff, and can be saved as a
+  static or live **named selection set** usable by every tool.
 - **Densification** — resample curves (uniform, arc-length, curvature-adaptive) or subdivide the
   mesh (midpoint, Loop, Catmull-Clark).
 - **Soft-selection sculpting in rotated space** — move, rotate, scale or inflate a selection
