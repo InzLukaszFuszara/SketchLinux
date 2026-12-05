@@ -135,3 +135,144 @@ msgstr "Renderer"
 
 msgid "Context bar"
 msgstr "Context bar"
+
+msgid "45° slope"
+msgstr "45° slope"
+
+msgid "Apply"
+msgstr "Apply"
+
+msgid "Apply the typed percentages"
+msgstr "Apply the typed percentages"
+
+msgid "Custom plane"
+msgstr "Custom plane"
+
+msgid "Enter three percentages, e.g. 0; 0; 100"
+msgstr "Enter three percentages, e.g. 0; 0; 100"
+
+msgid "Front view"
+msgstr "Front view"
+
+msgid "Right view"
+msgstr "Right view"
+
+msgid "Top view"
+msgstr "Top view"
+
+msgid "Iso view"
+msgstr "Iso view"
+
+msgid "Hide everything above the slab"
+msgstr "Hide everything above the slab"
+
+msgid "Highlight the slab inside the object, dim the rest"
+msgstr "Highlight the slab inside the object, dim the rest"
+
+msgid "Horizontal (floor plan)"
+msgstr "Horizontal (floor plan)"
+
+msgid "Measurements"
+msgstr "Measurements"
+
+msgid "Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgstr "Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+
+msgid "Normal display; the slab is not shown"
+msgstr "Normal display; the slab is not shown"
+
+msgid "Not a length"
+msgstr "Not a length"
+
+msgid "Object"
+msgstr "Object"
+
+msgid "Offset of"
+msgstr "Offset of"
+
+msgid "Orbit"
+msgstr "Orbit"
+
+msgid "Parallel"
+msgstr "Parallel"
+
+msgid "Parallel projection instead of perspective"
+msgstr "Parallel projection instead of perspective"
+
+msgid "Plane vector (percent offsets from the X axis)"
+msgstr "Plane vector (percent offsets from the X axis)"
+
+msgid "Presets"
+msgstr "Presets"
+
+msgid "Ribbon"
+msgstr "Ribbon"
+
+msgid "Sample object"
+msgstr "Sample object"
+
+msgid "Section"
+msgstr "Section"
+
+msgid "See through the object; the slab stays opaque"
+msgstr "See through the object; the slab stays opaque"
+
+msgid "Show only the slab"
+msgstr "Show only the slab"
+
+msgid "Show the whole object"
+msgstr "Show the whole object"
+
+msgid "Slab depth, e.g. 16 mm or 5/8\""
+msgstr "Slab depth, e.g. 16 mm or 5/8\""
+
+msgid "Slab height, e.g. 50 mm or 2 in"
+msgstr "Slab height, e.g. 50 mm or 2 in"
+
+msgid "Tilt"
+msgstr "Tilt"
+
+msgid "Units"
+msgstr "Units"
+
+msgid "Units for input and display"
+msgstr "Units for input and display"
+
+msgid "View"
+msgstr "View"
+
+msgid "Views"
+msgstr "Views"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom in"
+msgstr "Zoom in"
+
+msgid "Zoom out"
+msgstr "Zoom out"
+
+msgid "centimetres"
+msgstr "centimetres"
+
+msgid "feet and inches"
+msgstr "feet and inches"
+
+msgid "inches"
+msgstr "inches"
+
+msgid "metres"
+msgstr "metres"
+
+msgid "millimetres"
+msgstr "millimetres"
+
+msgid "mouse wheel"
+msgstr "mouse wheel"
+
+msgid "rising towards"
+msgstr "rising towards"
+
+msgid "vertical"
+msgstr "vertical"

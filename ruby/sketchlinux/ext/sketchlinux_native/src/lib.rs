@@ -199,6 +199,55 @@ fn section_clip(
     Ok(vec![top, bottom])
 }
 
+/// `Camera.zoom_at(pivot, orientation, distance, fov_y_deg, factor, px, py, w, h)
+/// → [pivot, distance]` — `[MATH-14.5]`.
+#[allow(clippy::too_many_arguments)]
+fn camera_zoom_at(
+    ruby: &Ruby,
+    pivot: Vec<f64>,
+    q: Vec<f64>,
+    distance: f64,
+    fov: f64,
+    factor: f64,
+    pxy: Vec<f64>,
+    viewport: Vec<f64>,
+) -> Result<(Vec<f64>, f64), Error> {
+    let mut cam = sketch_core::Camera {
+        pivot: vec3(ruby, pivot)?,
+        orientation: quat(ruby, q)?,
+        distance,
+        fov_y_deg: fov,
+        ..sketch_core::Camera::default()
+    };
+    cam.zoom_at(factor, pxy[0], pxy[1], viewport[0], viewport[1]);
+    Ok((cam.pivot.to_array().to_vec(), cam.distance))
+}
+
+/// `Units.parse(text, unit_symbol) → mm` — uses `[MATH-16.1]`.
+fn units_parse(ruby: &Ruby, text: String, unit: String) -> Result<f64, Error> {
+    let u = sketch_core::Unit::from_symbol(&unit).ok_or_else(|| arg_error(ruby, "unknown unit"))?;
+    sketch_core::units::parse_length(&text, u).map_err(|e| arg_error(ruby, e.to_string()))
+}
+
+/// `Units.mm_per_unit(unit_symbol)` — `[MATH-16.1]`.
+fn units_factor(ruby: &Ruby, unit: String) -> Result<f64, Error> {
+    Ok(sketch_core::Unit::from_symbol(&unit)
+        .ok_or_else(|| arg_error(ruby, "unknown unit"))?
+        .mm_per_unit())
+}
+
+/// `Units.format(mm, unit_symbol, decimals, decimal_comma)`.
+fn units_format(
+    ruby: &Ruby,
+    mm: f64,
+    unit: String,
+    decimals: usize,
+    comma: bool,
+) -> Result<String, Error> {
+    let u = sketch_core::Unit::from_symbol(&unit).ok_or_else(|| arg_error(ruby, "unknown unit"))?;
+    Ok(sketch_core::units::format_length(mm, u, decimals, comma))
+}
+
 /// Defines `SketchLinux::Native` when Ruby requires the extension.
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
@@ -222,6 +271,11 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     cam.define_singleton_method("drag_quaternion", function!(camera_drag, 2))?;
     cam.define_singleton_method("orientation_after_drag", function!(camera_after_drag, 3))?;
     cam.define_singleton_method("slerp", function!(camera_slerp, 3))?;
+    cam.define_singleton_method("zoom_at", function!(camera_zoom_at, 7))?;
+    let units = native.define_module("Units")?;
+    units.define_singleton_method("parse", function!(units_parse, 2))?;
+    units.define_singleton_method("mm_per_unit", function!(units_factor, 1))?;
+    units.define_singleton_method("format", function!(units_format, 4))?;
     let sec = native.define_module("Section")?;
     sec.define_singleton_method("plane_section", function!(section_plane, 4))?;
     sec.define_singleton_method("clip_distances", function!(section_clip, 5))?;

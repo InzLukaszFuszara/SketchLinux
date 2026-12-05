@@ -25,6 +25,11 @@ module SketchLinux
       Tilt.new(t["angle_deg"], t["rising_towards"])
     end
 
+    # Sets the vector from text typed on the keyboard, e.g. "0; 0; 100" or "12,5; 0; 0".
+    def pov_text=(text)
+      @client.call("plane.set_pov_text", { text: text })
+    end
+
     # Sets the percent-offset vector; raises {ApiError} for invalid vectors (nothing changes).
     def pov=(value)
       @client.call("plane.set_pov", { pov: value.map(&:to_f) })

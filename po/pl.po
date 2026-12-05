@@ -135,3 +135,144 @@ msgstr "Renderer"
 
 msgid "Context bar"
 msgstr "Pasek kontekstowy"
+
+msgid "45° slope"
+msgstr "Spadek 45°"
+
+msgid "Apply"
+msgstr "Zastosuj"
+
+msgid "Apply the typed percentages"
+msgstr "Zastosuj wpisane procenty"
+
+msgid "Custom plane"
+msgstr "Własna płaszczyzna"
+
+msgid "Enter three percentages, e.g. 0; 0; 100"
+msgstr "Wpisz trzy wartości procentowe, np. 0; 0; 100"
+
+msgid "Front view"
+msgstr "Widok z przodu"
+
+msgid "Right view"
+msgstr "Widok z prawej"
+
+msgid "Top view"
+msgstr "Widok z góry"
+
+msgid "Iso view"
+msgstr "Widok izometryczny"
+
+msgid "Hide everything above the slab"
+msgstr "Ukryj wszystko nad warstwą"
+
+msgid "Highlight the slab inside the object, dim the rest"
+msgstr "Podświetl warstwę wewnątrz obiektu, przyciemnij resztę"
+
+msgid "Horizontal (floor plan)"
+msgstr "Pozioma (plan podłogi)"
+
+msgid "Measurements"
+msgstr "Wymiary"
+
+msgid "Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgstr "Wymiary: wpisz wektor płaszczyzny (np. 0; 0; 100) albo na karcie Przekrój wysokość; głębokość (np. 50 mm; 4 mm)"
+
+msgid "Normal display; the slab is not shown"
+msgstr "Zwykłe wyświetlanie; warstwa nie jest pokazywana"
+
+msgid "Not a length"
+msgstr "To nie jest długość"
+
+msgid "Object"
+msgstr "Obiekt"
+
+msgid "Offset of"
+msgstr "Przesunięcie"
+
+msgid "Orbit"
+msgstr "Obracanie"
+
+msgid "Parallel"
+msgstr "Równoległy"
+
+msgid "Parallel projection instead of perspective"
+msgstr "Rzut równoległy zamiast perspektywy"
+
+msgid "Plane vector (percent offsets from the X axis)"
+msgstr "Wektor płaszczyzny (procentowe przesunięcia względem osi X)"
+
+msgid "Presets"
+msgstr "Presety"
+
+msgid "Ribbon"
+msgstr "Wstążka"
+
+msgid "Sample object"
+msgstr "Obiekt przykładowy"
+
+msgid "Section"
+msgstr "Przekrój"
+
+msgid "See through the object; the slab stays opaque"
+msgstr "Prześwietl obiekt; warstwa pozostaje nieprzezroczysta"
+
+msgid "Show only the slab"
+msgstr "Pokaż tylko warstwę"
+
+msgid "Show the whole object"
+msgstr "Pokaż cały obiekt"
+
+msgid "Slab depth, e.g. 16 mm or 5/8\""
+msgstr "Głębokość warstwy, np. 16 mm albo 5/8\""
+
+msgid "Slab height, e.g. 50 mm or 2 in"
+msgstr "Wysokość warstwy, np. 50 mm albo 2 in"
+
+msgid "Tilt"
+msgstr "Nachylenie"
+
+msgid "Units"
+msgstr "Jednostki"
+
+msgid "Units for input and display"
+msgstr "Jednostki wprowadzania i wyświetlania"
+
+msgid "View"
+msgstr "Widok"
+
+msgid "Views"
+msgstr "Widoki"
+
+msgid "Zoom"
+msgstr "Powiększenie"
+
+msgid "Zoom in"
+msgstr "Przybliż"
+
+msgid "Zoom out"
+msgstr "Oddal"
+
+msgid "centimetres"
+msgstr "centymetry"
+
+msgid "feet and inches"
+msgstr "stopy i cale"
+
+msgid "inches"
+msgstr "cale"
+
+msgid "metres"
+msgstr "metry"
+
+msgid "millimetres"
+msgstr "milimetry"
+
+msgid "mouse wheel"
+msgstr "kółko myszy"
+
+msgid "rising towards"
+msgstr "wznosi się w stronę"
+
+msgid "vertical"
+msgstr "pionowo"

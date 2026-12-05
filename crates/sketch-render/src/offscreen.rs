@@ -135,6 +135,10 @@ pub struct Scene<'a> {
     pub mode: SectionMode,
     /// Floor grid and axes.
     pub grid: bool,
+    /// Grid spacing in millimetres (10 mm metric, 25.4 mm US).
+    pub grid_spacing: f64,
+    /// Active sketch plane, drawn as its own grid unless it is the floor plan.
+    pub plane: Option<sketch_core::Frame>,
 }
 
 /// An RGBA8 image, rows top to bottom.
@@ -356,8 +360,13 @@ impl OffscreenRenderer {
                 line_groups.push((first, pts.len() as u32, colour, overlay));
             };
         let (centre, radius) = scene.mesh.bounding_sphere();
+        let spacing = if scene.grid_spacing > 0.0 {
+            scene.grid_spacing
+        } else {
+            10.0
+        };
         if scene.grid {
-            let extent = ((radius * 1.6 / 10.0).ceil() * 10.0).max(50.0);
+            let extent = ((radius * 1.6 / spacing).ceil() * spacing).max(5.0 * spacing);
             let mut grid = Vec::new();
             let mut v = -extent;
             while v <= extent + 1e-9 {
@@ -365,7 +374,7 @@ impl OffscreenRenderer {
                     grid.extend([DVec3::new(v, -extent, 0.0), DVec3::new(v, extent, 0.0)]);
                     grid.extend([DVec3::new(-extent, v, 0.0), DVec3::new(extent, v, 0.0)]);
                 }
-                v += 10.0;
+                v += spacing;
             }
             push_lines(&mut vertices, &grid, [0.80, 0.80, 0.82, 1.0], false);
             let axes = [
@@ -385,6 +394,34 @@ impl OffscreenRenderer {
             for (pts, colour) in axes {
                 push_lines(&mut vertices, &pts, colour, false);
             }
+        }
+        if let Some(frame) = scene.plane.filter(|f| f.n.dot(DVec3::Z) < 1.0 - 1e-12) {
+            // Active sketch plane: its own grid in the plane frame (u, w) plus a border.
+            let extent = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
+            let mut lines = Vec::new();
+            let mut v = -extent;
+            while v <= extent + 1e-9 {
+                lines.extend([
+                    frame.to_world(DVec3::new(v, -extent, 0.0)),
+                    frame.to_world(DVec3::new(v, extent, 0.0)),
+                ]);
+                lines.extend([
+                    frame.to_world(DVec3::new(-extent, v, 0.0)),
+                    frame.to_world(DVec3::new(extent, v, 0.0)),
+                ]);
+                v += spacing;
+            }
+            push_lines(&mut vertices, &lines, [0.21, 0.52, 0.89, 0.35], false);
+            let corners = [
+                (-1.0, -1.0),
+                (1.0, -1.0),
+                (1.0, 1.0),
+                (-1.0, 1.0),
+                (-1.0, -1.0),
+            ]
+            .map(|(a, b)| frame.to_world(DVec3::new(a * extent, b * extent, 0.0)));
+            let border: Vec<DVec3> = corners.windows(2).flat_map(|w| [w[0], w[1]]).collect();
+            push_lines(&mut vertices, &border, [0.11, 0.44, 0.85, 0.9], false);
         }
         let (plane, slab_bounds, has_slab) = match scene.slab {
             Some(slab) if scene.mode != SectionMode::Off => {

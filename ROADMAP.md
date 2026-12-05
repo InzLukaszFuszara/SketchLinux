@@ -16,7 +16,8 @@ changes are made by pull requests that edit this file.
 
 1. [Vision](#1-vision)
 2. [Guiding principles](#2-guiding-principles)
-3. [Core concepts and mathematics](#3-core-concepts-and-mathematics) — normative
+3. [Core concepts and mathematics](#3-core-concepts-and-mathematics) — normative (POV, planes,
+   selection, curves, weaving, sculpting, modelling tools, camera, rendering, units)
 4. [Architecture and technology](#4-architecture-and-technology)
 5. [User interface and experience](#5-user-interface-and-experience)
 6. [Quality: BDD, mathematical verification, performance](#6-quality)
@@ -92,6 +93,11 @@ n = v / |v|
 - `|v| < ε` (e.g. `(−100, 0, 0)`) is invalid; the UI refuses it and explains why.
 - Percentages are unbounded; the UI shows the resulting tilt angles next to the inputs.
 - Named presets (*Floor plan*, *Front*, *Right*, …) are stored POVs.
+- **Typed on the keyboard** — in the three percentage fields of the ribbon or in the Measurements
+  box — a POV is three numbers: `0; 0; 100`, `0 %, 0 %, 100 %`, `x=0 y=0 z=100` or `pov 0 0 100`.
+  With `;` as separator `,` is the decimal separator (`12,5; 0; 0`, Polish); otherwise `,` and
+  spaces separate the numbers. Anything else is refused with *"Enter three percentages, e.g.
+  0; 0; 100"* and nothing changes.
 
 ### 3.2 Sketch plane — the floor plan is the default `[MATH-2]`
 
@@ -384,8 +390,16 @@ Behaviour, as in common 3D programs:
   under the cursor at press time (depth buffer), else the selection centre, else the view centre.
 - **Free trackball** (default) or **turntable** mode (keeps world `Z` up: yaw about `Z`, pitch
   about the view's `U` axis, both composed as quaternions); *level horizon* removes roll.
-- **Pan** Shift+middle-drag, **zoom to cursor** with the wheel, **zoom extents**, **dolly**;
-  orthographic / perspective switch keeps the visible scale at the pivot.
+- **Pan** Shift+drag, **zoom in / out** with the wheel (towards the cursor), `+` / `−` keys and
+  ribbon buttons (towards the view centre), **zoom extents** (Home), **dolly**; orthographic /
+  perspective switch keeps the visible scale at the pivot.
+- **Zoom towards a point** keeps the point under the pointer fixed on screen. With
+  `x_n = 2px/W − 1`, `y_n = 1 − 2py/H`, `h = d·tan(fov/2)`:
+
+  ```
+  P  = c + right·x_n·h·W/H + up·y_n·h        (point under the pointer at the pivot's depth)
+  c' = P + (c − P) / f,    d' = d / f        (f > 1 zooms in)                    [MATH-14.5]
+  ```
 - **Navigation cube** in a corner: faces, edges and corners slerp to the 26 standard views;
   dragging it orbits like the trackball.
 - Keyboard orbit in 15° steps (quaternion products), useful for accessibility and tests.
@@ -434,6 +448,26 @@ Rules:
 - Colours come from a colour-blind-safe palette; highlighted elements also get outlines and,
   for faces, a hatch pattern; the active mode is shown and announced for screen readers.
 - Target: 60 fps with any section mode on 1 M triangles on a mid-range iGPU.
+
+### 3.16 Units: metric and US customary `[MATH-16]`
+
+Model space is always **millimetres**; units only change input and display. The user picks one of
+**mm, cm, m** (metric) or **in, ft** (US customary; feet are shown as feet and inches) in the
+ribbon; it is stored per document and applies everywhere — slab height and depth, lengths in the
+Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby API.
+
+```
+1 cm = 10 mm,  1 m = 1000 mm,  1 in = 25.4 mm (exact, 1959),  1 ft = 12 in = 304.8 mm   [MATH-16.1]
+```
+
+- **Input** accepts a number with or without a unit, in any unit regardless of the chosen one:
+  `25.4 mm`, `2,5 cm`, `0.5 m`, `1 in`, `1 1/2"`, `3' 6"`, `3 ft 6 in`, `5 cali`; a bare number uses
+  the chosen unit; a bare number after feet means inches (`3' 6`). Both `.` and `,` are decimal
+  separators. Invalid text is refused with *"Not a length"*.
+- **Display** uses the chosen unit, trailing zeros removed, decimal comma in Polish, feet and
+  inches as `3' 6"`.
+- Later (M6): expressions mixing units (`2 in + 5 mm`), angles in degrees, and per-dimension
+  precision settings.
 
 ---
 
@@ -528,29 +562,34 @@ with constraints*, *two-colour print export*, *write a first extension*.
 ### 5.3 Main window
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ ☰  [Open] [Save]  ↶ ↷        model.skl — SketchLinux       [⌕ Command] [⚙] [◧] │ header bar
-├────┬─────────────────────────────────────────────────────────┬───────────────┤
-│ ↖  │                                                         │ Inspector     │
-│ ✎  │                                                         │  Selection    │
-│ 〰  │                    3D viewport                          │  Plane & POV  │
-│ ▭  │        (trackball orbit, ViewCube-like navigator,       │  Slab         │
-│ ⬚  │         axis gizmo, on-canvas handles)                  │  Weave / Mesh │
-│ ⇕  │                                                         │  Materials    │
-│ ◍  │                                                         │ ───────────── │
-│ …  │                                                         │ Outliner ·    │
-│    │                                                         │ History ·     │
-│    │                                                         │ Timeline      │
-├────┴─────────────────────────────────────────────────────────┴───────────────┤
-│ ⓘ Click the second point or type a length │ Length [ 120 mm ] │ Plane: Floor  │ context bar
-│   (0,0,0) │ Slab: off │ View: Highlight │ Filter: auto │ Op: replace │ mm        │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│ ↶ ↷              model.skl — SketchLinux                    [⌕ Command] [◧] [☰]   │ header bar
+├───────────────────────────────────────────────────────────────────────────────────┤
+│ [Home] [View] [Plane] [Section] [Draw] [Weave] [Model] [Print]                     │ ribbon tabs
+│  ↖     ✎    〰     ⋈    │  ◧    ◨    ◩    ◈  │  ⊕     ⊖     ⤢   │ ⟳      ◫   │ mm ▾ │ ribbon
+│ Select Pen Curve Weave  │ Front Right Top Iso │ Zoom+ Zoom− All │ Turn- Par- │ Units│
+│        Tools            │       Views         │      Zoom       │   Orbit    │      │
+├──────────────────────────────────────────────────────────────────┬────────────────┤
+│                                                                  │ Inspector      │
+│                     3D viewport (§3.14–3.15)                     │  Selection     │
+│                                                                  │  Weave / Mesh  │
+│  ⓘ Drag to orbit, Shift+drag to pan, scroll to zoom    renderer  │  Outliner ·    │
+├──────────────────────────────────────────────────────────────────┴────────────────┤
+│ Measurements [ 0; 0; 100     ]          Plane: Custom (0 %; 0 %; 100 %) │ Units: mm │ context bar
+└───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Header bar**: file actions, undo/redo, document title, command palette, primary menu, sidebar toggle.
-- **Tool palette** (left, vertical, grouped: select · draw · edit · weave · transform · sculpt ·
-  solids · measure); tooltips show name, shortcut and a one-line hint; tools with options open a
-  popover, never a modal dialog.
+- **Header bar**: undo/redo, document title, command palette, inspector toggle, primary menu.
+- **Ribbon** instead of a tool palette: tabs (*Home, View, Plane, Section, Draw, Weave, Model,
+  Print* — added as their milestones land) with **groups** of large buttons. Every button shows a
+  **UTF-8 symbol** (no image assets needed, scales with text size and themes, e.g. `↖ ✎ ⊕ ⊖ ⤢ ⟳ ◧
+  ◐ ▤`) above a short caption, and a **tooltip** with the full name, a one-line hint and the
+  shortcut. Groups have captions; fields (POV percentages, slab height/depth) sit directly in
+  the ribbon. The ribbon can be collapsed to its tabs (double-click a tab) and keeps keyboard
+  navigation (Alt+letter to open a tab). Symbols are chosen from fonts available on GNOME
+  (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
+- **Plane tab**: three percentage fields (X %, Y %, Z %; Enter applies, invalid input is marked
+  and explained in a toast), presets, live tilt readout (*"Tilt 26.6°, rising towards +X"*).
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
   cursor, touchpad gestures, navigation cube with animated views (§3.14); hover pre-highlights what
@@ -561,16 +600,18 @@ with constraints*, *two-colour print export*, *write a first extension*.
 - **Inspector** (right, `AdwOverlaySplitView`): context-sensitive properties of the selection
   and active tool; panels for plane/POV, slab, weave settings, materials; outliner, selection
   history and timeline as tabs.
-- **Context bar** (bottom): instruction text, Measurements box, active plane/slab/filter/operator,
-  units; clicking any item opens its setting.
+- **Context bar** (bottom): Measurements box (typed plane vector; on the Section tab
+  `height; depth` with units), active plane with its POV, slab/filter/operator, units; clicking any
+  item opens its setting. Instruction text and renderer status sit on the viewport's edge.
 - **Timeline** strip (when enabled) along the bottom, Fusion-style.
 - Standard libadwaita components: `AdwToast` for notifications, `AdwPreferencesDialog`,
   `AdwAboutDialog`, `AdwStatusPage` for empty states, `GtkShortcutsWindow`.
 
 ### 5.4 Adaptive and multi-device
 
-- Breakpoints (`AdwBreakpoint`): wide — all panels; medium — inspector as overlay; narrow
-  (≥ 360 px, tablets, convertibles) — palette in a bottom bar, inspector as a bottom sheet.
+- Breakpoints (`AdwBreakpoint`): wide — all panels; medium — inspector as overlay, ribbon
+  captions hidden; narrow (≥ 360 px, tablets, convertibles) — ribbon collapsed to tabs with a
+  scrollable row of symbols, inspector as a bottom sheet.
 - Touch and pen: targets ≥ 44 × 44 px in touch mode, two-finger orbit/zoom, pen pressure for
   pencil and sculpt brushes, palm rejection while drawing.
 - HiDPI and fractional scaling; light, dark and high-contrast styles; system accent colour.
@@ -718,7 +759,7 @@ before 1.0, with a migration tool from M2 onwards.
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
 | M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
-| M1 | 0.1 | Application shell, 3D object rendering, quaternion trackball | `Camera` (quaternion, pivot, `slerp_to`), `View#screenshot` | `viewport_navigation` |
+| M1 | 0.1 | Application shell with ribbon, 3D object rendering, quaternion trackball, zoom, units | `Camera` (quaternion, pivot, `zoom`, `set_view`), `View#screenshot`, `Units` | `viewport_navigation`, `units` |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
 | M3 | 0.3 | Planes, POV, tool frame, slabs with section display modes, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs`, `section_rendering` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
@@ -758,11 +799,15 @@ English or Polish, and all three test suites run in CI against both.
 
 ### M1 — Application shell and Vulkan viewport
 
-- [ ] **Main window per §5.3**: header bar, tool palette, viewport, inspector sidebar, context bar
-      with instructions and Measurements box; adaptive breakpoints (§5.4)
+- [x] **Ribbon** with UTF-8 symbols, captions and tooltips (tabs View, Plane, Section so far)
+- [x] Context bar with the Measurements box (typed plane vector; `height; depth` on Section)
+- [ ] Inspector sidebar; ribbon collapse and Alt+letter navigation; adaptive breakpoints (§5.4)
 - [ ] Command palette, keyboard shortcuts window, preferences dialog, about dialog, toasts,
       empty state with sample files and a first-run welcome
-- [ ] Units and number input per locale (decimal comma in Polish), unit switching
+- [x] **Units** mm, cm, m, in, ft (§3.16) with input in any unit, decimal comma in Polish, unit
+      switching in the ribbon, unit-dependent grid; [ ] stored per document (M2)
+- [x] **Plane vector typed on the keyboard** (three fields and Measurements box) with tilt readout
+      and the active plane drawn as its own grid
 
 - [x] Device selection, off-screen rendering (WGSL shaders compiled to SPIR-V by naga at build
       time), CPU-copy path into GTK; `--probe-vulkan`, `--render=out.png`
@@ -772,8 +817,10 @@ English or Polish, and all three test suites run in CI against both.
 - [ ] Silhouettes, selection/hover outline and tint, curves and planes
 - [x] Grid and RGB axes; [ ] axis letters, horizon, dark theme
 - [x] **Quaternion camera** `[MATH-14.1…14.4]` in `sketch-core` with oracle and differential tests
-- [x] **Trackball orbit** (free / turntable), level horizon, pan (Shift+drag), zoom (wheel), zoom
-      extents, keyboard orbit in 15° steps; [ ] orbit about the point under the cursor, zoom to cursor
+- [x] **Trackball orbit** (free / turntable), level horizon, pan (Shift+drag), keyboard orbit in
+      15° steps; **zoom in / out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon)
+      `[MATH-14.5]`, zoom extents (Home), parallel projection toggle, view keys 1/3/7/0
+- [ ] Orbit about the point under the cursor
 - [x] Standard views with slerp transitions (reduced-motion aware); [ ] full navigation cube with 26 views
 - [ ] GPU picking (ID buffer) for points, curves, edges, faces
 
@@ -980,6 +1027,8 @@ slicers and passes the 3MF Consortium validator.
 | Sculpting in POV space | – | partial | – | **M9 (unique)** |
 | Section planes | ✔ | ✔ | – | M3 |
 | Quaternion trackball, orbit about cursor, navigation cube | partial | ✔ | – | M1 |
+| Ribbon with symbol buttons and tooltips | – (toolbars) | ✔ (toolbar tabs) | – | M1 |
+| Metric and US units with mixed input (`3' 6"`, `2,5 cm`) | ✔ | ✔ | ✔ | M1 |
 | Section display modes with operations highlighted inside the object | – | partial | – | **M3 (unique)** |
 | Push/Pull, Extrude, Follow Me, Loft, Revolve, Boolean, Fillet | partial | ✔ | – | M10 |
 | Every modelling tool in a typed percent-offset frame (oblique extrude, POV axes) | – | partial | – | **M3, M10 (unique)** |

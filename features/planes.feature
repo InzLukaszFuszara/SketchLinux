@@ -30,3 +30,23 @@ Feature: Sketch planes from percent-offset vectors
     When I set the sketch plane vector to -100 % X, 0 % Y, 0 % Z
     Then the sketch plane should be unchanged
     And I should see the message "The vector has zero length"
+
+  Scenario Outline: Typing the vector with the keyboard
+    Given a new empty document
+    When I type "<text>" as the plane vector
+    Then the sketch plane normal should be approximately <normal>
+
+    Examples:
+      | text            | normal                    |
+      | 0; 0; 100       | (-0.7071, 0.0, 0.7071)    |
+      | 0 %, 0 %, 100 % | (-0.7071, 0.0, 0.7071)    |
+      | x=0 y=0 z=100   | (-0.7071, 0.0, 0.7071)    |
+      | -100; -100; 0   | (0.0, -1.0, 0.0)          |
+      | 12,5; 0; 0      | (0.0, 0.0, 1.0)           |
+
+  @i18n
+  Scenario: An incomplete typed vector is refused
+    Given a new empty document
+    When I type "0; 100" as the plane vector
+    Then the sketch plane should be unchanged
+    And I should see the message "Enter three percentages, e.g. 0; 0; 100"

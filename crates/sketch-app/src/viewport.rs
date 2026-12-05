@@ -12,7 +12,7 @@ use adw::prelude::*;
 use glam::{DQuat, DVec3};
 use gtk::{gdk, glib};
 use sketch_core::camera::{DragStart, slerp};
-use sketch_core::{Camera, OrbitMode, Pov, Slab, SlabMode, StandardView, TriMesh};
+use sketch_core::{Camera, Frame, OrbitMode, Pov, Slab, SlabMode, StandardView, TriMesh, Unit};
 use sketch_render::{OffscreenRenderer, RgbaImage, Scene, SectionMode};
 
 /// Duration of animated view changes (instant with reduced motion).
@@ -35,7 +35,12 @@ pub struct ViewState {
     pub mode: SectionMode,
     pub slab_height: f64,
     pub slab_depth: f64,
+    /// Active sketch plane vector (zero = floor plan).
+    pub plane_pov: Pov,
+    /// Display and input unit.
+    pub unit: Unit,
     renderer: Option<OffscreenRenderer>,
+    pointer: (f64, f64),
     frame: Option<RgbaImage>,
     drag: Option<DragState>,
     size: (i32, i32),
@@ -71,6 +76,8 @@ impl ViewState {
     fn render(&mut self) {
         let (w, h) = (self.size.0.max(1) as u32, self.size.1.max(1) as u32);
         let slab = self.slab();
+        let plane = Frame::new(glam::DVec3::ZERO, self.plane_pov).ok();
+        let grid_spacing = self.unit.grid_spacing_mm();
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
@@ -81,6 +88,8 @@ impl ViewState {
             slab,
             mode: self.mode,
             grid: true,
+            grid_spacing,
+            plane,
         };
         match renderer.render(&scene, w, h) {
             Ok(img) => self.frame = Some(img),
@@ -117,7 +126,10 @@ impl Viewport {
             mode: SectionMode::Off,
             slab_height: 0.0,
             slab_depth: 16.0,
+            plane_pov: Pov::FLOOR_PLAN,
+            unit: Unit::Millimetre,
             renderer,
+            pointer: (0.0, 0.0),
             frame: None,
             drag: None,
             size: (1, 1),
@@ -245,11 +257,17 @@ impl Viewport {
         });
         self.area.add_controller(drag);
 
+        let motion = gtk::EventControllerMotion::new();
+        let this = self.clone();
+        motion.connect_motion(move |_, x, y| this.state.borrow_mut().pointer = (x, y));
+        self.area.add_controller(motion);
+
+        // Wheel: zoom towards the point under the cursor ([MATH-14.5]).
         let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
         let this = self.clone();
         scroll.connect_scroll(move |_, _, dy| {
-            this.state.borrow_mut().camera.zoom(1.15f64.powf(-dy));
-            this.refresh();
+            let (px, py) = this.state.borrow().pointer;
+            this.zoom_at(1.15f64.powf(-dy), Some((px, py)));
             glib::Propagation::Stop
         });
         self.area.add_controller(scroll);
@@ -267,10 +285,50 @@ impl Viewport {
                 gdk::Key::Right => step(true, 15.0),
                 gdk::Key::Up => step(false, -15.0),
                 gdk::Key::Down => step(false, 15.0),
+                gdk::Key::plus | gdk::Key::KP_Add | gdk::Key::equal => {
+                    this.zoom_at(1.25, None);
+                    glib::Propagation::Stop
+                }
+                gdk::Key::minus | gdk::Key::KP_Subtract => {
+                    this.zoom_at(0.8, None);
+                    glib::Propagation::Stop
+                }
+                gdk::Key::Home => {
+                    this.state.borrow_mut().zoom_extents();
+                    this.refresh();
+                    glib::Propagation::Stop
+                }
+                gdk::Key::_1 | gdk::Key::KP_1 => {
+                    this.go_to(StandardView::Front);
+                    glib::Propagation::Stop
+                }
+                gdk::Key::_3 | gdk::Key::KP_3 => {
+                    this.go_to(StandardView::Right);
+                    glib::Propagation::Stop
+                }
+                gdk::Key::_7 | gdk::Key::KP_7 => {
+                    this.go_to(StandardView::Top);
+                    glib::Propagation::Stop
+                }
+                gdk::Key::_0 | gdk::Key::KP_0 => {
+                    this.go_to(StandardView::Iso);
+                    glib::Propagation::Stop
+                }
                 _ => glib::Propagation::Proceed,
             }
         });
         self.area.add_controller(keys);
+    }
+
+    /// Zooms by `factor` towards `at` (pixels) or the view centre.
+    pub fn zoom_at(&self, factor: f64, at: Option<(f64, f64)>) {
+        {
+            let mut st = self.state.borrow_mut();
+            let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
+            let (px, py) = at.unwrap_or((w / 2.0, h / 2.0));
+            st.camera.zoom_at(factor, px, py, w, h);
+        }
+        self.refresh();
     }
 
     /// Switches between trackball and turntable orbiting.

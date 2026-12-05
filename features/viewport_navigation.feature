@@ -36,6 +36,15 @@ Feature: Rendering the 3D object and orbiting it with a quaternion trackball
     Then halfway through the animation the camera orientation should equal slerp(Front, Top, 0.5)
     And at the end the camera should look straight down at the floor plan
 
+  Scenario: Zooming keeps the point under the cursor
+    When I zoom in by a factor of 1.8 at pixel (620, 150)
+    Then the point that was under the cursor should still be at pixel (620, 150)
+
+  Scenario: Zooming in and out again restores the view
+    When I zoom in by a factor of 1.8 at pixel (620, 150)
+    And I zoom in by a factor of 0.5556 at pixel (620, 150)
+    Then the camera distance should be within 0.1 % of the distance before zooming
+
   @pending @ui
   Scenario: Reduced motion switches views instantly
     Given the system asks for reduced motion

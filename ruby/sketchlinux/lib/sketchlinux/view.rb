@@ -29,8 +29,33 @@ module SketchLinux
       @client.call("camera.drag", { path: path, viewport: viewport })
     end
 
+    # Zooms by `factor` (> 1 closer) towards pixel `at` ([MATH-14.5]).
+    def zoom(factor, at: nil, viewport: [800, 600])
+      params = { factor: factor, viewport: viewport }
+      params[:at] = at if at
+      @client.call("camera.zoom", params)
+    end
+
+    # Pixel position `[x, y]` of a world point.
+    def project(point, viewport: [800, 600]) = @client.call("camera.project", { point: point, viewport: viewport })
+
     def orbit_step(horizontal:, degrees:)
       @client.call("camera.orbit_step", { horizontal: horizontal, degrees: degrees })
+    end
+  end
+
+  # Metric and US customary lengths (ROADMAP §3.16); model space is millimetres.
+  module Units
+    module_function
+
+    # Parses e.g. "2,5 cm", "3' 6\"" or "1 1/2 in"; bare numbers use `unit`. Returns millimetres.
+    def parse(text, unit: "mm") = SketchLinux.client.call("units.parse", { text: text, unit: unit })
+
+    # Formats millimetres in `unit` ("mm", "cm", "m", "in", "ft"); locale "pl" uses a decimal comma.
+    def format(mm, unit: "mm", decimals: 2, locale: nil)
+      params = { mm: mm, unit: unit, decimals: decimals }
+      params[:locale] = locale if locale
+      SketchLinux.client.call("units.format", params)
     end
   end
 

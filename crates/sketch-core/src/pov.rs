@@ -16,6 +16,14 @@ pub enum PovError {
     ZeroLength,
 }
 
+/// Errors of typed vectors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PovParseError {
+    /// The text does not contain exactly three numbers.
+    #[error("Enter three percentages, e.g. 0; 0; 100")]
+    NotThreeNumbers,
+}
+
 /// A percent-offset vector: percentages by which a direction is shifted away from the
 /// default X axis. The zero POV is the floor plan.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
@@ -49,6 +57,47 @@ impl Pov {
     /// Creates a POV from percentages.
     pub const fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
+    }
+
+    /// Parses a vector typed on the keyboard, e.g. `0; 0; 100`, `0 % 0 % 100 %`, `x=0 y=0 z=100`,
+    /// `pov 0 0 100` or `12,5; 0; 0`. With `;` as separator `,` is a decimal separator (Polish);
+    /// otherwise `,` and whitespace separate the three numbers.
+    pub fn parse(text: &str) -> Result<Self, PovParseError> {
+        let lowered = text.trim().to_lowercase();
+        let body = lowered.strip_prefix("pov").unwrap_or(&lowered);
+        let cleaned: String = body
+            .chars()
+            .map(|c| {
+                if matches!(c, '%' | 'x' | 'y' | 'z' | '=' | ':' | '(' | ')' | '[' | ']') {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect();
+        let parts: Vec<String> = if cleaned.contains(';') {
+            cleaned
+                .split(';')
+                .map(|p| p.trim().replace(',', "."))
+                .collect()
+        } else {
+            cleaned
+                .split([',', ' ', '\t'])
+                .map(str::trim)
+                .filter(|p| !p.is_empty())
+                .map(String::from)
+                .collect()
+        };
+        let numbers: Vec<f64> = parts
+            .iter()
+            .filter(|p| !p.is_empty())
+            .map(|p| p.replace(' ', "").parse::<f64>())
+            .collect::<Result<_, _>>()
+            .map_err(|_| PovParseError::NotThreeNumbers)?;
+        match numbers.as_slice() {
+            [x, y, z] if numbers.iter().all(|n| n.is_finite()) => Ok(Self::new(*x, *y, *z)),
+            _ => Err(PovParseError::NotThreeNumbers),
+        }
     }
 
     /// `v = x̂ + p / 100` — `[MATH-1.1]`.
@@ -118,6 +167,24 @@ fn clean(v: f64) -> f64 {
 mod tests {
     use super::*;
     use approx::assert_abs_diff_eq;
+
+    #[test]
+    fn parses_typed_vectors() {
+        for text in [
+            "0; 0; 100",
+            "0 0 100",
+            "0 %, 0 %, 100 %",
+            "x=0 y=0 z=100",
+            "pov 0 0 100",
+            "(0, 0, 100)",
+        ] {
+            assert_eq!(Pov::parse(text), Ok(Pov::new(0.0, 0.0, 100.0)), "{text}");
+        }
+        assert_eq!(Pov::parse("12,5; -3; 0,25"), Ok(Pov::new(12.5, -3.0, 0.25)));
+        assert_eq!(Pov::parse("-100; -100; 0"), Ok(Pov::FRONT));
+        assert_eq!(Pov::parse("0; 100"), Err(PovParseError::NotThreeNumbers));
+        assert_eq!(Pov::parse("a b c"), Err(PovParseError::NotThreeNumbers));
+    }
 
     #[test]
     fn floor_plan_normal_is_z() {

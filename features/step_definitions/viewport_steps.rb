@@ -94,3 +94,25 @@ end
 Then("the view's up axis should stay in the plane spanned by the world Z axis and the view direction") do
   expect(doc.camera.right[2].abs).to be <= 1e-9
 end
+
+When("I zoom in by a factor of {float} at pixel \\({int}, {int})") do |factor, x, y|
+  state = doc.camera.state
+  @distance_before ||= state["distance"]
+  # The world point under the cursor at the pivot's depth (independent formula, ROADMAP [MATH-14.5]).
+  w, h = VIEWPORT
+  half = state["distance"] * Math.tan(state["fov_y_deg"] * Math::PI / 360)
+  xn = 2.0 * x / w - 1
+  yn = 1 - 2.0 * y / h
+  @under_cursor ||= state["pivot"].each_index.map do |i|
+    state["pivot"][i] + state["right"][i] * xn * half * w / h + state["up"][i] * yn * half
+  end
+  doc.camera.zoom(factor, at: [x, y], viewport: VIEWPORT)
+end
+
+Then("the point that was under the cursor should still be at pixel \\({int}, {int})") do |x, y|
+  expect(doc.camera.project(@under_cursor, viewport: VIEWPORT)).to be_close_to_vector([x, y], 1e-6)
+end
+
+Then("the camera distance should be within {float} % of the distance before zooming") do |pct|
+  expect((doc.camera.state["distance"] - @distance_before).abs / @distance_before * 100).to be <= pct
+end

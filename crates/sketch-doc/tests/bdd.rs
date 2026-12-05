@@ -6,7 +6,8 @@
 #![allow(missing_docs)]
 
 use cucumber::{World, given, then, when};
-use sketch_core::Pov;
+use sketch_core::units::{format_length, parse_length};
+use sketch_core::{Pov, Unit};
 use sketch_doc::{DocError, Document, SetActivePlanePov};
 
 const TOL: f64 = 1e-4;
@@ -16,6 +17,9 @@ struct CoreWorld {
     doc: Document,
     initial_hash: String,
     error: Option<DocError>,
+    message: Option<String>,
+    mm: Option<f64>,
+    text: String,
 }
 
 fn close(a: [f64; 3], b: [f64; 3]) -> bool {
@@ -82,8 +86,48 @@ fn unchanged(w: &mut CoreWorld) {
     assert_eq!(w.doc.state_hash(), w.initial_hash);
 }
 
+#[when(regex = r#"^I type "(.+)" as the plane vector$"#)]
+fn type_vector(w: &mut CoreWorld, text: String) {
+    match Pov::parse(&text) {
+        Ok(p) => w.error = w.doc.execute(Box::new(SetActivePlanePov::new(p))).err(),
+        Err(e) => w.message = Some(e.to_string()),
+    }
+}
+
+#[when(regex = r#"^I enter the length "(.+)" with the default unit "(.+)"$"#)]
+fn enter_length(w: &mut CoreWorld, text: String, unit: String) {
+    match parse_length(&text, Unit::from_symbol(&unit).expect("unit")) {
+        Ok(mm) => w.mm = Some(mm),
+        Err(e) => w.message = Some(e.to_string()),
+    }
+}
+
+#[then(regex = r"^the length should be (\S+) mm$")]
+fn length_is(w: &mut CoreWorld, mm: f64) {
+    assert!((w.mm.expect("parsed") - mm).abs() < 1e-9);
+}
+
+#[when(regex = r#"^I format (\S+) mm in "(.+)" for the "(.+)" language$"#)]
+fn format(w: &mut CoreWorld, mm: f64, unit: String, language: String) {
+    w.text = format_length(
+        mm,
+        Unit::from_symbol(&unit).expect("unit"),
+        2,
+        language == "pl",
+    );
+}
+
+#[then(regex = r#"^the text should be "(.+)"$"#)]
+fn text_is(w: &mut CoreWorld, text: String) {
+    assert_eq!(w.text, text);
+}
+
 #[then(regex = r#"^I should see the message "(.+)"$"#)]
 fn message(w: &mut CoreWorld, text: String) {
+    if let Some(m) = &w.message {
+        assert_eq!(m, &text);
+        return;
+    }
     assert_eq!(
         w.error.as_ref().map(DocError::message_id),
         Some(text.as_str())

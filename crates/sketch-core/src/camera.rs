@@ -266,6 +266,32 @@ impl Camera {
         self.distance = (self.distance / factor).clamp(1e-3, 1e7);
     }
 
+    /// Zooms by `factor` (> 1 closer) keeping the point under the pointer fixed on screen —
+    /// `[MATH-14.5]`: with `x_n = 2px/W − 1`, `y_n = 1 − 2py/H`, `h = d·tan(fov/2)`,
+    /// `P = c + right·x_n·h·W/H + up·y_n·h`, then `c' = P + (c − P)/f`, `d' = d/f`.
+    pub fn zoom_at(&mut self, factor: f64, px: f64, py: f64, width: f64, height: f64) {
+        let factor = factor.clamp(1e-3, 1e3);
+        let (right, up, _) = self.axes();
+        let h = self.distance * (self.fov_y_deg.to_radians() / 2.0).tan();
+        let aspect = width / height.max(1.0);
+        let xn = 2.0 * px / width.max(1.0) - 1.0;
+        let yn = 1.0 - 2.0 * py / height.max(1.0);
+        let p = self.pivot + right * (xn * h * aspect) + up * (yn * h);
+        let new_distance = (self.distance / factor).clamp(1e-3, 1e7);
+        let applied = self.distance / new_distance;
+        self.pivot = p + (self.pivot - p) / applied;
+        self.distance = new_distance;
+    }
+
+    /// Projects a world point to pixel coordinates (for tests and picking).
+    pub fn project(&self, point: DVec3, width: f64, height: f64) -> (f64, f64) {
+        let clip = self.projection_matrix(width / height.max(1.0))
+            * self.view_matrix()
+            * point.extend(1.0);
+        let ndc = clip.truncate() / clip.w;
+        ((ndc.x + 1.0) * width / 2.0, (ndc.y + 1.0) * height / 2.0)
+    }
+
     /// Frames a bounding sphere.
     pub fn zoom_extents(&mut self, centre: DVec3, radius: f64) {
         self.pivot = centre;
@@ -316,6 +342,36 @@ mod tests {
             cam.orbit_step(false, 10.0);
         }
         assert!(cam.orientation.dot(start).abs() > 1.0 - 1e-12);
+    }
+
+    #[test]
+    fn zoom_at_keeps_the_point_under_the_cursor() {
+        for orthographic in [false, true] {
+            let mut cam = Camera {
+                orthographic,
+                ..Camera::default()
+            };
+            let (w, h) = (800.0, 600.0);
+            let (right, up, _) = cam.axes();
+            let hh = cam.distance * (cam.fov_y_deg.to_radians() / 2.0).tan();
+            let (px, py) = (620.0, 150.0);
+            let p = cam.pivot
+                + right * ((2.0 * px / w - 1.0) * hh * w / h)
+                + up * ((1.0 - 2.0 * py / h) * hh);
+            let before = cam.project(p, w, h);
+            cam.zoom_at(1.8, px, py, w, h);
+            let after = cam.project(p, w, h);
+            assert!(
+                (before.0 - px).abs() < 1e-6 && (before.1 - py).abs() < 1e-6,
+                "{before:?}"
+            );
+            assert!(
+                (after.0 - px).abs() < 1e-6 && (after.1 - py).abs() < 1e-6,
+                "{after:?}"
+            );
+            cam.zoom_at(1.0 / 1.8, px, py, w, h);
+            assert!((cam.distance - Camera::default().distance).abs() < 1e-9);
+        }
     }
 
     #[test]

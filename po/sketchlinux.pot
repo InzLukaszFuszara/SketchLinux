@@ -131,3 +131,144 @@ msgstr ""
 
 msgid "Context bar"
 msgstr ""
+
+msgid "45° slope"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Apply the typed percentages"
+msgstr ""
+
+msgid "Custom plane"
+msgstr ""
+
+msgid "Enter three percentages, e.g. 0; 0; 100"
+msgstr ""
+
+msgid "Front view"
+msgstr ""
+
+msgid "Right view"
+msgstr ""
+
+msgid "Top view"
+msgstr ""
+
+msgid "Iso view"
+msgstr ""
+
+msgid "Hide everything above the slab"
+msgstr ""
+
+msgid "Highlight the slab inside the object, dim the rest"
+msgstr ""
+
+msgid "Horizontal (floor plan)"
+msgstr ""
+
+msgid "Measurements"
+msgstr ""
+
+msgid "Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgstr ""
+
+msgid "Normal display; the slab is not shown"
+msgstr ""
+
+msgid "Not a length"
+msgstr ""
+
+msgid "Object"
+msgstr ""
+
+msgid "Offset of"
+msgstr ""
+
+msgid "Orbit"
+msgstr ""
+
+msgid "Parallel"
+msgstr ""
+
+msgid "Parallel projection instead of perspective"
+msgstr ""
+
+msgid "Plane vector (percent offsets from the X axis)"
+msgstr ""
+
+msgid "Presets"
+msgstr ""
+
+msgid "Ribbon"
+msgstr ""
+
+msgid "Sample object"
+msgstr ""
+
+msgid "Section"
+msgstr ""
+
+msgid "See through the object; the slab stays opaque"
+msgstr ""
+
+msgid "Show only the slab"
+msgstr ""
+
+msgid "Show the whole object"
+msgstr ""
+
+msgid "Slab depth, e.g. 16 mm or 5/8\""
+msgstr ""
+
+msgid "Slab height, e.g. 50 mm or 2 in"
+msgstr ""
+
+msgid "Tilt"
+msgstr ""
+
+msgid "Units"
+msgstr ""
+
+msgid "Units for input and display"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "Views"
+msgstr ""
+
+msgid "Zoom"
+msgstr ""
+
+msgid "Zoom in"
+msgstr ""
+
+msgid "Zoom out"
+msgstr ""
+
+msgid "centimetres"
+msgstr ""
+
+msgid "feet and inches"
+msgstr ""
+
+msgid "inches"
+msgstr ""
+
+msgid "metres"
+msgstr ""
+
+msgid "millimetres"
+msgstr ""
+
+msgid "mouse wheel"
+msgstr ""
+
+msgid "rising towards"
+msgstr ""
+
+msgid "vertical"
+msgstr ""

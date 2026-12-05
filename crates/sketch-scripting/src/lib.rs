@@ -14,7 +14,8 @@ use glam::{DQuat, DVec3};
 use serde_json::{Value, json};
 use sketch_core::camera::slerp;
 use sketch_core::section::{plane_section, polyline_length};
-use sketch_core::{Camera, OrbitMode, Pov, Slab, SlabMode, StandardView, TriMesh};
+use sketch_core::units::{format_length, parse_length};
+use sketch_core::{Camera, OrbitMode, Pov, Slab, SlabMode, StandardView, TriMesh, Unit};
 use sketch_doc::{DocError, Document, SetActivePlanePov};
 use sketch_render::{OffscreenRenderer, Region, Scene, SectionMode};
 
@@ -30,6 +31,9 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "document.redo",
     "plane.active",
     "plane.set_pov",
+    "plane.set_pov_text",
+    "units.parse",
+    "units.format",
     "i18n.translate",
     "scene.load_sample",
     "camera.state",
@@ -37,6 +41,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "camera.set_mode",
     "camera.drag",
     "camera.orbit_step",
+    "camera.zoom",
+    "camera.project",
     "view.set_section",
     "view.section_style",
     "view.section_outline",
@@ -152,6 +158,40 @@ impl Host {
                     .map_err(|e| self.domain(&e))?;
                 Ok(self.active_plane_json())
             }
+            "plane.set_pov_text" => {
+                let text = params
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                let pov = Pov::parse(text).map_err(|e| self.message_error(&e.to_string()))?;
+                self.document
+                    .execute(Box::new(SetActivePlanePov::new(pov)))
+                    .map_err(|e| self.domain(&e))?;
+                Ok(self.active_plane_json())
+            }
+            "units.parse" => {
+                let text = params
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                let unit = unit_param(params)?;
+                parse_length(text, unit)
+                    .map(|mm| json!(mm))
+                    .map_err(|e| self.message_error(&e.to_string()))
+            }
+            "units.format" => {
+                let mm = params
+                    .get("mm")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| invalid_params("mm required"))?;
+                let unit = unit_param(params)?;
+                let decimals = params.get("decimals").and_then(Value::as_u64).unwrap_or(2) as usize;
+                let comma = params
+                    .get("locale")
+                    .and_then(Value::as_str)
+                    .map_or(self.locale == "pl", |l| l == "pl");
+                Ok(json!(format_length(mm, unit, decimals, comma)))
+            }
             "i18n.translate" => {
                 let id = params
                     .get("message_id")
@@ -174,6 +214,11 @@ impl Host {
             "rpc.shutdown" => Ok(json!(true)),
             _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
         }
+    }
+
+    fn message_error(&self, id: &str) -> Value {
+        json!({"code": DOMAIN_ERROR, "message": (self.translate)(&self.locale, id),
+               "data": {"message_id": id}})
     }
 
     fn domain(&self, error: &DocError) -> Value {
@@ -226,6 +271,15 @@ impl Default for View {
     }
 }
 
+fn unit_param(params: &Value) -> Result<Unit, Value> {
+    match params.get("unit").and_then(Value::as_str) {
+        None => Ok(Unit::Millimetre),
+        Some(s) => {
+            Unit::from_symbol(s).ok_or_else(|| invalid_params("unknown unit (mm, cm, m, in, ft)"))
+        }
+    }
+}
+
 fn vec(v: &Value) -> Option<Vec<f64>> {
     v.as_array()?.iter().map(Value::as_f64).collect()
 }
@@ -261,6 +315,7 @@ impl View {
             "distance": self.camera.distance,
             "mode": match self.camera.mode { OrbitMode::Trackball => "trackball", OrbitMode::Turntable => "turntable" },
             "right": right.to_array(), "up": up.to_array(), "back": back.to_array(),
+            "fov_y_deg": self.camera.fov_y_deg, "orthographic": self.camera.orthographic,
         })
     }
 
@@ -336,6 +391,40 @@ impl View {
                 self.camera.orbit_step(horizontal, degrees);
                 Ok(self.state())
             }
+            "camera.zoom" => {
+                let factor = p
+                    .get("factor")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| bad("factor required"))?;
+                let vp = p
+                    .get("viewport")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 2)
+                    .unwrap_or(vec![800.0, 600.0]);
+                let at = p
+                    .get("at")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 2)
+                    .unwrap_or(vec![vp[0] / 2.0, vp[1] / 2.0]);
+                self.camera.zoom_at(factor, at[0], at[1], vp[0], vp[1]);
+                Ok(self.state())
+            }
+            "camera.project" => {
+                let point = p
+                    .get("point")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 3)
+                    .ok_or_else(|| bad("point [x, y, z] required"))?;
+                let vp = p
+                    .get("viewport")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 2)
+                    .unwrap_or(vec![800.0, 600.0]);
+                let (x, y) =
+                    self.camera
+                        .project(DVec3::new(point[0], point[1], point[2]), vp[0], vp[1]);
+                Ok(json!([x, y]))
+            }
             "view.set_section" => {
                 if let Some(m) = p.get("mode").and_then(Value::as_str) {
                     self.mode = SectionMode::parse(m).ok_or_else(|| bad("unknown section mode"))?;
@@ -394,6 +483,8 @@ impl View {
                     slab,
                     mode: self.mode,
                     grid: true,
+                    grid_spacing: 10.0,
+                    plane: None,
                 };
                 let renderer = self.renderer.as_mut().expect("created above");
                 let img = renderer

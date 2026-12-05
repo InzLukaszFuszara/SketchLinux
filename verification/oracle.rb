@@ -317,3 +317,28 @@ module Oracle
     end
   end
 end
+
+module Oracle
+  module Camera
+    module_function
+
+    # [MATH-14.5] zoom towards the pointer: P = c + right·x_n·h·W/H + up·y_n·h; c' = P + (c − P)/f; d' = d/f
+    def zoom_at(pivot, right, up, distance, fov_deg, factor, px, py, w, h)
+      half = Vec.big(distance) * BigMath.tan(Vec.big(fov_deg) * BigMath.PI(DIGITS) / 360, DIGITS)
+      xn = Rational(2 * px, w) - 1
+      yn = 1 - Rational(2 * py, h)
+      p = (0..2).map { |i| Vec.big(pivot[i]) + Vec.big(right[i]) * Vec.big(xn) * half * Vec.big(Rational(w, h)) + Vec.big(up[i]) * Vec.big(yn) * half }
+      f = Vec.big(factor)
+      [(0..2).map { |i| p[i] + (Vec.big(pivot[i]) - p[i]) / f }, Vec.big(distance) / f]
+    end
+  end
+
+  module Units
+    module_function
+
+    # [MATH-16.1] exact definitions: 1 in = 25.4 mm (international inch, 1959), 1 ft = 12 in.
+    MM_PER_UNIT = { "mm" => 1r, "cm" => 10r, "m" => 1000r, "in" => 254r / 10, "ft" => 12 * 254r / 10 }.freeze
+
+    def mm_per_unit(symbol) = MM_PER_UNIT.fetch(symbol)
+  end
+end

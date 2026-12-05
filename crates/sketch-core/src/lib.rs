@@ -15,14 +15,16 @@ pub mod mesh;
 pub mod pov;
 pub mod section;
 pub mod slab;
+pub mod units;
 
 pub use bezier::CubicBezier;
 pub use camera::{Camera, OrbitMode, StandardView};
 pub use falloff::Falloff;
 pub use frame::Frame;
 pub use mesh::TriMesh;
-pub use pov::{Pov, PovError, Tilt};
+pub use pov::{Pov, PovError, PovParseError, Tilt};
 pub use slab::{Slab, SlabMode};
+pub use units::{Unit, UnitError};
 
 /// Lengths below this value (in model units, millimetres) are treated as zero.
 pub const EPSILON: f64 = 1e-12;

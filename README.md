@@ -12,7 +12,7 @@ with Vulkan and scriptable in Ruby.
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
 
-![SketchLinux main window, X-ray section mode, Polish UI](design/screenshots/m3-window-pl-xray.png)
+![SketchLinux with the ribbon, a typed plane vector (0; 0; 50) and the Polish UI](design/screenshots/m1-ribbon-pl-plane.png)
 
 ![Section display modes: Off, Highlight, X-ray, Cut, Slab](design/screenshots/m3-section-modes.png)
 
@@ -30,7 +30,12 @@ with Vulkan and scriptable in Ruby.
 ## Features (planned)
 
 - **Percent-offset planes** — the floor plan is the default (`0 %, 0 %, 0 %`); percentage offsets
-  relative to the X axis tilt it (`0, 0, 100` → 45° slope; `-100, -100, 0` → Front plane).
+  relative to the X axis tilt it (`0, 0, 100` → 45° slope; `-100, -100, 0` → Front plane). Type
+  them on the keyboard (`0; 0; 100`, `12,5; 0; 0`) in the ribbon or the Measurements box.
+- **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section tabs).
+- **Zoom in and out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon), zoom extents.
+- **Metric and US units** — mm, cm, m, in, ft; type lengths in any unit (`2,5 cm`, `3' 6"`,
+  `1 1/2 in`), shown in your unit with a decimal comma in Polish.
 - **Bézier curves** with SketchUp-style inferences, and **Inkscape-class 2D editing**: Spiro,
   B-Spline, pencil, node tools, simplify, 2D Booleans, offset, non-destructive effects, tracing.
 - **Weaving** — nearest points of neighbouring curves joined in 3D, with **density** (along and

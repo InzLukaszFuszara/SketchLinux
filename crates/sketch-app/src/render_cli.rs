@@ -71,6 +71,8 @@ pub fn run(path: &str, args: &[String]) -> ExitCode {
         slab,
         mode,
         grid: true,
+        grid_spacing: 10.0,
+        plane: None,
     };
     let result = OffscreenRenderer::new()
         .and_then(|mut r| r.render(&scene, width, height))
