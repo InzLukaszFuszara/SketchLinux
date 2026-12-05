@@ -45,6 +45,36 @@ SketchLinux is a native Linux 3D sketching program in the spirit of SketchUp, bu
 SketchLinux ships as a single **AppImage**, renders with **Vulkan** and looks and behaves like a
 proper **GNOME** application.
 
+On top of this curve-first core, SketchLinux borrows the **speed of SketchUp** (inferences,
+Push/Pull, Follow Me, components, scenes, styles) and the **precision of Fusion 360**
+(constraints, driving dimensions, user parameters, an editable history timeline, solid operations,
+subdivision "Form" modelling, analysis and manufacturing-oriented export).
+
+### Feature parity map
+
+| Capability                         | SketchUp | Fusion 360 | SketchLinux milestone |
+|------------------------------------|:--------:|:----------:|-----------------------|
+| Inferences / smart snapping        | ✔        | partial    | M3                    |
+| Construction lines and points      | ✔        | ✔          | M3                    |
+| Construction planes                | –        | ✔          | M2 (+ POV planes)     |
+| Sketch constraints, driving dimensions | –    | ✔          | M3.5                  |
+| User parameters and formulas       | –        | ✔          | M3.5                  |
+| Groups, components, tags, outliner | ✔        | ✔          | M4                    |
+| Editable history timeline          | –        | ✔          | M4                    |
+| Weaving curves into meshes         | –        | –          | M5 (unique)           |
+| Subdivision "Form" modelling, creases | –     | ✔ (T-Splines) | M6                 |
+| Soft-selection sculpting in POV space | –     | partial    | M7 (unique)           |
+| Section planes                     | ✔        | ✔          | M7                    |
+| Push/Pull, Follow Me               | ✔        | (Extrude/Sweep) | M7.5             |
+| Loft, Revolve, Sweep, Shell, Fillet, Boolean | partial | ✔   | M7.5                  |
+| Ruby API                           | ✔        | – (Python) | M8                    |
+| Scenes, styles, sun shadows        | ✔        | partial    | M9                    |
+| Surface analysis, watertightness check | –    | ✔          | M9                    |
+| 3MF / DXF / STEP exchange          | partial  | ✔          | M9 / post-1.0         |
+| Technical drawings (LayOut / Drawings) | ✔    | ✔          | post-1.0              |
+| Assemblies and joints              | –        | ✔          | post-1.0              |
+| Manufacturing (3D print prep, CAM paths) | –  | ✔          | post-1.0              |
+
 ## Guiding principles
 
 - **Curves are the source of truth.** Meshes remember which curves (and which curve parameters)
@@ -164,6 +194,35 @@ xᵢ' = xᵢ + wᵢ · R · Δ
   **user-drawn Bézier falloff curve**.
 - Distance metric: Euclidean in the rotated space (default) or geodesic along the mesh surface.
 - Operations: translate, scale and rotate in the POV frame, plus *inflate* along vertex normals.
+- When a woven mesh is **re-woven** after its source curves change, sculpted displacements are
+  stored per `(curve id, t)` and transferred onto the new vertices, so sculpting is not lost.
+
+### 8. Parametric history and user parameters
+
+- Every modelling operation (plane, curve, constraint, weave, densify, deform, solid operation) is
+  a **feature** in an ordered, editable **timeline**. Editing an earlier feature recomputes the
+  later ones; a feature that can no longer be computed is flagged, not silently dropped.
+- **User parameters** are named values with units (`height = 120 mm`, `tilt = 45 deg`). Any numeric
+  field — including POV percentages — accepts an expression, e.g. `pov_y = tilt * 100 / 45`.
+- Direct-modelling mode (SketchUp style) is still available: the timeline can be turned off per
+  document, and then operations are baked immediately.
+
+### 9. Sketch constraints
+
+- Geometric constraints between curve anchors and segments: coincident, horizontal/vertical
+  (relative to the plane basis `u`, `w`), parallel, perpendicular, **tangent (G1)**,
+  **curvature-continuous (G2)**, symmetric about a line, equal length, fixed.
+- **Driving dimensions**: distance, angle, radius of a fitted arc, Bézier handle length.
+- Solved per sketch plane by a damped Newton (Levenberg–Marquardt) solver over the 2D anchor and
+  handle coordinates; the UI colours geometry as under-constrained (blue), fully constrained (black)
+  or over-constrained (red).
+
+### 10. POV-driven patterns and animation
+
+- **POV array:** copy a curve onto `N` planes whose POV is interpolated between two values
+  (e.g. `p_y` from 0 % to 100 % in 10 steps), then weave the copies — a fast rotated loft.
+- **POV interpolation** of a deformation frame over a selection gives twist and bend effects.
+- **Mirror / symmetry** across a POV-defined plane, live while drawing and sculpting.
 
 ---
 
@@ -177,6 +236,9 @@ xᵢ' = xᵢ + wᵢ · R · Δ
 | Vulkan ↔ GTK         | Off-screen Vulkan rendering exported as dma-buf and shown with `GdkDmabufTexture` (GTK ≥ 4.14); fallback: CPU copy into `GdkMemoryTexture` |
 | Maths                | `glam` (f64 for document data, f32 on the GPU)                                          |
 | Spatial queries      | `kiddo` (k-d tree)                                                                      |
+| Constraint solver    | own Levenberg–Marquardt solver in `sketch-solver`, linear algebra via `nalgebra`        |
+| Mesh Booleans        | Manifold library (Apache-2.0) through C bindings; own fallback for simple cases          |
+| B-rep / STEP (post-1.0) | OpenCASCADE (LGPL-2.1 with exception, GPL-compatible) through Rust bindings          |
 | Serialisation        | `serde` + RON (human-readable) / CBOR inside a zip container (`.skl`)                  |
 | i18n                 | GNU gettext (`gettext-rs`), `po/en.po`, `po/pl.po`; Ruby side uses the same catalogues  |
 | Scripting            | Ruby ≥ 3.3, out-of-process, JSON-RPC 2.0 over stdio; `sketchlinux` Ruby gem              |
@@ -194,7 +256,9 @@ SketchLinux/
 ├── Cargo.toml                 # workspace
 ├── crates/
 │   ├── sketch-core/           # POV, planes, Bézier, mesh, weaving, deformation (no UI, no GPU)
-│   ├── sketch-doc/            # document model, undo/redo, file format
+│   ├── sketch-solver/         # 2D constraint solver, expressions and user parameters
+│   ├── sketch-ops/            # solid operations: Push/Pull, Follow Me, Loft, Revolve, Boolean, Fillet
+│   ├── sketch-doc/            # document model, timeline, components, undo/redo, file format
 │   ├── sketch-render/         # Vulkan renderer (ash)
 │   ├── sketch-scripting/      # JSON-RPC host for Ruby
 │   └── sketch-app/            # GTK4/libadwaita application, tools, i18n
@@ -251,6 +315,44 @@ Feature: Soft-selection deformation
     And vertex heights should decrease monotonically between distance 2 and 6
 ```
 
+```gherkin
+Feature: Sketch constraints and user parameters
+
+  Scenario: A driving dimension follows a user parameter
+    Given a user parameter "width" equal to 40 mm
+    And a closed rectangle of Bézier segments on the ground plane
+    And the bottom edge has a driving dimension "width"
+    When I change the user parameter "width" to 60 mm
+    Then the bottom edge should be 60 mm long
+    And all existing constraints should still be satisfied
+
+  Scenario: Tangency between two Bézier segments
+    Given two Bézier segments sharing the anchor A
+    When I add a tangent constraint at A
+    Then the incoming and outgoing handles at A should be collinear
+```
+
+```gherkin
+Feature: Push/Pull and the history timeline
+
+  Scenario: Editing an earlier feature updates the solid
+    Given a closed circle of radius 10 mm on the ground plane
+    And I push/pull the circle by 30 mm
+    When I edit the circle feature in the timeline and set its radius to 15 mm
+    Then the solid should be a cylinder of radius 15 mm and height 30 mm
+    And the timeline should contain 2 features without errors
+```
+
+```gherkin
+Feature: POV array
+
+  Scenario: Ten copies of a curve on interpolated planes
+    Given a closed curve on the plane with vector 0 % X, 0 % Y, 0 % Z
+    When I create a POV array from 0 % Y to 100 % Y with 10 copies
+    Then there should be 10 curves
+    And the last copy's plane normal should be approximately (0.7071, 0.7071, 0.0)
+```
+
 ---
 
 ## Milestones
@@ -290,6 +392,9 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] On-canvas plane gizmo with grid aligned to the plane
 - [ ] "Look at plane" (camera aligned with the plane normal)
 - [ ] Multiple named planes stored in the document
+- [ ] **Construction planes** (Fusion 360 style): through three points, tangent to a surface,
+      at an angle to an edge, mid-plane between two planes, offset from a plane
+- [ ] Every construction plane can be converted to and shown as an equivalent POV
 
 ### M3 — Bézier curve tools · `v0.3`
 
@@ -297,14 +402,36 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] Edit tool: move anchors/handles, convert anchor type, delete anchor
 - [ ] **Add point** on a segment (de Casteljau split, shape-preserving) and at either end
 - [ ] **Weave points** (shape-neutral markers) with adjustable `t`
-- [ ] Snapping/inference: endpoints, midpoints, on-curve, plane axes, angle steps
+- [ ] **SketchUp-style inferences**: endpoint, midpoint, on-curve, on-axis (red/green/blue),
+      parallel to, perpendicular to, tangent at; coloured guide lines and tooltips;
+      Shift locks the current inference, arrow keys lock an axis
 - [ ] Measurements box for typed lengths/angles
+- [ ] **Construction geometry**: Tape Measure (guide lines and points), Protractor (angled
+      guides); excluded from weaving and export
 - [ ] Move a curve to another plane (re-project) or keep its 3D position (convert)
+- [ ] **Mirror / symmetry** across a POV plane, live while drawing
+- [ ] **POV array**: copies of a curve on planes with interpolated POV
+
+### M3.5 — Constraints, dimensions and parameters · `v0.35`
+
+- [ ] `sketch-solver` crate: Levenberg–Marquardt solver over anchors and handles
+- [ ] Constraints: coincident, horizontal/vertical, parallel, perpendicular, tangent (G1),
+      curvature-continuous (G2), symmetric, equal, fixed
+- [ ] Driving and reference dimensions (distance, angle, radius, handle length)
+- [ ] Constraint status colouring (under / fully / over-constrained) and conflict explanation
+- [ ] **User parameters** table with units and expressions; expressions accepted in every
+      numeric field including POV percentages
+- [ ] Auto-constraints from inferences (optional, like Fusion 360)
 
 ### M4 — Document model, undo and files · `v0.4`
 
 - [ ] Command-based undo/redo with merging of drag operations
-- [ ] Selection model (points, curves, mesh elements), groups and layers ("tags")
+- [ ] Selection model (points, curves, mesh elements), groups and layers ("tags") with
+      visibility and lock
+- [ ] **Components**: reusable definitions with instances; editing one instance updates all;
+      "make unique"; component library with Creative Commons content
+- [ ] **History timeline** (Fusion 360 style): ordered, editable features, roll-back marker,
+      suppress feature, error flags; per-document switch to direct-modelling mode
 - [ ] `.skl` file format (zip: `document.ron`, `meshes.cbor`, thumbnail), autosave, crash recovery
 - [ ] Recent files via GNOME portal; drag-and-drop open
 - [ ] Outliner panel (curves, meshes, planes)
@@ -325,6 +452,8 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] Curve resampling: uniform, arc-length, curvature-adaptive
 - [ ] Midpoint, Loop and Catmull-Clark subdivision (whole mesh or selection)
 - [ ] Project new boundary vertices back onto source curves
+- [ ] **Form mode** (T-Splines-like): edit the woven cage, see the smooth subdivision limit
+      surface live; edge **creases** (sharp/semi-sharp), insert/delete edge loops
 - [ ] File-format migration tool (`sketchlinux --migrate`)
 
 ### M7 — Soft-selection sculpting in rotated space · `v0.7`
@@ -336,6 +465,24 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] Translate / rotate / scale / inflate in the rotated frame, typed or by gizmo
 - [ ] Weight visualisation (heat-map overlay)
 - [ ] Symmetry (mirror across a POV-defined plane)
+- [ ] **Brush presets** (inner/outer radius, falloff, operation) saved and shared as files;
+      **tablet pressure** controls strength or radius (Wayland tablet protocol)
+- [ ] **POV interpolation** of the deformation frame across a selection (twist, bend)
+- [ ] **Re-weave preserving sculpting**: displacements transferred via `(curve id, t)`
+- [ ] **Section planes** defined by a POV: cut view, section fill, export of the section
+      outline as curves
+
+### M7.5 — Solid operations · `v0.75`
+
+- [ ] `sketch-ops` crate; watertight (manifold) mesh solids
+- [ ] **Push/Pull** of closed curve regions along the plane normal (SketchUp style), with
+      typed distance and "pull to point" inference
+- [ ] **Follow Me / Sweep**: a profile curve along a path curve, with twist and scale along path
+- [ ] **Loft** through ordered closed curves (complementing weaving, with guide rails)
+- [ ] **Revolve** a profile around an axis given by a POV
+- [ ] **Shell**, **Fillet** and **Chamfer** on mesh solids
+- [ ] **Boolean** union, difference, intersection (Manifold library)
+- [ ] All operations are timeline features and editable afterwards
 
 ### M8 — Ruby scripting · `v0.8`
 
@@ -345,6 +492,10 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] Menu items, toolbar buttons and dialogs contributed by scripts
 - [ ] Each script call is a single undo step; batched geometry calls for speed
 - [ ] Ruby console panel (REPL)
+- [ ] Naming close to the **SketchUp Ruby API** (`Sketchup.active_model`-like entry points,
+      `entities`, `selection`, observers) plus a compatibility shim for porting simple
+      SketchUp extensions
+- [ ] Access to user parameters and the timeline from scripts
 - [ ] Bundled examples: parametric spiral, loft-from-CSV, random terrain
 - [ ] BDD scenarios for the API run with the Ruby `cucumber` gem
 
@@ -368,9 +519,16 @@ end
 ### M9 — Interoperability · `v0.9`
 
 - [ ] Import SVG paths as Bézier curves onto the current plane
-- [ ] Export glTF 2.0, OBJ, STL, PLY; export curves to SVG (per plane)
-- [ ] Import OBJ/glTF meshes for reference and sculpting
+- [ ] Export glTF 2.0, OBJ, STL, PLY, **3MF**; export curves to SVG and **DXF** (per plane)
+- [ ] Import OBJ/glTF/3MF meshes and DXF curves for reference and sculpting
 - [ ] Screenshot / high-resolution render export (PNG)
+- [ ] **Scenes**: saved camera, visible tags, section planes and style; animated transitions;
+      export as video frames
+- [ ] **Styles**: shaded, X-ray, hidden line, profile edges, monochrome, hand-drawn sketch style
+- [ ] **Sun shadows** by date, time and geographic location
+- [ ] **Analysis**: zebra stripes, curvature map, draft angle, wall thickness
+- [ ] **3D-print preparation**: watertightness check, hole and self-intersection repair,
+      units and scale check before STL/3MF export
 
 ### M10 — Release 1.0
 
@@ -386,7 +544,13 @@ end
 ## Post-1.0 ideas
 
 - Flatpak build alongside the AppImage
-- NURBS conversion of woven surfaces; export to STEP (via an LGPL/GPL-compatible kernel)
+- **B-rep kernel (OpenCASCADE)**: NURBS conversion of woven and Form surfaces; STEP and IGES
+  import/export
+- **Technical drawings** (LayOut / Fusion 360 Drawings): views, projections, sections, dimensions,
+  title block, PDF/SVG output
+- **Assemblies and joints**: rigid, revolute, slider, cylindrical, ball; motion study animation
+- **Manufacturing**: 2D cutting paths (SVG/DXF) for laser and CNC, simple 2.5D CAM toolpaths
+  (G-code), slicer hand-off
 - Curve offset, fillet and Boolean operations on planar curve regions
 - Texture painting and UV unwrapping
 - Stylus pressure support (Wayland tablet protocol) for freehand Bézier fitting
@@ -414,4 +578,7 @@ Every file carries an SPDX header; the repository follows the [REUSE](https://re
 | AppImage + GTK 4 + Ruby is large | Bundle Ruby optionally; default to system Ruby, with a "full" AppImage variant |
 | Nearest-point weaving can produce crossing or degenerate faces | Monotonic matching by default; max edge length; validation pass with warnings |
 | Out-of-process Ruby may be slow for heavy geometry | Batched RPC calls; shared-memory buffers for large arrays (post-1.0) |
+| Parametric timeline vs. direct modelling may confuse SketchUp users | Direct mode is the default for new users; timeline is opt-in per document |
+| Constraint solver robustness on Bézier handles | Property tests with random sketches; fall back to "partially solved" with highlighted conflicts |
+| Mesh Booleans on non-manifold woven meshes | Validation and repair step before Booleans; clear error messages |
 | Should the default sketch plane be the ground plane instead of YZ? | Keep the POV definition relative to X (normative); ship *Top* as the default preset in the UI if user testing prefers it |

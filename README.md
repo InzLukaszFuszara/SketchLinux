@@ -27,8 +27,22 @@ with Vulkan and extensible with Ruby.
   inside a coordinate frame rotated by another percent-offset vector. The change is **sharp and
   full-strength in the centre** of the selection and **fades softly towards its edges**
   (smoothstep, cosine, Gaussian, linear or a custom Bézier falloff).
-- **Ruby scripting** — extensions add menus, tools and generators through the `sketchlinux` gem.
-- **Import/export** — SVG, glTF 2.0, OBJ, STL, PLY.
+- **SketchUp-style speed** — coloured inferences, construction lines (Tape Measure, Protractor),
+  **Push/Pull**, **Follow Me**, groups and **components**, tags, outliner, **scenes**, styles and
+  sun shadows.
+- **Fusion 360-style precision** — **sketch constraints** (tangent, G2, parallel, symmetric…),
+  **driving dimensions**, **user parameters** with expressions (also inside POV fields),
+  construction planes and an editable **history timeline** (optional; direct modelling remains
+  the default).
+- **Form mode and solids** — subdivision cage editing with creases, Loft, Revolve, Sweep, Shell,
+  Fillet, Chamfer and Boolean operations.
+- **POV patterns** — copy a curve onto planes with interpolated percent-offset vectors, mirror
+  across POV planes, twist and bend by interpolating the deformation frame.
+- **Section planes and analysis** — POV-defined cuts, zebra stripes, curvature map, draft angle,
+  watertightness check and repair before 3D printing.
+- **Ruby scripting** — extensions add menus, tools and generators through the `sketchlinux` gem,
+  with naming close to the SketchUp Ruby API for easy porting.
+- **Import/export** — SVG, DXF, glTF 2.0, OBJ, STL, PLY, 3MF (STEP/IGES planned after 1.0).
 - **Bilingual interface** — English and Polish.
 - **AppImage** — one file, runs on most modern Linux distributions.
 
@@ -159,7 +173,7 @@ Contributions are welcome — code, translations, icons, documentation and bug r
 - UI strings must be translatable (gettext) and need both an English and a **Polish** entry.
 - Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and all tests before opening a PR.
 - Add an SPDX licence header to every new file (`reuse lint` must pass).
-- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10`.
+- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10` (including `M3.5` and `M7.5`).
 
 ## Licence
 
@@ -172,4 +186,5 @@ Contributions are welcome — code, translations, icons, documentation and bug r
 - Dependencies must be GPL-3.0-compatible; this is checked in CI with `cargo-deny`.
 
 SketchLinux is an independent project and is not affiliated with or endorsed by Trimble Inc.,
-the owner of the SketchUp trademark.
+the owner of the SketchUp trademark, or by Autodesk, Inc., the owner of the Fusion 360 trademark.
+These names are used only to describe comparable features.
