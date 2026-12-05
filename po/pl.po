@@ -54,3 +54,84 @@ msgstr "Nie ma nic do cofnięcia"
 
 msgid "Change plane vector"
 msgstr "Zmiana wektora płaszczyzny"
+
+msgid "Drag to orbit, Shift+drag to pan, scroll to zoom"
+msgstr "Przeciągnij, aby obracać, Shift+przeciągnij, aby przesuwać, kółko — przybliżanie"
+
+msgid "Section view"
+msgstr "Widok przekroju"
+
+msgid "Off"
+msgstr "Wyłączony"
+
+msgid "Highlight"
+msgstr "Podświetlenie"
+
+msgid "X-ray"
+msgstr "Prześwietlenie"
+
+msgid "Cut"
+msgstr "Cięcie"
+
+msgid "Slab"
+msgstr "Warstwa"
+
+msgid "Height"
+msgstr "Wysokość"
+
+msgid "Depth"
+msgstr "Głębokość"
+
+msgid "Slab height"
+msgstr "Wysokość warstwy"
+
+msgid "Slab depth"
+msgstr "Głębokość warstwy"
+
+msgid "Front"
+msgstr "Przód"
+
+msgid "Back"
+msgstr "Tył"
+
+msgid "Right"
+msgstr "Prawo"
+
+msgid "Left"
+msgstr "Lewo"
+
+msgid "Top"
+msgstr "Góra"
+
+msgid "Bottom"
+msgstr "Dół"
+
+msgid "Iso"
+msgstr "Izometria"
+
+msgid "Zoom extents"
+msgstr "Pokaż całość"
+
+msgid "Turntable"
+msgstr "Obrotnica"
+
+msgid "Keep Z up while orbiting"
+msgstr "Utrzymuj oś Z w górze podczas obracania"
+
+msgid "Sample"
+msgstr "Przykład"
+
+msgid "Vase"
+msgstr "Wazon"
+
+msgid "Torus"
+msgstr "Torus"
+
+msgid "Cylinder"
+msgstr "Walec"
+
+msgid "Renderer"
+msgstr "Renderer"
+
+msgid "Context bar"
+msgstr "Pasek kontekstowy"

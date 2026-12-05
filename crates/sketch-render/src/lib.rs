@@ -3,11 +3,15 @@
 
 //! Vulkan renderer of SketchLinux.
 //!
-//! M0 provides only [`probe`], used by the diagnostics page and CI to check that a Vulkan
-//! driver (a GPU or Mesa lavapipe) is available. Rendering arrives in M1.
+//! [`probe`] lists Vulkan devices (diagnostics, CI); [`OffscreenRenderer`] draws the 3D object
+//! with the section display modes of ROADMAP §3.15.
 #![allow(unsafe_code)] // Vulkan calls are unsafe by nature; every block is documented.
 
+mod offscreen;
+
 use std::ffi::CStr;
+
+pub use offscreen::{OffscreenRenderer, Region, RgbaImage, Scene, SectionMode, Style};
 
 use ash::vk;
 
@@ -28,6 +32,15 @@ pub enum RenderError {
     /// The Vulkan loader library could not be loaded.
     #[error("Vulkan loader not found: {0}")]
     Loader(String),
+    /// No device with a graphics queue.
+    #[error("no Vulkan device with a graphics queue")]
+    NoDevice,
+    /// File output failed.
+    #[error("cannot write image: {0}")]
+    Io(String),
+    /// No suitable memory type.
+    #[error("no suitable Vulkan memory type")]
+    NoMemoryType,
     /// A Vulkan call failed.
     #[error("Vulkan error: {0}")]
     Vulkan(#[from] vk::Result),

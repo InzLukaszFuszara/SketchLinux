@@ -3,6 +3,7 @@
 #
 # Starts the real program once and gives every scenario a fresh document (ROADMAP §6.1).
 # Steps must use only the public `sketchlinux` gem — no back doors.
+$LOAD_PATH.unshift(File.expand_path("../../verification", __dir__))
 require "rspec/expectations"
 require "sketchlinux/testing"
 

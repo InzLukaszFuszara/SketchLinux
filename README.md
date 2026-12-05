@@ -6,12 +6,15 @@ Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densif
 turn it into solids and print it in several materials — in a native GNOME application rendered
 with Vulkan and scriptable in Ruby.
 
-> **Status: milestone M0 (foundation).** The window opens in English or Polish, the headless
-> JSON-RPC mode drives the floor-plan/POV maths from Ruby, and the BDD, Rust and mathematical
+> **Status: early development.** The main window renders a 3D sample object with Vulkan, orbits
+> it on a quaternion trackball and shows the five section display modes, in English or Polish.
+> The headless JSON-RPC mode drives everything from Ruby, and the BDD, Rust and mathematical
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
 
-![SketchLinux main window in Polish](design/screenshots/m0-main-window-pl.png)
+![SketchLinux main window, X-ray section mode, Polish UI](design/screenshots/m3-window-pl-xray.png)
+
+![Section display modes: Off, Highlight, X-ray, Cut, Slab](design/screenshots/m3-section-modes.png)
 
 ## How it works
 
@@ -76,6 +79,9 @@ sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
                  vulkan-validation-layers glslc gettext ruby ruby-devel
 git clone https://github.com/InzLukaszFuszara/SketchLinux.git && cd SketchLinux
 cargo run --release -p sketch-app
+
+# render without a window
+cargo run -p sketch-app -- --render=vase.png --mode=X-ray --slab-height=55 --slab-depth=16
 
 # test (Ubuntu: also libvulkan-dev mesa-vulkan-drivers; then `bundle install`)
 cargo test --workspace            # unit, property and Rust BDD (@core) tests

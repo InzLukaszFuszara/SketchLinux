@@ -6,10 +6,14 @@
 //! * `sketchlinux` — the GNOME application;
 //! * `sketchlinux --headless --rpc=stdio` — no window, JSON-RPC on stdin/stdout (Ruby, BDD);
 //! * `sketchlinux --probe-vulkan` — lists Vulkan devices;
+//! * `sketchlinux --render=out.png [--sample=vase|torus|cylinder] [--view=Iso] [--mode=X-ray]
+//!   [--slab-height=60] [--slab-depth=20] [--size=1200x800]` — renders without a window;
 //! * `--locale=pl|en` overrides the language.
 
 mod i18n;
+mod render_cli;
 mod ui;
+mod viewport;
 
 use std::process::ExitCode;
 
@@ -41,6 +45,9 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+    if let Some(path) = args.iter().find_map(|a| a.strip_prefix("--render=")) {
+        return render_cli::run(path, &args);
     }
     if args.iter().any(|a| a == "--headless") {
         if !args.iter().any(|a| a == "--rpc=stdio") {

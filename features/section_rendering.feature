@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M3 @pending
+@M3
 Feature: Section display modes highlight operations inside the object
   As a designer
   I want to see what happens inside my object in the slab I am working on
@@ -29,6 +29,7 @@ Feature: Section display modes highlight operations inside the object
     Then the section outline should consist of 2 closed polylines
     And each polyline should have a length within 0.5 % of 125.66 mm
 
+  @pending
   Scenario: The active operation is highlighted inside the object
     Given the section display mode is "x-ray"
     And a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
@@ -36,12 +37,13 @@ Feature: Section display modes highlight operations inside the object
     Then the affected vertices should be drawn in the see-through highlight pass
     And their highlight should show their soft-selection weights
 
-  @undoable
+  @pending @undoable
   Scenario: Selections from earlier slab positions stay visible
     Given I select all points in the slab
     When I move the slab to height 80 mm
     Then the points selected at height 50 mm should be drawn with the "selected elsewhere" marker
 
+  @pending
   Scenario: Picking reaches the inside in Slab mode
     Given the section display mode is "slab"
     When I click on the cylinder axis at height 50 mm from the Front view

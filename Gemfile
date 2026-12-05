@@ -6,6 +6,7 @@ gem "sketchlinux", path: "ruby/sketchlinux"
 
 group :test do
   gem "bigdecimal"
+  gem "chunky_png", "~> 1.4"
   gem "cucumber", "~> 9.2"
   gem "rake", "~> 13.2"
   gem "rantly", "~> 2.0"

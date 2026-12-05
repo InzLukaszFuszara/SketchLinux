@@ -44,6 +44,15 @@ module SketchLinux
     # @return [Plane]
     def active_plane = Plane.new(@client)
 
+    # @return [Camera]
+    def camera = Camera.new(@client)
+
+    # @return [View]
+    def view = View.new(@client)
+
+    # Opens a built-in sample object (`"vase"`, `"torus"`, `"cylinder"`) and frames it.
+    def load_sample(name) = @client.call("scene.load_sample", { name: name })
+
     def undo = @client.call("document.undo")
     def redo = @client.call("document.redo")
 

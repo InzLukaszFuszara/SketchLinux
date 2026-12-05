@@ -8,14 +8,19 @@
 //! pure-Ruby oracle in `verification/`.
 
 pub mod bezier;
+pub mod camera;
 pub mod falloff;
 pub mod frame;
+pub mod mesh;
 pub mod pov;
+pub mod section;
 pub mod slab;
 
 pub use bezier::CubicBezier;
+pub use camera::{Camera, OrbitMode, StandardView};
 pub use falloff::Falloff;
 pub use frame::Frame;
+pub use mesh::TriMesh;
 pub use pov::{Pov, PovError, Tilt};
 pub use slab::{Slab, SlabMode};
 

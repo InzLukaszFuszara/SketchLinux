@@ -6,8 +6,10 @@
 //! Scripts use it for fast local geometry; the verification suite uses it for differential
 //! tests against the pure-Ruby oracle (ROADMAP §6.2–6.3).
 
-use glam::{DVec2, DVec3};
+use glam::{DQuat, DVec2, DVec3};
 use magnus::{Error, RArray, RHash, Ruby, function, prelude::*};
+use sketch_core::camera::{drag_quaternion, orientation_after_drag, slerp, sphere_point};
+use sketch_core::section::{clip_distances, plane_section};
 use sketch_core::{CubicBezier, Falloff, Frame, Pov, Slab, SlabMode};
 
 fn arg_error(ruby: &Ruby, message: impl Into<String>) -> Error {
@@ -112,6 +114,91 @@ fn bezier_split(ruby: &Ruby, points: RArray, t: f64) -> Result<Vec<Vec<Vec<f64>>
     Ok(vec![to(l), to(r)])
 }
 
+fn quat(ruby: &Ruby, q: Vec<f64>) -> Result<DQuat, Error> {
+    match q.as_slice() {
+        [w, x, y, z] => Ok(DQuat::from_xyzw(*x, *y, *z, *w)),
+        _ => Err(arg_error(ruby, "expected a quaternion [w, x, y, z]")),
+    }
+}
+
+fn quat_out(q: DQuat) -> Vec<f64> {
+    vec![q.w, q.x, q.y, q.z]
+}
+
+/// `Camera.sphere_point(px, py, width, height, radius)` — `[MATH-14.1]`.
+fn camera_sphere_point(px: f64, py: f64, w: f64, h: f64, r: f64) -> Vec<f64> {
+    sphere_point(px, py, w, h, r).to_array().to_vec()
+}
+
+/// `Camera.drag_quaternion(p0, p1) → [w, x, y, z]` — `[MATH-14.2]`.
+fn camera_drag(ruby: &Ruby, p0: Vec<f64>, p1: Vec<f64>) -> Result<Vec<f64>, Error> {
+    Ok(quat_out(drag_quaternion(vec3(ruby, p0)?, vec3(ruby, p1)?)))
+}
+
+/// `Camera.orientation_after_drag(q_press, p0, p1)` — `[MATH-14.3]`.
+fn camera_after_drag(
+    ruby: &Ruby,
+    q: Vec<f64>,
+    p0: Vec<f64>,
+    p1: Vec<f64>,
+) -> Result<Vec<f64>, Error> {
+    Ok(quat_out(orientation_after_drag(
+        quat(ruby, q)?,
+        vec3(ruby, p0)?,
+        vec3(ruby, p1)?,
+    )))
+}
+
+/// `Camera.slerp(q0, q1, t)` — `[MATH-14.4]`.
+fn camera_slerp(ruby: &Ruby, q0: Vec<f64>, q1: Vec<f64>, t: f64) -> Result<Vec<f64>, Error> {
+    Ok(quat_out(slerp(quat(ruby, q0)?, quat(ruby, q1)?, t)))
+}
+
+/// `Section.plane_section(positions, triangles, normal, offset) → [[ [x,y,z], … ], …]` — `[MATH-15.1]`.
+fn section_plane(
+    ruby: &Ruby,
+    positions: Vec<Vec<f64>>,
+    triangles: Vec<Vec<u32>>,
+    normal: Vec<f64>,
+    offset: f64,
+) -> Result<Vec<Vec<Vec<f64>>>, Error> {
+    let mut mesh = sketch_core::TriMesh::default();
+    for p in positions {
+        mesh.positions.push(vec3(ruby, p)?);
+    }
+    for t in triangles {
+        match t.as_slice() {
+            [a, b, c] => mesh.triangles.push([*a, *b, *c]),
+            _ => return Err(arg_error(ruby, "triangles must have 3 indices")),
+        }
+    }
+    let loops = plane_section(&mesh, vec3(ruby, normal)?, offset);
+    Ok(loops
+        .into_iter()
+        .map(|l| l.into_iter().map(|p| p.to_array().to_vec()).collect())
+        .collect())
+}
+
+/// `Section.clip_distances(origin, pov, depth, centred, point) → [top, bottom]` — `[MATH-15.2]`.
+fn section_clip(
+    ruby: &Ruby,
+    origin: Vec<f64>,
+    p: Vec<f64>,
+    depth: f64,
+    centred: bool,
+    point: Vec<f64>,
+) -> Result<Vec<f64>, Error> {
+    let mode = if centred {
+        SlabMode::Centred
+    } else {
+        SlabMode::InFront
+    };
+    let slab = Slab::new(vec3(ruby, origin)?, pov(ruby, p)?, depth, mode)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let (top, bottom) = clip_distances(&slab, vec3(ruby, point)?);
+    Ok(vec![top, bottom])
+}
+
 /// Defines `SketchLinux::Native` when Ruby requires the extension.
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
@@ -130,5 +217,13 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     bez.define_singleton_method("eval", function!(bezier_eval, 2))?;
     bez.define_singleton_method("split", function!(bezier_split, 2))?;
     bez.define_singleton_method("chordal_segments", function!(bezier_chordal, 2))?;
+    let cam = native.define_module("Camera")?;
+    cam.define_singleton_method("sphere_point", function!(camera_sphere_point, 5))?;
+    cam.define_singleton_method("drag_quaternion", function!(camera_drag, 2))?;
+    cam.define_singleton_method("orientation_after_drag", function!(camera_after_drag, 3))?;
+    cam.define_singleton_method("slerp", function!(camera_slerp, 3))?;
+    let sec = native.define_module("Section")?;
+    sec.define_singleton_method("plane_section", function!(section_plane, 4))?;
+    sec.define_singleton_method("clip_distances", function!(section_clip, 5))?;
     Ok(())
 }

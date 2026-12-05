@@ -19,6 +19,7 @@ sketch-core.workspace = true
 sketch-doc.workspace = true
 sketch-render.workspace = true
 sketch-scripting.workspace = true
+glam.workspace = true
 gettext = "0.4"
 gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
 adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }

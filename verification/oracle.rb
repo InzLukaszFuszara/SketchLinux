@@ -181,3 +181,139 @@ module Oracle
     end
   end
 end
+
+module Oracle
+  # Quaternions as [w, x, y, z] in BigDecimal / Rational.
+  module Quaternion
+    module_function
+
+    def dot(a, b) = a.zip(b).sum { |x, y| x * y }
+    def conj(q) = [q[0], -q[1], -q[2], -q[3]]
+
+    def mul(a, b)
+      aw, ax, ay, az = a
+      bw, bx, by, bz = b
+      [aw * bw - ax * bx - ay * by - az * bz,
+       aw * bx + ax * bw + ay * bz - az * by,
+       aw * by - ax * bz + ay * bw + az * bx,
+       aw * bz + ax * by - ay * bx + az * bw]
+    end
+
+    def normalize(q) = Vec.normalize(q)
+
+    # Rotation matrix with columns x, y, z → quaternion (Shepperd's method).
+    def from_columns(x, y, z)
+      m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]].map { |r| r.map { Vec.big(_1) } }
+      trace = m[0][0] + m[1][1] + m[2][2]
+      sq = ->(v) { BigMath.sqrt(v, DIGITS) }
+      q = if trace.positive?
+            s = sq.call(trace + 1) * 2
+            [s / 4, (m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s]
+          elsif m[0][0] > m[1][1] && m[0][0] > m[2][2]
+            s = sq.call(1 + m[0][0] - m[1][1] - m[2][2]) * 2
+            [(m[2][1] - m[1][2]) / s, s / 4, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s]
+          elsif m[1][1] > m[2][2]
+            s = sq.call(1 + m[1][1] - m[0][0] - m[2][2]) * 2
+            [(m[0][2] - m[2][0]) / s, (m[0][1] + m[1][0]) / s, s / 4, (m[1][2] + m[2][1]) / s]
+          else
+            s = sq.call(1 + m[2][2] - m[0][0] - m[1][1]) * 2
+            [(m[1][0] - m[0][1]) / s, (m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / 4]
+          end
+      normalize(q)
+    end
+  end
+
+  module Camera
+    module_function
+
+    STANDARD = {
+      "Front" => [[0, -1, 0], [0, 0, 1]], "Back" => [[0, 1, 0], [0, 0, 1]],
+      "Right" => [[1, 0, 0], [0, 0, 1]], "Left" => [[-1, 0, 0], [0, 0, 1]],
+      "Top" => [[0, 0, 1], [0, 1, 0]], "Bottom" => [[0, 0, -1], [0, -1, 0]],
+      "Iso" => [[1, -1, 1], [0, 0, 1]]
+    }.freeze
+
+    # Camera looks along local −Z; local +Z points to the eye (`back`), +Y is screen-up.
+    def standard(name)
+      back, up = STANDARD.fetch(name)
+      z = Vec.normalize(back.map(&:to_r))
+      x = Vec.normalize(Vec.cross(up, z))
+      y = Vec.cross(z, x)
+      Quaternion.from_columns(x, y, z)
+    end
+
+    # [MATH-14.1] arcball with hyperbolic sheet
+    def sphere_point(px, py, w, h, r)
+      px, py, w, h, r = [px, py, w, h, r].map(&:to_r)
+      s = [w, h].min
+      x = (2 * px - w) / s
+      y = (h - 2 * py) / s
+      d2 = x * x + y * y
+      z = d2 <= r * r / 2 ? Vec.sqrt(r * r - d2) : (r * r / 2) / Vec.big(Vec.sqrt(d2))
+      Vec.normalize([x, y, z])
+    end
+
+    # [MATH-14.2] q = normalize(1 + p0·p1, p0 × p1)
+    def drag_quaternion(p0, p1)
+      c = Vec.cross(p0, p1)
+      Quaternion.normalize([1 + Vec.dot(p0, p1), *c])
+    end
+
+    # [MATH-14.3] q = normalize(q_press ⊗ q_drag⁻¹)
+    def orientation_after_drag(q_press, p0, p1)
+      Quaternion.normalize(Quaternion.mul(q_press, Quaternion.conj(drag_quaternion(p0, p1))))
+    end
+
+    # [MATH-14.4] shortest-arc slerp
+    def slerp(q0, q1, t)
+      q0 = q0.map { Vec.big(_1) }
+      q1 = q1.map { Vec.big(_1) }
+      d = Quaternion.dot(q0, q1)
+      if d.negative?
+        q1 = q1.map(&:-@)
+        d = -d
+      end
+      t = Vec.big(t)
+      d = [d, BigDecimal(1)].min
+      omega = BigMath.atan(Vec.big(Vec.sqrt(1 - d * d)) / d, DIGITS) # acos via atan, d > 0
+      return Quaternion.normalize(q0.zip(q1).map { |a, b| a * (1 - t) + b * t }) if omega < BigDecimal("1e-20")
+
+      s = BigMath.sin(omega, DIGITS)
+      a = BigMath.sin((1 - t) * omega, DIGITS) / s
+      b = BigMath.sin(t * omega, DIGITS) / s
+      Quaternion.normalize(q0.zip(q1).map { |x, y| x * a + y * b })
+    end
+  end
+
+  module Section
+    module_function
+
+    # [MATH-15.1] polylines where n·x = offset cuts a triangle mesh; returns their total length.
+    # Built independently: per-triangle segments, then chained by equal endpoints (exact Rational).
+    def total_length(positions, triangles, normal, offset)
+      pos = positions.map { |p| p.map(&:to_r) }
+      n = normal.map(&:to_r)
+      off = offset.to_r
+      dist = pos.map { |p| Vec.dot(n, p) - off }
+      cut = lambda do |a, b|
+        da = dist[a]
+        db = dist[b]
+        f = da / (da - db)
+        pos[a].zip(pos[b]).map { |x, y| x + (y - x) * f }
+      end
+      above = ->(i) { dist[i] >= 0 }
+      segments = triangles.filter_map do |t|
+        edges = [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]].reject { |a, b| above.call(a) == above.call(b) }
+        edges.map { |a, b| cut.call(*[a, b].sort) } if edges.size == 2
+      end
+      segments.sum { |a, b| Vec.big(Vec.length(Vec.sub(b, a))) }
+    end
+
+    # [MATH-15.2] clip distances (centred: D/2 − δ, δ + D/2; in front: D − δ, δ)
+    def clip_distances(origin, pov, depth, centred, point)
+      d = Vec.dot(Plane.normal(pov), Vec.sub(Pov.exact(point), Pov.exact(origin)))
+      depth = depth.to_r
+      centred ? [depth / 2 - d, d + depth / 2] : [depth - d, d]
+    end
+  end
+end

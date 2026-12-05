@@ -10,9 +10,13 @@
 use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
 
+use glam::{DQuat, DVec3};
 use serde_json::{Value, json};
-use sketch_core::Pov;
+use sketch_core::camera::slerp;
+use sketch_core::section::{plane_section, polyline_length};
+use sketch_core::{Camera, OrbitMode, Pov, Slab, SlabMode, StandardView, TriMesh};
 use sketch_doc::{DocError, Document, SetActivePlanePov};
+use sketch_render::{OffscreenRenderer, Region, Scene, SectionMode};
 
 /// Translates an English message id into the given locale (`"en"`, `"pl"`).
 pub type Translator = Box<dyn Fn(&str, &str) -> String + Send>;
@@ -27,6 +31,16 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "plane.active",
     "plane.set_pov",
     "i18n.translate",
+    "scene.load_sample",
+    "camera.state",
+    "camera.set_view",
+    "camera.set_mode",
+    "camera.drag",
+    "camera.orbit_step",
+    "view.set_section",
+    "view.section_style",
+    "view.section_outline",
+    "view.screenshot",
 ];
 
 /// JSON-RPC error code for domain errors (invalid geometry, nothing to undo, …).
@@ -35,6 +49,7 @@ pub const DOMAIN_ERROR: i64 = -32001;
 /// The RPC host: one document, one locale.
 pub struct Host {
     document: Document,
+    view: View,
     locale: String,
     translate: Translator,
     called: BTreeSet<String>,
@@ -45,6 +60,7 @@ impl Host {
     pub fn new(locale: &str, translate: Translator) -> Self {
         Self {
             document: Document::new(),
+            view: View::default(),
             locale: locale.into(),
             translate,
             called: BTreeSet::new(),
@@ -109,6 +125,11 @@ impl Host {
                     self.locale = locale.into();
                 }
                 self.document = Document::new();
+                let renderer = self.view.renderer.take();
+                self.view = View {
+                    renderer,
+                    ..View::default()
+                };
                 Ok(json!({"locale": self.locale}))
             }
             "document.state_hash" => Ok(json!(self.document.state_hash())),
@@ -137,6 +158,9 @@ impl Host {
                     .and_then(Value::as_str)
                     .unwrap_or_default();
                 Ok(json!((self.translate)(&self.locale, id)))
+            }
+            m if m.starts_with("scene.") || m.starts_with("camera.") || m.starts_with("view.") => {
+                self.view.dispatch(m, params)
             }
             "rpc.methods" => Ok(json!(PUBLIC_METHODS)),
             "rpc.coverage" => {
@@ -175,6 +199,220 @@ impl Host {
             },
         })
     }
+}
+
+/// Camera, sample object and section display state of the 3D view (ROADMAP §3.14–3.15).
+struct View {
+    mesh: TriMesh,
+    camera: Camera,
+    mode: SectionMode,
+    slab_height: f64,
+    slab_depth: f64,
+    renderer: Option<OffscreenRenderer>,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        let mut v = Self {
+            mesh: TriMesh::default(),
+            camera: Camera::default(),
+            mode: SectionMode::Off,
+            slab_height: 0.0,
+            slab_depth: 16.0,
+            renderer: None,
+        };
+        v.load(TriMesh::sample_vase());
+        v
+    }
+}
+
+fn vec(v: &Value) -> Option<Vec<f64>> {
+    v.as_array()?.iter().map(Value::as_f64).collect()
+}
+
+fn quat_json(q: DQuat) -> Value {
+    json!([q.w, q.x, q.y, q.z])
+}
+
+impl View {
+    fn load(&mut self, mesh: TriMesh) {
+        let (lo, hi) = mesh.bounds();
+        let (c, r) = mesh.bounding_sphere();
+        self.slab_height = (lo.z + hi.z) / 2.0;
+        self.mesh = mesh;
+        self.camera.zoom_extents(c, r);
+    }
+
+    fn slab(&self) -> Option<Slab> {
+        Slab::new(
+            DVec3::new(0.0, 0.0, self.slab_height),
+            Pov::FLOOR_PLAN,
+            self.slab_depth,
+            SlabMode::Centred,
+        )
+        .ok()
+    }
+
+    fn state(&self) -> Value {
+        let (right, up, back) = self.camera.axes();
+        json!({
+            "orientation": quat_json(self.camera.orientation),
+            "pivot": self.camera.pivot.to_array(),
+            "distance": self.camera.distance,
+            "mode": match self.camera.mode { OrbitMode::Trackball => "trackball", OrbitMode::Turntable => "turntable" },
+            "right": right.to_array(), "up": up.to_array(), "back": back.to_array(),
+        })
+    }
+
+    fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
+        let bad = |m: &str| invalid_params(m);
+        match method {
+            "scene.load_sample" => {
+                let name = p.get("name").and_then(Value::as_str).unwrap_or("vase");
+                let mesh = match name {
+                    "vase" => TriMesh::sample_vase(),
+                    "torus" => TriMesh::torus(40.0, 14.0, 64, 28),
+                    "cylinder" => TriMesh::sample_cylinder(),
+                    _ => return Err(bad("unknown sample (vase, torus, cylinder)")),
+                };
+                self.load(mesh);
+                let (lo, hi) = self.mesh.bounds();
+                Ok(
+                    json!({"min": lo.to_array(), "max": hi.to_array(), "triangles": self.mesh.triangles.len()}),
+                )
+            }
+            "camera.state" => Ok(self.state()),
+            "camera.set_view" => {
+                let name = p.get("view").and_then(Value::as_str).unwrap_or_default();
+                let view = StandardView::ALL
+                    .into_iter()
+                    .find(|v| v.name().eq_ignore_ascii_case(name))
+                    .ok_or_else(|| bad("unknown view"))?;
+                // `progress` < 1 returns the animation state the UI shows at that moment.
+                let t = p
+                    .get("progress")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0)
+                    .clamp(0.0, 1.0);
+                self.camera.orientation = slerp(self.camera.orientation, view.orientation(), t);
+                Ok(self.state())
+            }
+            "camera.set_mode" => {
+                self.camera.mode = match p.get("mode").and_then(Value::as_str) {
+                    Some("turntable") => OrbitMode::Turntable,
+                    Some("trackball") => OrbitMode::Trackball,
+                    _ => return Err(bad("mode must be trackball or turntable")),
+                };
+                if self.camera.mode == OrbitMode::Turntable {
+                    self.camera.level_horizon();
+                }
+                Ok(self.state())
+            }
+            "camera.drag" => {
+                let vp = p
+                    .get("viewport")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 2)
+                    .unwrap_or(vec![800.0, 600.0]);
+                let points: Vec<Vec<f64>> = p
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(vec).collect())
+                    .unwrap_or_default();
+                if points.len() < 2 || points.iter().any(|q| q.len() != 2) {
+                    return Err(bad("path must hold at least two [x, y] points"));
+                }
+                let start = self
+                    .camera
+                    .begin_drag(points[0][0], points[0][1], vp[0], vp[1]);
+                for q in &points[1..] {
+                    self.camera.update_drag(&start, q[0], q[1], vp[0], vp[1]);
+                }
+                Ok(self.state())
+            }
+            "camera.orbit_step" => {
+                let horizontal = p.get("horizontal").and_then(Value::as_bool).unwrap_or(true);
+                let degrees = p.get("degrees").and_then(Value::as_f64).unwrap_or(15.0);
+                self.camera.orbit_step(horizontal, degrees);
+                Ok(self.state())
+            }
+            "view.set_section" => {
+                if let Some(m) = p.get("mode").and_then(Value::as_str) {
+                    self.mode = SectionMode::parse(m).ok_or_else(|| bad("unknown section mode"))?;
+                }
+                if let Some(h) = p.get("height").and_then(Value::as_f64) {
+                    self.slab_height = h;
+                }
+                if let Some(d) = p.get("depth").and_then(Value::as_f64) {
+                    self.slab_depth = d.max(0.0);
+                }
+                Ok(
+                    json!({"mode": self.mode.name(), "height": self.slab_height, "depth": self.slab_depth}),
+                )
+            }
+            "view.section_style" => {
+                let region = match p.get("region").and_then(Value::as_str) {
+                    Some("above") => Region::Above,
+                    Some("inside") => Region::Inside,
+                    Some("below") => Region::Below,
+                    _ => return Err(bad("region must be above, inside or below")),
+                };
+                Ok(json!(self.mode.style(region).name()))
+            }
+            "view.section_outline" => {
+                if self.mode == SectionMode::Off {
+                    return Ok(json!([]));
+                }
+                let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
+                let n = slab.frame.n;
+                let o = n.dot(slab.frame.origin);
+                let loops: Vec<Value> = [o + slab.depth / 2.0, o - slab.depth / 2.0]
+                    .into_iter()
+                    .flat_map(|off| plane_section(&self.mesh, n, off))
+                    .map(|poly| {
+                        let closed = poly.len() > 2 && poly.first() == poly.last();
+                        json!({"closed": closed, "length": polyline_length(&poly), "points": poly.len()})
+                    })
+                    .collect();
+                Ok(json!(loops))
+            }
+            "view.screenshot" => {
+                let path = p
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| bad("path required"))?;
+                let w = p.get("width").and_then(Value::as_u64).unwrap_or(800) as u32;
+                let h = p.get("height").and_then(Value::as_u64).unwrap_or(600) as u32;
+                if self.renderer.is_none() {
+                    self.renderer =
+                        Some(OffscreenRenderer::new().map_err(|e| render_error(&e.to_string()))?);
+                }
+                let slab = self.slab();
+                let scene = Scene {
+                    mesh: &self.mesh,
+                    camera: &self.camera,
+                    slab,
+                    mode: self.mode,
+                    grid: true,
+                };
+                let renderer = self.renderer.as_mut().expect("created above");
+                let img = renderer
+                    .render(&scene, w, h)
+                    .map_err(|e| render_error(&e.to_string()))?;
+                img.write_png(std::path::Path::new(path))
+                    .map_err(|e| render_error(&e.to_string()))?;
+                Ok(
+                    json!({"path": path, "width": img.width, "height": img.height,
+                          "coverage": img.coverage_not([246, 245, 244], 6), "device": renderer.device_name}),
+                )
+            }
+            _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
+        }
+    }
+}
+
+fn render_error(message: &str) -> Value {
+    json!({"code": DOMAIN_ERROR, "message": message, "data": {"message_id": "Rendering failed"}})
 }
 
 fn parse_pov(params: &Value) -> Option<Pov> {

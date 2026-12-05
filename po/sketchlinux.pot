@@ -50,3 +50,84 @@ msgstr ""
 
 msgid "Change plane vector"
 msgstr ""
+
+msgid "Drag to orbit, Shift+drag to pan, scroll to zoom"
+msgstr ""
+
+msgid "Section view"
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Highlight"
+msgstr ""
+
+msgid "X-ray"
+msgstr ""
+
+msgid "Cut"
+msgstr ""
+
+msgid "Slab"
+msgstr ""
+
+msgid "Height"
+msgstr ""
+
+msgid "Depth"
+msgstr ""
+
+msgid "Slab height"
+msgstr ""
+
+msgid "Slab depth"
+msgstr ""
+
+msgid "Front"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Right"
+msgstr ""
+
+msgid "Left"
+msgstr ""
+
+msgid "Top"
+msgstr ""
+
+msgid "Bottom"
+msgstr ""
+
+msgid "Iso"
+msgstr ""
+
+msgid "Zoom extents"
+msgstr ""
+
+msgid "Turntable"
+msgstr ""
+
+msgid "Keep Z up while orbiting"
+msgstr ""
+
+msgid "Sample"
+msgstr ""
+
+msgid "Vase"
+msgstr ""
+
+msgid "Torus"
+msgstr ""
+
+msgid "Cylinder"
+msgstr ""
+
+msgid "Renderer"
+msgstr ""
+
+msgid "Context bar"
+msgstr ""

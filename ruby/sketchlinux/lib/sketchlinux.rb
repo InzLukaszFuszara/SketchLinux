@@ -4,6 +4,7 @@ require_relative "sketchlinux/version"
 require_relative "sketchlinux/errors"
 require_relative "sketchlinux/client"
 require_relative "sketchlinux/document"
+require_relative "sketchlinux/view"
 require_relative "sketchlinux/native"
 
 # Ruby API of SketchLinux.

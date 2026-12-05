@@ -5,7 +5,7 @@ changes are made by pull requests that edit this file.
 
 | | |
 |---|---|
-| **Status** | M0 (foundation) in progress — see the M0 checklist |
+| **Status** | M0 (foundation) nearly done; first parts of M1 (3D viewport, quaternion trackball) and M3 (section display modes) running — see the checklists |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
@@ -452,7 +452,7 @@ Rules:
 |---|---|
 | Language | Rust (stable, edition 2024, MSRV in `rust-toolchain.toml`) |
 | UI | GTK 4 + libadwaita (`gtk4-rs`, `libadwaita-rs`), GNOME HIG |
-| Rendering | Vulkan 1.2+ via `ash`, `gpu-allocator`, GLSL → SPIR-V; shown in GTK via dma-buf `GdkDmabufTexture` (GTK ≥ 4.14), CPU-copy fallback; quaternion camera (`glam::DQuat`), clip distances and stencil caps for sections, weighted blended OIT for X-ray, compute shader for section outlines, ID buffer for picking |
+| Rendering | Vulkan 1.2+ via `ash`, `gpu-allocator`, WGSL → SPIR-V with naga at build time (pure Rust); shown in GTK via dma-buf `GdkDmabufTexture` (GTK ≥ 4.14), CPU-copy fallback; quaternion camera (`glam::DQuat`), clip distances and stencil caps for sections, weighted blended OIT for X-ray, compute shader for section outlines, ID buffer for picking |
 | Geometry | `glam` (`f64` document, `f32` GPU), `kiddo` k-d tree, own LM solver on `nalgebra`, Manifold (Apache-2.0) for mesh Booleans |
 | Files | `.skl` = zip of RON + CBOR; 3MF via own writer (`zip` + `quick-xml`) validated against lib3mf; STL, AMF, OBJ, glTF, PLY, SVG, DXF |
 | Scripting | Ruby ≥ 3.3, out of process, JSON-RPC 2.0 over stdio with binary attachments / `memfd` shared memory |
@@ -764,16 +764,17 @@ English or Polish, and all three test suites run in CI against both.
       empty state with sample files and a first-run welcome
 - [ ] Units and number input per locale (decimal comma in Polish), unit switching
 
-- [ ] Device selection, off-screen rendering, dma-buf to GTK, CPU-copy fallback, diagnostics page
-- [ ] **3D object rendering in the main window** (§3.15): mesh pipeline (headlight + hemisphere
-      lighting, back-face colour, edges, silhouettes), curves and planes, selection/hover outline
-      and tint; built-in sample objects (torus, woven vase) on the welcome screen
-- [ ] Grid, RGB axes with letters, horizon, MSAA, thick anti-aliased lines; light/dark theme
-- [ ] **Quaternion camera** `[MATH-14]` in `sketch-core`: arcball mapping, drag quaternion,
-      orientation from the press state, slerp transitions; oracle and differential tests
-- [ ] **Trackball orbit** about the point under the cursor, free / turntable modes, level horizon,
-      pan, zoom to cursor, dolly, zoom extents, ortho/perspective, keyboard orbit in 15° steps
-- [ ] **Navigation cube** with 26 standard views (slerp, reduced-motion aware)
+- [x] Device selection, off-screen rendering (WGSL shaders compiled to SPIR-V by naga at build
+      time), CPU-copy path into GTK; `--probe-vulkan`, `--render=out.png`
+- [ ] dma-buf sharing with GTK; diagnostics page
+- [x] **3D object rendering in the main window** (§3.15): headlight + hemisphere lighting,
+      back-face colour, woven edges, 2× supersampling; sample objects vase, torus, cylinder
+- [ ] Silhouettes, selection/hover outline and tint, curves and planes
+- [x] Grid and RGB axes; [ ] axis letters, horizon, dark theme
+- [x] **Quaternion camera** `[MATH-14.1…14.4]` in `sketch-core` with oracle and differential tests
+- [x] **Trackball orbit** (free / turntable), level horizon, pan (Shift+drag), zoom (wheel), zoom
+      extents, keyboard orbit in 15° steps; [ ] orbit about the point under the cursor, zoom to cursor
+- [x] Standard views with slerp transitions (reduced-motion aware); [ ] full navigation cube with 26 views
 - [ ] GPU picking (ID buffer) for points, curves, edges, faces
 
 **Exit:** `viewport_navigation.feature` passes; 60 fps orbiting of 1 M segments on a mid-range
@@ -803,13 +804,13 @@ iGPU; `@render` and `@a11y` scenarios work on lavapipe; first usability test of 
 - [ ] **Construction planes**: three points, tangent, angle to edge, mid-plane, offset — each
       convertible to a POV
 - [ ] **Section slabs** `[MATH-4]`: depth, modes, isolate, follow view, slice-through, band on sketches
-- [ ] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab; clip distances
-      `[MATH-15.2]`, stencil caps with section fill, weighted blended OIT for X-ray, mode switch
-      in the context bar
-- [ ] **See-through highlight pass**: elements and previews of the active operation inside the
-      slab drawn on top of outer surfaces; "selected elsewhere" markers and ghosts of earlier slab
-      positions
-- [ ] **Section outline** polylines `[MATH-15.1]` (compute shader for display, CPU for export)
+- [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
+      bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
+- [ ] Stencil caps with section fill (back faces shaded as interior for now); weighted blended
+      OIT for X-ray (single alpha-blended pass for now)
+- [x] **See-through highlight** of the slab's edges inside the object (Highlight, X-ray)
+- [ ] See-through highlight of operation previews; "selected elsewhere" markers and ghosts
+- [x] **Section outline** polylines `[MATH-15.1]` (CPU); [ ] compute shader
 - [ ] Picking respects clipping; screen-reader announcement of the section mode
 - [ ] **Section planes** (cut view, section fill, outline export as curves)
 - [ ] **Soft falloff core** `[MATH-8.1]`: standard profiles, Euclidean metric in the POV frame,

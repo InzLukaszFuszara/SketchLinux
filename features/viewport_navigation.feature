@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-@M1 @pending
+@M1
 Feature: Rendering the 3D object and orbiting it with a quaternion trackball
   As a designer
   I want to see my object in 3D and turn it like in other 3D graphics programs
@@ -36,6 +36,7 @@ Feature: Rendering the 3D object and orbiting it with a quaternion trackball
     Then halfway through the animation the camera orientation should equal slerp(Front, Top, 0.5)
     And at the end the camera should look straight down at the floor plan
 
+  @pending @ui
   Scenario: Reduced motion switches views instantly
     Given the system asks for reduced motion
     When I click the "Top" face of the navigation cube
@@ -46,6 +47,7 @@ Feature: Rendering the 3D object and orbiting it with a quaternion trackball
     When I perform 100 random trackball drags
     Then the view's up axis should stay in the plane spanned by the world Z axis and the view direction
 
+  @pending
   Scenario: Orbit pivots around the point under the cursor
     When I press the middle button over the top of the torus and drag
     Then the point of the torus under the cursor should stay at the same place on screen
