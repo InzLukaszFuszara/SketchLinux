@@ -70,7 +70,7 @@ jobs:
       - name: Source gem
         if: matrix.platform == 'x86_64-linux'
         working-directory: pkg/gem-stage
-        run: gem build sketchlinux.gemspec --output pkg/sketchlinux-0.0.1.gem
+        run: mkdir -p pkg && gem build sketchlinux.gemspec --output pkg/sketchlinux-0.0.1.gem
       - uses: actions/upload-artifact@v4
         with: { name: "gems-${{ matrix.platform }}", path: pkg/gem-stage/pkg/*.gem }
 
