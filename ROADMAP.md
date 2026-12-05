@@ -55,6 +55,11 @@ subdivision "Form" modelling, analysis and manufacturing-oriented export).
 | Capability                         | SketchUp | Fusion 360 | SketchLinux milestone |
 |------------------------------------|:--------:|:----------:|-----------------------|
 | Inferences / smart snapping        | ✔        | partial    | M3                    |
+| Spiro / B-Spline / freehand pencil (Inkscape) | – | partial | M3.2                  |
+| Node join/break/simplify, node sculpting (Inkscape) | – | partial | M3.2            |
+| 2D path Booleans, offset, stroke to path (Inkscape) | partial | ✔ | M3.2              |
+| Non-destructive path effects (Inkscape LPE) | – | –          | M3.2                  |
+| Reference images, trace bitmap, Match Photo | ✔ (photo) | ✔ (canvas) | M3.2         |
 | Construction lines and points      | ✔        | ✔          | M3                    |
 | Construction planes                | –        | ✔          | M2 (+ POV planes)     |
 | Sketch constraints, driving dimensions | –    | ✔          | M3.5                  |
@@ -482,6 +487,54 @@ Feature: Multi-material 3D-print export
 ```
 
 ```gherkin
+Feature: Preparing curves for weaving
+
+  @undoable
+  Scenario: Equalising point counts
+    Given a closed curve "A" with 7 points and a closed curve "B" with 12 points
+    When I equalise the point count of "A" and "B" to 16 by arc length
+    Then both curves should have 16 weave points
+    And the shape of both curves should be unchanged within 0.001 mm
+
+  Scenario: Aligning start points prevents a twisted mesh
+    Given two concentric closed circles whose start points are 180° apart
+    When I align the start points of both circles
+    And I weave the two circles
+    Then no woven edge should be longer than the distance between the circles plus 1 %
+
+Feature: Node editing
+
+  @undoable
+  Scenario: Simplify keeps the shape within tolerance
+    Given a freehand curve with 240 nodes
+    When I simplify it with a tolerance of 0.5 mm
+    Then it should have fewer than 40 nodes
+    And its maximum deviation from the original should be at most 0.5 mm
+
+  Scenario: Node sculpting uses the soft-selection falloff
+    Given a straight curve with 21 evenly spaced nodes along u
+    And node sculpting with inner radius 2 nodes and outer radius 6 nodes
+    When I Alt-drag the middle node by 10 mm along w
+    Then the middle 5 nodes should move by exactly 10 mm
+    And nodes farther than 6 nodes from the middle should not move
+
+Feature: Path operations on the plane
+
+  @persist
+  Scenario: Stroke to path produces a closed outline
+    Given an open curve of length 100 mm
+    When I convert its stroke of width 4 mm to a path
+    Then the result should be a single closed curve
+    And its enclosed area should be approximately 400 mm²
+
+  Scenario: Interpolating between two curves
+    Given a circle of radius 10 mm and a square of side 30 mm on the ground plane
+    When I interpolate between them with 3 intermediate steps
+    Then there should be 5 curves in total
+    And the intermediate curves should be editable as one effect in the timeline
+```
+
+```gherkin
 Feature: POV array
 
   Scenario: Ten copies of a curve on interpolated planes
@@ -556,6 +609,90 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] Move a curve to another plane (re-project) or keep its 3D position (convert)
 - [ ] **Mirror / symmetry** across a POV plane, live while drawing
 - [ ] **POV array**: copies of a curve on planes with interpolated POV
+
+### M3.2 — Advanced plane editing (Inkscape-inspired) · `v0.32`
+
+Everything here works in the 2D coordinates `(s, t)` of the active sketch plane; the `u`/`w` plane
+axes play the role of Inkscape's horizontal/vertical.
+
+**Preparing curves for weaving** (highest priority — unique to SketchLinux)
+
+- [ ] **Equalise point count**: give every selected curve the same N weave points, distributed
+      by arc length or by curvature; preview before applying
+- [ ] **Align start points** of closed curves: rotate each curve's start so that start points
+      are nearest to each other (prevents twisted woven meshes); option to set the start manually
+- [ ] **Reverse curve direction**; auto-orient all selected closed curves the same way
+      (clockwise / counter-clockwise relative to the plane normal)
+- [ ] Overlay with **point numbering and direction arrows** on all selected curves
+
+**Drawing tools**
+
+- [ ] Pen tool modes: regular Bézier, **Spiro** (curve through clicked points), **B-Spline**
+      (control points off the curve), **straight segments**, **paraxial** (only along `u`/`w`)
+- [ ] **Pencil**: freehand drawing with smoothing and Bézier fitting (tolerance slider);
+      tablet pressure is recorded for later use by width effects
+- [ ] **Parametric shapes** on the plane: rectangle with rounded corners, ellipse / arc / segment,
+      polygon and star, spiral — editable by parameters, convertible to plain curves
+- [ ] **Text to curves**: text on the plane (system fonts via Pango) converted to Bézier outlines
+      for engraving and embossing
+
+**Node editing**
+
+- [ ] Node types: corner, smooth, symmetric and **auto-smooth**
+- [ ] **Join** two end nodes, **break** a curve at a node, **delete segment**,
+      **join with a new segment**
+- [ ] Make segment **straight / curved**, **retract handles**
+- [ ] **Insert nodes at extrema** (in `u` and `w`) and **insert N nodes evenly** on a segment
+- [ ] **Simplify** (reduce node count within a tolerance, keeping corners)
+- [ ] **Node sculpting**: Alt-drag moves the selected nodes with a soft falloff — the 2D sibling
+      of M7 soft selection (same falloff profiles and inner/outer radius)
+- [ ] **Transform handles for selected nodes**: scale, rotate and skew a group of nodes
+- [ ] Selection: rubber-band, **touch selection** (drag a line across nodes), all nodes of a
+      curve, invert selection; status bar shows node count and types
+
+**Path operations**
+
+- [ ] **Boolean operations on closed regions**: union, difference, intersection, exclusion,
+      division, cut path (moved forward from post-1.0, needed by Push/Pull in M7.5)
+- [ ] **Offset**: inset / outset, dynamic offset, and **linked offset** that follows the source
+- [ ] **Stroke to path**: curve + width → closed outline, ready for Push/Pull
+- [ ] **Combine / break apart** compound curves (outer contour with holes)
+
+**Non-destructive curve effects** (Inkscape Path Effects; each effect is a timeline feature in M4)
+
+- [ ] **Interpolate between curves**: N intermediate curves between two curves — ideal input for
+      weaving, complementary to the POV array
+- [ ] **Fillet / chamfer** corners with a per-node radius
+- [ ] **Bend** and **envelope** deformation
+- [ ] **Pattern along path** and **rotate copies** (circular array around a point)
+- [ ] **Power stroke / taper**: variable width producing an outline (uses pencil pressure)
+- [ ] **Roughen** (seeded, reproducible noise) for organic shapes
+- [ ] **Measure segments** (displays segment lengths as an overlay)
+- [ ] Copy an effect from one curve and paste it onto others
+
+**Snapping, guides and grids**
+
+- [ ] Snap toolbar with individual toggles: smooth nodes, cusp nodes, **path intersections**,
+      segment midpoints, rotation centre, grid, guides, bounding boxes
+- [ ] **Axonometric grid** on the plane besides the rectangular one
+- [ ] **Guides** dragged from rulers at the viewport edges, at any angle
+
+**Arrangement**
+
+- [ ] **Align and distribute** curves and nodes on the plane (edges, centres, equal gaps)
+- [ ] **Transform dialog** with typed move / scale / rotate / skew / matrix
+- [ ] **Clones**: linked copies of a curve that follow their original (2D counterpart of
+      components), with "unlink clone"
+- [ ] **Paste in place** and **paste size**
+
+**Reference images**
+
+- [ ] **Reference image on a plane**: placed with a POV, opacity, scale set by a typed dimension
+      between two clicked points, lockable
+- [ ] **Trace bitmap**: brightness / edge / colour-quantisation tracing into Bézier curves
+      (own implementation or Potrace, GPL-2.0-or-later — compatible with GPL-3.0-or-later)
+- [ ] **Match Photo** (SketchUp style): set camera and plane from two pairs of vanishing lines in
+      a photo
 
 ### M3.5 — Constraints, dimensions and parameters · `v0.35`
 
@@ -633,7 +770,8 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 
 The Ruby API itself grows **in every milestone** from M0 onwards, because each milestone's BDD
 scenarios are executed through it: M1 adds `Camera` and `View#screenshot`, M2 `Plane`/`Pov`,
-M3 `Curve`, M3.5 `Constraint`/`Parameter`, M4 `Selection`/`Component`/`Timeline`, M5–M7 `Mesh`,
+M3 `Curve`, M3.2 `Shape`/`CurveEffect`/`ReferenceImage` and node operations,
+M3.5 `Constraint`/`Parameter`, M4 `Selection`/`Component`/`Timeline`, M5–M7 `Mesh`,
 `weave`, `densify`, `SoftSelection`, M7.5 solid operations, M9/M9.5 importers, exporters and
 `PrintMaterial`. M8 turns that API into a full extension platform:
 
@@ -673,7 +811,7 @@ end
 
 ### M9 — Interoperability · `v0.9`
 
-- [ ] Import SVG paths as Bézier curves onto the current plane
+- [ ] Import SVG paths as Bézier curves onto the current plane (keeping Inkscape path effects as baked curves; layers become tags)
 - [ ] Export glTF 2.0, OBJ, STL, PLY, **3MF**; export curves to SVG and **DXF** (per plane)
 - [ ] Import OBJ/glTF/3MF meshes and DXF curves for reference and sculpting
 - [ ] Screenshot / high-resolution render export (PNG)
@@ -758,9 +896,7 @@ slicers with the correct colours on the correct tools, and passes the 3MF Consor
   (3MF Volumetric extension once widely supported by slicers), full-colour texture export
   (3MF texture groups, VRML/PLY with vertex colours) for colour-jet and PolyJet services,
   lattice infill bodies (3MF Beam Lattice extension)
-- Curve offset, fillet and Boolean operations on planar curve regions
 - Texture painting and UV unwrapping
-- Stylus pressure support (Wayland tablet protocol) for freehand Bézier fitting
 - Collaborative editing over a CRDT-based document model
 - Extension repository (curated, GPL/CC licensed)
 

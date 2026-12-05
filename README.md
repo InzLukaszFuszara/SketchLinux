@@ -18,6 +18,12 @@ with Vulkan and extensible with Ruby.
   plane by 45° towards Y. The resulting angles are always shown next to the inputs.
 - **Bézier curve tools** — pen and edit tools, corner/smooth/symmetric anchors, shape-preserving
   **point insertion** anywhere on a curve, snapping and typed measurements.
+- **Inkscape-class plane editing** — Spiro, B-Spline and freehand pencil, parametric shapes,
+  text to curves; join/break/simplify nodes, nodes at extrema, **node sculpting** with soft
+  falloff; 2D Booleans, offset, stroke to path; non-destructive curve effects (interpolate,
+  fillet, bend, envelope, pattern along path, rotate copies, power stroke, roughen); align and
+  distribute, clones, reference images with **trace bitmap** and Match Photo. Tools made for
+  weaving: **equalise point counts**, **align start points**, show point order and direction.
 - **Weaving** — orbit the view on a trackball sphere, select curves, and SketchLinux connects the
   points that lie **closest to each other** on neighbouring curves with straight 3D lines,
   producing a quad/triangle mesh. The mesh remembers its source curves and can be re-woven.
@@ -200,7 +206,7 @@ Contributions are welcome — code, translations, icons, documentation and bug r
 - UI strings must be translatable (gettext) and need both an English and a **Polish** entry.
 - Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and all tests before opening a PR.
 - Add an SPDX licence header to every new file (`reuse lint` must pass).
-- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10` (including `M3.5`, `M7.5` and `M9.5`).
+- See [ROADMAP.md](ROADMAP.md) for what is being worked on; milestone issues are labelled `M0` … `M10` (including `M3.2`, `M3.5`, `M7.5` and `M9.5`).
 
 ## Licence
 
