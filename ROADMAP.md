@@ -714,8 +714,10 @@ BDD proves behaviour; this proves the **geometry**. It runs without GTK, Vulkan 
   (through the native extension) vs oracle on thousands of seeded random inputs, fresh seeds
   nightly, failures saved as fixtures · **metamorphic** tests (rotation/translation equivariance,
   scaling `k, k², k³`, curve-order independence, bit-identical re-weave) · Hausdorff distance to
-  analytic surfaces · exact robust predicates on near-degenerate input · `cargo-mutants` ·
-  `cargo-fuzz` (no panics, NaNs, endless loops).
+  analytic surfaces · exact robust predicates on near-degenerate input · `cargo-mutants`
+  (known survivors listed with a reason in `.cargo/mutants-baseline.txt`; the nightly job fails
+  on any other survivor and the list may only shrink) · `cargo-fuzz` (no panics, NaNs, endless
+  loops).
 
 ```ruby
 RSpec.describe "[MATH-2.1] plane normal" do
@@ -782,20 +784,32 @@ before 1.0, with a migration tool from M2 onwards.
 - [x] API coverage report (warning now; `SKETCHLINUX_STRICT_API_COVERAGE` makes it fail)
 - [x] Rust cucumber runner for `@core`; lavapipe in CI
 - [x] Native extension exposing `sketch-core` (plane frame, canonical POV, slab, falloff, Bézier)
-- [ ] Precompiled-gem CI job; benchmark harness
+- [x] Gems: standalone staging (own Cargo workspace, vendored `sketch-core`), precompiled gems
+      for `x86_64-linux` and `aarch64-linux` (rb-sys-dock) and a source gem that builds with Cargo;
+      CI installs both outside the repository
+- [x] Benchmark harness: criterion (`cargo bench -p sketch-core --bench geometry`) and native vs
+      pure Ruby with targets (`rake bench`: Bézier sampling ×57, section outline ×52 locally)
 - [x] `verification/` harness: exact oracle, fixtures, `rantly`, differential tests against the native
-      extension, formula coverage (11/11 implemented formulas verified)
-- [ ] Nightly `cargo-mutants` and `cargo-fuzz` jobs
+      extension, formula coverage (19/19 implemented formulas verified)
+- [x] Nightly workflow: `cargo-mutants` on `sketch-core` (709 mutants: 644 caught, 32 unviable,
+      21 equivalent survivors reviewed with a reason in `.cargo/mutants-baseline.txt`, which may
+      only shrink; any new survivor fails `scripts/check-mutants.rb`), `cargo-fuzz` (4 targets × 10 min),
+      verification with fresh seeds, benchmarks with targets
 - [x] Translations `en`/`pl` embedded at build time, completeness check (`rake i18n:check`)
 - [x] GitHub Actions (build, lint, tests, BDD, verification, licences, AppImage, Flatpak); CONTRIBUTING, templates
 - [x] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the
       Rust SDK extension, Ruby built as a module, vendored Cargo and gem sources for offline
       builds, minimal permissions (§5.7); nightly Flatpak bundle in CI; BDD run against it
 - [x] **Design base** in `design/`: personas, key user journeys, HIG checklist, M0 screenshots
-- [ ] First Penpot mockups of the main window; recruitment list of test users (English and Polish speakers)
+- [x] Mockups of the main window as Penpot-importable SVG (wide, medium, narrow; English and
+      Polish) in `design/mockups/m1/`
+- [x] Usability recruitment kit: quotas, channels and privacy rules, screener and consent
+      (English, Polish), anonymised register, M1 test plan, SUS (English, Polish)
+- [ ] Recruit the first five participants (people, not code: organised by the maintainers)
 
-**Exit:** the AppImage and the Flatpak open an empty libadwaita window titled "SketchLinux" in
-English or Polish, and all three test suites run in CI against both.
+**Exit:** the AppImage and the Flatpak open a libadwaita window titled "SketchLinux" in English
+and in Polish (window smoke test with screenshots in CI), and the test suites run in CI against
+both — BDD against the AppImage and the Flatpak, Rust tests, verification and gem installation.
 
 ### M1 — Application shell and Vulkan viewport
 

@@ -1,5 +1,8 @@
 # SketchLinux
 
+[![CI](https://github.com/InzLukaszFuszara/SketchLinux/actions/workflows/ci.yml/badge.svg)](https://github.com/InzLukaszFuszara/SketchLinux/actions/workflows/ci.yml)
+[![Nightly](https://github.com/InzLukaszFuszara/SketchLinux/actions/workflows/nightly.yml/badge.svg)](https://github.com/InzLukaszFuszara/SketchLinux/actions/workflows/nightly.yml)
+
 **A free 3D sketching program for Linux, built around Bézier curves.**
 
 Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densify and sculpt it,
@@ -93,6 +96,11 @@ cargo test --workspace            # unit, property and Rust BDD (@core) tests
 bundle exec rake bdd              # BDD: the real program driven through the Ruby API (en + pl)
 bundle exec rake verify:math      # independent mathematical verification
 bundle exec rake i18n:check       # translations complete
+
+# benchmarks, gems, fuzzing
+bundle exec rake bench            # criterion + native-vs-Ruby targets
+bundle exec rake gem:build        # precompiled gem for this platform + source gem in pkg/
+cd fuzz && cargo +nightly fuzz run parse_pov   # also parse_length, plane_section, camera
 
 # package
 ./packaging/appimage/build.sh

@@ -12,7 +12,9 @@ Gem::Specification.new do |spec|
   spec.homepage = "https://github.com/InzLukaszFuszara/SketchLinux"
   spec.license = "LGPL-3.0-or-later"
   spec.required_ruby_version = ">= 3.3"
-  spec.files = Dir["lib/**/*.rb", "ext/**/*.{rs,rb,toml}"]
+  spec.files = Dir["lib/**/*.rb", "ext/sketchlinux_native/{extconf.rb,Cargo.toml,Cargo.lock}",
+                   "ext/sketchlinux_native/src/**/*.rs", "ext/sketchlinux_native/vendor/**/*.{rs,toml}",
+                   "LICENSE"]
   spec.require_paths = ["lib"]
   spec.extensions = ["ext/sketchlinux_native/extconf.rb"]
   spec.add_dependency "rb_sys", "~> 0.9"

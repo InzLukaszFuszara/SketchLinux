@@ -81,6 +81,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn exact_values_between_the_radii() {
+        // r_in = 2, r_out = 6: d = 4 is the middle, d = 3 a quarter of the way.
+        assert!((Falloff::Linear.weight(4.0, 2.0, 6.0) - 0.5).abs() < 1e-15);
+        assert!((Falloff::Linear.weight(3.0, 2.0, 6.0) - 0.75).abs() < 1e-15);
+        assert!((Falloff::Smoothstep.weight(4.0, 2.0, 6.0) - 0.5).abs() < 1e-15);
+        assert!((Falloff::Smoothstep.weight(3.0, 2.0, 6.0) - 0.84375).abs() < 1e-15);
+        assert!((Falloff::Cosine.weight(4.0, 2.0, 6.0) - 0.5).abs() < 1e-15);
+        assert!((Falloff::Linear.weight(5.0, 1.0, 9.0) - 0.5).abs() < 1e-15);
+    }
+
+    #[test]
+    fn constant_profile_and_degenerate_radii() {
+        assert_eq!(Falloff::Constant.weight(5.0, 2.0, 6.0), 1.0);
+        assert_eq!(Falloff::Constant.weight(6.0, 2.0, 6.0), 1.0);
+        assert_eq!(Falloff::Constant.weight(6.5, 2.0, 6.0), 0.0);
+        assert_eq!(Falloff::Linear.weight(6.0, 2.0, 6.0), 0.0);
+        // r_out ≤ r_in: a hard edge at r_in.
+        assert_eq!(Falloff::Linear.weight(2.5, 3.0, 3.0), 1.0);
+        assert_eq!(Falloff::Linear.weight(3.5, 3.0, 3.0), 0.0);
+    }
+
     proptest! {
         #[test]
         fn weight_is_in_unit_interval_and_monotone(a in 0.0..10.0f64, b in 0.0..10.0f64) {

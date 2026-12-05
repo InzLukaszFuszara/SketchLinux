@@ -223,6 +223,76 @@ fn camera_zoom_at(
     Ok((cam.pivot.to_array().to_vec(), cam.distance))
 }
 
+fn curve_list(ruby: &Ruby, curves: RArray) -> Result<Vec<CubicBezier>, Error> {
+    curves
+        .into_iter()
+        .map(|c| {
+            bezier(
+                ruby,
+                RArray::from_value(c).ok_or_else(|| arg_error(ruby, "curve must be an array"))?,
+            )
+        })
+        .collect()
+}
+
+/// Packs `f64` values as little-endian bytes into a Ruby String (one allocation, one copy).
+fn packed(values: &[f64]) -> magnus::RString {
+    let mut bytes = Vec::with_capacity(values.len() * 8);
+    for v in values {
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    magnus::RString::from_slice(&bytes)
+}
+
+/// `Bezier.sample_many_packed(curves, chordal_tolerance) → String` of little-endian `f64`
+/// pairs `s, t` (unpack with `"E*"`): every curve sampled by the chordal bound `[MATH-6.3]`.
+fn bezier_sample_many(ruby: &Ruby, curves: RArray, eps: f64) -> Result<magnus::RString, Error> {
+    let cs = curve_list(ruby, curves)?;
+    let counts: Vec<usize> = cs.iter().map(|c| c.chordal_segments(eps)).collect();
+    let mut values = Vec::with_capacity(counts.iter().map(|n| (n + 1) * 2).sum());
+    for (c, n) in cs.iter().zip(counts) {
+        for i in 0..=n {
+            let p = c.eval(i as f64 / n as f64);
+            values.push(p.x);
+            values.push(p.y);
+        }
+    }
+    Ok(packed(&values))
+}
+
+/// `Section.total_length_packed(positions_packed, triangles_packed, normal, offset)` — total length
+/// of the section outline `[MATH-15.1]`; positions as packed `f64` triples, triangles as packed `u32`.
+fn section_total_length(
+    ruby: &Ruby,
+    positions: magnus::RString,
+    triangles: magnus::RString,
+    normal: Vec<f64>,
+    offset: f64,
+) -> Result<f64, Error> {
+    // SAFETY: the byte slices are copied before any Ruby code can run.
+    let (pb, tb) = unsafe { (positions.as_slice().to_vec(), triangles.as_slice().to_vec()) };
+    let f: Vec<f64> = pb
+        .chunks_exact(8)
+        .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let t: Vec<u32> = tb
+        .chunks_exact(4)
+        .map(|c| u32::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let mesh = sketch_core::TriMesh {
+        positions: f
+            .chunks_exact(3)
+            .map(|p| DVec3::new(p[0], p[1], p[2]))
+            .collect(),
+        triangles: t.chunks_exact(3).map(|i| [i[0], i[1], i[2]]).collect(),
+        edges: Vec::new(),
+    };
+    Ok(plane_section(&mesh, vec3(ruby, normal)?, offset)
+        .iter()
+        .map(|l| sketch_core::section::polyline_length(l))
+        .sum())
+}
+
 /// `Units.parse(text, unit_symbol) → mm` — uses `[MATH-16.1]`.
 fn units_parse(ruby: &Ruby, text: String, unit: String) -> Result<f64, Error> {
     let u = sketch_core::Unit::from_symbol(&unit).ok_or_else(|| arg_error(ruby, "unknown unit"))?;
@@ -266,6 +336,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     bez.define_singleton_method("eval", function!(bezier_eval, 2))?;
     bez.define_singleton_method("split", function!(bezier_split, 2))?;
     bez.define_singleton_method("chordal_segments", function!(bezier_chordal, 2))?;
+    bez.define_singleton_method("sample_many_packed", function!(bezier_sample_many, 2))?;
     let cam = native.define_module("Camera")?;
     cam.define_singleton_method("sphere_point", function!(camera_sphere_point, 5))?;
     cam.define_singleton_method("drag_quaternion", function!(camera_drag, 2))?;
@@ -279,5 +350,6 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     let sec = native.define_module("Section")?;
     sec.define_singleton_method("plane_section", function!(section_plane, 4))?;
     sec.define_singleton_method("clip_distances", function!(section_clip, 5))?;
+    sec.define_singleton_method("total_length_packed", function!(section_total_length, 4))?;
     Ok(())
 }

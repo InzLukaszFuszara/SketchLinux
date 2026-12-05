@@ -1,0 +1,6 @@
+id,round,persona,language,units,assistive_technology,experience_level,consent_recording,session_date,sus_score,notes_ref
+P-M1-01,M1,Maker,pl,metric,none,intermediate,yes,,,
+P-M1-02,M1,Sketcher,en,us,none,expert,yes,,,
+P-M1-03,M1,Designer,pl,metric,keyboard-only,intermediate,no,,,
+P-M1-04,M1,Engineer,en,metric,none,expert,yes,,,
+P-M1-05,M1,Scripter,en,us,screen-reader,beginner,yes,,,

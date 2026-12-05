@@ -1,0 +1,40 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='360' height='760' viewBox='0 0 360 760'>
+<!-- SPDX-FileCopyrightText: 2026 SketchLinux contributors -->
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+<title>SketchLinux main window — narrow (en)</title>
+<rect x='0' y='0' width='360' height='760' rx='12' fill='#fafafa' stroke='#d0d0d0' />
+<rect x='0' y='0' width='360' height='46' rx='12' fill='#ffffff' />
+<text x='180.0' y='28' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='14' fill='#2e3436' text-anchor='middle' font-weight='bold' >model.skl — SketchLinux</text>
+<text x='16' y='29' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='16' fill='#2e3436' text-anchor='start' font-weight='normal' >↶  ↷</text>
+<text x='340' y='29' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='17' fill='#2e3436' text-anchor='end' font-weight='normal' >☰</text>
+<rect x='0' y='46' width='360' height='34' rx='0' fill='#ebebeb' />
+<text x='10' y='68' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#77767b' text-anchor='start' font-weight='normal' >Home</text>
+<text x='60' y='68' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#2e3436' text-anchor='start' font-weight='bold' >View</text>
+<text x='110' y='68' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#77767b' text-anchor='start' font-weight='normal' >Plane</text>
+<text x='167' y='68' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#77767b' text-anchor='start' font-weight='normal' >Section</text>
+<rect x='0' y='80' width='360' height='44' rx='0' fill='#ffffff' />
+<text x='14' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >◧</text>
+<text x='54' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >◨</text>
+<text x='94' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >◩</text>
+<text x='134' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >◈</text>
+<text x='174' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >⊕</text>
+<text x='214' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >⊖</text>
+<text x='254' y='110' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#2e3436' text-anchor='start' font-weight='normal' >⤢</text>
+<text x='346' y='109' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='20' fill='#77767b' text-anchor='end' font-weight='normal' >›</text>
+<line x1='0' y1='124' x2='360' y2='124' stroke='#d0d0d0'/>
+<line x1='-140.0' y1='493.52' x2='-460.0' y2='720' stroke='#d0d0d0'/><line x1='-100.0' y1='493.52' x2='-380.0' y2='720' stroke='#d0d0d0'/><line x1='-60.0' y1='493.52' x2='-300.0' y2='720' stroke='#d0d0d0'/><line x1='-20.0' y1='493.52' x2='-220.0' y2='720' stroke='#d0d0d0'/><line x1='20.0' y1='493.52' x2='-140.0' y2='720' stroke='#d0d0d0'/><line x1='60.0' y1='493.52' x2='-60.0' y2='720' stroke='#d0d0d0'/><line x1='100.0' y1='493.52' x2='20.0' y2='720' stroke='#d0d0d0'/><line x1='140.0' y1='493.52' x2='100.0' y2='720' stroke='#d0d0d0'/><line x1='180.0' y1='493.52' x2='180.0' y2='720' stroke='#d0d0d0'/><line x1='220.0' y1='493.52' x2='260.0' y2='720' stroke='#d0d0d0'/><line x1='260.0' y1='493.52' x2='340.0' y2='720' stroke='#d0d0d0'/><line x1='300.0' y1='493.52' x2='420.0' y2='720' stroke='#d0d0d0'/><line x1='340.0' y1='493.52' x2='500.0' y2='720' stroke='#d0d0d0'/><line x1='380.0' y1='493.52' x2='580.0' y2='720' stroke='#d0d0d0'/><line x1='420.0' y1='493.52' x2='660.0' y2='720' stroke='#d0d0d0'/><line x1='460.0' y1='493.52' x2='740.0' y2='720' stroke='#d0d0d0'/><line x1='500.0' y1='493.52' x2='820.0' y2='720' stroke='#d0d0d0'/><line x1='0' y1='493.52' x2='360' y2='493.52' stroke='#d0d0d0'/><line x1='0' y1='500.52' x2='360' y2='500.52' stroke='#d0d0d0'/><line x1='0' y1='521.52' x2='360' y2='521.52' stroke='#d0d0d0'/><line x1='0' y1='556.52' x2='360' y2='556.52' stroke='#d0d0d0'/><line x1='0' y1='605.52' x2='360' y2='605.52' stroke='#d0d0d0'/><line x1='0' y1='668.52' x2='360' y2='668.52' stroke='#d0d0d0'/>
+<path d='M160.0,322.0 C100.0,392.0 110.0,492.0 156.0,542.0 L204.0,542.0 C250.0,492.0 260.0,392.0 200.0,322.0 Z' fill='#a6b8cf' opacity='0.55' stroke='#5e6b7d'/><rect x='116.0' y='426.0' width='128.0' height='30.0' fill='#e66100' opacity='0.85' rx='8.0'/><ellipse cx='180.0' cy='322.0' rx='19.0' ry='5.32' fill='none' stroke='#5e6b7d' stroke-width='1.1'/><ellipse cx='180.0' cy='349.0' rx='25.0' ry='7.000000000000001' fill='none' stroke='#5e6b7d' stroke-width='1.1'/><ellipse cx='180.0' cy='376.0' rx='31.0' ry='8.680000000000001' fill='none' stroke='#5e6b7d' stroke-width='1.1'/><ellipse cx='180.0' cy='403.0' rx='37.0' ry='10.360000000000001' fill='none' stroke='#5e6b7d' stroke-width='1.1'/><ellipse cx='180.0' cy='430.0' rx='43.0' ry='12.040000000000001' fill='none' stroke='#9a3e00' stroke-width='2.2'/><ellipse cx='180.0' cy='457.0' rx='43.0' ry='12.040000000000001' fill='none' stroke='#9a3e00' stroke-width='2.2'/><ellipse cx='180.0' cy='484.0' rx='37.0' ry='10.360000000000001' fill='none' stroke='#5e6b7d' stroke-width='1.1'/><ellipse cx='180.0' cy='511.0' rx='31.0' ry='8.680000000000001' fill='none' stroke='#5e6b7d' stroke-width='1.1'/><ellipse cx='180.0' cy='538.0' rx='25.0' ry='7.000000000000001' fill='none' stroke='#5e6b7d' stroke-width='1.1'/>
+<text x='12' y='708' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='11' fill='#77767b' text-anchor='start' font-weight='normal' >Tap a symbol; long-press for its name</text>
+<text x='348' y='708' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='11' fill='#77767b' text-anchor='end' font-weight='normal' >Vulkan · 16 ms</text>
+<rect x='0' y='570' width='360' height='150' rx='14' fill='#ffffff' stroke='#d0d0d0' />
+<rect x='160.0' y='576' width='40' height='4' rx='2' fill='#d0d0d0' />
+<text x='14' y='602' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='13' fill='#2e3436' text-anchor='start' font-weight='bold' >Inspector</text>
+<text x='14' y='626' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#2e3436' text-anchor='start' font-weight='normal' >▸ Selection</text>
+<text x='14' y='652' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#2e3436' text-anchor='start' font-weight='normal' >▸ Plane &amp; vector</text>
+<text x='14' y='678' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#2e3436' text-anchor='start' font-weight='normal' >▸ Slab</text>
+<rect x='0' y='720' width='360' height='40' rx='0' fill='#ebebeb' />
+<line x1='0' y1='720' x2='360' y2='720' stroke='#d0d0d0'/>
+<text x='12' y='745' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#2e3436' text-anchor='start' font-weight='normal' >Measurements:</text>
+<rect x='106' y='728' width='90' height='24' rx='6' fill='#ffffff' stroke='#d0d0d0' />
+<text x='114' y='745' font-family='Adwaita Sans, Cantarell, Inter, DejaVu Sans, sans-serif' font-size='12' fill='#77767b' text-anchor='start' font-weight='normal' >0; 0; 50</text>
+</svg>

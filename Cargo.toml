@@ -3,6 +3,7 @@
 
 [workspace]
 resolver = "3"
+exclude = ["fuzz"]
 members = [
     "crates/sketch-core",
     "crates/sketch-solver",

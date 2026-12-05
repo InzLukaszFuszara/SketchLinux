@@ -31,8 +31,16 @@ cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace                 # unit, property and Rust BDD (@core) tests
 bundle exec rake bdd                   # BDD through the Ruby API, English and Polish
 bundle exec rake verify:math           # independent mathematical verification
+bundle exec rake bench                 # when touching geometry hot paths
 reuse lint
 ```
+
+## Mutation testing and fuzzing
+
+`cargo mutants -p sketch-core` must not report survivors that are missing from
+`.cargo/mutants-baseline.txt`. If your change kills a listed mutant, delete its line; never add a
+line without a reason (equivalent mutant, or an issue number). Fuzz targets live in `fuzz/`
+(`cargo +nightly fuzz run <target>`); a crash found there becomes a regression test.
 
 ## Translations
 

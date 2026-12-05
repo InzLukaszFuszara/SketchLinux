@@ -267,7 +267,39 @@ mod tests {
     }
 
     #[test]
+    fn unit_systems_and_grid() {
+        for u in Unit::ALL {
+            assert_eq!(u.is_us(), matches!(u, Unit::Inch | Unit::Foot), "{u:?}");
+            assert_eq!(u.grid_spacing_mm(), if u.is_us() { 25.4 } else { 10.0 });
+        }
+    }
+
+    #[test]
+    fn numbers_and_fractions_at_any_position() {
+        assert!((parse_length("123.25 mm", Unit::Inch).unwrap() - 123.25).abs() < 1e-12);
+        assert!((parse_length("3/4", Unit::Inch).unwrap() - 19.05).abs() < 1e-12);
+        assert!((parse_length("10,5", Unit::Centimetre).unwrap() - 105.0).abs() < 1e-12);
+        assert!((parse_length(".5 in", Unit::Millimetre).unwrap() - 12.7).abs() < 1e-12);
+        assert!((parse_length(",5 cm", Unit::Millimetre).unwrap() - 5.0).abs() < 1e-12);
+        assert_eq!(
+            parse_length("1/0 in", Unit::Inch),
+            Err(UnitError::NotALength)
+        );
+        assert_eq!(
+            parse_length(&"9".repeat(400), Unit::Metre),
+            Err(UnitError::NotALength)
+        );
+        assert_eq!(
+            parse_length("2 + 3", Unit::Millimetre),
+            Err(UnitError::NotALength)
+        );
+    }
+
+    #[test]
     fn formats_metric_and_us() {
+        assert_eq!(format_length(-1066.8, Unit::Foot, 2, false), "-3' 6\"");
+        assert_eq!(format_length(0.0, Unit::Foot, 2, false), "0' 0\"");
+        assert_eq!(format_length(-4.0, Unit::Millimetre, 2, true), "-4 mm");
         assert_eq!(format_length(1066.8, Unit::Foot, 2, false), "3' 6\"");
         assert_eq!(format_length(25.0, Unit::Centimetre, 2, true), "2,5 cm");
         assert_eq!(format_length(25.4, Unit::Inch, 3, false), "1 in");

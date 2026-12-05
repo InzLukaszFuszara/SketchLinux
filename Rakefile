@@ -23,6 +23,24 @@ task bdd: :program do
   sh({ "SKETCHLINUX_LOCALE" => "pl" }, "bundle exec cucumber --profile pl")
 end
 
+namespace :gem do
+  desc "Stage the standalone gem sources in pkg/gem-stage"
+  task :stage do
+    Dir.chdir("ruby/sketchlinux") { sh "bundle exec rake stage" }
+  end
+
+  desc "Build the precompiled gem for this platform and the source gem into pkg/"
+  task build: :stage do
+    gemfile = File.expand_path("Gemfile", __dir__)
+    Dir.chdir("pkg/gem-stage") do
+      sh({ "BUNDLE_GEMFILE" => gemfile }, "bundle exec rake native gem")
+    end
+    FileUtils.mkdir_p("pkg")
+    FileUtils.cp(Dir["pkg/gem-stage/pkg/*.gem"], "pkg")
+    puts Dir["pkg/*.gem"]
+  end
+end
+
 namespace :verify do
   desc "Independent mathematical verification (oracle, properties, differential tests)"
   task math: :native do
@@ -41,6 +59,12 @@ namespace :i18n do
       puts "#{lang}: #{stats.strip}"
     end
   end
+end
+
+desc "Benchmarks: criterion (Rust) and native-vs-Ruby speed-ups with targets (ROADMAP §6.3)"
+task bench: :native do
+  sh "bundle exec ruby -Iruby/sketchlinux/lib benchmarks/native_vs_ruby.rb"
+  sh "cargo bench -p sketch-core --bench geometry -- --quick" unless ENV["SKIP_CRITERION"] == "1"
 end
 
 task default: %i[i18n:check bdd verify:math]

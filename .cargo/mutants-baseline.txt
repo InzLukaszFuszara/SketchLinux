@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Reviewed surviving mutants of sketch-core (ROADMAP §6.2). Every line is an *equivalent*
+# mutant: no observable behaviour can tell it from the original, so no test can kill it.
+# This list may only shrink. scripts/check-mutants.rb ignores line:column numbers and the
+# text after " # ". A new survivor that is not listed here fails the nightly run.
+#
+# Last full run: 709 mutants, 644 caught, 32 unviable, 12 timeouts, 21 missed (all below).
+
+crates/sketch-core/src/bezier.rs:51:21: replace || with && in CubicBezier::chordal_segments # m == 0 (straight segment) gives ceil(sqrt(0/8eps)) = 0 -> max(1) = 1; eps <= 0 is rejected earlier by callers
+crates/sketch-core/src/camera.rs:113:19: replace < with == in drag_quaternion # |q| < 1e-12 only for exactly opposite points; both branches yield a 180° turn normalised to the same state
+crates/sketch-core/src/camera.rs:113:19: replace < with <= in drag_quaternion # epsilon boundary, |q| == 1e-12 is not representable from unit sphere points
+crates/sketch-core/src/camera.rs:130:12: replace < with <= in slerp # dot == 0 : q1 and -q1 are both 90° away, slerp gives the same rotation
+crates/sketch-core/src/camera.rs:135:14: replace < with <= in slerp # omega == 1e-6 exactly: nlerp and slerp agree to 1e-18
+crates/sketch-core/src/camera.rs:136:32: replace + with * in slerp # nlerp branch only for omega < 1e-6 where q0 ≈ q1; any blend normalises to the same quaternion within 1e-12
+crates/sketch-core/src/camera.rs:136:20: replace * with / in slerp # same: q0 ≈ q1 in this branch
+crates/sketch-core/src/camera.rs:136:27: replace - with + in slerp # same: q0 ≈ q1 in this branch
+crates/sketch-core/src/camera.rs:136:27: replace - with / in slerp # same: q0 ≈ q1 in this branch
+crates/sketch-core/src/camera.rs:136:37: replace * with / in slerp # same: q0 ≈ q1 in this branch
+crates/sketch-core/src/camera.rs:251:42: replace > with >= in Camera::level_horizon # looking straight down: look_orientation falls back to the same up vector
+crates/sketch-core/src/pov.rs:112:16: replace < with <= in Pov::direction # epsilon boundary: |v| == EPSILON is unreachable from percentages (|v| >= 0 step 0.01)
+crates/sketch-core/src/pov.rs:130:16: replace < with <= in Pov::canonical_from_normal # epsilon boundary, as above
+crates/sketch-core/src/pov.rs:148:43: replace < with <= in Pov::tilt # |m_z| == 1e-9 exactly is not representable from a unit normal of a percentage POV
+crates/sketch-core/src/pov.rs:148:73: replace < with <= in Pov::tilt # same epsilon boundary for the horizontal part
+crates/sketch-core/src/pov.rs:151:41: replace * with / in Pov::tilt # signum is ±1 here (m_z != 0), so x*s == x/s
+crates/sketch-core/src/section.rs:30:43: replace >= with < in plane_section # flips above/below for every vertex: the same edges cross, the loops are identical
+crates/sketch-core/src/section.rs:31:37: replace < with > in plane_section # edge key orientation (a,b) vs (b,a) is only used for lookup, consistently
+crates/sketch-core/src/section.rs:31:37: replace < with <= in plane_section # a == b never happens for an edge
+crates/sketch-core/src/slab.rs:51:24: replace * with / in Slab::contains # tolerance 1e-9*(1+d) vs 1e-9/(1+d): both far below any test or modelling resolution (1e-6 mm)
+crates/sketch-core/src/slab.rs:51:31: replace + with * in Slab::contains # tolerance 1e-9*(1+d) vs 1e-9*d: same as above

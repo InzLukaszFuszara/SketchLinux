@@ -6,8 +6,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "17 2 * * *" # nightly: fresh property-test seeds, AppImage
   workflow_dispatch:
 
 env:
@@ -45,12 +43,49 @@ jobs:
       - name: BDD through the Ruby API (en + pl)
         run: bundle exec rake bdd
       - name: Independent mathematical verification
-        env:
-          RANTLY_SEED: ${{ github.event_name == 'schedule' && github.run_id || '20261205' }}
         run: bundle exec rake verify:math
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: bdd-artifacts, path: artifacts/ }
+
+  gems:
+    # Precompiled native gems (rb-sys-dock) and the source gem, built from the standalone stage.
+    strategy:
+      matrix:
+        platform: [x86_64-linux, aarch64-linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: bundle exec rake gem:stage
+      - name: Cross-compile with rb-sys-dock
+        run: bundle exec rb-sys-dock --platform ${{ matrix.platform }} --ruby-versions 3.3 --directory pkg/gem-stage --build
+      - name: Source gem
+        if: matrix.platform == 'x86_64-linux'
+        working-directory: pkg/gem-stage
+        run: gem build sketchlinux.gemspec --output pkg/sketchlinux-0.0.1.gem
+      - uses: actions/upload-artifact@v4
+        with: { name: "gems-${{ matrix.platform }}", path: pkg/gem-stage/pkg/*.gem }
+
+  gem-install:
+    needs: gems
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: gems-x86_64-linux, path: gems }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3" }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Precompiled gem works without a compiler step
+        run: |
+          gem install --local --no-document --ignore-dependencies --install-dir /tmp/precompiled gems/*-x86_64-linux.gem
+          GEM_HOME=/tmp/precompiled GEM_PATH=/tmp/precompiled ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Plane.frame([0.0, 0.0, 100.0])'
+      - name: Source gem builds with Cargo
+        run: |
+          gem install --no-document --install-dir /tmp/source gems/sketchlinux-0.0.1.gem
+          GEM_HOME=/tmp/source GEM_PATH=/tmp/source ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Units.parse("2,5 cm", "mm")'
 
   licences:
     runs-on: ubuntu-24.04
@@ -66,16 +101,27 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS file librsvg2-dev
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS file librsvg2-dev xvfb xdotool imagemagick
       - uses: dtolnay/rust-toolchain@stable
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
       - run: packaging/appimage/build.sh
-      - name: BDD against the AppImage
+      - name: Window opens in Polish and English (M0 exit criterion)
+        run: |
+          packaging/smoke-test.sh pl smoke-appimage-pl.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
+          packaging/smoke-test.sh en smoke-appimage-en.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
+      - name: BDD against the AppImage (en + pl)
         env: { SKETCHLINUX_BIN: "./SketchLinux-x86_64.AppImage --appimage-extract-and-run" }
-        run: bundle exec cucumber
+        run: |
+          bundle exec cucumber
+          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl
       - uses: actions/upload-artifact@v4
-        with: { name: SketchLinux-AppImage, path: SketchLinux-x86_64.AppImage }
+        if: always()
+        with:
+          name: SketchLinux-AppImage
+          path: |
+            SketchLinux-x86_64.AppImage
+            smoke-appimage-*.png
 
   flatpak:
     needs: [rust]
@@ -96,3 +142,22 @@ jobs:
           bundle: SketchLinux.flatpak
           manifest-path: packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml
           cache-key: flatpak-${{ hashFiles('Cargo.lock') }}
+      - name: Install the bundle and test tools
+        run: |
+          flatpak install -y --noninteractive --user --bundle SketchLinux.flatpak || flatpak install -y --noninteractive --bundle SketchLinux.flatpak
+          dnf install -y ruby ruby-devel rubygem-bundler gcc gcc-c++ make redhat-rpm-config xorg-x11-server-Xvfb xdotool ImageMagick
+      - name: Window opens in Polish and English (M0 exit criterion)
+        run: |
+          packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run io.github.inzlukaszfuszara.SketchLinux
+          packaging/smoke-test.sh en smoke-flatpak-en.png flatpak run io.github.inzlukaszfuszara.SketchLinux
+      - name: BDD against the Flatpak (en + pl; @render needs the host GPU stack and runs on the other builds)
+        env:
+          SKETCHLINUX_BIN: "flatpak run --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
+        run: |
+          bundle config set --local without development
+          bundle install
+          bundle exec cucumber --tags "not @pending and not @render"
+          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: flatpak-smoke, path: "smoke-flatpak-*.png" }

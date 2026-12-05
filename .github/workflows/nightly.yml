@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC0-1.0
+# Nightly quality jobs (ROADMAP §6.2–6.3): mutation testing, fuzzing, fresh property-test seeds,
+# benchmarks with targets.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "43 1 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
+
+jobs:
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-mutants }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3" }
+      - name: Mutation testing of the geometry kernel (survivors = test gaps)
+        run: cargo mutants -p sketch-core --jobs 4 || true
+      - name: No survivors beyond the reviewed baseline
+        run: ruby scripts/check-mutants.rb mutants.out/missed.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mutants-out, path: mutants.out }
+
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [parse_pov, parse_length, plane_section, camera]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-fuzz }
+      - name: Fuzz ${{ matrix.target }} for 10 minutes
+        working-directory: fuzz
+        run: cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=600
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: "fuzz-${{ matrix.target }}", path: fuzz/artifacts }
+
+  verification-fresh-seeds:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - name: Oracle and differential tests with a new random seed
+        env: { RANTLY_SEED: "${{ github.run_id }}" }
+        run: bundle exec rake verify:math
+
+  benchmarks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - name: Native vs Ruby (targets ×20 sampling, ×10 mesh analysis) and criterion
+        env: { BENCH_STRICT: "1" }
+        run: bundle exec rake bench
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmarks
+          path: |
+            artifacts/benchmarks.json
+            target/criterion

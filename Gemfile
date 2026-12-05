@@ -4,7 +4,13 @@ source "https://rubygems.org"
 
 gem "sketchlinux", path: "ruby/sketchlinux"
 
+group :development do
+  gem "rake-compiler", "~> 1.2"
+  gem "rb_sys", "~> 0.9"
+end
+
 group :test do
+  gem "benchmark-ips", "~> 2.14"
   gem "bigdecimal"
   gem "chunky_png", "~> 1.4"
   gem "cucumber", "~> 9.2"
