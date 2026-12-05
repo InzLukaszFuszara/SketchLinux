@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+@M3
+Feature: Sketch planes from percent-offset vectors
+  As a designer
+  I want to tilt the floor plan by typing percentage offsets
+  So that I can sketch on any plane precisely
+
+  Scenario: The default plane is the floor plan
+    Given a new empty document
+    Then the active sketch plane vector should be 0 % X, 0 % Y, 0 % Z
+    And the sketch plane normal should be approximately (0.0, 0.0, 1.0)
+    And the plane axes u and w should be the world X and Y axes
+
+  Scenario: Tilting the floor plan by 100 % Z
+    Given a new empty document
+    When I set the sketch plane vector to 0 % X, 0 % Y, 100 % Z
+    Then the sketch plane normal should be approximately (-0.7071, 0.0, 0.7071)
+    And the vector readout should show a tilt of 45° rising towards +X
+
+  Scenario: Reaching the Front plane
+    Given a new empty document
+    When I set the sketch plane vector to -100 % X, -100 % Y, 0 % Z
+    Then the sketch plane normal should be approximately (0.0, -1.0, 0.0)
+    And the plane axis w should point up along +Z
+
+  @i18n
+  Scenario: Rejecting a degenerate vector
+    Given a new empty document
+    When I set the sketch plane vector to -100 % X, 0 % Y, 0 % Z
+    Then the sketch plane should be unchanged
+    And I should see the message "The vector has zero length"
