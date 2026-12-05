@@ -264,7 +264,8 @@ xᵢ' = xᵢ + wᵢ · R · Δ
 | Serialisation        | `serde` + RON (human-readable) / CBOR inside a zip container (`.skl`)                  |
 | i18n                 | GNU gettext (`gettext-rs`), `po/en.po`, `po/pl.po`; Ruby side uses the same catalogues  |
 | Scripting            | Ruby ≥ 3.3, out-of-process, JSON-RPC 2.0 over stdio; `sketchlinux` Ruby gem              |
-| BDD                  | `cucumber` crate (Rust), `cucumber` gem (Ruby API), shared `.feature` files              |
+| BDD                  | primary: `cucumber` gem + RSpec matchers driving the real program through the Ruby API; secondary: `cucumber` crate (Rust) on the core crates; shared `.feature` files |
+| Head-less GPU in CI  | Mesa lavapipe (software Vulkan); reference-image comparison for `@render` scenarios     |
 | Other tests          | `cargo test`, `proptest` (geometry invariants), `insta` (snapshots), `criterion` (benchmarks) |
 | Packaging            | AppImage via `linuxdeploy` + `linuxdeploy-plugin-gtk` + `appimagetool`                  |
 | CI                   | GitHub Actions: fmt, clippy, tests, BDD, `cargo-deny`, AppImage artefact                |
@@ -286,7 +287,9 @@ SketchLinux/
 │   ├── sketch-scripting/      # JSON-RPC host for Ruby
 │   └── sketch-app/            # GTK4/libadwaita application, tools, i18n
 ├── features/                  # Gherkin .feature files (shared by Rust and Ruby runners)
-│   └── step_definitions/      # Ruby steps for API scenarios
+│   ├── step_definitions/      # Ruby steps — use only the public sketchlinux gem
+│   ├── support/               # env.rb (launches the real program), hooks, parameter types
+│   └── reference/             # reference images for @render scenarios
 ├── tests/bdd.rs               # Rust cucumber runner
 ├── ruby/
 │   ├── sketchlinux/           # the Ruby gem (API client)
@@ -302,10 +305,94 @@ SketchLinux/
 
 1. A feature starts as a `.feature` file in `features/`, written in English Gherkin.
 2. The scenario is reviewed in a pull request **before** implementation.
-3. Step definitions drive `sketch-core` / `sketch-doc` directly (fast, headless); a smaller set of
-   UI scenarios drives the application through an accessibility-based harness (AT-SPI).
-4. A milestone is done when all its scenarios are green in CI, together with unit and property
-   tests.
+3. **The Ruby API is the test driver.** Step definitions are written in Ruby
+   (`features/step_definitions/*.rb`) and use the public `sketchlinux` gem to control a **real,
+   running SketchLinux process** — exactly the way an extension author would. Every feature is
+   therefore tested end-to-end *and* proves that the Ruby API can do it (see
+   [Ruby API as the BDD driver](#ruby-api-as-the-bdd-driver)).
+4. The same `.feature` files are also run by the fast Rust runner (`cargo test --test bdd`)
+   against `sketch-core` / `sketch-doc` directly, for quick feedback while developing.
+   A small set of `@ui` scenarios drives widgets through an accessibility harness (AT-SPI).
+5. A milestone is done when all its scenarios are green **in both runners** in CI, together with
+   unit and property tests, and the API coverage report shows no gaps.
+
+### Ruby API as the BDD driver
+
+```
+ features/*.feature ──► cucumber (Ruby) ──► step_definitions/*.rb
+                                                   │ uses only the public gem
+                                                   ▼
+                                     sketchlinux gem (Ruby client)
+                                                   │ JSON-RPC 2.0 over stdio
+                                                   ▼
+                     sketchlinux --headless --rpc=stdio  (the real program)
+                     sketch-app → sketch-doc → sketch-core / sketch-ops / sketch-print
+                                                   │ optional: Vulkan on lavapipe
+                                                   ▼
+                                  rendered frames, exported files, document state
+```
+
+Rules:
+
+- **No back doors.** Ruby steps may use only the public, documented gem API. If a step needs
+  something the API cannot do, the API is extended (with documentation) — never the test.
+  This keeps the API complete and honest; a feature that is not scriptable is not done.
+- **Real program, real pipeline.** The test process starts the actual `sketchlinux` binary
+  (or the built AppImage in the release job) in `--headless` mode: full document model, undo
+  stack, timeline, exporters and — for `@render` scenarios — the Vulkan renderer on the
+  software driver **lavapipe** (Mesa), writing PNG frames that are compared with reference
+  images (perceptual diff with tolerance).
+- **One fresh document per scenario**; a `Before` hook calls `SketchLinux.reset!`, an `After`
+  hook saves the document, the RPC log and a screenshot as CI artefacts when a scenario fails.
+- **Undo is checked for free.** An `@undoable` tag makes the runner execute the `When` steps,
+  undo them through the API and assert that the document returned to its previous state
+  (document hash), then redo and assert the `Then` steps again.
+- **Round-trip is checked for free.** A `@persist` tag saves to `.skl`, reopens and re-runs the
+  `Then` steps.
+- **Translations are checked too.** `@i18n` scenarios run once with `LANGUAGE=en` and once with
+  `LANGUAGE=pl`; message assertions use message ids, and the runner verifies that the Polish
+  text exists and differs from the English one.
+- **API coverage report.** The RPC host records every method called during the BDD run;
+  CI fails if a public RPC method is never exercised, or if a feature file has no Ruby-run
+  scenario.
+- **Exported files are checked by independent tools**: 3MF by lib3mf / the 3MF Consortium
+  validator, STL/OBJ by mesh validity checks, SVG/DXF by parsing them back.
+
+Tags: `@core` (Rust runner only, pure maths), `@api` (default; Ruby runner), `@render`,
+`@ui`, `@undoable`, `@persist`, `@i18n`, `@slow`.
+
+Example step definitions:
+
+```ruby
+# features/step_definitions/plane_steps.rb
+When("I set the sketch plane vector to {float} % X, {float} % Y, {float} % Z") do |x, y, z|
+  @error = capture_api_error { doc.active_plane.pov = [x, y, z] }
+end
+
+Then("the sketch plane normal should be approximately {vector}") do |expected|
+  expect(doc.active_plane.normal).to be_within(1e-4).of_vector(expected)
+end
+
+Then("I should see the message {string}") do |text|
+  expect(@error&.localized_message).to eq(SketchLinux.t(text))
+end
+```
+
+```ruby
+# features/support/env.rb
+require "sketchlinux/testing"            # ships with the gem: process launcher, matchers
+
+SketchLinux::Testing.launch(
+  binary:   ENV.fetch("SKETCHLINUX_BIN", "target/debug/sketchlinux"),
+  headless: true,
+  vulkan:   ENV["SKETCHLINUX_VULKAN"] || "lavapipe"
+)
+
+Before { |scenario| SketchLinux.reset!(locale: scenario.locale) }
+After  { |scenario| SketchLinux::Testing.collect_artifacts(scenario) if scenario.failed? }
+
+def doc = SketchLinux.active_document
+```
 
 Example:
 
@@ -417,6 +504,13 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] `LICENSE` (GPL-3.0-or-later), `assets/LICENSE` (CC BY-SA 4.0), REUSE-compliant headers (`reuse lint` in CI)
 - [ ] `cargo-deny` licence allow-list (GPL-3.0-compatible only)
 - [ ] Cucumber runner wired into `cargo test --test bdd`; first trivial scenario green
+- [ ] **Minimal Ruby bridge** (moved forward from M8 because BDD depends on it):
+      `sketchlinux --headless --rpc=stdio`, JSON-RPC 2.0 framing, `sketch-scripting` host,
+      `sketchlinux` gem skeleton with `SketchLinux::Testing` (process launcher, matchers,
+      artefact collection), `reset!`, `version`, `active_document`
+- [ ] Ruby cucumber runner (`bundle exec cucumber`) green on the first scenario, driving the
+      real binary; API coverage report wired into CI
+- [ ] CI image with Mesa **lavapipe** for head-less Vulkan
 - [ ] gettext scaffolding, `po/pl.po` and `po/en.po`, CI check for untranslated strings
 - [ ] GitHub Actions: build, test, BDD, lint, nightly AppImage artefact
 - [ ] `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and PR templates
@@ -535,10 +629,19 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
 - [ ] **Boolean** union, difference, intersection (Manifold library)
 - [ ] All operations are timeline features and editable afterwards
 
-### M8 — Ruby scripting · `v0.8`
+### M8 — Ruby extensions · `v0.8`
 
-- [ ] JSON-RPC 2.0 protocol specification (`docs/ruby-api/protocol.md`)
-- [ ] `sketchlinux` gem: `Document`, `Plane`, `Pov`, `Curve`, `Mesh`, `Selection`, `Tool`, `Ui`
+The Ruby API itself grows **in every milestone** from M0 onwards, because each milestone's BDD
+scenarios are executed through it: M1 adds `Camera` and `View#screenshot`, M2 `Plane`/`Pov`,
+M3 `Curve`, M3.5 `Constraint`/`Parameter`, M4 `Selection`/`Component`/`Timeline`, M5–M7 `Mesh`,
+`weave`, `densify`, `SoftSelection`, M7.5 solid operations, M9/M9.5 importers, exporters and
+`PrintMaterial`. M8 turns that API into a full extension platform:
+
+- [ ] Freeze and publish the JSON-RPC 2.0 protocol specification (`docs/ruby-api/protocol.md`)
+- [ ] API reference generated from the gem (YARD), every method linked to the BDD scenario that
+      exercises it
+- [ ] Review the API grown in M0–M7.5 for consistency: `Document`, `Plane`, `Pov`, `Curve`,
+      `Mesh`, `Selection`, `Tool`, `Ui`
 - [ ] Extension manifest (`extension.toml`), install from file, enable/disable in Preferences
 - [ ] Menu items, toolbar buttons and dialogs contributed by scripts
 - [ ] Each script call is a single undo step; batched geometry calls for speed
@@ -548,7 +651,8 @@ Version numbers follow SemVer; until 1.0 every minor version may break the file 
       SketchUp extensions
 - [ ] Access to user parameters and the timeline from scripts
 - [ ] Bundled examples: parametric spiral, loft-from-CSV, random terrain
-- [ ] BDD scenarios for the API run with the Ruby `cucumber` gem
+- [ ] BDD scenarios for extension behaviour itself (install, enable/disable, menus, errors in
+      scripts do not crash the program, script calls are single undo steps)
 
 Example of the target API:
 
@@ -682,6 +786,8 @@ Every file carries an SPDX header; the repository follows the [REUSE](https://re
 | Nearest-point weaving can produce crossing or degenerate faces | Monotonic matching by default; max edge length; validation pass with warnings |
 | Out-of-process Ruby may be slow for heavy geometry | Batched RPC calls; shared-memory buffers for large arrays (post-1.0) |
 | Slicer-specific 3MF metadata is not standardised and changes between slicer versions | Standard 3MF Materials extension first; vendor metadata behind a per-slicer adapter with round-trip tests; multi-file STL as universal fallback |
+| End-to-end BDD through the Ruby API is slower than in-process tests | Persistent program process reused between scenarios (`reset!`), parallel workers, `@core` scenarios on the Rust runner for fast local feedback, `@slow` only in nightly CI |
+| Software Vulkan (lavapipe) renders slightly differently from GPUs | Perceptual image diff with tolerance; reference images generated on lavapipe only |
 | Parametric timeline vs. direct modelling may confuse SketchUp users | Direct mode is the default for new users; timeline is opt-in per document |
 | Constraint solver robustness on Bézier handles | Property tests with random sketches; fall back to "partially solved" with highlighted conflicts |
 | Mesh Booleans on non-manifold woven meshes | Validation and repair step before Booleans; clear error messages |

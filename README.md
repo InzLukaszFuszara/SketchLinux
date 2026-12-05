@@ -71,7 +71,7 @@ formula) are in [ROADMAP.md → Core concepts](ROADMAP.md#core-concepts-and-math
 | Area        | Choice                                                    |
 |-------------|-----------------------------------------------------------|
 | Language    | Rust                                                      |
-| Scripting   | Ruby (out-of-process, JSON-RPC over stdio)                |
+| Scripting   | Ruby (out-of-process, JSON-RPC over stdio) — also the BDD test driver |
 | UI          | GTK 4 + libadwaita (GNOME)                                |
 | Rendering   | Vulkan (`ash`)                                            |
 | Tests       | BDD with Cucumber/Gherkin (Rust `cucumber` crate, Ruby `cucumber` gem), unit and property tests |
@@ -122,8 +122,10 @@ Run the tests:
 
 ```bash
 cargo test --workspace            # unit and property tests
-cargo test --test bdd             # Gherkin scenarios (Rust)
-cd ruby/sketchlinux && bundle exec cucumber   # Ruby API scenarios
+cargo build                       # the BDD suite drives this binary
+bundle exec cucumber              # main BDD suite: real program driven through the Ruby API
+cargo test --test bdd             # fast Rust runner on the core crates (@core scenarios)
+SKETCHLINUX_BIN=./SketchLinux-x86_64.AppImage bundle exec cucumber   # test the AppImage itself
 ```
 
 Build the AppImage:
@@ -169,7 +171,26 @@ Feature: Weaving curves into a mesh
     And every edge between the curves should connect nearest points
 ```
 
-Pull requests that add behaviour must add or update scenarios.
+The scenarios are executed by **Ruby step definitions that use the public `sketchlinux` gem** to
+control the real program started in head-less mode — the same API that extensions use.
+So every feature is tested end-to-end and, at the same time, proves that it is scriptable:
+
+```ruby
+When("I select both curves and weave them") do
+  @mesh = doc.weave(doc.curves.to_a, monotonic: true)
+end
+
+Then("the mesh should have {int} vertices and {int} quad faces") do |v, f|
+  expect(@mesh.vertices.count).to eq(v)
+  expect(@mesh.faces.count { _1.quad? }).to eq(f)
+end
+```
+
+Steps may not bypass the API: if a test needs something the API cannot do, the API gets
+extended. Tags such as `@undoable`, `@persist`, `@i18n` and `@render` additionally check undo,
+save/reopen, both UI languages and rendered output (Vulkan on Mesa lavapipe in CI).
+
+Pull requests that add behaviour must add or update scenarios and the Ruby API they use.
 
 ## Contributing
 
