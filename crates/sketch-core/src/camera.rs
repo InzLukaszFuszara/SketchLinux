@@ -589,6 +589,42 @@ mod tests {
     }
 
     #[test]
+    fn cube_views_come_faces_first_then_edges_then_corners() {
+        let all = CubeView::all();
+        let rank: Vec<i8> = all
+            .iter()
+            .map(|c| c.x.abs() + c.y.abs() + c.z.abs())
+            .collect();
+        assert_eq!(rank, [[1; 6].as_slice(), &[2; 12], &[3; 8]].concat());
+        let faces: Vec<String> = all[..6].iter().map(|c| c.name()).collect();
+        assert_eq!(faces, ["Top", "Front", "Right", "Left", "Back", "Bottom"]);
+        assert_eq!(all[6].name(), "Top Front");
+        assert_eq!(all[18].name(), "Top Front Right");
+        assert_eq!(all[25].name(), "Bottom Back Left");
+    }
+
+    #[test]
+    fn cube_view_names_accept_iso_and_any_separator() {
+        assert_eq!(CubeView::parse(" ISO "), CubeView::new(1, -1, 1));
+        for name in [
+            "top front right",
+            "Top-Front-Right",
+            "top–front–right",
+            "top_front_right",
+        ] {
+            assert_eq!(CubeView::parse(name), CubeView::new(1, -1, 1), "{name}");
+        }
+        assert_eq!(CubeView::parse(""), None);
+        assert_eq!(CubeView::parse("top sideways"), None);
+    }
+
+    #[test]
+    fn view_changes_animate_unless_reduced_motion() {
+        assert_eq!(view_transition_ms(false), 250);
+        assert_eq!(view_transition_ms(true), 0);
+    }
+
+    #[test]
     fn unproject_inverts_project() {
         let cam = Camera::default();
         let p = DVec3::new(12.0, -7.0, 30.0);
