@@ -17,7 +17,7 @@ use crate::construct::Construction;
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
-    SelectionSet, SoftSelection, Tag,
+    SectionPlane, SelectionSet, SoftSelection, Tag,
 };
 use crate::polymesh::PolyMesh;
 use crate::selection::SetRecipe;
@@ -304,6 +304,38 @@ pub enum Operation {
         /// The new settings.
         section: Section,
     },
+    /// Adds a section plane (ROADMAP §7 M3.8); it becomes the active one.
+    AddSectionPlane {
+        /// Id of the new section plane.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// A point of the plane (mm).
+        origin: DVec3,
+        /// Orientation.
+        pov: Pov,
+        /// Scale of 100 % (mm).
+        scale: f64,
+    },
+    /// Moves or turns a section plane.
+    EditSectionPlane {
+        /// The section plane.
+        plane: Id,
+        /// New point of the plane (mm).
+        origin: DVec3,
+        /// New orientation.
+        pov: Pov,
+    },
+    /// Makes a section plane the one that cuts the view (`None`: none cuts).
+    SetActiveSectionPlane {
+        /// The section plane, or `None`.
+        plane: Option<Id>,
+    },
+    /// Removes a section plane.
+    RemoveSectionPlane {
+        /// The section plane.
+        plane: Id,
+    },
     /// Changes the soft-selection falloff.
     SetSoftSelection {
         /// The new settings.
@@ -343,6 +375,10 @@ impl Operation {
             Operation::DeleteSet { .. } => "Delete selection set",
             Operation::SetSection { .. } => "Change section",
             Operation::SetSoftSelection { .. } => "Change soft selection",
+            Operation::AddSectionPlane { .. } => "Add section plane",
+            Operation::EditSectionPlane { .. } => "Move section plane",
+            Operation::SetActiveSectionPlane { .. } => "Switch section plane",
+            Operation::RemoveSectionPlane { .. } => "Remove section plane",
         }
     }
 
@@ -386,6 +422,10 @@ impl Operation {
             (Operation::SetSoftSelection { .. }, Operation::SetSoftSelection { .. }) => {
                 Some(self.clone())
             }
+            (
+                Operation::EditSectionPlane { plane: a, .. },
+                Operation::EditSectionPlane { plane: b, .. },
+            ) if a == b => Some(self.clone()),
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
                 if a == b =>
             {
@@ -868,6 +908,58 @@ impl Operation {
                     return Err(DocError::WrongKind);
                 }
                 st.soft = Some(soft.clone());
+            }
+            Operation::AddSectionPlane {
+                id,
+                name,
+                origin,
+                pov,
+                scale,
+            } => {
+                pov.plane_normal()?;
+                check_scale(*scale)?;
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                st.reserve(*id);
+                st.section_planes.insert(
+                    *id,
+                    SectionPlane {
+                        name: name.clone(),
+                        origin: *origin,
+                        pov: *pov,
+                        scale: *scale,
+                    },
+                );
+                st.active_section_plane = Some(*id);
+            }
+            Operation::EditSectionPlane { plane, origin, pov } => {
+                pov.plane_normal()?;
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                let p = st
+                    .section_planes
+                    .get_mut(plane)
+                    .ok_or(DocError::NoSuchElement)?;
+                p.origin = *origin;
+                p.pov = *pov;
+            }
+            Operation::SetActiveSectionPlane { plane } => {
+                if let Some(p) = plane
+                    && !st.section_planes.contains_key(p)
+                {
+                    return Err(DocError::NoSuchElement);
+                }
+                st.active_section_plane = *plane;
+            }
+            Operation::RemoveSectionPlane { plane } => {
+                st.section_planes
+                    .remove(plane)
+                    .ok_or(DocError::NoSuchElement)?;
+                if st.active_section_plane == Some(*plane) {
+                    st.active_section_plane = None;
+                }
             }
         }
         st.refresh_constructions();

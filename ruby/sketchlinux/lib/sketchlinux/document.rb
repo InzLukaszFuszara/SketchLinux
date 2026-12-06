@@ -322,6 +322,52 @@ module SketchLinux
     end
   end
 
+  # A section plane (ROADMAP §7 M3.8): a saved cut through the model, toggled on and off from
+  # the outliner. While one is active and no section mode is on, the view hides what lies in
+  # front of it. Its outline (where it cuts the meshes) can be exported to SVG in millimetres.
+  class SectionPlane
+    attr_reader :id
+
+    def initialize(client, id)
+      @client = client
+      @id = id
+    end
+
+    def data = @client.call("section_plane.list").find { |s| s["id"] == @id }
+    def name = data["name"]
+    def origin = data["origin"]
+    def pov = data["pov"]
+    def normal = data["normal"]
+    def active? = data["active"]
+
+    # Moves the plane: a point in mm or a text such as "0; 0; 30 mm".
+    def origin=(point)
+      @client.call("section_plane.edit", { plane: @id, origin: point })
+    end
+
+    def pov=(vector)
+      @client.call("section_plane.edit", { plane: @id, pov: vector })
+    end
+
+    # Turns the plane on (true) or off (false); only one plane is active at a time.
+    def active=(on)
+      @client.call("section_plane.set_active", { plane: on ? @id : nil })
+    end
+
+    # @return [Array<Hash>] polylines with "points" (world mm), "plane_points" (U, W in mm),
+    #   "closed" and "length" (mm)
+    def outline = @client.call("section_plane.outline", { plane: @id })
+
+    # Writes the outline as an SVG file in millimetres.
+    def export_svg(path) = @client.call("section_plane.export_svg", { plane: @id, path: path.to_s })
+
+    def remove = @client.call("section_plane.remove", { plane: @id })
+
+    def ==(other) = other.is_a?(SectionPlane) && other.id == id
+    alias eql? ==
+    def hash = id.hash
+  end
+
   # The open document.
   class Document
     def initialize(client)
@@ -344,6 +390,19 @@ module SketchLinux
     def pov_scale=(value)
       @client.call("document.set_pov_scale", value.is_a?(String) ? { text: value } : { scale: Float(value) })
     end
+
+    # @return [Array<SectionPlane>]
+    def section_planes = @client.call("section_plane.list").map { |s| SectionPlane.new(@client, s["id"]) }
+
+    # Adds a section plane through `origin` (default: the active plane's origin) with the vector
+    # `pov` (default: the active plane's) and makes it the active one.
+    # @return [SectionPlane]
+    def add_section_plane(name: nil, origin: nil, pov: nil)
+      SectionPlane.new(@client, @client.call("section_plane.add", { name: name, origin: origin, pov: pov }.compact)["id"])
+    end
+
+    # @return [SectionPlane, nil]
+    def active_section_plane = section_planes.find(&:active?)
 
     # @return [Camera]
     def camera = Camera.new(@client)

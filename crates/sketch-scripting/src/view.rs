@@ -27,6 +27,8 @@ pub(crate) struct View {
     model_revision: Option<u64>,
     revision: u64,
     section: Section,
+    /// The active section plane, which cuts the view while no section mode is on.
+    section_plane: Option<sketch_doc::SectionPlane>,
     selected: Vec<Element>,
     /// The active sketch plane, drawn with its own grid.
     plane: Option<sketch_core::Frame>,
@@ -57,6 +59,7 @@ impl Default for View {
             model_revision: None,
             revision: 0,
             section: Section::default(),
+            section_plane: None,
             selected: Vec::new(),
             plane: None,
             plane_grid: true,
@@ -106,6 +109,11 @@ impl View {
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         self.section = doc.state().section.clone();
+        let st = doc.state();
+        self.section_plane = st
+            .active_section_plane
+            .and_then(|id| st.section_planes.get(&id))
+            .cloned();
         self.plane = Some(doc.active_plane().frame());
         self.soft = doc.state().soft.clone();
         self.soft_points = if self.soft.is_some() {
@@ -188,8 +196,9 @@ impl View {
 
     fn render_scene(&self) -> Scene<'_> {
         let mut scene = Scene::new(&self.scene.mesh, &self.camera);
-        scene.slab = self.slab();
-        scene.mode = self.mode();
+        let (slab, mode) = self.cut();
+        scene.slab = slab;
+        scene.mode = mode;
         scene.theme = self.theme;
         scene.horizon = self.horizon;
         scene.selected = &self.selected;
@@ -254,6 +263,15 @@ impl View {
 
     fn slab(&self) -> Option<Slab> {
         self.section.slab()
+    }
+
+    /// What cuts the view: the section display, or else the active section plane (*Cut*
+    /// with a single plane: everything in front of it is removed and the cut is capped).
+    fn cut(&self) -> (Option<Slab>, SectionMode) {
+        match (self.mode(), &self.section_plane) {
+            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (mode, _) => (self.slab(), mode),
+        }
     }
 
     pub(crate) fn state(&self) -> Value {
@@ -419,7 +437,7 @@ impl View {
                     Some("below") => sketch_render::Region::Below,
                     _ => return Err(bad("region must be above, inside or below")),
                 };
-                Ok(json!(self.mode().style(region).name()))
+                Ok(json!(self.cut().1.style(region).name()))
             }
             "view.section_outline_length" => {
                 // Total outline length from the compute shader the renderer draws with and from

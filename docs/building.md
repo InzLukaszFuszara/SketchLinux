@@ -103,6 +103,14 @@ selection elements that vanished.
   `view.see_through` returns `selected`, `elsewhere` (selected outside the slab in use),
   `affected` (`element`, `point`, `weight`, `inside`, `moved`), `ghosts` (`reference`,
   `normal`, `range`) and `preview`
+- **Section planes** (ROADMAP §7 M3.8): `section_plane.add` (`name`, `origin` as a point or
+  text, `pov`; defaults from the active plane) adds one and makes it active, returning `id`,
+  `name`, `origin`, `pov`, `scale`, `normal`, `active`; `section_plane.list`,
+  `section_plane.edit` (`plane`, `origin`, `pov`), `section_plane.set_active` (`plane` or
+  `null`), `section_plane.remove`; `section_plane.outline` (`plane`, default the active one)
+  returns polylines with `points`, `plane_points` (U, W in mm), `closed` and `length`;
+  `section_plane.export_svg` (`plane`, `path`) writes them as SVG in millimetres. While a
+  section plane is active and the section mode is off, the view cuts at it as in *Cut* mode
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

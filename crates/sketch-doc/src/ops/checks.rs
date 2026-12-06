@@ -954,3 +954,148 @@ fn soft_weights_follow_placement_and_skip_definitions() {
         1
     );
 }
+
+fn add_section_plane(st: &mut DocumentState, id: Id, z: f64) -> Result<Lineage, DocError> {
+    Operation::AddSectionPlane {
+        id,
+        name: format!("Section {}", id.0),
+        origin: DVec3::new(0.0, 0.0, z),
+        pov: Pov::FLOOR_PLAN,
+        scale: 100.0,
+    }
+    .apply(st)
+}
+
+#[test]
+fn section_planes_are_added_activated_moved_and_removed() {
+    let mut st = with_box();
+    add_section_plane(&mut st, Id(500), 5.0).unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(500)));
+    assert!(st.next_id >= 500);
+    add_section_plane(&mut st, Id(501), 7.0).unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(501)));
+    let p = &st.section_planes[&Id(500)];
+    assert_eq!(
+        (p.name.as_str(), p.origin.z, p.scale),
+        ("Section 500", 5.0, 100.0)
+    );
+    assert_eq!(p.slab().unwrap().range(), (0.0, 0.0));
+    assert_eq!(p.frame().unwrap().n, DVec3::Z);
+
+    let activate = |plane| Operation::SetActiveSectionPlane { plane };
+    activate(Some(Id(500))).apply(&mut st).unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(500)));
+    activate(None).apply(&mut st).unwrap();
+    assert_eq!(st.active_section_plane, None);
+    assert_eq!(
+        activate(Some(Id(999))).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+
+    let edit = |plane, z: f64, pov| Operation::EditSectionPlane {
+        plane,
+        origin: DVec3::new(0.0, 0.0, z),
+        pov,
+    };
+    edit(Id(500), 8.0, Pov::FRONT).apply(&mut st).unwrap();
+    assert_eq!(st.section_planes[&Id(500)].origin.z, 8.0);
+    assert_eq!(st.section_planes[&Id(500)].pov, Pov::FRONT);
+    assert_eq!(
+        edit(Id(999), 1.0, Pov::FLOOR_PLAN).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert!(
+        edit(Id(500), f64::NAN, Pov::FLOOR_PLAN)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert!(
+        edit(Id(500), 1.0, Pov::new(f64::NAN, 0.0, 0.0))
+            .apply(&mut st)
+            .is_err()
+    );
+
+    // Removing the active one leaves none active; removing another keeps it.
+    activate(Some(Id(501))).apply(&mut st).unwrap();
+    Operation::RemoveSectionPlane { plane: Id(500) }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(501)));
+    Operation::RemoveSectionPlane { plane: Id(501) }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.active_section_plane, None);
+    assert!(st.section_planes.is_empty());
+    assert_eq!(
+        Operation::RemoveSectionPlane { plane: Id(501) }.apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+}
+
+#[test]
+fn section_plane_inputs_are_checked() {
+    let mut st = with_box();
+    let add = |origin: DVec3, pov: Pov, scale: f64| Operation::AddSectionPlane {
+        id: Id(500),
+        name: "S".into(),
+        origin,
+        pov,
+        scale,
+    };
+    let before = st.clone();
+    assert!(
+        add(DVec3::NAN, Pov::FLOOR_PLAN, 100.0)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert!(
+        add(DVec3::ZERO, Pov::new(f64::NAN, 0.0, 0.0), 100.0)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert!(
+        add(DVec3::ZERO, Pov::FLOOR_PLAN, 0.0)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert_eq!(st, before);
+}
+
+#[test]
+fn section_plane_edits_merge_and_have_labels() {
+    let edit = |plane, z: f64| Operation::EditSectionPlane {
+        plane: Id(plane),
+        origin: DVec3::new(0.0, 0.0, z),
+        pov: Pov::FLOOR_PLAN,
+    };
+    assert_eq!(edit(5, 2.0).merge_after(&edit(5, 1.0)), Some(edit(5, 2.0)));
+    assert_eq!(edit(5, 2.0).merge_after(&edit(6, 1.0)), None);
+    let labels = [
+        (
+            Operation::AddSectionPlane {
+                id: Id(1),
+                name: String::new(),
+                origin: DVec3::ZERO,
+                pov: Pov::FLOOR_PLAN,
+                scale: 1.0,
+            },
+            "Add section plane",
+            "add_section_plane",
+        ),
+        (edit(5, 1.0), "Move section plane", "edit_section_plane"),
+        (
+            Operation::SetActiveSectionPlane { plane: None },
+            "Switch section plane",
+            "set_active_section_plane",
+        ),
+        (
+            Operation::RemoveSectionPlane { plane: Id(5) },
+            "Remove section plane",
+            "remove_section_plane",
+        ),
+    ];
+    for (op, label, name) in labels {
+        assert_eq!(op.label(), label);
+        assert_eq!(op.name(), name);
+    }
+}

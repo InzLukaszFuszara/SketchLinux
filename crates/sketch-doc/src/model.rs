@@ -302,9 +302,42 @@ pub struct DocumentState {
     /// Scale of 100 % (mm) given to new planes and tool frames (ROADMAP §3.1).
     #[serde(default = "unset_scale")]
     pub pov_scale: f64,
+    /// Section planes by id (ROADMAP §7 M3.8).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub section_planes: BTreeMap<Id, SectionPlane>,
+    /// The section plane that cuts the view; `None` when none does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_section_plane: Option<Id>,
     /// Soft-selection falloff of the document (ROADMAP §3.8); `None` until it is first set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soft: Option<SoftSelection>,
+}
+
+/// A section plane (ROADMAP §7 M3.8): a plane that, while active, removes everything in front
+/// of it (on the side its normal points to), like the *Cut* mode with a single plane.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SectionPlane {
+    /// Display name.
+    pub name: String,
+    /// A point of the plane (mm).
+    pub origin: DVec3,
+    /// Orientation (percent-offset vector; zero is horizontal, cutting away what is above).
+    pub pov: Pov,
+    /// The scale of 100 % for its percentages (mm).
+    pub scale: f64,
+}
+
+impl SectionPlane {
+    /// The plane's frame.
+    pub fn frame(&self) -> Option<Frame> {
+        Frame::new(self.origin, self.pov).ok()
+    }
+
+    /// The cut as a slab of depth 0 in front of the plane: in *Cut* mode everything in front
+    /// of it is removed and the cut is capped.
+    pub fn slab(&self) -> Option<Slab> {
+        Slab::new(self.origin, self.pov, 0.0, SlabMode::InFront).ok()
+    }
 }
 
 /// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
@@ -448,6 +481,8 @@ impl Default for DocumentState {
             next_id: 100,
             section: Section::default(),
             pov_scale: default_scale(Unit::default()),
+            section_planes: BTreeMap::new(),
+            active_section_plane: None,
             soft: None,
         }
     }

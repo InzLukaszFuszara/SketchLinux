@@ -1033,8 +1033,6 @@ msgstr "Historia"
 msgid "Find in the document"
 msgstr "Znajdź w dokumencie"
 
-msgid "F2 renames, Space shows or hides a tag, Delete deletes"
-msgstr "F2 zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa"
 
 msgid "Rename"
 msgstr "Zmień nazwę"
@@ -1482,3 +1480,41 @@ msgstr "Zewn."
 
 msgid "Soft selection"
 msgstr "Miękkie zaznaczenie"
+
+# Milestone M3.8: section planes.
+
+msgid "Section plane"
+msgstr "Płaszczyzna przekroju"
+
+msgid "Section planes"
+msgstr "Płaszczyzny przekroju"
+
+msgid "Add section plane"
+msgstr "Dodaj płaszczyznę przekroju"
+
+msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
+msgstr "Zachowaj przekrój modelu w miejscu warstwy; włączaj go i wyłączaj w strukturze"
+
+msgid "Cut the view"
+msgstr "Przetnij widok"
+
+msgid "on"
+msgstr "wł."
+
+msgid "off"
+msgstr "wył."
+
+msgid "Move section plane"
+msgstr "Przesuń płaszczyznę przekroju"
+
+msgid "Switch section plane"
+msgstr "Przełącz płaszczyznę przekroju"
+
+msgid "Remove section plane"
+msgstr "Usuń płaszczyznę przekroju"
+
+msgid "No section plane is active"
+msgstr "Żadna płaszczyzna przekroju nie jest aktywna"
+
+msgid "F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"
+msgstr "F2 zmienia nazwę, Spacja pokazuje lub ukrywa tag albo przełącza płaszczyznę przekroju, Delete usuwa"

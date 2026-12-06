@@ -143,6 +143,13 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.screenshot",
     "view.preview_move",
     "view.see_through",
+    "section_plane.add",
+    "section_plane.list",
+    "section_plane.edit",
+    "section_plane.set_active",
+    "section_plane.remove",
+    "section_plane.outline",
+    "section_plane.export_svg",
 ];
 
 /// JSON-RPC error code for domain errors (invalid geometry, nothing to undo, …).
@@ -615,6 +622,18 @@ impl Host {
                     .collect::<Vec<_>>(),
             )
             .ok_or_else(|| self.message_error("Select something to centre the soft selection on"))
+    }
+
+    fn section_plane_json(&self, id: Id) -> Value {
+        let Some(sp) = self.st().section_planes.get(&id) else {
+            return Value::Null;
+        };
+        json!({
+            "id": id, "name": sp.name, "origin": sp.origin.to_array(),
+            "pov": [sp.pov.x, sp.pov.y, sp.pov.z], "scale": sp.scale,
+            "normal": sp.frame().map(|f| f.n.to_array()),
+            "active": self.st().active_section_plane == Some(id),
+        })
     }
 
     /// What the see-through pass draws, as JSON.
@@ -1260,6 +1279,124 @@ impl Host {
                 };
                 self.view.sync(&self.document);
                 Ok(self.see_through_json())
+            }
+            "section_plane.add" => {
+                // A section plane through `origin` (default: the active plane's origin) with
+                // the given vector (default: the active plane's); it becomes the active one.
+                let unit = self.st().unit;
+                let active = self.document.active_plane().clone();
+                let origin = match p.get("origin") {
+                    None | Some(Value::Null) => active.origin,
+                    Some(v) => match construction_input(v, unit)? {
+                        Input::Point(o) => o,
+                        _ => return Err(invalid_params("origin: a point")),
+                    },
+                };
+                let pov = match p.get("pov") {
+                    None => active.pov,
+                    Some(_) => parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
+                };
+                let n = self.st().section_planes.len() + 1;
+                let name = p
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map_or_else(
+                        || format!("{} {n}", (self.translate)(&self.locale, "Section plane")),
+                        str::to_owned,
+                    );
+                let id = self.document.fresh_id();
+                let scale = self.st().pov_scale;
+                self.edit(
+                    Operation::AddSectionPlane {
+                        id,
+                        name,
+                        origin,
+                        pov,
+                        scale,
+                    },
+                    p,
+                )?;
+                Ok(self.section_plane_json(id))
+            }
+            "section_plane.list" => Ok(json!(
+                self.st()
+                    .section_planes
+                    .keys()
+                    .map(|id| self.section_plane_json(*id))
+                    .collect::<Vec<_>>()
+            )),
+            "section_plane.edit" => {
+                let plane: Id = param(p, "plane")?;
+                let current = self
+                    .st()
+                    .section_planes
+                    .get(&plane)
+                    .cloned()
+                    .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
+                let unit = self.st().unit;
+                let origin = match p.get("origin") {
+                    None | Some(Value::Null) => current.origin,
+                    Some(v) => match construction_input(v, unit)? {
+                        Input::Point(o) => o,
+                        _ => return Err(invalid_params("origin: a point")),
+                    },
+                };
+                let pov = match p.get("pov") {
+                    None => current.pov,
+                    Some(_) => parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
+                };
+                self.edit(Operation::EditSectionPlane { plane, origin, pov }, p)?;
+                Ok(self.section_plane_json(plane))
+            }
+            "section_plane.set_active" => {
+                let plane: Option<Id> = opt_param(p, "plane")?;
+                if plane != self.st().active_section_plane {
+                    self.edit(Operation::SetActiveSectionPlane { plane }, p)?;
+                }
+                Ok(json!(self.st().active_section_plane))
+            }
+            "section_plane.remove" => {
+                let plane: Id = param(p, "plane")?;
+                self.edit(Operation::RemoveSectionPlane { plane }, p)?;
+                Ok(json!(self.st().active_section_plane))
+            }
+            "section_plane.outline" | "section_plane.export_svg" => {
+                let id: Id = match opt_param(p, "plane")? {
+                    Some(id) => id,
+                    None => self
+                        .st()
+                        .active_section_plane
+                        .ok_or_else(|| self.message_error("No section plane is active"))?,
+                };
+                let plane = self
+                    .st()
+                    .section_planes
+                    .get(&id)
+                    .cloned()
+                    .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
+                self.view.sync(&self.document);
+                let outline = sketch_doc::outline::section_outline(&plane, &self.view.scene.mesh);
+                if method == "section_plane.export_svg" {
+                    let path: String = param(p, "path")?;
+                    std::fs::write(
+                        &path,
+                        sketch_doc::outline::outline_svg(&plane.name, &outline),
+                    )
+                    .map_err(|e| self.message_error(&e.to_string()))?;
+                    return Ok(json!({"path": path, "polylines": outline.len()}));
+                }
+                Ok(json!(
+                    outline
+                        .iter()
+                        .map(|l| json!({
+                            "closed": l.closed, "length": l.length,
+                            "points": l.points.iter().map(|q| q.to_array()).collect::<Vec<_>>(),
+                            "plane_points": l.plane_points.iter().map(|q| q.to_array()).collect::<Vec<_>>(),
+                        }))
+                        .collect::<Vec<_>>()
+                ))
             }
             "view.see_through" => {
                 self.view.sync(&self.document);

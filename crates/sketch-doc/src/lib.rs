@@ -10,6 +10,7 @@ pub mod document;
 pub mod file;
 pub mod model;
 pub mod ops;
+pub mod outline;
 pub mod overlay;
 pub mod pick;
 pub mod polymesh;
@@ -23,7 +24,7 @@ pub use document::{Document, EditReport, Feature, Timeline, state_hash};
 pub use file::FileError;
 pub use model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Kind, Object, ObjectKind, Plane,
-    Section, SelectionSet, SoftSelection, Tag,
+    Section, SectionPlane, SelectionSet, SoftSelection, Tag,
 };
 pub use ops::{DocError, Lineage, Operation};
 pub use pick::Region;

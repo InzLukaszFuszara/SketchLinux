@@ -1160,7 +1160,8 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       screen-reader announcement of the section mode and the slab; colour-blind-safe section
       fill (Okabe–Ito blue next to the orange highlight) with hatching and outlines;
       frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
-- [ ] **Section planes** (cut view, section fill, outline export as curves)
+- [x] **Section planes** (cut view, section fill, outline export as polylines and SVG; switched
+      on and off in the outliner; export as curves on the plane follows with curves in M4)
 - [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
       the POV frame with ellipsoid radii, heat map, on-canvas radius rings (the soft selection
       carries its own POV until the tool frame arrives)

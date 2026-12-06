@@ -143,6 +143,20 @@ impl ViewState {
         self.doc.state().section.slab()
     }
 
+    /// The cut drawn: the section slab and mode, or the active section plane in Cut mode while
+    /// no section mode is on (ROADMAP §7 M3.8).
+    fn cut(&self) -> (Option<Slab>, SectionMode) {
+        let st = self.doc.state();
+        match (
+            self.mode,
+            st.active_section_plane
+                .and_then(|id| st.section_planes.get(&id)),
+        ) {
+            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (mode, _) => (self.slab(), mode),
+        }
+    }
+
     /// Frames the whole object (or the grid of an empty document).
     pub fn zoom_extents(&mut self) {
         let (c, r) = self.bounds();
@@ -238,6 +252,27 @@ impl ViewState {
         let r = self.doc.apply(op);
         self.sync();
         r
+    }
+
+    /// Adds a section plane where the slab's reference plane lies (the active plane when the
+    /// slab has no valid frame) and makes it the active one (ROADMAP §7 M3.8). `name` is given
+    /// the plane's number.
+    pub fn add_section_plane(&mut self, name: &str) -> Result<EditReport, DocError> {
+        let st = self.doc.state();
+        let (origin, pov) = match st.section.frame() {
+            Some(f) => (f.origin, f.pov),
+            None => (self.doc.active_plane().origin, self.doc.active_plane().pov),
+        };
+        let name = format!("{name} {}", st.section_planes.len() + 1);
+        let scale = st.pov_scale;
+        let id = self.doc.fresh_id();
+        self.edit(Operation::AddSectionPlane {
+            id,
+            name,
+            origin,
+            pov,
+            scale,
+        })
     }
 
     /// Applies a continuous edit (slider, typing, drag): merges into the previous undo step
@@ -629,8 +664,7 @@ impl ViewState {
 
     fn scene(&self) -> Scene<'_> {
         let mut scene = Scene::new(&self.doc_scene.mesh, &self.camera);
-        scene.slab = self.slab();
-        scene.mode = self.mode;
+        (scene.slab, scene.mode) = self.cut();
         scene.grid = self.grid;
         scene.grid_spacing = self.unit.grid_spacing_mm();
         scene.plane = Frame::new(self.plane_origin, self.plane_pov).ok();

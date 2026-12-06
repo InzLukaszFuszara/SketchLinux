@@ -34,6 +34,11 @@ DocumentFile(
         pov_scale: 100.0,       // default scale of 100 % (mm) for new planes and tool frames
         soft: Some(SoftSelection(centre: (20.0, 0.0, 50.0), r_in: 10.0, r_out: 30.0,
             profile: Smoothstep, pov: (0.0, 0.0, 0.0), radii: (1.0, 1.0, 1.0))),
+        section_planes: {       // saved cuts; left out when there are none
+            Id(120): SectionPlane(name: "Middle", origin: (0.0, 0.0, 50.0),
+                pov: (0.0, 0.0, 0.0), scale: 100.0),
+        },
+        active_section_plane: Some(Id(120)),
     ),
     timeline: Timeline(
         features: [ Feature(id: Id(1), op: add_body(…), suppressed: false), … ],
@@ -54,6 +59,9 @@ DocumentFile(
 - **Soft selection** (version 1, optional): left out until it is first set, so older files read
   unchanged. `0 ≤ r_in ≤ r_out`, the `radii` are positive; `profile` and `radii` may be left
   out (Smoothstep, `(1, 1, 1)`).
+- **Section planes** (version 1, optional): `section_planes` and `active_section_plane` are
+  left out while there are none, so older files read unchanged. They are usually added by
+  `add_section_plane` features on the timeline, which check the vector and the scale.
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.

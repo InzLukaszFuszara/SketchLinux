@@ -1025,8 +1025,6 @@ msgstr ""
 msgid "Find in the document"
 msgstr ""
 
-msgid "F2 renames, Space shows or hides a tag, Delete deletes"
-msgstr ""
 
 msgid "Rename"
 msgstr ""
@@ -1470,4 +1468,42 @@ msgid "Outer"
 msgstr ""
 
 msgid "Soft selection"
+msgstr ""
+
+# Milestone M3.8: section planes.
+
+msgid "Section plane"
+msgstr ""
+
+msgid "Section planes"
+msgstr ""
+
+msgid "Add section plane"
+msgstr ""
+
+msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
+msgstr ""
+
+msgid "Cut the view"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "off"
+msgstr ""
+
+msgid "Move section plane"
+msgstr ""
+
+msgid "Switch section plane"
+msgstr ""
+
+msgid "Remove section plane"
+msgstr ""
+
+msgid "No section plane is active"
+msgstr ""
+
+msgid "F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"
 msgstr ""

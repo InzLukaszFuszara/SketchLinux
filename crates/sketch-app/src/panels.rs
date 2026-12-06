@@ -81,6 +81,8 @@ pub struct Outliner {
     list: gtk::ListBox,
     search: gtk::SearchEntry,
     rows: Rc<RefCell<Vec<(gtk::ListBoxRow, ElementRef)>>>,
+    /// Rows of the section planes, which are not selectable elements.
+    section_rows: Rc<RefCell<Vec<(gtk::ListBoxRow, Id)>>>,
     vp: Viewport,
     tr: Tr,
     changed: Changed,
@@ -108,7 +110,7 @@ impl Outliner {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .build();
         let hint = gtk::Label::builder()
-            .label(t("F2 renames, Space shows or hides a tag, Delete deletes"))
+            .label(t("F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"))
             .wrap(true)
             .xalign(0.0)
             .margin_start(12)
@@ -128,6 +130,7 @@ impl Outliner {
             list,
             search,
             rows: Rc::default(),
+            section_rows: Rc::default(),
             vp: vp.clone(),
             tr,
             changed,
@@ -196,6 +199,16 @@ impl Outliner {
                 this.vp.refresh();
                 this.vp.announce_plane();
             }
+            // A section plane's row switches it on or off.
+            let section = this
+                .section_rows
+                .borrow()
+                .iter()
+                .find(|(r, _)| r == row)
+                .map(|(_, id)| *id);
+            if let Some(id) = section {
+                this.toggle_section_plane(id);
+            }
         });
         let keys = gtk::EventControllerKey::new();
         let this = self.clone();
@@ -206,6 +219,26 @@ impl Outliner {
                 .iter()
                 .find(|(r, _)| r.has_focus())
                 .map(|(_, e)| *e);
+            let section = this
+                .section_rows
+                .borrow()
+                .iter()
+                .find(|(r, _)| r.has_focus())
+                .map(|(_, id)| *id);
+            if let Some(plane) = section {
+                return match key {
+                    gdk::Key::space => {
+                        this.toggle_section_plane(plane);
+                        glib::Propagation::Stop
+                    }
+                    gdk::Key::Delete => {
+                        this.edit(Operation::RemoveSectionPlane { plane });
+                        this.vp.refresh();
+                        glib::Propagation::Stop
+                    }
+                    _ => glib::Propagation::Proceed,
+                };
+            }
             let Some(e) = focused else {
                 return glib::Propagation::Proceed;
             };
@@ -244,6 +277,14 @@ impl Outliner {
             }
         });
         self.list.add_controller(keys);
+    }
+
+    /// Makes a section plane the active one, or switches it off when it already is.
+    fn toggle_section_plane(&self, id: Id) {
+        let active = self.vp.state.borrow().doc.state().active_section_plane;
+        let plane = (active != Some(id)).then_some(id);
+        self.edit(Operation::SetActiveSectionPlane { plane });
+        self.vp.refresh();
     }
 
     fn edit(&self, op: Operation) {
@@ -356,6 +397,11 @@ impl Outliner {
             }
             items.push((0, ElementRef::Plane(*id), t(&p.name), sub));
         }
+        let sections: Vec<(Id, String, bool)> = doc
+            .section_planes
+            .iter()
+            .map(|(id, p)| (*id, p.name.clone(), doc.active_section_plane == Some(*id)))
+            .collect();
         for (id, tag) in &doc.tags {
             let mut sub = t("Tag");
             sub = format!(
@@ -405,7 +451,45 @@ impl Outliner {
             }
             rows.push((r, e));
         }
+        let mut section_rows = Vec::new();
+        for (id, title, active) in sections {
+            if !query.is_empty() && !title.to_lowercase().contains(&query) {
+                continue;
+            }
+            let subtitle = format!(
+                "{} · {}",
+                t("Section plane"),
+                t(if active { "on" } else { "off" })
+            );
+            let row = adw::ActionRow::builder()
+                .title(glib::markup_escape_text(&title))
+                .subtitle(glib::markup_escape_text(&subtitle))
+                .activatable(true)
+                .build();
+            let switch = gtk::Switch::builder()
+                .active(active)
+                .valign(gtk::Align::Center)
+                .build();
+            switch.update_property(&[gtk::accessible::Property::Label(&format!(
+                "{}: {title}",
+                t("Cut the view")
+            ))]);
+            let this = self.clone();
+            switch.connect_state_set(move |_, on| {
+                if !this.updating.get()
+                    && on != (this.vp.state.borrow().doc.state().active_section_plane == Some(id))
+                {
+                    this.toggle_section_plane(id);
+                }
+                glib::Propagation::Proceed
+            });
+            row.add_suffix(&switch);
+            row.update_property(&[gtk::accessible::Property::Description(&subtitle)]);
+            self.list.append(&row);
+            section_rows.push((row.upcast::<gtk::ListBoxRow>(), id));
+        }
         *self.rows.borrow_mut() = rows;
+        *self.section_rows.borrow_mut() = section_rows;
         self.updating.set(false);
     }
 }
