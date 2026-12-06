@@ -161,6 +161,31 @@ point(s, t) = o + s·u + t·w                        plane (origin o, POV p)
 
 Every orientation is reachable; the zero-length vector is the only degenerate input.
 
+**Plane view — the plane sets the camera.** Making a plane active (Plane tab presets, typed
+vector, named plane, *look at plane*) turns the camera to look **at the plane from its front
+side**, so the user sees the elements **behind the plane**; everything **in front of the plane**
+(between the camera and the plane) is **not drawn**. The plane acts as a one-sided clipping
+plane `[MATH-2.3]`:
+
+```
+δ(x) = m · (x − o)                         signed distance from the plane (front: δ > 0)
+c_plane(x) = −δ(x)                         clip distance; the fragment is drawn when c ≥ 0  [MATH-2.3]
+eye = c_v + d · m,   back = m,   right = u,   up = w      camera of the plane view (§3.14)
+```
+
+- The camera **back axis is the plane normal `m`**, `u` points right and `w` up, exactly like
+  *look at plane*; the transition is animated with slerp `[MATH-14.4]` (instant with reduced
+  motion). `c_v` is the view centre (§3.14, `[MATH-14.8]`) projected onto the plane.
+- Elements cut by the plane are drawn up to the plane, with the section outline and caps of the
+  section modes (§3.15); the plane clip combines with the slab clip distances `[MATH-15.2]`.
+- Orbiting away from the plane keeps the clip, so the user can look at the cut obliquely;
+  **Plane view** is a toggle on the Plane tab, in the command palette and in Ruby
+  (`View#plane_clip`), on by default. With it off, switching planes does not move the camera
+  and nothing is clipped.
+- **Picking follows what is visible**: clipped elements cannot be picked or hovered.
+- The toggle is stored per document. A new document opens on the floor plan in the usual 3D
+  view: the camera turns and the clip starts only when the user switches the plane.
+
 ### 3.3 POV frame — one frame for every tool `[MATH-3]`
 
 The plane basis of §3.2 is also **the** rotated coordinate frame of the program:
@@ -422,6 +447,22 @@ q = normalize(q_press ⊗ q_drag⁻¹)                                          
 eye = c + q ⊗ (0, 0, d) ⊗ q*,   view matrix = rotation(q*) · translation(−eye)
 ```
 
+**Centring when switching from the ribbon.** Every ribbon button that changes the view or the
+plane — standard views, plane presets, section modes, *look at plane*, zoom extents — ends with
+the **render centred in the window**: the view centre `c_v` moves to the centre of the visible
+model's bounding box (after clipping), so the model sits in the middle of the viewport, not
+of the window behind the side panels `[MATH-14.8]`:
+
+```
+c_v = centre of AABB(visible geometry)               (world origin when the document is empty)
+d   = max(d_now, r / sin(fov/2))   r = bounding-sphere radius     (zoom out only if it does not fit)  [MATH-14.8]
+viewport centre = centre of the 3D view widget, excluding the ribbon, side panel and context bar
+```
+
+The camera's orientation is set by the button (or kept); only the pivot and, when needed, the
+distance change, in the same animated transition. Orbiting, panning and zooming with the mouse
+never re-centre on their own.
+
 **Animated transitions** (standard views, *look at plane*, navigation cube, zoom extents) use
 **slerp** along the shortest arc, eased over 250 ms, and are instant when the system asks for
 reduced motion:
@@ -654,7 +695,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
 - **Plane tab**: three percentage fields (X %, Y %, Z %; Enter applies, invalid input is marked
   and explained in a toast), the *100 % =* scale field with its metre presets (§3.1), presets,
   live tilt readout
-  (*"Tilt 26.6°, rising towards +X"*).
+  (*"Tilt 26.6°, rising towards +X"*), and the **Plane view** toggle: switching the plane turns
+  the camera to the plane and hides what is in front of it (§3.2). Buttons on every tab that
+  change the view or the plane leave the render **centred in the 3D view** (§3.14).
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
   cursor, touchpad gestures, navigation cube with animated views (§3.14); hover pre-highlights what
@@ -1034,6 +1077,17 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [ ] Plane panel: three percentage fields (expressions later in M6), live tilt readout, presets;
       **new documents open on the floor plan**
 - [ ] Plane origin by click or typed; on-canvas gizmo; plane-aligned grid; *look at plane*; named planes
+- [ ] **Plane view** (§3.2) `[MATH-2.3]`: activating a plane turns the camera to look at it from
+      its front side (back = `m`, `u` right, animated), elements behind the plane are shown and
+      everything in front of it is clipped (clip distance with the slab clips, section outline
+      and caps at the plane, picking respects the clip); toggle on the Plane tab, in the palette
+      and in Ruby `View#plane_clip`, stored per document; oracle spec and scenarios in
+      `planes.feature` and `section_rendering.feature`
+- [ ] **Centre the render when switching from the ribbon** (§3.14) `[MATH-14.8]`: standard views,
+      plane presets, section modes, *look at plane* and zoom extents end with the visible model
+      centred in the 3D view (not the window behind the side panels), zooming out only when it
+      does not fit; one animated transition; oracle spec and scenarios in
+      `viewport_navigation.feature`
 - [ ] **Construction planes**: three points, tangent, angle to edge, mid-plane, offset — each
       convertible to a POV
 - [ ] **Section slabs** `[MATH-4]`: depth, modes, isolate, follow view, slice-through, band on sketches
