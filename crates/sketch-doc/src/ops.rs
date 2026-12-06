@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use sketch_core::{Pov, PovError, Unit};
 
 use crate::model::{
-    Definition, DocumentState, ElementRef, Id, Object, ObjectKind, SelectionSet, Tag,
+    Definition, DocumentState, ElementRef, Id, Object, ObjectKind, Section, SelectionSet, Tag,
 };
 use crate::polymesh::PolyMesh;
 use crate::selection::SetRecipe;
@@ -77,7 +77,7 @@ impl Lineage {
 
 /// One edit of the document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum Operation {
     /// Adds a mesh body.
     AddBody {
@@ -86,6 +86,7 @@ pub enum Operation {
         /// Display name.
         name: String,
         /// The mesh.
+        #[serde(with = "crate::file::mesh_ref")]
         mesh: Arc<PolyMesh>,
         /// Parent group or definition.
         parent: Option<Id>,
@@ -227,6 +228,11 @@ pub enum Operation {
         /// The set.
         set: Id,
     },
+    /// Changes the section display.
+    SetSection {
+        /// The new settings.
+        section: Section,
+    },
 }
 
 impl Operation {
@@ -252,15 +258,13 @@ impl Operation {
             Operation::SetUnits { .. } => "Change units",
             Operation::CreateSet { .. } => "Create selection set",
             Operation::DeleteSet { .. } => "Delete selection set",
+            Operation::SetSection { .. } => "Change section",
         }
     }
 
     /// Script name of the operation (`"move"`, `"split_edge"`, …).
     pub fn name(&self) -> String {
-        serde_json::to_value(self)
-            .ok()
-            .and_then(|v| v.get("op").and_then(|o| o.as_str()).map(str::to_owned))
-            .unwrap_or_default()
+        variant_name(serde_json::to_value(self).ok())
     }
 
     /// Continuous edits merge into one step (ROADMAP §5.2): `self` follows `previous`.
@@ -283,6 +287,7 @@ impl Operation {
                 Operation::SetPlanePov { plane: p0, .. },
                 Operation::SetPlanePov { plane: p1, .. },
             ) if p0 == p1 => Some(self.clone()),
+            (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
                 if a == b =>
             {
@@ -650,6 +655,17 @@ impl Operation {
                 st.sets.remove(set).ok_or(DocError::NoSuchElement)?;
                 lineage.removed.push(ElementRef::Set(*set));
             }
+            Operation::SetSection { section } => {
+                const MODES: [&str; 5] = ["off", "highlight", "x-ray", "cut", "slab"];
+                if !MODES.contains(&section.mode.as_str())
+                    || !section.height.is_finite()
+                    || !section.depth.is_finite()
+                    || section.depth < 0.0
+                {
+                    return Err(DocError::WrongKind);
+                }
+                st.section = section.clone();
+            }
         }
         Ok(lineage)
     }
@@ -864,5 +880,14 @@ mod tests {
                 delta: DVec3::new(1.0, 1.0, 0.0)
             })
         );
+    }
+}
+
+/// Name of the variant of an externally tagged enum value (`"all"` or `{"move": {…}}`).
+pub(crate) fn variant_name(v: Option<serde_json::Value>) -> String {
+    match v {
+        Some(serde_json::Value::String(s)) => s,
+        Some(serde_json::Value::Object(m)) => m.keys().next().cloned().unwrap_or_default(),
+        _ => String::new(),
     }
 }

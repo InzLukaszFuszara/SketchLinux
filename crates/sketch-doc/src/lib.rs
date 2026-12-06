@@ -6,6 +6,7 @@
 //! universal selection with operators, pick methods, queries, history and sets.
 
 pub mod document;
+pub mod file;
 pub mod model;
 pub mod ops;
 pub mod pick;
@@ -15,9 +16,10 @@ pub mod scene;
 pub mod selection;
 
 pub use document::{Document, EditReport, Feature, Timeline, state_hash};
+pub use file::FileError;
 pub use model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Kind, Object, ObjectKind, Plane,
-    SelectionSet, Tag,
+    Section, SelectionSet, Tag,
 };
 pub use ops::{DocError, Lineage, Operation};
 pub use pick::Region;

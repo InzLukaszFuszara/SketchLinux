@@ -76,7 +76,9 @@ pub struct Document {
     pub undo_budget: usize,
     last_edit_ms: Option<u64>,
     next_feature: u64,
+    issued: u64,
     revision: u64,
+    model_revision: u64,
     saved_revision: u64,
     /// Parametric mode shows the timeline; direct modelling (the default) records it hidden.
     pub parametric: bool,
@@ -110,7 +112,9 @@ impl Document {
             undo_budget: DEFAULT_UNDO_BUDGET,
             last_edit_ms: None,
             next_feature,
+            issued: 0,
             revision: 0,
+            model_revision: 0,
             saved_revision: 0,
             parametric: false,
             selection: Selection::default(),
@@ -144,6 +148,11 @@ impl Document {
         self.revision
     }
 
+    /// Increases with every change of the state or timeline (not of the selection).
+    pub fn model_revision(&self) -> u64 {
+        self.model_revision
+    }
+
     /// Whether there are changes since the last save.
     pub fn is_dirty(&self) -> bool {
         self.revision != self.saved_revision
@@ -170,8 +179,21 @@ impl Document {
     }
 
     /// Hands out an id for an object created by the next operation.
+    /// Ids are never reused, not even after undo; the state is not changed (the operation
+    /// that uses the id reserves it).
     pub fn fresh_id(&mut self) -> Id {
-        self.state.fresh_id()
+        self.issued = self.issued.max(self.state.next_id) + 1;
+        Id(self.issued)
+    }
+
+    /// The highest id handed out by [`Document::fresh_id`] (stored in files).
+    pub fn issued_ids(&self) -> u64 {
+        self.issued.max(self.state.next_id)
+    }
+
+    /// Restores the id counter of a loaded document.
+    pub fn set_issued_ids(&mut self, issued: u64) {
+        self.issued = self.issued.max(issued);
     }
 
     fn bump(&mut self) {
@@ -262,6 +284,7 @@ impl Document {
 
     fn after_edit(&mut self, lineage: &Lineage) -> EditReport {
         self.bump();
+        self.model_revision += 1;
         let mut vanished = self.selection.apply_lineage(lineage);
         for e in self.selection.prune(&self.state) {
             if !vanished.contains(&e) {

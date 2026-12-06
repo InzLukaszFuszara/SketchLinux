@@ -15,6 +15,9 @@ sketch-core.workspace = true
 glam.workspace = true
 serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
+ron = "0.10"
+ciborium = "0.2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [lints]
 workspace = true

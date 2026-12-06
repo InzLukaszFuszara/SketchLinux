@@ -103,7 +103,7 @@ pub enum Similarity {
 
 /// A pick method (ROADMAP §3.4 *Pick methods*); stored in the history as a recipe.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "method", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum PickMethod {
     /// Explicit elements: a click, or a region pick resolved when it was made.
     Elements {
@@ -168,10 +168,7 @@ impl PickMethod {
     pub fn name(&self) -> String {
         match self {
             PickMethod::Elements { how, .. } => how.clone(),
-            other => serde_json::to_value(other)
-                .ok()
-                .and_then(|v| v.get("method").and_then(|m| m.as_str()).map(str::to_owned))
-                .unwrap_or_default(),
+            other => crate::ops::variant_name(serde_json::to_value(other).ok()),
         }
     }
 }
@@ -193,7 +190,7 @@ pub struct Step {
 
 /// What a selection set holds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum SetRecipe {
     /// Fixed identities.
     Static {

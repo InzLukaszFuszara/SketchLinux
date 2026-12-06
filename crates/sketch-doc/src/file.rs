@@ -1,0 +1,468 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The `.skl` file format (ROADMAP §4 *Files*, `docs/file-format.md`): a zip holding
+//!
+//! - `manifest.ron`: format version and generator,
+//! - `document.ron`: base state, timeline and settings, with meshes referred to by path,
+//! - `meshes/<hash>.cbor`: each distinct mesh once (shared definitions are stored once),
+//! - `thumbnail.png` (optional).
+//!
+//! Files from older format versions are upgraded by a chain of migrations; files from a newer
+//! SketchLinux are refused with a clear message. Writes are atomic (temporary file + rename),
+//! so a failed or interrupted save never damages the existing file.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::io::{Cursor, Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+
+use crate::document::{Document, Timeline};
+use crate::model::DocumentState;
+use crate::polymesh::PolyMesh;
+
+/// The format version written by this build.
+pub const FORMAT_VERSION: u32 = 0;
+
+/// Largest uncompressed entry accepted (guards against zip bombs).
+const MAX_ENTRY: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Errors of reading and writing `.skl` files.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FileError {
+    /// Not a zip or no manifest.
+    NotADocument,
+    /// Made with a newer SketchLinux (the format version is higher than this build knows).
+    Newer(u32),
+    /// The content is damaged.
+    Damaged(String),
+    /// Reading or writing failed.
+    Io(String),
+}
+
+impl FileError {
+    /// English message, also used as the translation message id.
+    pub fn message_id(&self) -> &'static str {
+        match self {
+            FileError::NotADocument => "The file is not a SketchLinux document",
+            FileError::Newer(_) => {
+                "The file was made with a newer version of SketchLinux. Update SketchLinux to open it."
+            }
+            FileError::Damaged(_) => "The file is damaged and cannot be opened",
+            FileError::Io(_) => "The file cannot be read or written",
+        }
+    }
+}
+
+impl std::fmt::Display for FileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FileError::Damaged(d) | FileError::Io(d) => write!(f, "{} ({d})", self.message_id()),
+            _ => f.write_str(self.message_id()),
+        }
+    }
+}
+
+impl From<std::io::Error> for FileError {
+    fn from(e: std::io::Error) -> Self {
+        FileError::Io(e.to_string())
+    }
+}
+
+/// `manifest.ron`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Manifest {
+    /// Format version (see [`FORMAT_VERSION`]).
+    pub format_version: u32,
+    /// Program that wrote the file.
+    pub generator: String,
+}
+
+/// `document.ron`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DocumentFile {
+    base: DocumentState,
+    timeline: Timeline,
+    #[serde(default)]
+    parametric: bool,
+    #[serde(default)]
+    issued_ids: u64,
+}
+
+thread_local! {
+    static OUT_MESHES: RefCell<Option<BTreeMap<String, Vec<u8>>>> = const { RefCell::new(None) };
+    static IN_MESHES: RefCell<Option<BTreeMap<String, Arc<PolyMesh>>>> = const { RefCell::new(None) };
+}
+
+/// Serde adapter for meshes: inline in JSON (scripts, hashes), a path into `meshes/` in files.
+pub mod mesh_ref {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    /// Writes the mesh, or its path while a file is being written.
+    pub fn serialize<S: Serializer>(mesh: &Arc<PolyMesh>, s: S) -> Result<S::Ok, S::Error> {
+        let path = OUT_MESHES.with(|out| {
+            let mut out = out.borrow_mut();
+            let table = out.as_mut()?;
+            let mut bytes = Vec::new();
+            ciborium::into_writer(&**mesh, &mut bytes).ok()?;
+            let mut h = DefaultHasher::new();
+            bytes.hash(&mut h);
+            let path = format!("meshes/{:016x}.cbor", h.finish());
+            table.entry(path.clone()).or_insert(bytes);
+            Some(path)
+        });
+        match path {
+            Some(p) => s.serialize_str(&p),
+            None => mesh.serialize(s),
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Field {
+        Path(String),
+        Inline(PolyMesh),
+    }
+
+    /// Reads an inline mesh or a path into the file's meshes.
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<PolyMesh>, D::Error> {
+        match Field::deserialize(d)? {
+            Field::Inline(m) => Ok(Arc::new(m)),
+            Field::Path(p) => IN_MESHES
+                .with(|m| m.borrow().as_ref().and_then(|t| t.get(&p).cloned()))
+                .ok_or_else(|| serde::de::Error::custom(format!("missing mesh {p}"))),
+        }
+    }
+}
+
+fn ron_options() -> ron::Options {
+    ron::Options::default()
+}
+
+/// Writes a document to `.skl` bytes.
+pub fn to_bytes(doc: &Document, thumbnail: Option<&[u8]>) -> Result<Vec<u8>, FileError> {
+    let file = DocumentFile {
+        base: doc.base().clone(),
+        timeline: doc.timeline().clone(),
+        parametric: doc.parametric,
+        issued_ids: doc.issued_ids(),
+    };
+    OUT_MESHES.with(|m| *m.borrow_mut() = Some(BTreeMap::new()));
+    let pretty = ron::ser::PrettyConfig::default().struct_names(true);
+    let body = ron_options().to_string_pretty(&file, pretty.clone());
+    let meshes = OUT_MESHES
+        .with(|m| m.borrow_mut().take())
+        .unwrap_or_default();
+    let body = body.map_err(|e| FileError::Damaged(e.to_string()))?;
+    let manifest = ron_options()
+        .to_string_pretty(
+            &Manifest {
+                format_version: FORMAT_VERSION,
+                generator: format!("SketchLinux {}", env!("CARGO_PKG_VERSION")),
+            },
+            pretty,
+        )
+        .map_err(|e| FileError::Damaged(e.to_string()))?;
+
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let deflate = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .last_modified_time(zip::DateTime::default());
+    let stored = deflate.compression_method(zip::CompressionMethod::Stored);
+    let mut put = |name: &str, bytes: &[u8], opts| -> Result<(), FileError> {
+        zip.start_file(name, opts)
+            .map_err(|e| FileError::Io(e.to_string()))?;
+        zip.write_all(bytes)?;
+        Ok(())
+    };
+    put("manifest.ron", manifest.as_bytes(), stored)?;
+    put("document.ron", body.as_bytes(), deflate)?;
+    for (path, bytes) in &meshes {
+        put(path, bytes, deflate)?;
+    }
+    if let Some(png) = thumbnail {
+        put("thumbnail.png", png, stored)?;
+    }
+    let cursor = zip.finish().map_err(|e| FileError::Io(e.to_string()))?;
+    Ok(cursor.into_inner())
+}
+
+fn read_entry<R: Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    name: &str,
+) -> Result<Vec<u8>, FileError> {
+    let entry = zip
+        .by_name(name)
+        .map_err(|_| FileError::Damaged(format!("missing {name}")))?;
+    if entry.size() > MAX_ENTRY {
+        return Err(FileError::Damaged(format!("{name} is too large")));
+    }
+    let mut out = Vec::new();
+    entry
+        .take(MAX_ENTRY)
+        .read_to_end(&mut out)
+        .map_err(|e| FileError::Damaged(e.to_string()))?;
+    Ok(out)
+}
+
+/// One step of the migration chain: upgrades the text of `document.ron` from version `n` to
+/// `n + 1` (each step reads with typed structs of the old version and writes the new one).
+type Migration = fn(String) -> Result<String, FileError>;
+
+/// Migrations, indexed by the version they upgrade from. Version 0 is the first format, so the
+/// chain is empty; every format change appends a step here and a golden file to
+/// `features/reference/files/`.
+const MIGRATIONS: &[Migration] = &[];
+
+/// Reads the manifest of `.skl` bytes.
+pub fn manifest(bytes: &[u8]) -> Result<Manifest, FileError> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| FileError::NotADocument)?;
+    let raw = read_entry(&mut zip, "manifest.ron").map_err(|_| FileError::NotADocument)?;
+    let text = std::str::from_utf8(&raw).map_err(|_| FileError::NotADocument)?;
+    ron::from_str(text).map_err(|_| FileError::NotADocument)
+}
+
+/// Reads a document from `.skl` bytes (upgrading older format versions).
+pub fn from_bytes(bytes: &[u8]) -> Result<Document, FileError> {
+    let manifest = manifest(bytes)?;
+    if manifest.format_version > FORMAT_VERSION {
+        return Err(FileError::Newer(manifest.format_version));
+    }
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| FileError::NotADocument)?;
+    let mut meshes = BTreeMap::new();
+    let names: Vec<String> = zip
+        .file_names()
+        .filter(|n| n.starts_with("meshes/") && n.ends_with(".cbor"))
+        .map(str::to_owned)
+        .collect();
+    for name in names {
+        let raw = read_entry(&mut zip, &name)?;
+        let mesh: PolyMesh =
+            ciborium::from_reader(raw.as_slice()).map_err(|e| FileError::Damaged(e.to_string()))?;
+        mesh.validate()
+            .map_err(|e| FileError::Damaged(format!("{name}: {e}")))?;
+        meshes.insert(name, Arc::new(mesh));
+    }
+    let raw = read_entry(&mut zip, "document.ron")?;
+    let mut text = String::from_utf8(raw).map_err(|e| FileError::Damaged(e.to_string()))?;
+    for step in &MIGRATIONS[manifest.format_version as usize..] {
+        text = step(text)?;
+    }
+    IN_MESHES.with(|m| *m.borrow_mut() = Some(meshes));
+    let file = ron_options().from_str::<DocumentFile>(&text);
+    IN_MESHES.with(|m| *m.borrow_mut() = None);
+    let file = file.map_err(|e| FileError::Damaged(e.to_string()))?;
+    if !file.base.planes.contains_key(&file.base.active_plane) {
+        return Err(FileError::Damaged("no active plane".into()));
+    }
+    let mut doc = Document::from_parts(file.base, file.timeline);
+    doc.parametric = file.parametric;
+    doc.set_issued_ids(file.issued_ids);
+    doc.mark_saved();
+    Ok(doc)
+}
+
+/// Writes bytes to `path` atomically: a temporary file in the same directory is written,
+/// flushed to disk and renamed over the target.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), FileError> {
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "document.skl".into());
+    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let result = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)?;
+        if let Ok(d) = std::fs::File::open(dir) {
+            let _ = d.sync_all();
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
+/// Saves a document to a path (atomically).
+pub fn save(doc: &Document, path: &Path, thumbnail: Option<&[u8]>) -> Result<(), FileError> {
+    write_atomic(path, &to_bytes(doc, thumbnail)?)
+}
+
+/// Opens a document.
+pub fn open(path: &Path) -> Result<Document, FileError> {
+    from_bytes(&std::fs::read(path)?)
+}
+
+/// Upgrades a file to the current format version (`sketchlinux --migrate in [out]`); returns
+/// the version the file had.
+pub fn migrate(input: &Path, output: &Path) -> Result<u32, FileError> {
+    let bytes = std::fs::read(input)?;
+    let version = manifest(&bytes)?.format_version;
+    let doc = from_bytes(&bytes)?;
+    let thumbnail = zip::ZipArchive::new(Cursor::new(&bytes))
+        .ok()
+        .and_then(|mut z| read_entry(&mut z, "thumbnail.png").ok());
+    save(&doc, output, thumbnail.as_deref())?;
+    Ok(version)
+}
+
+/// Directory of autosaves: `$XDG_STATE_HOME/sketchlinux/autosave` (inside Flatpak the
+/// sandbox sets `XDG_STATE_HOME` to the app's own state directory).
+pub fn autosave_dir() -> PathBuf {
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
+        .unwrap_or_else(std::env::temp_dir);
+    state.join("sketchlinux").join("autosave")
+}
+
+/// An autosave found at start-up.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Autosave {
+    /// Its path.
+    pub path: PathBuf,
+    /// When it was written.
+    pub modified: std::time::SystemTime,
+}
+
+/// Autosaves left behind by a crash, newest first.
+pub fn autosaves() -> Vec<Autosave> {
+    let Ok(dir) = std::fs::read_dir(autosave_dir()) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Autosave> = dir
+        .flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "skl"))
+        .filter_map(|e| {
+            Some(Autosave {
+                modified: e.metadata().ok()?.modified().ok()?,
+                path: e.path(),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::DVec3;
+
+    use super::*;
+    use crate::model::ElementRef;
+    use crate::ops::Operation;
+    use crate::selection::SetRecipe;
+
+    fn sample() -> Document {
+        let mut doc = Document::new();
+        let leg = doc.fresh_id();
+        doc.apply(Operation::AddBody {
+            id: leg,
+            name: "Leg".into(),
+            mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::new(2.0, 2.0, 30.0))),
+            parent: None,
+        })
+        .unwrap();
+        let (def, inst) = (doc.fresh_id(), doc.fresh_id());
+        doc.apply(Operation::MakeComponent {
+            definition: def,
+            instance: inst,
+            name: "Leg".into(),
+            members: vec![leg],
+        })
+        .unwrap();
+        for i in 1..4 {
+            let id = doc.fresh_id();
+            doc.apply(Operation::PlaceInstance {
+                id,
+                definition: def,
+                transform: glam::DAffine3::from_translation(DVec3::X * 20.0 * i as f64),
+            })
+            .unwrap();
+        }
+        let set = doc.fresh_id();
+        doc.apply(Operation::CreateSet {
+            id: set,
+            name: "Small".into(),
+            recipe: SetRecipe::Query {
+                text: "face.area < 5 mm²".into(),
+            },
+        })
+        .unwrap();
+        doc.apply(Operation::Move {
+            elements: vec![ElementRef::Object(inst)],
+            delta: DVec3::Y * 3.5,
+        })
+        .unwrap();
+        let _unused = doc.fresh_id();
+        doc
+    }
+
+    #[test]
+    fn round_trip_keeps_the_state_and_stores_shared_meshes_once() {
+        let doc = sample();
+        let bytes = to_bytes(&doc, None).unwrap();
+        if let Ok(dir) = std::env::var("SKL_DUMP") {
+            std::fs::write(dir, &bytes).unwrap();
+        }
+        let back = from_bytes(&bytes).unwrap();
+        assert_eq!(back.state_hash(), doc.state_hash());
+        assert_eq!(back.timeline(), doc.timeline());
+        assert_eq!(back.issued_ids(), doc.issued_ids());
+        let zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let meshes = zip
+            .file_names()
+            .filter(|n| n.starts_with("meshes/"))
+            .count();
+        assert_eq!(meshes, 1);
+        // Saving again gives the same bytes (stable output for version control).
+        assert_eq!(to_bytes(&back, None).unwrap(), bytes);
+    }
+
+    #[test]
+    fn newer_and_damaged_files_are_refused() {
+        assert_eq!(from_bytes(b"hello").unwrap_err(), FileError::NotADocument);
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zip.start_file("manifest.ron", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"(format_version: 7, generator: \"SketchLinux 9\")")
+            .unwrap();
+        let bytes = zip.finish().unwrap().into_inner();
+        assert_eq!(from_bytes(&bytes).unwrap_err(), FileError::Newer(7));
+        let mut good = to_bytes(&sample(), None).unwrap();
+        let n = good.len();
+        good[n / 2] ^= 0xff;
+        assert!(from_bytes(&good).is_err());
+    }
+
+    #[test]
+    fn atomic_write_keeps_the_old_file_when_writing_fails() {
+        let dir = std::env::temp_dir().join(format!("skl-atomic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.skl");
+        save(&sample(), &path, None).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        // A directory where the temporary file should go makes the write fail.
+        let blocker = dir.join(format!(".a.skl.{}.tmp", std::process::id()));
+        std::fs::create_dir_all(blocker.join("x")).unwrap();
+        assert!(save(&Document::new(), &path, None).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

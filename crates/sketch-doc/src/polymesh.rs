@@ -369,6 +369,34 @@ impl PolyMesh {
         removed
     }
 
+    /// Checks the invariants a loaded mesh must hold: unique ids below the counters, faces
+    /// of at least three distinct existing vertices, finite positions.
+    pub fn validate(&self) -> Result<(), String> {
+        let mut ids = std::collections::BTreeSet::new();
+        for v in &self.vertices {
+            if v.id >= self.next_vertex || !ids.insert(v.id) {
+                return Err(format!("bad vertex id {}", v.id));
+            }
+            if !v.pos.is_finite() {
+                return Err(format!("vertex {} is not finite", v.id));
+            }
+        }
+        let mut fids = std::collections::BTreeSet::new();
+        for f in &self.faces {
+            if f.id >= self.next_face || !fids.insert(f.id) {
+                return Err(format!("bad face id {}", f.id));
+            }
+            let distinct: std::collections::BTreeSet<_> = f.verts.iter().collect();
+            if f.verts.len() < 3 || distinct.len() != f.verts.len() {
+                return Err(format!("face {} is degenerate", f.id));
+            }
+            if f.verts.iter().any(|v| !ids.contains(v)) {
+                return Err(format!("face {} uses a missing vertex", f.id));
+            }
+        }
+        Ok(())
+    }
+
     /// Approximate memory use in bytes (for the undo budget).
     pub fn bytes(&self) -> usize {
         self.vertices.len() * std::mem::size_of::<Vertex>()

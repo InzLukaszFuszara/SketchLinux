@@ -24,6 +24,7 @@ pub const FLOOR_PLAN: Id = Id(1);
 
 /// Kinds of selectable elements (the M2 subset of ROADMAP §3.4; curves follow in M4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// Mesh vertex.
     Vertex,
@@ -99,6 +100,7 @@ impl Kind {
 /// A reference to one selectable element. Mesh elements are addressed by the body and their
 /// stable ids inside the mesh, never by buffer positions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ElementRef {
     /// A mesh vertex.
     Vertex {
@@ -165,7 +167,7 @@ impl ElementRef {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ObjectKind {
     /// A mesh body; the mesh is shared between undo snapshots until it changes.
-    Body(Arc<PolyMesh>),
+    Body(#[serde(with = "crate::file::mesh_ref")] Arc<PolyMesh>),
     /// A group of child objects.
     Group,
     /// An instance of a component definition.
@@ -263,6 +265,31 @@ pub struct DocumentState {
     pub unit: Unit,
     /// Next id handed out when an operation does not bring its own.
     pub next_id: u64,
+    /// Section display of the document (ROADMAP §3.15).
+    #[serde(default)]
+    pub section: Section,
+}
+
+/// Section display settings: mode name (`off`, `highlight`, `x-ray`, `cut`, `slab`) and the
+/// horizontal slab (height of its middle and depth, mm).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Section {
+    /// Mode name.
+    pub mode: String,
+    /// Height of the slab's middle (mm).
+    pub height: f64,
+    /// Slab depth (mm).
+    pub depth: f64,
+}
+
+impl Default for Section {
+    fn default() -> Self {
+        Self {
+            mode: "off".into(),
+            height: 0.0,
+            depth: 16.0,
+        }
+    }
 }
 
 impl Default for DocumentState {
@@ -278,6 +305,7 @@ impl Default for DocumentState {
             sets: BTreeMap::new(),
             unit: Unit::default(),
             next_id: 100,
+            section: Section::default(),
         }
     }
 }
