@@ -38,6 +38,8 @@ const DISTANCE: usize = 6;
 const ORIENTATION: usize = 7;
 const PLANE: usize = 8;
 const TILT: usize = 9;
+const SCALE: usize = 10;
+const VECTOR_LENGTH: usize = 11;
 
 fn row(title: &str) -> adw::ActionRow {
     let r = adw::ActionRow::builder()
@@ -73,6 +75,8 @@ impl Inspector {
             ("Orientation (quaternion)", &view),
             ("Vector", &plane),
             ("Tilt", &plane),
+            ("Scale of 100 %", &plane),
+            ("Vector length |V|", &plane),
         ];
         let rows: Vec<adw::ActionRow> = titles
             .iter()
@@ -253,6 +257,9 @@ impl Inspector {
             .map(|tl| format!("{}°", num(tl.angle_deg, 1)))
             .unwrap_or_default();
         set(TILT, &tilt);
+        set(SCALE, &format!("s = {}", len(st.plane_scale)));
+        let v = p.vector(st.plane_scale).map(|v| v.length()).ok();
+        set(VECTOR_LENGTH, &v.map(len).unwrap_or_default());
     }
 }
 

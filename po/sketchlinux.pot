@@ -186,7 +186,7 @@ msgstr ""
 msgid "Measurements"
 msgstr ""
 
-msgid "Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgid "Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
 msgstr ""
 
 msgid "Normal display; the slab is not shown"
@@ -1167,4 +1167,16 @@ msgid "Change default scale"
 msgstr ""
 
 msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
+msgstr ""
+
+msgid "Scale of 100 %"
+msgstr ""
+
+msgid "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
+msgstr ""
+
+msgid "Metre presets of the scale of 100 %"
+msgstr ""
+
+msgid "Vector length |V|"
 msgstr ""

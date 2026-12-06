@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, gio};
-use sketch_core::units::{format_length, format_number, parse_length};
-use sketch_core::{CubeView, OrbitMode, Pov, StandardView, Unit};
+use sketch_core::units::{format_length, format_number, parse_length, parse_length_or_percent};
+use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, Pov, PovEntry, StandardView, Unit};
 use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
@@ -436,7 +436,36 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .zip(["X %", "Y %", "Z %"])
         .map(|(e, l)| labelled_entry(l, e))
         .collect();
+    // Scale of 100 % (ROADMAP §3.1): a length in any unit, with metre presets.
+    let scale_entry = gtk::Entry::builder()
+        .width_chars(9)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(t(
+            "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)",
+        ))
+        .build();
+    scale_entry.update_property(&[gtk::accessible::Property::Label(&t("Scale of 100 %"))]);
+    let scale_menu = gio::Menu::new();
+    for (i, &mm) in METRE_PRESETS.iter().enumerate() {
+        scale_menu.append(
+            Some(&format_length(mm, Unit::Metre, 1, comma)),
+            Some(&format!("win.scale-preset-{i}")),
+        );
+    }
+    let scale_presets = gtk::MenuButton::builder()
+        .icon_name("pan-down-symbolic")
+        .menu_model(&scale_menu)
+        .tooltip_text(t("Metre presets of the scale of 100 %"))
+        .valign(gtk::Align::End)
+        .build();
+    scale_presets.update_property(&[gtk::accessible::Property::Label(&t(
+        "Metre presets of the scale of 100 %",
+    ))]);
+    let scale_box = gtk::Box::builder().spacing(2).build();
+    scale_box.append(&labelled_entry("100 % =", &scale_entry));
+    scale_box.append(&scale_presets);
     let mut vector_widgets: Vec<&gtk::Widget> = fields_box.iter().collect();
+    vector_widgets.push(scale_box.upcast_ref());
     vector_widgets.push(apply_pov.upcast_ref());
     let plane_page = page(&[
         group(
@@ -780,7 +809,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // ---------------------------------------------------------------- context bar
     let measurements = gtk::Entry::builder().width_chars(18).placeholder_text("0; 0; 100")
-        .tooltip_text(t("Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)")).build();
+        .tooltip_text(t("Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)")).build();
     measurements.update_property(&[gtk::accessible::Property::Label(&t("Measurements"))]);
     let plane_label = gtk::Label::builder()
         .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -897,6 +926,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     // ---------------------------------------------------------------- synchronisation
     let sync = {
         let vp = viewport.clone();
+        let scale_entry = scale_entry.clone();
         let (fields, tilt_label, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
             tilt_label.clone(),
@@ -927,6 +957,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 e.set_text(&format_number(v, 3, comma));
                 e.remove_css_class("error");
             }
+            scale_entry.set_text(&format_length(st.plane_scale, st.unit, 3, comma));
+            scale_entry.remove_css_class("error");
             let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
             let tilt_text = match p.tilt().ok() {
                 Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
@@ -1046,6 +1078,43 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let f = apply_fields.clone();
     apply_pov.connect_clicked(move |_| f());
 
+    // Scale of 100 %: "2 m", "3' 6\"", "100 % = 2 m" or "scale 2 m".
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        scale_entry.connect_activate(move |e| {
+            let unit = vp.state.borrow().unit;
+            let text = e.text().to_string();
+            let scale = if text.contains('%') || text.trim().chars().any(char::is_alphabetic) {
+                PovEntry::parse(&text, unit)
+                    .ok()
+                    .and_then(|entry| entry.scale)
+            } else {
+                None
+            }
+            .or_else(|| parse_length(&text, unit).ok());
+            let result = match scale {
+                Some(mm) => vp.state.borrow_mut().set_plane_scale(mm),
+                None => Err(sketch_doc::DocError::Pov(sketch_core::PovError::Scale)),
+            };
+            match result {
+                Ok(()) => {
+                    sync();
+                    vp.refresh();
+                    vp.notify_document();
+                }
+                Err(err) => {
+                    e.add_css_class("error");
+                    show_error(tt(err.message_id()));
+                }
+            }
+        });
+    }
+
     // Slab height and depth with units.
     for (entry, is_height) in [(height_entry.clone(), true), (depth_entry.clone(), false)] {
         let (vp, sync, show_error, tt) = (
@@ -1055,8 +1124,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             tt.clone(),
         );
         entry.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            match parse_length(&e.text(), unit) {
+            let (unit, scale) = {
+                let st = vp.state.borrow();
+                (st.unit, st.plane_scale)
+            };
+            match parse_length_or_percent(&e.text(), unit, scale) {
                 Ok(mm) if is_height || mm > 0.0 => {
                     {
                         let mut st = vp.state.borrow_mut();
@@ -1090,10 +1162,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let text = e.text().to_string();
             let on_section = stack.visible_child_name().as_deref() == Some("section");
             if on_section {
-                let unit = vp.state.borrow().unit;
+                let (unit, scale) = {
+                    let st = vp.state.borrow();
+                    (st.unit, st.plane_scale)
+                };
                 let parts: Vec<&str> = text.split(';').collect();
-                let lengths: Result<Vec<f64>, _> =
-                    parts.iter().map(|p| parse_length(p, unit)).collect();
+                let lengths: Result<Vec<f64>, _> = parts
+                    .iter()
+                    .map(|p| parse_length_or_percent(p, unit, scale))
+                    .collect();
                 let result = match lengths.as_deref() {
                     Ok([h]) => vp
                         .state
@@ -1110,11 +1187,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     return show_error(tt(e.message_id()));
                 }
             } else {
-                match Pov::parse(&text) {
-                    Ok(p) if p.plane_normal().is_ok() => {
-                        let _ = vp.state.borrow_mut().set_plane(p);
+                // "0; 0; 100", "0; 0; 100; 2 m", "100 % = 2 m" or "scale 2 m".
+                let unit = vp.state.borrow().unit;
+                match PovEntry::parse(&text, unit) {
+                    Ok(entry) => {
+                        if let Err(err) = vp.state.borrow_mut().set_plane_entry(entry) {
+                            return show_error(tt(err.message_id()));
+                        }
                     }
-                    Ok(_) => return show_error(tt("The vector has zero length")),
                     Err(err) => return show_error(tt(&err.to_string())),
                 }
             }
@@ -1588,6 +1668,27 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             },
         );
     }
+    for (i, &mm) in METRE_PRESETS.iter().enumerate() {
+        let (vp, sync) = (viewport.clone(), sync.clone());
+        commands.add(
+            w,
+            &format!("scale-preset-{i}"),
+            format!(
+                "{} = {}",
+                t("Scale of 100 %"),
+                format_length(mm, Unit::Metre, 1, comma)
+            ),
+            section("Plane"),
+            None,
+            None,
+            move || {
+                let _ = vp.state.borrow_mut().set_plane_scale(mm);
+                sync();
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
     for (i, mode) in SectionMode::ALL.iter().enumerate() {
         let b = mode_buttons[i].clone();
         commands.add(
@@ -1857,11 +1958,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(u) = env("SKETCHLINUX_UNIT").and_then(|u| Unit::from_symbol(&u)) {
         unit_drop.set_selected(Unit::ALL.iter().position(|x| *x == u).unwrap_or(0) as u32);
     }
-    if let Some(text) = env("SKETCHLINUX_PLANE")
-        && let Ok(p) = Pov::parse(&text)
-    {
-        let _ = viewport.state.borrow_mut().set_plane(p);
-        sync();
+    if let Some(text) = env("SKETCHLINUX_PLANE") {
+        // Like the Measurements box: "0; 0; 100", "0; 0; 100; 2 m" or "100 % = 2 m".
+        let unit = viewport.state.borrow().unit;
+        if let Ok(entry) = PovEntry::parse(&text, unit) {
+            let _ = viewport.state.borrow_mut().set_plane_entry(entry);
+            sync();
+        }
     }
     if let Some(view) = env("SKETCHLINUX_VIEW").and_then(|v| CubeView::parse(&v)) {
         viewport.state.borrow_mut().camera.orientation = view.orientation();
