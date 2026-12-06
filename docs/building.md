@@ -13,6 +13,8 @@ cargo run --release -p sketch-app                    # the application
 cargo run -p sketch-app -- --probe-vulkan            # list Vulkan devices
 cargo run -p sketch-app -- --locale=pl               # force Polish
 cargo run -p sketch-app -- --headless --rpc=stdio    # JSON-RPC for scripts and tests
+cargo run -p sketch-app -- table.skl                 # open a document
+cargo run -p sketch-app -- --migrate old.skl new.skl # upgrade a file to the current format
 bundle exec rake native                              # native Ruby extension
 ```
 
@@ -24,18 +26,45 @@ bundle exec rake native                              # native Ruby extension
   `flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml`.
   CI does both automatically. Keep `runtime-version` on a supported GNOME runtime.
 
-## JSON-RPC protocol (M0–M1)
+## JSON-RPC protocol (protocol 2, M0–M2)
 
-One JSON-RPC 2.0 object per line on stdin/stdout. Public methods (`rpc.methods` lists them):
+One JSON-RPC 2.0 object per line on stdin/stdout. Public methods (`rpc.methods` lists them).
+Elements are referred to by stable ids (`{"face": {"body": 101, "f": 3}}`, `{"object": 101}`,
+see [file-format.md](file-format.md)); edits return `changed`, `created`, `deleted` and the
+selection elements that vanished.
 
-- `version`, `reset`, `document.state_hash`, `document.undo`, `document.redo`, `i18n.translate`
-- `plane.active`, `plane.set_pov`, `plane.set_pov_text`; `units.parse`, `units.format`
-- `scene.load_sample`; `camera.state`, `camera.set_view` (any of the 26 navigation-cube views,
-  e.g. `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
+- `version`, `reset`, `i18n.translate`, `scene.load_sample`
+- **Document**: `document.state_hash`, `document.info`, `document.objects`, `document.find`,
+  `document.query`, `document.mesh`, `document.add_box`, `document.move` (with `at_ms`, quick
+  moves merge into one undo step; `document.end_drag` closes it), `document.delete`,
+  `document.split_edge`, `document.merge_vertices`, `document.rename`, `document.group`,
+  `document.ungroup`, `document.set_units`
+- **Undo**: `document.undo`, `document.redo` (both return the step's translated `label`),
+  `document.undo_stack`
+- **Files**: `document.save`, `document.open`, `document.migrate`, `document.autosaves`,
+  `document.recover`
+- **Components and tags**: `component.make`, `component.place`, `component.instances`,
+  `component.make_unique`; `tag.create`, `tag.list`, `tag.assign`, `tag.set_visible`,
+  `tag.set_locked`
+- **Timeline**: `timeline.features`, `timeline.rollback_to`, `timeline.suppress`,
+  `timeline.edit`, `timeline.delete`, `timeline.set_parametric`
+- **Selection**: `selection.get`, `selection.pick` (`elements` or a `method`: all, none, invert,
+  connected, grow, shrink, loop, ring, angle, similar), `selection.region` (rect, lasso, touch,
+  paint), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
+  `selection.set_filter`, `selection.set_sticky`, `selection.history`,
+  `selection.undo_step`, `selection.redo_step`, `selection.edit_step`; every pick takes an
+  `operator` (replace, add, subtract, toggle, intersect)
+- **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,
+  `set.apply`, `set.delete`
+- **Planes and units**: `plane.active`, `plane.set_pov`, `plane.set_pov_text`; `units.parse`,
+  `units.format`
+- **Camera**: `camera.state`, `camera.set_view` (any of the 26 navigation-cube views, e.g.
+  `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns
   `orbit_centre`), `camera.orbit_step`, `camera.zoom`, `camera.project`
-- `view.set_section`, `view.section_style`, `view.section_outline`, `view.set_style` (`theme`,
-  `horizon`, `reduced_motion`), `view.pick` (GPU picking: `kind`, `index`, `point` or `null`),
+- **View**: `view.set_section` (an undoable document edit), `view.section_style`,
+  `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
+  `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),
   `view.select`, `view.screenshot`
 
 Meta methods: `rpc.methods`, `rpc.coverage`, `rpc.shutdown`. Domain errors use code `-32001` with
@@ -45,13 +74,16 @@ a localised `message` and the English `data.message_id`.
 
 | Variable | Effect |
 |---|---|
-| `SKETCHLINUX_SAMPLE=torus` | open a sample (vase, torus, cylinder) |
+| `SKETCHLINUX_SAMPLE=torus` | open a sample (vase, torus, cylinder, box) |
 | `SKETCHLINUX_VIEW="Top Front"` | start in a navigation-cube view |
-| `SKETCHLINUX_TAB=plane` | ribbon tab (view, plane, section) |
+| `SKETCHLINUX_TAB=plane` | ribbon tab (view, plane, section, select) |
+| `SKETCHLINUX_PANEL=outliner` | side panel page (properties, outliner, history) |
 | `SKETCHLINUX_SECTION_MODE`, `SKETCHLINUX_UNIT`, `SKETCHLINUX_PLANE` | section mode, unit, plane vector |
 | `SKETCHLINUX_THEME=dark` | light, dark or system style |
 | `SKETCHLINUX_SIZE=560x800` | window size |
-| `SKETCHLINUX_ACTION=win.preferences` | run a window action after start (any `win.*` action) |
+| `SKETCHLINUX_ACTION=win.preferences` | run window actions after start, comma-separated (e.g. `win.select-all,win.parametric`) |
+| `SKETCHLINUX_NO_RECOVERY=1` | do not offer to recover autosaves at start |
+| `SKETCHLINUX_AUTOSAVE_EDITS=50` | headless host: autosave after this many edits (`0` turns it off) |
 | `SKETCHLINUX_NO_WELCOME=1` | skip the first-run welcome |
 | `SKETCHLINUX_INSPECTOR=0` | start with the inspector hidden |
 | `SKETCHLINUX_A11Y_REPORT=file.json` with `GTK_A11Y=test` | write the accessibility report and quit (`@a11y` scenarios) |

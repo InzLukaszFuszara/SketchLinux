@@ -9,15 +9,21 @@ Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densif
 turn it into solids and print it in several materials — in a native GNOME application rendered
 with Vulkan and scriptable in Ruby.
 
-> **Status: early development.** The application shell (milestone M1) is in place: a GNOME
-> window with a ribbon, an inspector, a command palette, a navigation cube with 26 views, GPU
-> picking and selection, orbit about the point under the cursor, light and dark themes and the
-> five section display modes, in English or Polish.
+> **Status: early development.** Milestone M2 is in place: real `.skl` documents with
+> autosave and crash recovery, undo and redo of every edit, a timeline of features, groups,
+> components and tags in an outliner, and one selection model (filter, operators, sticky mode,
+> box select, queries, editable history with its own undo, live selection sets) — on top of
+> the M1 shell: a GNOME window with a ribbon, a navigation cube with 26 views, GPU picking,
+> light and dark themes and five section display modes, in English or Polish.
 > Latest pre-release: **[0.1.0](https://github.com/InzLukaszFuszara/SketchLinux/releases)**
-> ([notes](docs/releases/0.1.0.md)).
+> ([notes](docs/releases/0.1.0.md)); next: [0.2.0](docs/releases/0.2.0.md).
 > The headless JSON-RPC mode drives everything from Ruby, and the BDD, Rust and mathematical
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
+
+![A table document with its outliner and the parametric timeline](design/screenshots/m2-table-timeline-outliner-en.png)
+
+![The Select tab, the selection history and the query dialog, in Polish](design/screenshots/m2-select-history-query-pl.png)
 
 ![SketchLinux with the ribbon, the navigation cube and the inspector](design/screenshots/m1-shell-en.png)
 
@@ -41,7 +47,7 @@ with Vulkan and scriptable in Ruby.
 - **Percent-offset planes** — the floor plan is the default (`0 %, 0 %, 0 %`); percentage offsets
   relative to the X axis tilt it (`0, 0, 100` → 45° slope; `-100, -100, 0` → Front plane). Type
   them on the keyboard (`0; 0; 100`, `12,5; 0; 0`) in the ribbon or the Measurements box.
-- **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section tabs).
+- **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section, Select tabs).
 - **Zoom in and out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon), zoom extents.
 - **Metric and US units** — mm, cm, m, in, ft; type lengths in any unit (`2,5 cm`, `3' 6"`,
   `1 1/2 in`), shown in your unit with a decimal comma in Polish.
@@ -97,6 +103,10 @@ sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
 git clone https://github.com/InzLukaszFuszara/SketchLinux.git && cd SketchLinux
 cargo run --release -p sketch-app
 
+# open or upgrade a document (format: docs/file-format.md)
+cargo run --release -p sketch-app -- table.skl
+cargo run --release -p sketch-app -- --migrate old.skl new.skl
+
 # render without a window
 cargo run -p sketch-app -- --render=vase.png --mode=X-ray --slab-height=55 --slab-depth=16
 
@@ -109,7 +119,8 @@ bundle exec rake i18n:check       # translations complete
 # benchmarks, gems, fuzzing
 bundle exec rake bench            # criterion + native-vs-Ruby targets
 bundle exec rake gem:build        # precompiled gem for this platform + source gem in pkg/
-cd fuzz && cargo +nightly fuzz run parse_pov   # also parse_length, plane_section, camera
+cd fuzz && cargo +nightly fuzz run parse_pov   # also parse_length, plane_section, camera,
+                                               # skl_loader, selection_query
 
 # package
 ./packaging/appimage/build.sh
@@ -130,6 +141,22 @@ SketchLinux.extension "Lofted vase" do
     doc.weave(rings, monotonic: true).densify(method: :catmull_clark, levels: 1)
   end
 end
+```
+
+What works today (M2) — documents, selection and the timeline
+([selection queries](docs/selection-queries.md)):
+
+```ruby
+SketchLinux.connect
+doc = SketchLinux.active_document
+box = doc.add_box(size: [40, 30, 20])
+doc.selection.query("face.normal.z > 0.9")        # the top face
+doc.selection.query("edge.length < 25 mm", operator: :add)
+doc.selection.history.size                        # => 2; disable_step(0) recomputes
+SketchLinux::SelectionSet.create("Small edges", query: "edge.length < 25 mm")  # live set
+doc.undo                                          # model undo; selection steps undo apart
+doc.timeline.features.map(&:label)                # => ["Add body"]
+doc.save("box.skl")
 ```
 
 Extensions live in `~/.local/share/sketchlinux/extensions/`. Heavy geometry belongs in

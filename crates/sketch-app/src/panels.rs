@@ -24,13 +24,53 @@ pub type Changed = Rc<dyn Fn()>;
 
 fn kind_name(kind: Kind) -> &'static str {
     match kind {
+        Kind::Vertex => "Vertex",
+        Kind::Edge => "Edge",
+        Kind::Face => "Face",
         Kind::Body => "Body",
         Kind::Group => "Group",
         Kind::Instance => "Component instance",
         Kind::Plane => "Plane",
         Kind::Tag => "Tag",
         Kind::SelectionSet => "Selection set",
-        _ => "Element",
+        Kind::Feature => "Feature",
+    }
+}
+
+/// English label of a pick method's script name (translated by the caller).
+fn method_label(name: &str) -> &'static str {
+    match name {
+        "all" => "All",
+        "none" => "None",
+        "invert" => "Invert",
+        "connected" => "Connected",
+        "grow" => "Grow",
+        "shrink" => "Shrink",
+        "loop" => "Edge loop",
+        "ring" => "Edge ring",
+        "angle" => "Within an angle",
+        "similar" => "Similar",
+        "query" => "Query",
+        "set" => "Selection set",
+        "click" => "Click",
+        "window" => "Window",
+        "crossing" => "Crossing",
+        "lasso" => "Lasso",
+        "touch" => "Touch",
+        "paint" => "Paint",
+        "outliner" => "Outliner",
+        _ => "Script",
+    }
+}
+
+/// English label of an operator.
+fn operator_label(op: Operator) -> &'static str {
+    match op {
+        Operator::Replace => "Replace",
+        Operator::Add => "Add",
+        Operator::Subtract => "Subtract",
+        Operator::Toggle => "Toggle",
+        Operator::Intersect => "Intersect",
     }
 }
 
@@ -429,17 +469,17 @@ impl HistoryPanel {
                 step.filter
                     .0
                     .iter()
-                    .map(|k| t(k.name()))
+                    .map(|k| t(kind_name(*k)))
                     .collect::<Vec<_>>()
                     .join(", ")
             };
-            let title = format!("{}. {}", i + 1, t(&step.method.name()));
+            let title = format!("{}. {}", i + 1, t(method_label(&step.method.name())));
             let subtitle = format!(
-                "{} · {} · {} {}",
-                t(step.operator.name()),
+                "{} · {} · {}: {}",
+                t(operator_label(step.operator)),
                 filter,
-                step.count,
-                t("selected")
+                t("Selected"),
+                step.count
             );
             let check = gtk::CheckButton::builder()
                 .active(step.enabled)

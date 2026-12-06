@@ -647,3 +647,511 @@ msgstr "kopia przez CPU"
 
 msgid "dma-buf (zero copy)"
 msgstr "dma-buf (bez kopiowania)"
+
+# M2: documents, selection, timeline
+msgid "Move timeline marker"
+msgstr "Przesuń znacznik osi czasu"
+
+msgid "Suppress feature"
+msgstr "Wyłącz operację"
+
+msgid "Edit feature"
+msgstr "Edytuj operację"
+
+msgid "Add body"
+msgstr "Dodaj bryłę"
+
+msgid "Move"
+msgstr "Przesuń"
+
+msgid "Split edge"
+msgstr "Podziel krawędź"
+
+msgid "Merge vertices"
+msgstr "Scal wierzchołki"
+
+msgid "Ungroup"
+msgstr "Rozgrupuj"
+
+msgid "Make component"
+msgstr "Utwórz komponent"
+
+msgid "Place instance"
+msgstr "Wstaw wystąpienie"
+
+msgid "Make unique"
+msgstr "Uczyń unikalnym"
+
+msgid "Create tag"
+msgstr "Utwórz tag"
+
+msgid "Assign tags"
+msgstr "Przypisz tagi"
+
+msgid "Show or hide tag"
+msgstr "Pokaż lub ukryj tag"
+
+msgid "Lock or unlock tag"
+msgstr "Zablokuj lub odblokuj tag"
+
+msgid "Change units"
+msgstr "Zmień jednostki"
+
+msgid "Create selection set"
+msgstr "Utwórz zestaw zaznaczenia"
+
+msgid "Delete selection set"
+msgstr "Usuń zestaw zaznaczenia"
+
+msgid "Change section"
+msgstr "Zmień przekrój"
+
+msgid "The element no longer exists"
+msgstr "Ten element już nie istnieje"
+
+msgid "The element is locked by a tag"
+msgstr "Element jest zablokowany przez tag"
+
+msgid "This operation does not apply to the element"
+msgstr "Ta operacja nie dotyczy tego elementu"
+
+msgid "A group cannot contain itself"
+msgstr "Grupa nie może zawierać samej siebie"
+
+msgid "The file is not a SketchLinux document"
+msgstr "Plik nie jest dokumentem SketchLinux"
+
+msgid "The file was made with a newer version of SketchLinux. Update SketchLinux to open it."
+msgstr "Plik utworzono w nowszej wersji SketchLinux. Zaktualizuj SketchLinux, aby go otworzyć."
+
+msgid "The file is damaged and cannot be opened"
+msgstr "Plik jest uszkodzony i nie można go otworzyć"
+
+msgid "The file cannot be read or written"
+msgstr "Nie można odczytać ani zapisać pliku"
+
+msgid "The text in quotes is not closed"
+msgstr "Tekst w cudzysłowie nie jest zamknięty"
+
+msgid "Unexpected character in the query"
+msgstr "Nieoczekiwany znak w zapytaniu"
+
+msgid "A closing parenthesis is missing"
+msgstr "Brakuje nawiasu zamykającego"
+
+msgid "A comparison is missing"
+msgstr "Brakuje porównania"
+
+msgid "The query ends too early"
+msgstr "Zapytanie kończy się za wcześnie"
+
+msgid "A property or value is expected"
+msgstr "Oczekiwano właściwości lub wartości"
+
+msgid "The query is empty"
+msgstr "Zapytanie jest puste"
+
+msgid "Unexpected text after the query"
+msgstr "Nieoczekiwany tekst po zapytaniu"
+
+msgid "Not a number"
+msgstr "To nie jest liczba"
+
+msgid "The element to start from does not fit this pick method"
+msgstr "Element początkowy nie pasuje do tej metody wybierania"
+
+msgid "There is no such selection step"
+msgstr "Nie ma takiego kroku zaznaczenia"
+
+msgid "column"
+msgstr "kolumna"
+
+msgid "Open"
+msgstr "Otwórz"
+
+msgid "Open…"
+msgstr "Otwórz…"
+
+msgid "Open recent"
+msgstr "Otwórz ostatnie"
+
+msgid "No recent documents"
+msgstr "Brak ostatnich dokumentów"
+
+msgid "Open a document"
+msgstr "Otwórz dokument"
+
+msgid "SketchLinux documents"
+msgstr "Dokumenty SketchLinux"
+
+msgid "Save"
+msgstr "Zapisz"
+
+msgid "Save As"
+msgstr "Zapisz jako"
+
+msgid "Save As…"
+msgstr "Zapisz jako…"
+
+msgid "Save the document"
+msgstr "Zapisz dokument"
+
+msgid "Save the document as"
+msgstr "Zapisz dokument jako"
+
+msgid "Saved"
+msgstr "Zapisano"
+
+msgid "Save changes?"
+msgstr "Zapisać zmiany?"
+
+msgid "There are unsaved changes in"
+msgstr "Są niezapisane zmiany w dokumencie"
+
+msgid "Changes that are not saved will be lost."
+msgstr "Niezapisane zmiany zostaną utracone."
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Discard"
+msgstr "Odrzuć"
+
+msgid "Recover unsaved work?"
+msgstr "Odzyskać niezapisaną pracę?"
+
+msgid "SketchLinux did not close properly. The last autosave of your work can be recovered."
+msgstr "SketchLinux nie zamknął się poprawnie. Można odzyskać ostatni autozapis Twojej pracy."
+
+msgid "Not now"
+msgstr "Nie teraz"
+
+msgid "Recover"
+msgstr "Odzyskaj"
+
+msgid "Recovered"
+msgstr "Odzyskany"
+
+msgid "Only SketchLinux documents (.skl) can be opened for now"
+msgstr "Na razie można otwierać tylko dokumenty SketchLinux (.skl)"
+
+msgid "Box"
+msgstr "Prostopadłościan"
+
+msgid "Edit"
+msgstr "Edycja"
+
+msgid "Undo"
+msgstr "Cofnij"
+
+msgid "Redo"
+msgstr "Ponów"
+
+msgid "Undone"
+msgstr "Cofnięto"
+
+msgid "Redone"
+msgstr "Ponowiono"
+
+msgid "Undo the last edit"
+msgstr "Cofnij ostatnią zmianę"
+
+msgid "Redo the edit"
+msgstr "Ponów zmianę"
+
+msgid "Delete"
+msgstr "Usuń"
+
+msgid "Delete the selection"
+msgstr "Usuń zaznaczenie"
+
+msgid "Parametric timeline"
+msgstr "Parametryczna oś czasu"
+
+msgid "Se_lect"
+msgstr "_Zaznaczanie"
+
+msgid "Select"
+msgstr "Zaznacz"
+
+msgid "Pick"
+msgstr "Wybieraj"
+
+msgid "Operator"
+msgstr "Operator"
+
+msgid "Region"
+msgstr "Obszar"
+
+msgid "Vertices"
+msgstr "Wierzchołki"
+
+msgid "Edges"
+msgstr "Krawędzie"
+
+msgid "Faces"
+msgstr "Ściany"
+
+msgid "Objects"
+msgstr "Obiekty"
+
+msgid "Pick only vertices"
+msgstr "Wybieraj tylko wierzchołki"
+
+msgid "Pick only edges"
+msgstr "Wybieraj tylko krawędzie"
+
+msgid "Pick only faces"
+msgstr "Wybieraj tylko ściany"
+
+msgid "Pick only bodies, groups and components"
+msgstr "Wybieraj tylko bryły, grupy i komponenty"
+
+msgid "none on: every kind"
+msgstr "żaden włączony: każdy rodzaj"
+
+msgid "Replace"
+msgstr "Zastąp"
+
+msgid "Add"
+msgstr "Dodaj"
+
+msgid "Subtract"
+msgstr "Odejmij"
+
+msgid "Toggle"
+msgstr "Przełącz"
+
+msgid "Intersect"
+msgstr "Część wspólna"
+
+msgid "Operator used by clicks without modifiers (sticky mode)"
+msgstr "Operator dla kliknięć bez modyfikatorów (tryb trwały)"
+
+msgid "Sticky operator"
+msgstr "Trwały operator"
+
+msgid "All"
+msgstr "Wszystko"
+
+msgid "None"
+msgstr "Nic"
+
+msgid "Invert"
+msgstr "Odwróć"
+
+msgid "Grow"
+msgstr "Powiększ"
+
+msgid "Shrink"
+msgstr "Zmniejsz"
+
+msgid "Connected"
+msgstr "Połączone"
+
+msgid "Query"
+msgstr "Zapytanie"
+
+msgid "Select everything the filter allows (Ctrl+A)"
+msgstr "Zaznacz wszystko, na co pozwala filtr (Ctrl+A)"
+
+msgid "Select everything the filter allows"
+msgstr "Zaznacz wszystko, na co pozwala filtr"
+
+msgid "Clear the selection (Esc)"
+msgstr "Wyczyść zaznaczenie (Esc)"
+
+msgid "Select everything not selected (Ctrl+I)"
+msgstr "Zaznacz wszystko, co nie jest zaznaczone (Ctrl+I)"
+
+msgid "Invert the selection"
+msgstr "Odwróć zaznaczenie"
+
+msgid "Add one ring of neighbours"
+msgstr "Dodaj jeden pierścień sąsiadów"
+
+msgid "Grow the selection"
+msgstr "Powiększ zaznaczenie"
+
+msgid "Remove the outer ring"
+msgstr "Usuń zewnętrzny pierścień"
+
+msgid "Shrink the selection"
+msgstr "Zmniejsz zaznaczenie"
+
+msgid "Add everything connected"
+msgstr "Dodaj wszystko, co połączone"
+
+msgid "Select everything connected"
+msgstr "Zaznacz wszystko, co połączone"
+
+msgid "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
+msgstr "Zaznacz zapytaniem, np. face.area < 1 mm² (Ctrl+F)"
+
+msgid "Select by a query"
+msgstr "Zaznacz zapytaniem"
+
+msgid "Query, e.g. face.area < 1 mm² and normal.z > 0.9"
+msgstr "Zapytanie, np. face.area < 1 mm² and normal.z > 0.9"
+
+msgid "Properties: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Numbers may have units."
+msgstr "Właściwości: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Liczby mogą mieć jednostki."
+
+msgid "Drag a rectangle to select: left to right encloses, right to left crosses"
+msgstr "Przeciągnij prostokąt, aby zaznaczyć: w prawo – całe elementy, w lewo – przecinane"
+
+msgid "Undo the last selection step"
+msgstr "Cofnij ostatni krok zaznaczenia"
+
+msgid "Redo the selection step"
+msgstr "Ponów krok zaznaczenia"
+
+msgid "Properties"
+msgstr "Właściwości"
+
+msgid "Outliner"
+msgstr "Struktura"
+
+msgid "History"
+msgstr "Historia"
+
+msgid "Find in the document"
+msgstr "Znajdź w dokumencie"
+
+msgid "F2 renames, Space shows or hides a tag, Delete deletes"
+msgstr "F2 zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa"
+
+msgid "Rename"
+msgstr "Zmień nazwę"
+
+msgid "Body"
+msgstr "Bryła"
+
+msgid "Group"
+msgstr "Grupa"
+
+msgid "Component instance"
+msgstr "Wystąpienie komponentu"
+
+msgid "Tag"
+msgstr "Tag"
+
+msgid "Selection set"
+msgstr "Zestaw zaznaczenia"
+
+msgid "Feature"
+msgstr "Operacja"
+
+msgid "hidden"
+msgstr "ukryte"
+
+msgid "locked"
+msgstr "zablokowane"
+
+msgid "shown"
+msgstr "widoczne"
+
+msgid "live"
+msgstr "dynamiczny"
+
+msgid "static"
+msgstr "statyczny"
+
+msgid "Selection history"
+msgstr "Historia zaznaczenia"
+
+msgid "Undo step"
+msgstr "Cofnij krok"
+
+msgid "Redo step"
+msgstr "Ponów krok"
+
+msgid "No selection steps yet"
+msgstr "Brak kroków zaznaczenia"
+
+msgid "all kinds"
+msgstr "wszystkie rodzaje"
+
+msgid "Use this step"
+msgstr "Użyj tego kroku"
+
+msgid "Edge loop"
+msgstr "Pętla krawędzi"
+
+msgid "Edge ring"
+msgstr "Pierścień krawędzi"
+
+msgid "Within an angle"
+msgstr "W zakresie kąta"
+
+msgid "Similar"
+msgstr "Podobne"
+
+msgid "Click"
+msgstr "Kliknięcie"
+
+msgid "Crossing"
+msgstr "Przecinanie"
+
+msgid "Lasso"
+msgstr "Lasso"
+
+msgid "Touch"
+msgstr "Dotyk"
+
+msgid "Paint"
+msgstr "Malowanie"
+
+msgid "Script"
+msgstr "Skrypt"
+
+msgid "Timeline"
+msgstr "Oś czasu"
+
+msgid "Every edit appears here"
+msgstr "Tu pojawia się każda zmiana"
+
+msgid "rolled back"
+msgstr "wycofana"
+
+msgid "suppressed"
+msgstr "wyłączona"
+
+msgid "Roll back to after this feature"
+msgstr "Wycofaj do miejsca po tej operacji"
+
+msgid "Restore"
+msgstr "Przywróć"
+
+msgid "Suppress"
+msgstr "Wyłącz"
+
+msgid "Delete feature"
+msgstr "Usuń operację"
+
+msgid "Timeline marker"
+msgstr "Znacznik osi czasu"
+
+msgid "Roll forward"
+msgstr "Przywróć wszystko"
+
+msgid "component instance"
+msgid_plural "component instances"
+msgstr[0] "wystąpienie komponentu"
+msgstr[1] "wystąpienia komponentu"
+msgstr[2] "wystąpień komponentu"
+
+msgid "body"
+msgid_plural "bodies"
+msgstr[0] "bryła"
+msgstr[1] "bryły"
+msgstr[2] "brył"
+
+msgid "group"
+msgid_plural "groups"
+msgstr[0] "grupa"
+msgstr[1] "grupy"
+msgstr[2] "grup"
+
+msgid "Box select"
+msgstr "Ramka"

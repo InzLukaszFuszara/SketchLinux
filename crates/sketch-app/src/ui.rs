@@ -593,7 +593,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     let box_toggle = ribbon_toggle(
         "⬚",
-        &t("Box"),
+        &t("Box select"),
         &format!(
             "{} (B)",
             t("Drag a rectangle to select: left to right encloses, right to left crosses")
@@ -1862,6 +1862,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     window.present();
     viewport.widget.grab_focus();
+    // Controls, panels and undo buttons start from the document's state.
+    viewport.notify_document();
     if let Some(path) = file {
         files.open_path(&path);
     } else if env("SKETCHLINUX_A11Y_REPORT").is_none() && env("SKETCHLINUX_NO_RECOVERY").is_none() {
@@ -2200,6 +2202,7 @@ fn query_dialog(
     let t = |s: &str| tt(s);
     let entry = adw::EntryRow::builder()
         .title(t("Query, e.g. face.area < 1 mm² and normal.z > 0.9"))
+        .use_markup(false)
         .text(text)
         .build();
     let error = gtk::Label::builder()
@@ -2222,7 +2225,7 @@ fn query_dialog(
     content.append(&error);
     let dialog = adw::AlertDialog::builder()
         .heading(t("Select by a query"))
-        .body(t("Properties: kind, area, length, normal.x/y/z, center.x/y/z, tag, name. Units are allowed."))
+        .body(t("Properties: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Numbers may have units."))
         .extra_child(&content)
         .default_response("replace")
         .close_response("cancel")

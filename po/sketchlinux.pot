@@ -639,3 +639,508 @@ msgstr ""
 
 msgid "dma-buf (zero copy)"
 msgstr ""
+
+# M2: documents, selection, timeline
+msgid "Move timeline marker"
+msgstr ""
+
+msgid "Suppress feature"
+msgstr ""
+
+msgid "Edit feature"
+msgstr ""
+
+msgid "Add body"
+msgstr ""
+
+msgid "Move"
+msgstr ""
+
+msgid "Split edge"
+msgstr ""
+
+msgid "Merge vertices"
+msgstr ""
+
+msgid "Ungroup"
+msgstr ""
+
+msgid "Make component"
+msgstr ""
+
+msgid "Place instance"
+msgstr ""
+
+msgid "Make unique"
+msgstr ""
+
+msgid "Create tag"
+msgstr ""
+
+msgid "Assign tags"
+msgstr ""
+
+msgid "Show or hide tag"
+msgstr ""
+
+msgid "Lock or unlock tag"
+msgstr ""
+
+msgid "Change units"
+msgstr ""
+
+msgid "Create selection set"
+msgstr ""
+
+msgid "Delete selection set"
+msgstr ""
+
+msgid "Change section"
+msgstr ""
+
+msgid "The element no longer exists"
+msgstr ""
+
+msgid "The element is locked by a tag"
+msgstr ""
+
+msgid "This operation does not apply to the element"
+msgstr ""
+
+msgid "A group cannot contain itself"
+msgstr ""
+
+msgid "The file is not a SketchLinux document"
+msgstr ""
+
+msgid "The file was made with a newer version of SketchLinux. Update SketchLinux to open it."
+msgstr ""
+
+msgid "The file is damaged and cannot be opened"
+msgstr ""
+
+msgid "The file cannot be read or written"
+msgstr ""
+
+msgid "The text in quotes is not closed"
+msgstr ""
+
+msgid "Unexpected character in the query"
+msgstr ""
+
+msgid "A closing parenthesis is missing"
+msgstr ""
+
+msgid "A comparison is missing"
+msgstr ""
+
+msgid "The query ends too early"
+msgstr ""
+
+msgid "A property or value is expected"
+msgstr ""
+
+msgid "The query is empty"
+msgstr ""
+
+msgid "Unexpected text after the query"
+msgstr ""
+
+msgid "Not a number"
+msgstr ""
+
+msgid "The element to start from does not fit this pick method"
+msgstr ""
+
+msgid "There is no such selection step"
+msgstr ""
+
+msgid "column"
+msgstr ""
+
+msgid "Open"
+msgstr ""
+
+msgid "Open…"
+msgstr ""
+
+msgid "Open recent"
+msgstr ""
+
+msgid "No recent documents"
+msgstr ""
+
+msgid "Open a document"
+msgstr ""
+
+msgid "SketchLinux documents"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save As"
+msgstr ""
+
+msgid "Save As…"
+msgstr ""
+
+msgid "Save the document"
+msgstr ""
+
+msgid "Save the document as"
+msgstr ""
+
+msgid "Saved"
+msgstr ""
+
+msgid "Save changes?"
+msgstr ""
+
+msgid "There are unsaved changes in"
+msgstr ""
+
+msgid "Changes that are not saved will be lost."
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Discard"
+msgstr ""
+
+msgid "Recover unsaved work?"
+msgstr ""
+
+msgid "SketchLinux did not close properly. The last autosave of your work can be recovered."
+msgstr ""
+
+msgid "Not now"
+msgstr ""
+
+msgid "Recover"
+msgstr ""
+
+msgid "Recovered"
+msgstr ""
+
+msgid "Only SketchLinux documents (.skl) can be opened for now"
+msgstr ""
+
+msgid "Box"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Redo"
+msgstr ""
+
+msgid "Undone"
+msgstr ""
+
+msgid "Redone"
+msgstr ""
+
+msgid "Undo the last edit"
+msgstr ""
+
+msgid "Redo the edit"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete the selection"
+msgstr ""
+
+msgid "Parametric timeline"
+msgstr ""
+
+msgid "Se_lect"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Pick"
+msgstr ""
+
+msgid "Operator"
+msgstr ""
+
+msgid "Region"
+msgstr ""
+
+msgid "Vertices"
+msgstr ""
+
+msgid "Edges"
+msgstr ""
+
+msgid "Faces"
+msgstr ""
+
+msgid "Objects"
+msgstr ""
+
+msgid "Pick only vertices"
+msgstr ""
+
+msgid "Pick only edges"
+msgstr ""
+
+msgid "Pick only faces"
+msgstr ""
+
+msgid "Pick only bodies, groups and components"
+msgstr ""
+
+msgid "none on: every kind"
+msgstr ""
+
+msgid "Replace"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "Subtract"
+msgstr ""
+
+msgid "Toggle"
+msgstr ""
+
+msgid "Intersect"
+msgstr ""
+
+msgid "Operator used by clicks without modifiers (sticky mode)"
+msgstr ""
+
+msgid "Sticky operator"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Invert"
+msgstr ""
+
+msgid "Grow"
+msgstr ""
+
+msgid "Shrink"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Query"
+msgstr ""
+
+msgid "Select everything the filter allows (Ctrl+A)"
+msgstr ""
+
+msgid "Select everything the filter allows"
+msgstr ""
+
+msgid "Clear the selection (Esc)"
+msgstr ""
+
+msgid "Select everything not selected (Ctrl+I)"
+msgstr ""
+
+msgid "Invert the selection"
+msgstr ""
+
+msgid "Add one ring of neighbours"
+msgstr ""
+
+msgid "Grow the selection"
+msgstr ""
+
+msgid "Remove the outer ring"
+msgstr ""
+
+msgid "Shrink the selection"
+msgstr ""
+
+msgid "Add everything connected"
+msgstr ""
+
+msgid "Select everything connected"
+msgstr ""
+
+msgid "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
+msgstr ""
+
+msgid "Select by a query"
+msgstr ""
+
+msgid "Query, e.g. face.area < 1 mm² and normal.z > 0.9"
+msgstr ""
+
+msgid "Properties: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Numbers may have units."
+msgstr ""
+
+msgid "Drag a rectangle to select: left to right encloses, right to left crosses"
+msgstr ""
+
+msgid "Undo the last selection step"
+msgstr ""
+
+msgid "Redo the selection step"
+msgstr ""
+
+msgid "Properties"
+msgstr ""
+
+msgid "Outliner"
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "Find in the document"
+msgstr ""
+
+msgid "F2 renames, Space shows or hides a tag, Delete deletes"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Body"
+msgstr ""
+
+msgid "Group"
+msgstr ""
+
+msgid "Component instance"
+msgstr ""
+
+msgid "Tag"
+msgstr ""
+
+msgid "Selection set"
+msgstr ""
+
+msgid "Feature"
+msgstr ""
+
+msgid "hidden"
+msgstr ""
+
+msgid "locked"
+msgstr ""
+
+msgid "shown"
+msgstr ""
+
+msgid "live"
+msgstr ""
+
+msgid "static"
+msgstr ""
+
+msgid "Selection history"
+msgstr ""
+
+msgid "Undo step"
+msgstr ""
+
+msgid "Redo step"
+msgstr ""
+
+msgid "No selection steps yet"
+msgstr ""
+
+msgid "all kinds"
+msgstr ""
+
+msgid "Use this step"
+msgstr ""
+
+msgid "Edge loop"
+msgstr ""
+
+msgid "Edge ring"
+msgstr ""
+
+msgid "Within an angle"
+msgstr ""
+
+msgid "Similar"
+msgstr ""
+
+msgid "Click"
+msgstr ""
+
+msgid "Crossing"
+msgstr ""
+
+msgid "Lasso"
+msgstr ""
+
+msgid "Touch"
+msgstr ""
+
+msgid "Paint"
+msgstr ""
+
+msgid "Script"
+msgstr ""
+
+msgid "Timeline"
+msgstr ""
+
+msgid "Every edit appears here"
+msgstr ""
+
+msgid "rolled back"
+msgstr ""
+
+msgid "suppressed"
+msgstr ""
+
+msgid "Roll back to after this feature"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Suppress"
+msgstr ""
+
+msgid "Delete feature"
+msgstr ""
+
+msgid "Timeline marker"
+msgstr ""
+
+msgid "Roll forward"
+msgstr ""
+
+msgid "component instance"
+msgid_plural "component instances"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "body"
+msgid_plural "bodies"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "group"
+msgid_plural "groups"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Box select"
+msgstr ""

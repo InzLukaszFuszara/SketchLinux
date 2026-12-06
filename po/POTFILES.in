@@ -6,3 +6,9 @@ crates/sketch-app/src/settings.rs
 crates/sketch-app/src/ui.rs
 crates/sketch-app/src/viewport.rs
 crates/sketch-doc/src/lib.rs
+crates/sketch-app/src/files.rs
+crates/sketch-app/src/panels.rs
+crates/sketch-doc/src/file.rs
+crates/sketch-doc/src/ops.rs
+crates/sketch-doc/src/query.rs
+crates/sketch-doc/src/selection.rs

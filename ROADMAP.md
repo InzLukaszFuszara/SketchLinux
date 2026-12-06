@@ -835,7 +835,7 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
 
 ### M1 — Application shell and Vulkan viewport
 
-- [x] **Ribbon** with UTF-8 symbols, captions and tooltips (tabs View, Plane, Section so far)
+- [x] **Ribbon** with UTF-8 symbols, captions and tooltips (tabs View, Plane, Section; Select since M2)
 - [x] Context bar with the Measurements box (typed plane vector; `height; depth` on Section)
 - [x] **Inspector sidebar** (selection, object, view, plane; F9) that becomes a sheet on narrow
       windows; ribbon collapse (Ctrl+F1, double-click a tab) and Alt+letter tabs; adaptive
@@ -844,7 +844,7 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
       (Ctrl+,), about dialog, toasts, empty state with sample files and a first-run welcome —
       all built from one command registry
 - [x] **Units** mm, cm, m, in, ft (§3.16) with input in any unit, decimal comma in Polish, unit
-      switching in the ribbon, unit-dependent grid; [ ] stored per document (M2)
+      switching in the ribbon, unit-dependent grid; [x] stored per document (M2)
 - [x] **Plane vector typed on the keyboard** (three fields and Measurements box) with tilt readout
       and the active plane drawn as its own grid
 
@@ -878,17 +878,26 @@ first usability test with participants (§5.6).
 
 ### M2 — Document, undo, timeline and universal selection
 
-- [ ] Document model, command undo/redo with drag merging, `.skl` v0 with autosave, crash recovery
-      and format versioning + migration (`sketchlinux --migrate`)
-- [ ] **Timeline infrastructure**: every operation is a feature (roll-back marker, suppress,
+- [x] Document model, command undo/redo with drag merging, `.skl` v0 with autosave, crash recovery
+      and format versioning + migration (`sketchlinux --migrate`) — [docs/file-format.md](docs/file-format.md)
+- [x] **Timeline infrastructure**: every operation is a feature (roll-back marker, suppress,
       error flags); direct-modelling mode as the default
-- [ ] Groups, **components** (instances, make unique, CC component library), tags, outliner
-- [ ] **Universal selection** (§3.4): stable identity, filter bar, all pick methods except slabs,
+- [x] Groups, **components** (instances, make unique), tags, outliner; [ ] CC component library
+      (moved to a later milestone)
+- [x] **Universal selection** (§3.4): stable identity, filter bar, all pick methods except slabs,
       operators with sticky mode, persistence, selection history with recomputation, separate
-      selection undo, static and live sets, split/merge/vanish rules, common highlight colours
-- [ ] Recent files via portal, drag-and-drop open
+      selection undo, static and live sets, split/merge/vanish rules, common highlight colours;
+      queries — [docs/selection-queries.md](docs/selection-queries.md) `[MATH-4.3]` `[MATH-4.4]`
+- [x] Recent files via portal, drag-and-drop open
 
 **Exit:** `selection_rules.feature` passes; every edit is undoable and recorded on the timeline.
+
+Status of the exit criteria: `selection_rules.feature` passes; its curve rows are tagged
+`@M4 @pending` until curves exist. Every scenario that edits the document is tagged
+`@undoable`: after the scenario, undoing every step restores the starting state hash and
+redoing restores the final one; the timeline records each edit (`timeline.feature`). The
+JSON-RPC coverage report lists no uncalled methods. Translations are complete
+(`rake i18n:check`).
 
 ### M3 — Planes, POV, section slabs and soft falloff
 
@@ -1068,8 +1077,8 @@ slicers and passes the 3MF Consortium validator.
 | 2D Booleans, offset, stroke to path, path effects | partial | partial | ✔ | M5 |
 | Reference images, trace bitmap, Match Photo | ✔ | partial | ✔ | M5 |
 | Constraints, driving dimensions, parameters | – | ✔ | – | M6 |
-| Components, tags, outliner | ✔ | ✔ | partial | M2 |
-| History timeline | – | ✔ | – | M2 |
+| Components, tags, outliner | ✔ | ✔ | partial | ✔ M2 |
+| History timeline | – | ✔ | – | ✔ M2 |
 | Weaving curves into meshes | – | – | – | **M7 (unique)** |
 | Subdivision Form modelling | – | ✔ | – | M8 |
 | Sculpting in POV space | – | partial | – | **M9 (unique)** |
