@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Frame, Pov, Slab, SlabMode, Unit, default_scale};
+use sketch_core::{Falloff, Frame, Pov, Slab, SlabMode, Unit, default_scale, soft_distance};
 
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -302,6 +302,76 @@ pub struct DocumentState {
     /// Scale of 100 % (mm) given to new planes and tool frames (ROADMAP §3.1).
     #[serde(default = "unset_scale")]
     pub pov_scale: f64,
+    /// Soft-selection falloff of the document (ROADMAP §3.8); `None` until it is first set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soft: Option<SoftSelection>,
+}
+
+/// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
+/// to nothing at `r_out`, measured in the frame of `pov` with ellipsoid factors `radii`
+/// along `U`, `W` and `N` — `[MATH-8.1]`, `[MATH-8.2]`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SoftSelection {
+    /// Centre `c` (mm).
+    pub centre: DVec3,
+    /// Inner radius (mm): full strength inside.
+    pub r_in: f64,
+    /// Outer radius (mm): no effect beyond.
+    pub r_out: f64,
+    /// Profile `f(τ)`.
+    #[serde(default)]
+    pub profile: Falloff,
+    /// Orientation of the falloff frame (zero = world axes).
+    #[serde(default)]
+    pub pov: Pov,
+    /// Ellipsoid factors along `U`, `W`, `N` (`(1, 1, 1)`: a sphere).
+    #[serde(default = "unit_radii")]
+    pub radii: DVec3,
+}
+
+fn unit_radii() -> DVec3 {
+    DVec3::ONE
+}
+
+impl Default for SoftSelection {
+    fn default() -> Self {
+        Self {
+            centre: DVec3::ZERO,
+            r_in: 0.0,
+            r_out: 100.0,
+            profile: Falloff::Smoothstep,
+            pov: Pov::FLOOR_PLAN,
+            radii: DVec3::ONE,
+        }
+    }
+}
+
+impl SoftSelection {
+    /// Whether the settings can be used: finite centre, `0 ≤ r_in ≤ r_out`, positive finite
+    /// ellipsoid factors and a valid POV.
+    pub fn is_valid(&self) -> bool {
+        self.centre.is_finite()
+            && self.r_in.is_finite()
+            && self.r_out.is_finite()
+            && self.r_in >= 0.0
+            && self.r_out >= self.r_in
+            && self.radii.is_finite()
+            && self.radii.min_element() > 0.0
+            && self.pov.plane_normal().is_ok()
+    }
+
+    /// The falloff frame: origin at the centre, axes from the POV.
+    pub fn frame(&self) -> Option<Frame> {
+        Frame::new(self.centre, self.pov).ok()
+    }
+
+    /// Weight of a world point — `[MATH-8.1]` of the distance `[MATH-8.2]`.
+    pub fn weight(&self, x: DVec3) -> f64 {
+        self.frame().map_or(0.0, |f| {
+            self.profile
+                .weight(soft_distance(&f, self.radii, x), self.r_in, self.r_out)
+        })
+    }
 }
 
 /// Section display settings and the section slab (ROADMAP §3.4, §3.15): mode name (`off`,
@@ -378,6 +448,7 @@ impl Default for DocumentState {
             next_id: 100,
             section: Section::default(),
             pov_scale: default_scale(Unit::default()),
+            soft: None,
         }
     }
 }
@@ -520,6 +591,103 @@ impl DocumentState {
             .filter(|(_, o)| matches!(o.kind, ObjectKind::Instance { definition: d } if d == definition))
             .map(|(id, _)| *id)
             .collect()
+    }
+
+    /// Bodies holding the given elements: the owners of vertices, edges and faces, and every
+    /// body in or under a selected object.
+    pub fn bodies_of(&self, elements: &[ElementRef]) -> BTreeSet<Id> {
+        let mut out = BTreeSet::new();
+        for e in elements {
+            match *e {
+                ElementRef::Vertex { body, .. }
+                | ElementRef::Edge { body, .. }
+                | ElementRef::Face { body, .. } => {
+                    out.insert(body);
+                }
+                ElementRef::Object(id) => {
+                    for (b, o) in &self.objects {
+                        if matches!(o.kind, ObjectKind::Body(_))
+                            && (*b == id || self.ancestors(*b).contains(&id))
+                        {
+                            out.insert(*b);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// Mean world position of the vertices of the given elements (a body or group counts all
+    /// its vertices); `None` when they have none.
+    pub fn centre_of(&self, elements: &[ElementRef]) -> Option<DVec3> {
+        let mut sum = DVec3::ZERO;
+        let mut n = 0usize;
+        let mut add = |body: Id, ids: &mut dyn Iterator<Item = u32>| {
+            let (Some(mesh), t) = (self.mesh(body), self.world_transform(body)) else {
+                return;
+            };
+            for id in ids {
+                if let Some(p) = mesh.position(id) {
+                    sum += t.transform_point3(p);
+                    n += 1;
+                }
+            }
+        };
+        for e in elements {
+            match *e {
+                ElementRef::Vertex { body, v } => add(body, &mut std::iter::once(v)),
+                ElementRef::Edge { body, a, b } => add(body, &mut [a, b].into_iter()),
+                ElementRef::Face { body, f } => {
+                    let verts = self
+                        .mesh(body)
+                        .and_then(|m| m.face(f))
+                        .map(|f| f.verts.clone())
+                        .unwrap_or_default();
+                    add(body, &mut verts.into_iter());
+                }
+                ElementRef::Object(_) => {
+                    for body in self.bodies_of(std::slice::from_ref(e)) {
+                        let ids: Vec<u32> = self
+                            .mesh(body)
+                            .map(|m| m.vertices.iter().map(|v| v.id).collect())
+                            .unwrap_or_default();
+                        add(body, &mut ids.into_iter());
+                    }
+                }
+                _ => {}
+            }
+        }
+        (n > 0).then(|| sum / n as f64)
+    }
+
+    /// Soft-selection weights of the vertices of `bodies` (every placed body for `None`), in
+    /// body and storage order; zero weights included. Bodies inside component definitions are
+    /// placed by their instances and are left out. Empty without soft-selection settings.
+    pub fn soft_weights(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, f64)> {
+        let Some(soft) = &self.soft else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for (id, o) in &self.objects {
+            let ObjectKind::Body(mesh) = &o.kind else {
+                continue;
+            };
+            let placed = self
+                .ancestors(*id)
+                .iter()
+                .all(|p| self.objects.contains_key(p));
+            if !placed || bodies.is_some_and(|b| !b.contains(id)) {
+                continue;
+            }
+            let t = self.world_transform(*id);
+            for v in &mesh.vertices {
+                let w = soft.weight(t.transform_point3(v.pos));
+                out.push((ElementRef::Vertex { body: *id, v: v.id }, w));
+            }
+        }
+        out
     }
 
     /// Approximate memory use of the meshes (for the undo budget).

@@ -22,7 +22,7 @@ pub use document::{Document, EditReport, Feature, Timeline, state_hash};
 pub use file::FileError;
 pub use model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Kind, Object, ObjectKind, Plane,
-    Section, SelectionSet, Tag,
+    Section, SelectionSet, SoftSelection, Tag,
 };
 pub use ops::{DocError, Lineage, Operation};
 pub use pick::Region;

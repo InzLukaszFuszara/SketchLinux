@@ -358,7 +358,7 @@ deviation from the source curves `[MATH-7.1]`.
 With selection centre `c`, inner radius `r_in`, outer radius `r_out`, POV frame `R = F(p)` (§3.3), displacement `Δ` in frame coordinates:
 
 ```
-dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A        (A = optional ellipsoid radii)
+dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A        (A = optional ellipsoid radii)                 [MATH-8.2]
 τᵢ  = clamp((dᵢ − r_in) / (r_out − r_in), 0, 1)
 wᵢ  = 1 − f(τᵢ)                 (f(0) = 0, f(1) = 1)                       [MATH-8.1]
 xᵢ' = xᵢ + wᵢ · R · Δ

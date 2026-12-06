@@ -28,7 +28,7 @@ use sketch_doc::file::{self, FileError};
 use sketch_doc::{
     Construction, Distance, DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id,
     Input, Kind, ObjectKind, Operation, Operator, PickMethod, PolyMesh, Section, SelectionError,
-    SetRecipe,
+    SetRecipe, SoftSelection,
 };
 
 use crate::view::{View, vec, viewport_param};
@@ -92,6 +92,9 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.undo_step",
     "selection.redo_step",
     "selection.edit_step",
+    "selection.set_soft",
+    "selection.soft",
+    "selection.soft_weights",
     "set.create",
     "set.list",
     "set.elements",
@@ -320,6 +323,34 @@ fn section_json(s: &Section) -> Value {
     })
 }
 
+/// Soft-selection settings as JSON (ROADMAP §3.8).
+fn soft_json(s: &SoftSelection) -> Value {
+    let profile = serde_json::to_value(s.profile)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_lowercase));
+    json!({
+        "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
+        "profile": profile, "pov": [s.pov.x, s.pov.y, s.pov.z], "radii": s.radii.to_array(),
+    })
+}
+
+/// A falloff profile by name.
+fn profile_param(name: &str) -> Result<sketch_core::Falloff, Value> {
+    use sketch_core::Falloff::*;
+    Ok(match name {
+        "smoothstep" => Smoothstep,
+        "cosine" => Cosine,
+        "gaussian" => Gaussian,
+        "linear" => Linear,
+        "constant" => Constant,
+        _ => {
+            return Err(invalid_params(
+                "profile must be smoothstep, cosine, gaussian, linear or constant",
+            ));
+        }
+    })
+}
+
 /// Turns the slab to `pov` about its reference point: the slab stays where it was and only
 /// its direction changes.
 fn rotate_section(mut s: Section, pov: Pov) -> Section {
@@ -513,6 +544,75 @@ impl Host {
             m.extend(e);
         }
         v
+    }
+
+    /// Soft-selection settings from RPC parameters, on top of the current ones. Radii are
+    /// millimetres, or texts with a unit or a percentage of the active plane's 100 %; the
+    /// centre is a point, a text such as `"0; 0; 3 m"`, or `"selection"` (the mean of the
+    /// selected vertices) — also the default the first time.
+    fn soft_input(&self, p: &Value) -> Result<SoftSelection, Value> {
+        let unit = self.st().unit;
+        let scale = self.document.active_plane().scale;
+        let first = self.st().soft.is_none();
+        let mut soft = self.st().soft.clone().unwrap_or_default();
+        let length = |key: &str| -> Result<Option<f64>, Value> {
+            match p.get(key) {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::String(t)) => parse_length_or_percent(t, unit, scale)
+                    .map(Some)
+                    .map_err(|_| invalid_params(&format!("{key}: e.g. 20 mm, 2 cm or 50 %"))),
+                Some(v) => v
+                    .as_f64()
+                    .map(Some)
+                    .ok_or_else(|| invalid_params(&format!("{key}: a length"))),
+            }
+        };
+        if let Some(r) = length("r_in")? {
+            soft.r_in = r;
+        }
+        if let Some(r) = length("r_out")? {
+            soft.r_out = r;
+        }
+        match p.get("centre") {
+            Some(Value::String(t)) if t == "selection" => {
+                soft.centre = self.selection_centre()?;
+            }
+            Some(v) => match construction_input(v, unit)? {
+                Input::Point(c) => soft.centre = c,
+                _ => return Err(invalid_params("centre: a point or \"selection\"")),
+            },
+            None if first => soft.centre = self.selection_centre().unwrap_or(DVec3::ZERO),
+            None => {}
+        }
+        if let Some(name) = p.get("profile").and_then(Value::as_str) {
+            soft.profile = profile_param(name)?;
+        }
+        if p.get("pov").is_some() {
+            soft.pov = parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z] required"))?;
+        }
+        if p.get("radii").is_some() {
+            soft.radii = vec3(p, "radii")?;
+        }
+        if !soft.is_valid() {
+            return Err(self.message_error(
+                "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors",
+            ));
+        }
+        Ok(soft)
+    }
+
+    fn selection_centre(&self) -> Result<DVec3, Value> {
+        self.st()
+            .centre_of(
+                &self
+                    .document
+                    .selection
+                    .items()
+                    .iter()
+                    .copied()
+                    .collect::<Vec<_>>(),
+            )
+            .ok_or_else(|| self.message_error("Select something to centre the soft selection on"))
     }
 
     fn selection_json(&self) -> Value {
@@ -1492,6 +1592,26 @@ impl Host {
                 Ok(json!(self.document.parametric))
             }
             "selection.get" => Ok(self.selection_json()),
+            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json)),
+            "selection.set_soft" => {
+                let soft = self.soft_input(p)?;
+                if Some(&soft) != self.st().soft.as_ref() {
+                    self.edit(Operation::SetSoftSelection { soft }, p)?;
+                }
+                Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json))
+            }
+            "selection.soft_weights" => {
+                let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
+                let items: Vec<ElementRef> = self.document.selection.items().iter().copied().collect();
+                let bodies = (!all && !items.is_empty()).then(|| self.st().bodies_of(&items));
+                Ok(json!(
+                    self.st()
+                        .soft_weights(bodies.as_ref())
+                        .into_iter()
+                        .map(|(e, w)| json!({"element": e, "weight": w}))
+                        .collect::<Vec<_>>()
+                ))
+            }
             "selection.pick" => {
                 let method = if p.get("elements").is_some() {
                     PickMethod::Elements {

@@ -1399,3 +1399,12 @@ msgstr ""
 
 msgid "The slab depth cannot be negative"
 msgstr ""
+
+msgid "Change soft selection"
+msgstr ""
+
+msgid "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
+msgstr ""
+
+msgid "Select something to centre the soft selection on"
+msgstr ""

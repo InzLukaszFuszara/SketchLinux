@@ -113,6 +113,23 @@ fn falloff_weight(
     Ok(f.weight(d, r_in, r_out))
 }
 
+/// `Falloff.soft_distance(centre, pov, radii, point)` — `[MATH-8.2]`.
+fn falloff_soft_distance(
+    ruby: &Ruby,
+    centre: Vec<f64>,
+    p: Vec<f64>,
+    radii: Vec<f64>,
+    point: Vec<f64>,
+) -> Result<f64, Error> {
+    let frame = Frame::new(vec3(ruby, centre)?, pov(ruby, p)?)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    Ok(sketch_core::soft_distance(
+        &frame,
+        vec3(ruby, radii)?,
+        vec3(ruby, point)?,
+    ))
+}
+
 fn bezier(ruby: &Ruby, points: RArray) -> Result<CubicBezier, Error> {
     let pts: Vec<Vec<f64>> = points.to_vec()?;
     if pts.len() != 4 || pts.iter().any(|p| p.len() != 2) {
@@ -524,6 +541,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     slab.define_singleton_method("contains?", function!(slab_contains, 5))?;
     let falloff = native.define_module("Falloff")?;
     falloff.define_singleton_method("weight", function!(falloff_weight, 4))?;
+    falloff.define_singleton_method("soft_distance", function!(falloff_soft_distance, 4))?;
     let bez = native.define_module("Bezier")?;
     bez.define_singleton_method("eval", function!(bezier_eval, 2))?;
     bez.define_singleton_method("split", function!(bezier_split, 2))?;

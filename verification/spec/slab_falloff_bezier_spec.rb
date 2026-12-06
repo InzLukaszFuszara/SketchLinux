@@ -47,6 +47,36 @@ RSpec.describe "[MATH-8.1] falloff weight" do
   end
 end
 
+RSpec.describe "[MATH-8.2] soft-selection distance in the POV frame" do
+  it "is Euclidean with unit radii and scales each frame axis by its radius" do
+    expect(Oracle::Falloff.soft_distance([1, 2, 3], [0, 0, 0], [1, 1, 1], [4, 6, 3])).to eq(5)
+    expect(Oracle::Falloff.soft_distance([0, 0, 0], [0, 0, 0], [2, 4, 8], [6, 16, 0])).to eq(5)
+  end
+
+  it "is the world distance of the point rotated into the frame (metamorphic)" do
+    property_of { [Array.new(3) { range(-200, 200) }, Array.new(3) { range(-30, 30) }, Array.new(3) { range(1, 5) }] }
+      .check(200) do |pov, local, radii|
+      next if Oracle::Pov.degenerate?(pov)
+
+      f = Oracle::Plane.frame(pov)
+      world = %w[u w n].each_with_index.map { |k, i| Oracle::Vec.scale(f[k], local[i]) }.reduce { Oracle::Vec.add(_1, _2) }
+      expected = Oracle::Vec.sqrt(local.zip(radii).sum { |c, a| Rational(c, a)**2 })
+      expect((Oracle::Falloff.soft_distance([0, 0, 0], pov, radii, world) - expected).abs).to be < BigDecimal("1e-40")
+    end
+  end
+
+  it "matches native" do
+    native!
+    property_of { [Array.new(3) { range(-200, 200) }, Array.new(3) { range(-50, 50) }, Array.new(3) { range(1, 40) / 10r }] }
+      .check(500) do |pov, point, radii|
+      next if Oracle::Pov.degenerate?(pov)
+
+      native = SketchLinux::Native::Falloff.soft_distance([1.0, -2.0, 3.0], pov.map(&:to_f), radii.map(&:to_f), point.map(&:to_f))
+      expect((native - Oracle::Falloff.soft_distance([1, -2, 3], pov, radii, point)).abs).to be <= 1e-9
+    end
+  end
+end
+
 RSpec.describe "[MATH-5.1] [MATH-6.3] Bézier split and chordal bound" do
   it "split reproduces the curve exactly (Rational)" do
     property_of { [Array.new(4) { [range(-100, 100), range(-100, 100)] }, range(1, 99), range(0, 100)] }.check(300) do |pts, ti, si|

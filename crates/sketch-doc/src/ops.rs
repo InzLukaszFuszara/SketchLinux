@@ -17,7 +17,7 @@ use crate::construct::Construction;
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
-    SelectionSet, Tag,
+    SelectionSet, SoftSelection, Tag,
 };
 use crate::polymesh::PolyMesh;
 use crate::selection::SetRecipe;
@@ -304,6 +304,11 @@ pub enum Operation {
         /// The new settings.
         section: Section,
     },
+    /// Changes the soft-selection falloff.
+    SetSoftSelection {
+        /// The new settings.
+        soft: SoftSelection,
+    },
 }
 
 impl Operation {
@@ -337,6 +342,7 @@ impl Operation {
             Operation::CreateSet { .. } => "Create selection set",
             Operation::DeleteSet { .. } => "Delete selection set",
             Operation::SetSection { .. } => "Change section",
+            Operation::SetSoftSelection { .. } => "Change soft selection",
         }
     }
 
@@ -377,6 +383,9 @@ impl Operation {
                 Some(self.clone())
             }
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
+            (Operation::SetSoftSelection { .. }, Operation::SetSoftSelection { .. }) => {
+                Some(self.clone())
+            }
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
                 if a == b =>
             {
@@ -853,6 +862,12 @@ impl Operation {
                     return Err(DocError::WrongKind);
                 }
                 st.section = section.clone();
+            }
+            Operation::SetSoftSelection { soft } => {
+                if !soft.is_valid() {
+                    return Err(DocError::WrongKind);
+                }
+                st.soft = Some(soft.clone());
             }
         }
         st.refresh_constructions();

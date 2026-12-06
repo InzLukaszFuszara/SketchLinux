@@ -1403,3 +1403,12 @@ msgstr "The slab needs a valid plane vector"
 
 msgid "The slab depth cannot be negative"
 msgstr "The slab depth cannot be negative"
+
+msgid "Change soft selection"
+msgstr "Change soft selection"
+
+msgid "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
+msgstr "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
+
+msgid "Select something to centre the soft selection on"
+msgstr "Select something to centre the soft selection on"

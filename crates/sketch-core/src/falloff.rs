@@ -3,7 +3,10 @@
 
 //! Soft-selection falloff: sharp in the centre, soft at the edges (ROADMAP §3.8).
 
+use glam::DVec3;
 use serde::{Deserialize, Serialize};
+
+use crate::Frame;
 
 /// Falloff profile `f(τ)` with `f(0) = 0` and `f(1) = 1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -57,6 +60,22 @@ impl Falloff {
         1.0 - self.profile((distance - r_in) / (r_out - r_in))
     }
 }
+
+/// Soft-selection distance `d = ‖Rᵀ(x − c)‖_A` — `[MATH-8.2]`.
+///
+/// `frame` carries the centre `c` (its origin) and the rotation `R = F(p)`; `radii` holds the
+/// ellipsoid factors `A = (a_u, a_w, a_n)` along `U`, `W` and `N`, so
+/// `d = √((x_u/a_u)² + (x_w/a_w)² + (x_n/a_n)²)` for the frame coordinates `(x_u, x_w, x_n)`.
+/// `A = (1, 1, 1)` is the Euclidean distance. A factor that is not positive or not finite is
+/// treated as 1.
+pub fn soft_distance(frame: &Frame, radii: DVec3, x: DVec3) -> f64 {
+    let fix = |a: f64| if a.is_finite() && a > 0.0 { a } else { 1.0 };
+    let a = DVec3::new(fix(radii.x), fix(radii.y), fix(radii.z));
+    (frame.to_local(x) / a).length()
+}
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

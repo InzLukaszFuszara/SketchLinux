@@ -1410,3 +1410,12 @@ msgstr "Warstwa wymaga poprawnego wektora płaszczyzny"
 
 msgid "The slab depth cannot be negative"
 msgstr "Głębokość warstwy nie może być ujemna"
+
+msgid "Change soft selection"
+msgstr "Zmień miękkie zaznaczenie"
+
+msgid "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
+msgstr "Miękkie zaznaczenie wymaga 0 ≤ promień wewnętrzny ≤ promień zewnętrzny i dodatnich współczynników osi"
+
+msgid "Select something to centre the soft selection on"
+msgstr "Zaznacz coś, aby wyśrodkować na tym miękkie zaznaczenie"

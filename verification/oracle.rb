@@ -159,6 +159,14 @@ module Oracle
 
       1 - profile(name, (d - r_in) / (r_out - r_in))
     end
+
+    # [MATH-8.2] d = ‖Rᵀ(x − c)‖_A with A the ellipsoid factors along (U, W, N)
+    def soft_distance(centre, pov, radii, x)
+      f = Plane.frame(pov)
+      v = Vec.sub(Pov.exact(x), Pov.exact(centre))
+      local = %w[u w n].map { |k| Vec.dot(v, f[k]) }
+      Vec.sqrt(local.zip(radii.map(&:to_r)).sum { |c, a| (c / a)**2 })
+    end
   end
 
   module Bezier

@@ -803,3 +803,154 @@ fn section_settings_are_checked() {
     assert_eq!(st.section, ok);
     let _ = Kind::Body;
 }
+
+#[test]
+fn soft_selection_settings_are_checked() {
+    let st = with_box();
+    let set = |soft: SoftSelection| Operation::SetSoftSelection { soft }.apply(&mut st.clone());
+    let ok = SoftSelection {
+        r_in: 2.0,
+        r_out: 6.0,
+        ..SoftSelection::default()
+    };
+    assert!(set(ok.clone()).is_ok());
+    // Equal radii (a hard edge) and a zero inner radius are allowed.
+    for fine in [
+        SoftSelection {
+            r_in: 6.0,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_in: 0.0,
+            r_out: 0.0,
+            ..ok.clone()
+        },
+    ] {
+        assert!(set(fine.clone()).is_ok(), "{fine:?}");
+    }
+    for bad in [
+        SoftSelection {
+            r_in: -0.5,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_in: 7.0,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_in: f64::NAN,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_out: f64::INFINITY,
+            ..ok.clone()
+        },
+        SoftSelection {
+            centre: DVec3::new(f64::NAN, 0.0, 0.0),
+            ..ok.clone()
+        },
+        SoftSelection {
+            radii: DVec3::new(1.0, 0.0, 1.0),
+            ..ok.clone()
+        },
+        SoftSelection {
+            radii: DVec3::new(1.0, 1.0, f64::INFINITY),
+            ..ok.clone()
+        },
+        SoftSelection {
+            pov: Pov::new(f64::NAN, 0.0, 0.0),
+            ..ok.clone()
+        },
+    ] {
+        assert_eq!(set(bad.clone()), Err(DocError::WrongKind), "{bad:?}");
+    }
+    let mut st = st;
+    Operation::SetSoftSelection { soft: ok.clone() }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.soft, Some(ok));
+}
+
+#[test]
+fn soft_selection_edits_merge_and_have_a_label() {
+    let a = Operation::SetSoftSelection {
+        soft: SoftSelection::default(),
+    };
+    let b = Operation::SetSoftSelection {
+        soft: SoftSelection {
+            r_out: 50.0,
+            ..SoftSelection::default()
+        },
+    };
+    assert_eq!(b.merge_after(&a), Some(b.clone()));
+    assert_eq!(b.label(), "Change soft selection");
+    assert_eq!(b.name(), "set_soft_selection");
+    let section = Operation::SetSection {
+        section: Section::default(),
+    };
+    assert_eq!(b.merge_after(&section), None);
+    assert_eq!(section.merge_after(&b), None);
+}
+
+#[test]
+fn soft_weights_of_the_box() {
+    let mut st = with_box();
+    assert!(st.soft_weights(None).is_empty());
+    st.soft = Some(SoftSelection {
+        centre: DVec3::ZERO,
+        r_in: 5.0,
+        r_out: 15.0,
+        profile: sketch_core::Falloff::Linear,
+        ..SoftSelection::default()
+    });
+    let w = st.soft_weights(None);
+    assert_eq!(w.len(), 8);
+    let at = |p: DVec3| {
+        let m = st.mesh(BOX).unwrap();
+        let v = m.vertices.iter().find(|v| v.pos == p).unwrap().id;
+        w.iter()
+            .find(|(e, _)| *e == ElementRef::Vertex { body: BOX, v })
+            .unwrap()
+            .1
+    };
+    assert_eq!(at(DVec3::ZERO), 1.0);
+    assert_eq!(at(DVec3::new(10.0, 0.0, 0.0)), 0.5);
+    assert_eq!(at(DVec3::new(10.0, 10.0, 10.0)), 0.0);
+    // Only the bodies asked for.
+    let none = BTreeSet::from([Id(999)]);
+    assert!(st.soft_weights(Some(&none)).is_empty());
+    let boxed = BTreeSet::from([BOX]);
+    assert_eq!(st.soft_weights(Some(&boxed)), w);
+}
+
+#[test]
+fn soft_weights_follow_placement_and_skip_definitions() {
+    let mut st = DocumentState {
+        soft: Some(SoftSelection {
+            r_in: 0.5,
+            r_out: 0.5,
+            ..SoftSelection::default()
+        }),
+        ..DocumentState::default()
+    };
+    add_body(&mut st, Id(201), None).unwrap();
+    st.objects.get_mut(&Id(201)).unwrap().transform =
+        glam::DAffine3::from_translation(DVec3::new(100.0, 0.0, 0.0));
+    st.definitions
+        .insert(Id(400), crate::model::Definition { name: "D".into() });
+    add_body(&mut st, Id(202), Some(Id(400))).unwrap();
+    let w = st.soft_weights(None);
+    // Body 201 is moved away, so all its weights are 0; body 202 is in a definition.
+    assert_eq!(w.len(), 8);
+    assert!(w.iter().all(
+        |(e, w)| *w == 0.0 && matches!(e, ElementRef::Vertex { body, .. } if *body == Id(201))
+    ));
+    st.objects.get_mut(&Id(201)).unwrap().transform = glam::DAffine3::IDENTITY;
+    assert_eq!(
+        st.soft_weights(None)
+            .iter()
+            .filter(|(_, w)| *w == 1.0)
+            .count(),
+        1
+    );
+}
