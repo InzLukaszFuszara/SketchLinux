@@ -434,6 +434,11 @@ fn numbers_compare_within_a_relative_tolerance() {
         assert_eq!(c(x, "!=", y), !eq, "{x} != {y}");
     }
     assert!(!c(1.0, "and", 1.0));
+    // Exactly the tolerance apart (1e-9 below 1): still equal, so neither smaller nor larger.
+    assert!(!c(0.0, "<", 1e-9));
+    assert!(!c(1e-9, ">", 0.0));
+    assert!(!c(1e-9, "!=", 0.0));
+    assert!(c(1e-9, "==", 0.0));
 }
 
 #[test]
@@ -449,6 +454,9 @@ fn numbers_without_a_unit_are_in_the_document_unit() {
     assert!(c(lone(3.0), ">", Value::Num(200.0, 2)));
     // Numbers with a unit are already in mm.
     assert!(c(Value::Num(20.0, 1), ">", Value::Num(3.0, 1)));
+    // Only a bare number takes the document unit: a length against a count stays in mm.
+    assert!(c(Value::Num(20.0, 1), ">", Value::Num(3.0, 0)));
+    assert!(c(Value::Num(3.0, 0), "<", Value::Num(20.0, 1)));
     // Counts have no unit.
     assert!(c(Value::Num(6.0, 0), "==", lone(6.0)));
     assert!(c(lone(6.0), "==", Value::Num(6.0, 0)));
