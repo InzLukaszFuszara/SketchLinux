@@ -1,14 +1,14 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 0**, which SketchLinux 0.2
-writes. The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 1**, which SketchLinux 0.3
+writes (version 0 was written by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 0, generator: "SketchLinux 0.2.0")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 1, generator: "SketchLinux 0.3.0")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |
@@ -20,7 +20,9 @@ The texts are [RON](https://github.com/ron-rs/ron). Readers must look at `manife
 ```ron
 DocumentFile(
     base: DocumentState(        // the state before the first timeline feature
-        planes: { Id(1): Plane(name: "Floor plan", origin: DVec3(0, 0, 0), pov: Pov(x: 0, y: 0, z: 0)) },
+        planes: {               // named sketch planes; the floor plan always exists
+            Id(1): Plane(name: "Floor plan", origin: DVec3(0, 0, 0), pov: Pov(x: 0, y: 0, z: 0), scale: 100.0),
+        },
         active_plane: Id(1),
         objects: { … },         // bodies, groups and component instances by stable id
         definitions: { … },     // component definitions
@@ -29,6 +31,7 @@ DocumentFile(
         unit: Millimetre,
         next_id: 100,
         section: Section(mode: "off", height: 0.0, depth: 16.0),
+        pov_scale: 100.0,       // default scale of 100 % (mm) for new planes and tool frames
     ),
     timeline: Timeline(
         features: [ Feature(id: Id(1), op: add_body(…), suppressed: false), … ],
@@ -39,6 +42,9 @@ DocumentFile(
 )
 ```
 
+- **Scale of 100 %** (version 1): every plane has a `scale` and the document a `pov_scale`,
+  both lengths in millimetres, positive and finite (ROADMAP §3.1). A version 1 file that lacks
+  them, or holds a scale that is not positive, is *damaged*.
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.
@@ -65,11 +71,18 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   message “The file was made with a newer version of SketchLinux. Update SketchLinux to open
   it.” Nothing is guessed.
 - A file with an **older** version is upgraded on load by a chain of migrations,
-  `MIGRATIONS[v]`, which turns the `document.ron` text of version `v` into version `v + 1`.
-  Version 0 is the first version, so the chain is empty for now.
+  `MIGRATIONS[v]`, which upgrades a document read from version `v` to version `v + 1`. Fields
+  that version `v + 1` adds are read with a placeholder and filled in by the step.
+
+  | Step | Change |
+  |---|---|
+  | 0 → 1 | Adds the scale of 100 %: the document default and every plane get 100 of the unit the document shows (e.g. `1000.0` mm for a document in cm). |
+
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
-- `features/reference/files/` keeps a reference file for every version, plus `future.skl`
+- `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
+  `v1-roof.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.
 

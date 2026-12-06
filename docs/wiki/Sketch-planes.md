@@ -1,0 +1,80 @@
+# Sketch planes
+
+A **sketch plane** is the plane you draw on. Every document has the **Floor plan**, a
+horizontal plane through the origin, and you can add as many named planes as you need. One
+plane is **active** at a time. The **Plane** tab of the ribbon (Alt+P) shows and changes the
+active plane.
+
+![The Plane tab with the 100 % = field and its metre presets](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-scale-presets-en.png)
+
+## The plane vector
+
+A plane is tilted by three percentages, the **plane vector**. `0 %; 0 %; 0 %` is the floor
+plan. Each percentage moves the tip of the plane's "up" direction:
+
+| You type | Plane |
+|---|---|
+| `0; 0; 0` | Floor plan (horizontal) |
+| `0; 0; 100` | Tilted 45°, rising towards +X |
+| `-100; -100; 0` | Front (vertical, facing −Y) |
+| `-100; 0; -100` | Right (vertical, facing +X) |
+
+Type the vector in the **X %**, **Y %** and **Z %** fields and press Enter, or type it in the
+**Measurements** box at the bottom of the window. These forms are accepted: `0; 0; 100`,
+`0 %, 0 %, 100 %`, `x=0 y=0 z=100` and `pov 0 0 100`. With `;` between the numbers you can
+use a decimal comma: `12,5; 0; 0`. The **Tilt** readout on the tab says how steep the plane is
+and which way it rises. The presets **Floor plan**, **Front**, **Right** and **45° slope** are
+on the tab and in the command palette (Ctrl+Shift+P).
+
+## The scale of 100 %
+
+The percentages also have a **length**. The field **100 % =** next to the percentage fields
+says what length 100 % stands for. A new document uses 100 of its unit, for example
+100 mm. The scale never changes the direction of the plane. It sets how far the plane
+vector reaches, and it gives a length to percentages typed in length fields.
+
+- Type the scale in any unit and press Enter: `2 m`, `250` (in the document's unit),
+  `3' 6"` or `1 1/2 in`.
+- Click **▾** next to the field for the **metre presets** 0.1 m, 1 m, 10 m and 100 m. The
+  presets are also in the command palette ("Scale of 100 % = 1 m").
+- In the Measurements box, add the scale as a fourth value, `0; 0; 100; 2 m`, or type it on
+  its own: `100 % = 2 m` or `scale 2 m`.
+- Length fields accept percentages of the scale. With 100 % = 2 m, `50 %` in the slab
+  height is 1 m.
+- The scale must be a positive length. Otherwise SketchLinux says "The scale of 100 % must be
+  a positive length, e.g. 100 mm" and nothing changes.
+- Changing the document's unit does not change the scale: 2 m stays 2 m.
+
+The inspector on the right shows the scale `s` and the length of the plane vector `|V|` in
+the document's unit. For `0; 0; 100` and 100 % = 2 m, `|V|` is about 2.83 m.
+
+Every plane has its own scale. New planes get the document's default scale, which scripts
+set with `doc.pov_scale = "1 m"`.
+
+## Named planes
+
+Scripts can add, rename, move, activate and delete planes; the window gets a plane list in a
+later version. Every change is one step of undo and is saved with the document. The floor
+plan cannot be deleted. When you delete the active plane, the floor plan becomes active.
+
+```ruby
+doc = SketchLinux.active_document
+roof = doc.planes.add(name: "Roof", pov: SketchLinux::Pov.new(0, 0, 100, scale: 2000),
+                      origin: [0, 0, 3000])
+roof.activate
+roof.name = "Main roof"
+roof.pov_scale = "2,5 m"
+doc.planes.map(&:name)                  # => ["Floor plan", "Main roof"]
+doc.active_plane.tilt.angle_deg.round(6) # => 45.0
+roof.delete                             # the floor plan is active again
+```
+
+`SketchLinux::Pov` is a plain value: `Pov.new(0, 0, 100, scale: 2000).vector` is
+`[-2000, 0, 2000]` (mm), `#length(50)` is half the scale, and `#normal`, `#frame` and `#tilt`
+describe the plane. `Pov.parse("0; 0; 100; 2 m")` reads typed text with the program's own
+rules.
+
+## Files
+
+Documents saved by SketchLinux 0.3 use file format version 1, which stores the scales. Files
+from version 0.2 open as before: they get a scale of 100 of their unit.

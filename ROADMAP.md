@@ -1018,8 +1018,10 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 
 ### M3 — Planes, POV, section slabs and soft falloff
 
-- [ ] `Pov`, plane and frame maths `[MATH-1…3]` in `sketch-core`
-- [ ] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
+- [x] `Pov`, plane and frame maths `[MATH-1…3]` in `sketch-core`; planes are document
+      objects (add, rename, delete, origin, active plane — all undoable and saved); Ruby
+      `SketchLinux::Pov` and `Document#planes`; metamorphic frame check in the oracle
+- [x] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
       frame coordinates in `sketch-core` with oracle specs (incl. the metamorphic check that the
       normal does not depend on `s`); *100 % =* field on the Plane tab and in the tool frame,
       metre presets 0.1 m, 1 m, 10 m, 100 m (menu and command palette),
@@ -1027,7 +1029,8 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       per-document default, per-plane and per-frame values; `.skl` format version 1 with a
       migration from version 0 (old files get `100` of their unit); Ruby
       `Pov.new(x, y, z, scale:)`, `Pov#vector`, `Pov#length(percent)`, `Plane#pov_scale=`,
-      `Document#pov_scale=`; scenarios in `planes.feature`
+      `Document#pov_scale=`; scenarios in `planes.feature` (the field in the tool frame and
+      per-frame values come with the tool frame below)
 - [ ] Plane panel: three percentage fields (expressions later in M6), live tilt readout, presets;
       **new documents open on the floor plan**
 - [ ] Plane origin by click or typed; on-canvas gizmo; plane-aligned grid; *look at plane*; named planes

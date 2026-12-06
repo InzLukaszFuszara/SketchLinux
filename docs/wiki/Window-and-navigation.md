@@ -86,6 +86,8 @@ You can also type a plane as three percentages, the *plane vector*, either in th
 fields of the tab or in the Measurements box, for example `0; 0; 100` (a 45° slope). Press
 Enter or click **Apply**. The tab shows how much the plane is tilted.
 
+More about planes, named planes and the scale of 100 %: [[Sketch planes]].
+
 ## Section views
 
 The **Section** tab cuts the model with a horizontal slab so that you can look inside:

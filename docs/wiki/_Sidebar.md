@@ -2,6 +2,7 @@
 
 - [[Getting started]]
 - [[Window and navigation]]
+- [[Sketch planes]]
 - [[Documents and files]]
 - [[Undo and timeline]]
 - [[Selection]]

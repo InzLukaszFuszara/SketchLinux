@@ -31,6 +31,8 @@ with Vulkan and scriptable in Ruby.
 
 ![Section display modes: Off, Highlight, X-ray, Cut, Slab](design/screenshots/m3-section-modes.png)
 
+![The Plane tab with the scale of 100 % and its metre presets, dark style, in Polish](design/screenshots/m3-dark-scale-presets-pl.png)
+
 ## How it works
 
 ```
