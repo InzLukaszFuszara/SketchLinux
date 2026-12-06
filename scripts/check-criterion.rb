@@ -5,6 +5,10 @@
 # Reads target/criterion/<group>/<function>/new/estimates.json and compares the mean.
 # A missing result fails too, so a renamed benchmark cannot silently drop its target.
 # Usage: ruby scripts/check-criterion.rb [criterion directory]
+#
+# CRITERION_CI_FACTOR (default 1) widens the CPU targets on shared CI runners, whose timings
+# vary by tens of per cent from run to run: a mean above the roadmap target but within
+# target × factor is reported as "OVER TARGET (within the CI limit)" and does not fail.
 require "json"
 
 # "group/function" => [maximum mean in milliseconds, where the target comes from]
@@ -23,6 +27,9 @@ FRAME_TARGETS = %w[off highlight x-ray cut slab].to_h do |mode|
 end.freeze
 
 dir = ARGV[0] || File.expand_path("../target/criterion", __dir__)
+ci_factor = Float(ENV.fetch("CRITERION_CI_FACTOR", "1"))
+abort "CRITERION_CI_FACTOR must be at least 1" if ci_factor < 1
+puts format("CPU targets on this runner: roadmap target × %.2f", ci_factor) if ci_factor > 1
 device_file = File.join(dir, "frame-device.json")
 device = File.exist?(device_file) ? JSON.parse(File.read(device_file)) : nil
 software = device.nil? || device["kind"] == "CPU"
@@ -35,8 +42,10 @@ failed = TARGETS.merge(FRAME_TARGETS).map do |name, (max_ms, source)|
     next !(frame && software)
   end
   mean_ms = JSON.parse(File.read(file)).dig("mean", "point_estimate") / 1e6
-  ok = mean_ms <= max_ms
-  verdict = if ok then "OK"
+  limit_ms = frame ? max_ms : max_ms * ci_factor
+  ok = mean_ms <= limit_ms
+  verdict = if mean_ms <= max_ms then "OK"
+            elsif ok then format("OVER TARGET (within the CI limit of %.1f ms)", limit_ms)
             elsif frame && software then "REPORTED (software renderer)"
             else "MISSED"
             end

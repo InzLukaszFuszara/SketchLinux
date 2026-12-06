@@ -137,6 +137,15 @@ fn merging_neighbours_closes_faces_and_drops_collapsed_ones() {
     assert_eq!(t.faces.len(), 1);
     assert_eq!(t.faces[0].verts, vec![0, 2, 3]);
     assert_eq!(t.vertices.len(), 3);
+    // Merging the first and last corner of a triangle closes it into a doubled edge: it goes.
+    let mut t = PolyMesh::from_trimesh(&TriMesh {
+        positions: vec![p(0.0, 0.0), p(1.0, 0.0), p(1.0, 1.0), p(0.0, 1.0)],
+        triangles: vec![[0, 1, 2], [0, 2, 3]],
+        edges: Vec::new(),
+    });
+    assert_eq!(t.merge_vertices(0, 3), vec![1]);
+    assert_eq!(t.faces.len(), 1);
+    assert_eq!(t.faces[0].verts, vec![0, 1, 2]);
 }
 
 #[test]

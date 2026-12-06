@@ -944,7 +944,9 @@ suite pass on the same commit. It contains:
   the job);
 - property tests (`PROPTEST_CASES=4096`) and mathematical verification with fresh seeds;
 - every BDD scenario in random order, in English and Polish;
-- criterion benchmarks with strict targets (`scripts/check-criterion.rb`) and `rake bench`;
+- criterion benchmarks against the roadmap targets (`scripts/check-criterion.rb`) and `rake bench`;
+  on the shared CI runners a CPU target fails only above 1.5 × the target
+  (`CRITERION_CI_FACTOR`), and a mean between the two is reported as over target;
 - `cargo audit` of the workspace and the fuzz targets.
 
 **After every milestone**, before its release:

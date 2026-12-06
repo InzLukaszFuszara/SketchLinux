@@ -527,7 +527,7 @@ impl Ctx<'_> {
 fn compare(a: Value, op: &str, b: Value, unit: Unit) -> bool {
     // A number without a unit is in the document's unit, raised to the property's power.
     let scale = |v: f64, d: i32, other: i32| {
-        if d == -1 && other > 0 {
+        if d == -1 && other >= 1 {
             v * unit.mm_per_unit().powi(other)
         } else {
             v

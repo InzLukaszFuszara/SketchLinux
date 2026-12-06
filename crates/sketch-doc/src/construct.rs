@@ -169,9 +169,7 @@ impl Construction {
                     let ((p1, n1), (p2, n2)) = (face_of(st, a)?, face_of(st, b)?);
                     c::mid_faces(p1, n1, p2, n2)
                 }
-                (Input::Face { .. }, _) | (_, Input::Face { .. }) => {
-                    return Err(DocError::WrongKind);
-                }
+                // A face with a point: `point` refuses the face (WrongKind).
                 _ => c::mid_points(point(st, a)?, point(st, b)?),
             },
             Construction::Offset { base, distance } => {
