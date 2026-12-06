@@ -176,9 +176,13 @@ jobs:
           packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
           packaging/smoke-test.sh en smoke-flatpak-en.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
       - name: BDD against the Flatpak (en + pl; @render and @a11y need the host GPU stack and a shared /tmp, and run on the other builds)
+        # The sandbox has its own /tmp and no host files: the scenarios' temporary files go to
+        # TMPDIR, which is shared with it, and the reference files are shared read-only.
         env:
-          SKETCHLINUX_BIN: "flatpak run --user --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
+          TMPDIR: ${{ runner.temp }}/bdd
+          SKETCHLINUX_BIN: "flatpak run --user --filesystem=${{ runner.temp }}/bdd --filesystem=${{ github.workspace }}/features/reference:ro --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
         run: |
+          mkdir -p "$TMPDIR"
           bundle exec cucumber --tags "not @pending and not @render and not @a11y"
           SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl --tags "not @render and not @a11y"
       - uses: actions/upload-artifact@v4
