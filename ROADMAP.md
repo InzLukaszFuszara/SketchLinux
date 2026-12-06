@@ -123,6 +123,10 @@ plan.)
 - **Setting it:** a *100 % =* length field next to the three percentage fields (any unit,
   §3.16: `2 m`, `3' 6"`, `1 1/2 in`); in the Measurements box as a fourth value
   (`0; 0; 100; 2 m`) or on its own (`100 % = 2 m`, `scale 2 m`).
+- **Metre presets:** one click sets the scale to **0.1 m, 1 m, 10 m or 100 m** (`1 %` =
+  1 mm, 1 cm, 10 cm or 1 m), from a menu next to the *100 % =* field, the tool frame and the
+  command palette (*"Scale 100 % = 1 m"*). The presets are the same in every document; the field
+  then shows the value in the document's unit (`1 m` in an inch document reads `39.37 in`).
 - **Default and storage:** a new document starts with `100 % = 100` of its unit (`100 mm`, so
   `1 % = 1 mm`; `100 in` in an inch document). The scale is stored as a length, so changing the
   document's unit later converts its display but never its value. Each plane and each tool
@@ -648,7 +652,8 @@ with constraints*, *two-colour print export*, *write a first extension*.
   navigation (Alt+letter to open a tab). Symbols are chosen from fonts available on GNOME
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
 - **Plane tab**: three percentage fields (X %, Y %, Z %; Enter applies, invalid input is marked
-  and explained in a toast), the *100 % =* scale field (§3.1), presets, live tilt readout
+  and explained in a toast), the *100 % =* scale field with its metre presets (§3.1), presets,
+  live tilt readout
   (*"Tilt 26.6°, rising towards +X"*).
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
@@ -1017,6 +1022,7 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [ ] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
       frame coordinates in `sketch-core` with oracle specs (incl. the metamorphic check that the
       normal does not depend on `s`); *100 % =* field on the Plane tab and in the tool frame,
+      metre presets 0.1 m, 1 m, 10 m, 100 m (menu and command palette),
       fourth value and `100 % = …` in the Measurements box, `%` accepted in length fields;
       per-document default, per-plane and per-frame values; `.skl` format version 1 with a
       migration from version 0 (old files get `100` of their unit); Ruby
