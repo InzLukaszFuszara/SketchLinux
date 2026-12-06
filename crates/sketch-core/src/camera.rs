@@ -82,6 +82,135 @@ impl StandardView {
     }
 }
 
+/// One of the navigation cube's 26 views: the eye lies in direction `(x, y, z)` from the pivot,
+/// each component −1, 0 or 1 (6 faces, 12 edges, 8 corners) — `[MATH-14.6]`.
+///
+/// The orientation is `look_orientation(normalize(x, y, z), up)` with screen-up `up = Z`, except
+/// for the views straight from above (`up = Y`) and below (`up = −Y`), as for [`StandardView`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct CubeView {
+    /// `−1` left, `0` centre, `1` right (towards `+X`).
+    pub x: i8,
+    /// `−1` front, `0` centre, `1` back (towards `+Y`).
+    pub y: i8,
+    /// `−1` bottom, `0` middle, `1` top (towards `+Z`).
+    pub z: i8,
+}
+
+impl CubeView {
+    /// All 26 views: faces first, then edges, then corners.
+    pub fn all() -> Vec<CubeView> {
+        let mut v: Vec<CubeView> = Vec::with_capacity(26);
+        for x in -1..=1i8 {
+            for y in -1..=1i8 {
+                for z in -1..=1i8 {
+                    if (x, y, z) != (0, 0, 0) {
+                        v.push(CubeView { x, y, z });
+                    }
+                }
+            }
+        }
+        v.sort_by_key(|c| (c.x.abs() + c.y.abs() + c.z.abs(), -c.z, c.y, -c.x));
+        v
+    }
+
+    /// Creates a view; `None` for `(0, 0, 0)` or components outside `−1..=1`.
+    pub fn new(x: i8, y: i8, z: i8) -> Option<Self> {
+        let ok = |c: i8| (-1..=1).contains(&c);
+        (ok(x) && ok(y) && ok(z) && (x, y, z) != (0, 0, 0)).then_some(Self { x, y, z })
+    }
+
+    /// Direction from the pivot to the eye (unit length).
+    pub fn back(self) -> DVec3 {
+        DVec3::new(f64::from(self.x), f64::from(self.y), f64::from(self.z)).normalize()
+    }
+
+    /// Screen-up hint of the view.
+    pub fn up(self) -> DVec3 {
+        match (self.x, self.y, self.z) {
+            (0, 0, 1) => DVec3::Y,
+            (0, 0, -1) => DVec3::NEG_Y,
+            _ => DVec3::Z,
+        }
+    }
+
+    /// Camera orientation of the view — `[MATH-14.6]`.
+    pub fn orientation(self) -> DQuat {
+        look_orientation(self.back(), self.up())
+    }
+
+    /// English words of the view, e.g. `["Top", "Front", "Right"]` (each a message id).
+    pub fn parts(self) -> Vec<&'static str> {
+        let mut parts = Vec::new();
+        match self.z {
+            1 => parts.push("Top"),
+            -1 => parts.push("Bottom"),
+            _ => {}
+        }
+        match self.y {
+            -1 => parts.push("Front"),
+            1 => parts.push("Back"),
+            _ => {}
+        }
+        match self.x {
+            1 => parts.push("Right"),
+            -1 => parts.push("Left"),
+            _ => {}
+        }
+        parts
+    }
+
+    /// English name, e.g. `"Top Front Right"`.
+    pub fn name(self) -> String {
+        self.parts().join(" ")
+    }
+
+    /// Parses a name such as `"top front right"`, `"Front-Top"` or a standard view name
+    /// (`"Iso"` = top front right). Words may come in any order.
+    pub fn parse(name: &str) -> Option<Self> {
+        if name.trim().eq_ignore_ascii_case("iso") {
+            return Some(Self { x: 1, y: -1, z: 1 });
+        }
+        let (mut x, mut y, mut z) = (0i8, 0i8, 0i8);
+        let mut any = false;
+        for word in name
+            .split(|c: char| c.is_whitespace() || c == '-' || c == '–' || c == '_')
+            .filter(|w| !w.is_empty())
+        {
+            let slot = match word.to_ascii_lowercase().as_str() {
+                "top" => (&mut z, 1),
+                "bottom" => (&mut z, -1),
+                "front" => (&mut y, -1),
+                "back" => (&mut y, 1),
+                "right" => (&mut x, 1),
+                "left" => (&mut x, -1),
+                _ => return None,
+            };
+            if *slot.0 != 0 {
+                return None;
+            }
+            *slot.0 = slot.1;
+            any = true;
+        }
+        if any { Self::new(x, y, z) } else { None }
+    }
+}
+
+impl From<StandardView> for CubeView {
+    fn from(v: StandardView) -> Self {
+        let (x, y, z) = match v {
+            StandardView::Front => (0, -1, 0),
+            StandardView::Back => (0, 1, 0),
+            StandardView::Right => (1, 0, 0),
+            StandardView::Left => (-1, 0, 0),
+            StandardView::Top => (0, 0, 1),
+            StandardView::Bottom => (0, 0, -1),
+            StandardView::Iso => (1, -1, 1),
+        };
+        Self { x, y, z }
+    }
+}
+
 /// Orientation whose local `+Z` points along `back` (eye side) with screen-up near `up`.
 pub fn look_orientation(back: DVec3, up: DVec3) -> DQuat {
     let z = back.normalize();
@@ -123,6 +252,13 @@ pub fn orientation_after_drag(q_press: DQuat, p0: DVec3, p1: DVec3) -> DQuat {
     (q_press * drag_quaternion(p0, p1).inverse()).normalize()
 }
 
+/// Duration of an animated change of view in milliseconds: views slerp over 250 ms, or jump at
+/// once when the desktop asks for reduced motion (ROADMAP §5.5).
+#[must_use]
+pub fn view_transition_ms(reduced_motion: bool) -> u32 {
+    if reduced_motion { 0 } else { 250 }
+}
+
 /// Spherical linear interpolation along the shortest arc — `[MATH-14.4]`.
 pub fn slerp(q0: DQuat, q1: DQuat, t: f64) -> DQuat {
     let mut q1 = q1;
@@ -148,6 +284,18 @@ pub struct DragStart {
     pub sphere: DVec3,
     /// Pointer position at press time (pixels).
     pub pointer: (f64, f64),
+    /// Pivot at press time.
+    pub pivot: DVec3,
+    /// Point the view orbits about (the surface point under the cursor), if any — `[MATH-14.7]`.
+    pub centre: Option<DVec3>,
+}
+
+/// Pivot after orbiting about `centre` — `[MATH-14.7]`: with the world-space rotation
+/// `R = q ⊗ q_press⁻¹`, `c' = P + R (c_press − P)`. The eye then moves to `P + R (eye_press − P)`
+/// and `P` keeps its place on screen.
+pub fn pivot_after_orbit(q_press: DQuat, q: DQuat, pivot_press: DVec3, centre: DVec3) -> DVec3 {
+    let r = (q * q_press.inverse()).normalize();
+    centre + r * (pivot_press - centre)
 }
 
 /// The 3D view's camera.
@@ -217,6 +365,24 @@ impl Camera {
             orientation: self.orientation,
             sphere: sphere_point(px, py, width, height, TRACKBALL_RADIUS),
             pointer: (px, py),
+            pivot: self.pivot,
+            centre: None,
+        }
+    }
+
+    /// Starts a drag that orbits about `centre` (e.g. the surface point under the cursor),
+    /// keeping it fixed on screen — `[MATH-14.7]`.
+    pub fn begin_drag_about(
+        &self,
+        px: f64,
+        py: f64,
+        width: f64,
+        height: f64,
+        centre: DVec3,
+    ) -> DragStart {
+        DragStart {
+            centre: Some(centre),
+            ..self.begin_drag(px, py, width, height)
         }
     }
 
@@ -236,6 +402,10 @@ impl Camera {
                     .normalize()
             }
         };
+        if let Some(centre) = start.centre {
+            self.pivot =
+                pivot_after_orbit(start.orientation, self.orientation, start.pivot, centre);
+        }
     }
 
     /// Orbits by `degrees` about the view's up axis (`horizontal`) or right axis.
@@ -290,6 +460,20 @@ impl Camera {
             * point.extend(1.0);
         let ndc = clip.truncate() / clip.w;
         ((ndc.x + 1.0) * width / 2.0, (ndc.y + 1.0) * height / 2.0)
+    }
+
+    /// World point at pixel `(px, py)` and depth-buffer value `depth` (Vulkan `0..1`), the
+    /// inverse of the projection used by the renderer.
+    pub fn unproject(&self, px: f64, py: f64, depth: f64, width: f64, height: f64) -> DVec3 {
+        let inv = (self.projection_matrix(width / height.max(1.0)) * self.view_matrix()).inverse();
+        let ndc = glam::DVec4::new(
+            2.0 * px / width.max(1.0) - 1.0,
+            2.0 * py / height.max(1.0) - 1.0,
+            depth,
+            1.0,
+        );
+        let p = inv * ndc;
+        p.truncate() / p.w
     }
 
     /// Frames a bounding sphere.
@@ -382,6 +566,53 @@ mod tests {
         assert!(slerp(a, b, 1.0).dot(b).abs() > 1.0 - 1e-12);
         let m = slerp(a, b, 0.5);
         assert!((a.angle_between(m) - m.angle_between(b)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn cube_has_26_views_matching_the_standard_ones() {
+        let all = CubeView::all();
+        assert_eq!(all.len(), 26);
+        for v in StandardView::ALL {
+            let c = CubeView::from(v);
+            assert!(
+                c.orientation().dot(v.orientation()).abs() > 1.0 - 1e-15,
+                "{v:?}"
+            );
+            assert_eq!(CubeView::parse(&c.name()), Some(c));
+        }
+        for c in &all {
+            assert_eq!(CubeView::parse(&c.name()), Some(*c));
+            assert!((c.orientation() * DVec3::Z - c.back()).length() < 1e-12);
+        }
+        assert_eq!(CubeView::parse("front-top"), CubeView::new(0, -1, 1));
+        assert_eq!(CubeView::parse("top top"), None);
+    }
+
+    #[test]
+    fn unproject_inverts_project() {
+        let cam = Camera::default();
+        let p = DVec3::new(12.0, -7.0, 30.0);
+        let (x, y) = cam.project(p, 800.0, 600.0);
+        let clip = cam.projection_matrix(800.0 / 600.0) * cam.view_matrix() * p.extend(1.0);
+        let back = cam.unproject(x, y, clip.z / clip.w, 800.0, 600.0);
+        assert!((back - p).length() < 1e-9, "{back}");
+    }
+
+    #[test]
+    fn orbiting_about_a_point_keeps_it_on_screen() {
+        for mode in [OrbitMode::Trackball, OrbitMode::Turntable] {
+            let mut cam = Camera {
+                mode,
+                ..Camera::default()
+            };
+            let p = DVec3::new(20.0, 5.0, 14.0);
+            let before = cam.project(p, 800.0, 600.0);
+            let start = cam.begin_drag_about(300.0, 200.0, 800.0, 600.0, p);
+            cam.update_drag(&start, 520.0, 410.0, 800.0, 600.0);
+            let after = cam.project(p, 800.0, 600.0);
+            assert!((before.0 - after.0).abs() < 1e-9 && (before.1 - after.1).abs() < 1e-9);
+            assert!((cam.eye() - p).length() - (Camera::default().eye() - p).length() < 1e-9);
+        }
     }
 
     proptest! {

@@ -19,14 +19,22 @@ module SketchLinux
       @client.call("camera.set_mode", { mode: mode.to_s })
     end
 
-    # Goes to a standard view; `progress` < 1 gives the animation state at that moment (slerp).
+    # Goes to one of the 26 views of the navigation cube ([MATH-14.6]): a face ("Top"), an edge
+    # ("Top Front") or a corner ("Top Front Right", "Iso"), in any word order. `progress` < 1
+    # gives the animation state at that moment (slerp). The result has `transition_ms`, the
+    # length of the animation (0 with reduced motion).
     def set_view(name, progress: 1.0)
       @client.call("camera.set_view", { view: name.to_s, progress: progress })
     end
 
+    # @return [Array<Hash>] the 26 views with "name" and "direction" ([x, y, z] in −1, 0, 1)
+    def cube_views = @client.call("camera.cube_views")
+
     # Drags along pixel points `[[x, y], …]` in a viewport of `[width, height]`.
-    def drag(path, viewport: [800, 600])
-      @client.call("camera.drag", { path: path, viewport: viewport })
+    # `about: :cursor` orbits about the surface point under the press point ([MATH-14.7]); the
+    # result's "orbit_centre" is that point (nil over the background, which orbits the pivot).
+    def drag(path, viewport: [800, 600], about: :pivot)
+      @client.call("camera.drag", { path: path, viewport: viewport, about: about.to_s })
     end
 
     # Zooms by `factor` (> 1 closer) towards pixel `at` ([MATH-14.5]).
@@ -81,6 +89,26 @@ module SketchLinux
 
     # @return [Array<Hash>] polylines with "closed", "length", "points"
     def section_outline = @client.call("view.section_outline")
+
+    # Look of the view: `theme` :light or :dark, `horizon` true/false, `reduced_motion` true/false
+    # (view changes jump instead of animating). Returns the current style with "background".
+    def style(theme: nil, horizon: nil, reduced_motion: nil)
+      params = { theme: theme&.to_s, horizon: horizon, reduced_motion: reduced_motion }.compact
+      @client.call("view.set_style", params)
+    end
+
+    # The element under pixel `at` (GPU picking): Hash with "kind" ("vertex", "edge", "face",
+    # "curve"), "index" and "point" (the surface point in mm), or nil over the background.
+    def pick(at, viewport: [800, 600], radius: 6)
+      @client.call("view.pick", { at: at, viewport: viewport, radius: radius })
+    end
+
+    # Replaces the selection with `elements` ([{kind:, index:}, …]); without arguments returns it.
+    def select(elements = nil)
+      @client.call("view.select", elements ? { elements: elements } : {})
+    end
+
+    def selection = select
 
     # Renders the view without a window into a PNG file.
     def screenshot(path, width: 640, height: 400)

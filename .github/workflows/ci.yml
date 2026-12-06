@@ -34,7 +34,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      # xvfb: the @a11y scenarios open the real window (GTK's test AT context) on lavapipe.
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS xvfb
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
@@ -172,12 +173,12 @@ jobs:
         run: |
           packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
           packaging/smoke-test.sh en smoke-flatpak-en.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
-      - name: BDD against the Flatpak (en + pl; @render needs the host GPU stack and runs on the other builds)
+      - name: BDD against the Flatpak (en + pl; @render and @a11y need the host GPU stack and a shared /tmp, and run on the other builds)
         env:
           SKETCHLINUX_BIN: "flatpak run --user --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
         run: |
-          bundle exec cucumber --tags "not @pending and not @render"
-          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl --tags "not @render"
+          bundle exec cucumber --tags "not @pending and not @render and not @a11y"
+          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl --tags "not @render and not @a11y"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: flatpak-smoke, path: "smoke-flatpak-*.png" }

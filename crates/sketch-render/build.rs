@@ -7,7 +7,7 @@ use std::{env, fs, path::PathBuf};
 
 fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    for name in ["scene"] {
+    for name in ["scene", "pick"] {
         let path = format!("shaders/{name}.wgsl");
         println!("cargo:rerun-if-changed={path}");
         let source = fs::read_to_string(&path).unwrap();

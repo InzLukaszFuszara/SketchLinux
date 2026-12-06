@@ -276,3 +276,370 @@ msgstr "rising towards"
 
 msgid "vertical"
 msgstr "vertical"
+
+# Milestone M1: window, inspector, dialogs, navigation cube and selection.
+
+msgid "Navigation cube: click a face, edge or corner, drag to orbit"
+msgstr "Navigation cube: click a face, edge or corner, drag to orbit"
+
+msgid "Navigation cube"
+msgstr "Navigation cube"
+
+msgid "New"
+msgstr "New"
+
+msgid "New empty document"
+msgstr "New empty document"
+
+msgid "Samples"
+msgstr "Samples"
+
+msgid "Open a sample file"
+msgstr "Open a sample file"
+
+msgid "Document"
+msgstr "Document"
+
+msgid "next mode"
+msgstr "next mode"
+
+msgid "_View"
+msgstr "_View"
+
+msgid "_Plane"
+msgstr "_Plane"
+
+msgid "_Section"
+msgstr "_Section"
+
+msgid "Collapse the ribbon to its tabs"
+msgstr "Collapse the ribbon to its tabs"
+
+msgid "or double-click a tab"
+msgstr "or double-click a tab"
+
+msgid "Collapse the ribbon"
+msgstr "Collapse the ribbon"
+
+msgid "Drag to orbit, Shift+drag to pan, scroll to zoom, click to select"
+msgstr "Drag to orbit, Shift+drag to pan, scroll to zoom, click to select"
+
+msgid "no Vulkan device"
+msgstr "no Vulkan device"
+
+msgid "Open sample"
+msgstr "Open sample"
+
+msgid "Preferences"
+msgstr "Preferences"
+
+msgid "Keyboard Shortcuts"
+msgstr "Keyboard Shortcuts"
+
+msgid "Diagnostics"
+msgstr "Diagnostics"
+
+msgid "Welcome Tour"
+msgstr "Welcome Tour"
+
+msgid "Command palette"
+msgstr "Command palette"
+
+msgid "Inspector"
+msgstr "Inspector"
+
+msgid "Open the sample"
+msgstr "Open the sample"
+
+msgid "Orbit left by 15°"
+msgstr "Orbit left by 15°"
+
+msgid "Orbit up by 15°"
+msgstr "Orbit up by 15°"
+
+msgid "Clear the selection"
+msgstr "Clear the selection"
+
+msgid "Selection"
+msgstr "Selection"
+
+msgid "Next section display mode"
+msgstr "Next section display mode"
+
+msgid "Ribbon tab"
+msgstr "Ribbon tab"
+
+msgid "Window"
+msgstr "Window"
+
+msgid "Type a command, e.g. top view"
+msgstr "Type a command, e.g. top view"
+
+msgid "Click an element in the view; Shift adds, Ctrl toggles, Esc clears"
+msgstr "Click an element in the view; Shift adds, Ctrl toggles, Esc clears"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Vertices, edges, faces"
+msgstr "Vertices, edges, faces"
+
+msgid "Projection"
+msgstr "Projection"
+
+msgid "Direction"
+msgstr "Direction"
+
+msgid "Pivot"
+msgstr "Pivot"
+
+msgid "Distance"
+msgstr "Distance"
+
+msgid "Orientation (quaternion)"
+msgstr "Orientation (quaternion)"
+
+msgid "Vector"
+msgstr "Vector"
+
+msgid "Vertex"
+msgstr "Vertex"
+
+msgid "Length"
+msgstr "Length"
+
+msgid "Edge"
+msgstr "Edge"
+
+msgid "Area"
+msgstr "Area"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Face"
+msgstr "Face"
+
+msgid "Curve"
+msgstr "Curve"
+
+msgid "Nothing selected"
+msgstr "Nothing selected"
+
+msgid "Under the pointer"
+msgstr "Under the pointer"
+
+msgid "Empty document"
+msgstr "Empty document"
+
+msgid "Perspective"
+msgstr "Perspective"
+
+msgid "Free trackball"
+msgstr "Free trackball"
+
+msgid "Custom"
+msgstr "Custom"
+
+msgid "Selected"
+msgstr "Selected"
+
+msgid "Yes"
+msgstr "Yes"
+
+msgid "No"
+msgstr "No"
+
+msgid "Vulkan device"
+msgstr "Vulkan device"
+
+msgid "Device type"
+msgstr "Device type"
+
+msgid "Vulkan version"
+msgstr "Vulkan version"
+
+msgid "Driver"
+msgstr "Driver"
+
+msgid "dma-buf export"
+msgstr "dma-buf export"
+
+msgid "dma-buf error"
+msgstr "dma-buf error"
+
+msgid "Wide lines"
+msgstr "Wide lines"
+
+msgid "Supersampling"
+msgstr "Supersampling"
+
+msgid "Not available"
+msgstr "Not available"
+
+msgid "Frame transfer"
+msgstr "Frame transfer"
+
+msgid "Last frame"
+msgstr "Last frame"
+
+msgid "GTK renderer"
+msgstr "GTK renderer"
+
+msgid "Display"
+msgstr "Display"
+
+msgid "General"
+msgstr "General"
+
+msgid "Navigation"
+msgstr "Navigation"
+
+msgid "Orbit about the point under the cursor"
+msgstr "Orbit about the point under the cursor"
+
+msgid "Otherwise the view orbits about its centre"
+msgstr "Otherwise the view orbits about its centre"
+
+msgid "Startup"
+msgstr "Startup"
+
+msgid "Show the welcome tour"
+msgstr "Show the welcome tour"
+
+msgid "On the next start of SketchLinux"
+msgstr "On the next start of SketchLinux"
+
+msgid "Appearance"
+msgstr "Appearance"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Colour scheme"
+msgstr "Colour scheme"
+
+msgid "Horizon"
+msgstr "Horizon"
+
+msgid "Sky and ground behind the object"
+msgstr "Sky and ground behind the object"
+
+msgid "Silhouettes"
+msgstr "Silhouettes"
+
+msgid "Outline the contour of the object"
+msgstr "Outline the contour of the object"
+
+msgid "Grid and axes"
+msgstr "Grid and axes"
+
+msgid "Floor grid with the X, Y and Z axes"
+msgstr "Floor grid with the X, Y and Z axes"
+
+msgid "Include this information when you report a problem"
+msgstr "Include this information when you report a problem"
+
+msgid "Copy to clipboard"
+msgstr "Copy to clipboard"
+
+msgid "Copied"
+msgstr "Copied"
+
+msgid "Welcome"
+msgstr "Welcome"
+
+msgid "Welcome to SketchLinux"
+msgstr "Welcome to SketchLinux"
+
+msgid "Sketch Bézier curves on tiltable planes, weave them into 3D and print the result. This short tour shows the basics."
+msgstr "Sketch Bézier curves on tiltable planes, weave them into 3D and print the result. This short tour shows the basics."
+
+msgid "Look around"
+msgstr "Look around"
+
+msgid "Drag to orbit about the point under the cursor, Shift+drag to pan and scroll to zoom. Click the navigation cube for standard views; Home shows everything."
+msgstr "Drag to orbit about the point under the cursor, Shift+drag to pan and scroll to zoom. Click the navigation cube for standard views; Home shows everything."
+
+msgid "Planes and sections"
+msgstr "Planes and sections"
+
+msgid "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
+msgstr "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
+
+msgid "Previous"
+msgstr "Previous"
+
+msgid "Next"
+msgstr "Next"
+
+msgid "Get Started"
+msgstr "Get Started"
+
+msgid "Open a sample file to explore the 3D view, or start on the empty floor plan"
+msgstr "Open a sample file to explore the 3D view, or start on the empty floor plan"
+
+msgid "Start on the empty floor plan"
+msgstr "Start on the empty floor plan"
+
+msgid "Follow system"
+msgstr "Follow system"
+
+msgid "Light"
+msgstr "Light"
+
+msgid "Dark"
+msgstr "Dark"
+
+msgid "Back view"
+msgstr "Back view"
+
+msgid "Left view"
+msgstr "Left view"
+
+msgid "Bottom view"
+msgstr "Bottom view"
+
+msgid "3D view"
+msgstr "3D view"
+
+msgid "Discrete GPU"
+msgstr "Discrete GPU"
+
+msgid "Integrated GPU"
+msgstr "Integrated GPU"
+
+msgid "Virtual GPU"
+msgstr "Virtual GPU"
+
+msgid "Software (CPU)"
+msgstr "Software (CPU)"
+
+msgid "Other"
+msgstr "Other"
+
+msgid "vertex"
+msgid_plural "vertices"
+msgstr[0] "vertex"
+msgstr[1] "vertices"
+
+msgid "edge"
+msgid_plural "edges"
+msgstr[0] "edge"
+msgstr[1] "edges"
+
+msgid "face"
+msgid_plural "faces"
+msgstr[0] "face"
+msgstr[1] "faces"
+
+msgid "curve"
+msgid_plural "curves"
+msgstr[0] "curve"
+msgstr[1] "curves"
+
+msgid "CPU copy"
+msgstr "CPU copy"
+
+msgid "dma-buf (zero copy)"
+msgstr "dma-buf (zero copy)"

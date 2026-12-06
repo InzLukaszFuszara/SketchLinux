@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 require "fileutils"
 require "json"
+require "tmpdir"
 require_relative "../sketchlinux"
 
 module SketchLinux
@@ -13,6 +14,7 @@ module SketchLinux
     # @param binary [String] path or command, e.g. `target/debug/sketchlinux` or an AppImage
     def launch(binary:, vulkan: "lavapipe")
       ENV["VK_ICD_FILENAMES"] ||= lavapipe_icd if vulkan == "lavapipe"
+      @binary = binary
       SketchLinux.connect(command: binary.split)
       at_exit { SketchLinux.disconnect }
     end
@@ -23,6 +25,27 @@ module SketchLinux
       file = File.join("artifacts", "#{name.gsub(/[^\w.-]+/, '_')}.rpc.json")
       File.write(file, JSON.pretty_generate(SketchLinux.client.log.last(200)))
       file
+    end
+
+    # Opens the real window and reports every control it shows (ROADMAP §5.5): Hash with
+    # "controls", each with "type", "role", "name_source" ("label", "labelled-by", "content",
+    # "placeholder", "tooltip" or "none"), "text", "tooltip" and "keyboard" (reachable with Tab).
+    # Needs a display; without one it runs under `xvfb-run`.
+    # @param env [Hash] start-up state, e.g. "SKETCHLINUX_ACTION" => "win.preferences"
+    def a11y_report(locale: "en", size: [1280, 860], env: {}, binary: @binary)
+      Dir.mktmpdir("sketchlinux-a11y") do |dir|
+        report = File.join(dir, "report.json")
+        vars = {
+          "GTK_A11Y" => "test", "SKETCHLINUX_A11Y_REPORT" => report, "SKETCHLINUX_NO_WELCOME" => "1",
+          "SKETCHLINUX_SIZE" => size.join("x"), "XDG_CONFIG_HOME" => dir, "GSK_RENDERER" => "cairo"
+        }.merge(env)
+        command = [*binary.split, "--locale=#{locale}"]
+        command = ["xvfb-run", "-a", *command] unless ENV["DISPLAY"] || ENV["WAYLAND_DISPLAY"]
+        system(vars, *command, out: File::NULL, err: File::NULL, exception: false)
+        raise Error, "the window wrote no accessibility report (is a display or xvfb-run available?)" unless File.exist?(report)
+
+        JSON.parse(File.read(report))
+      end
     end
 
     def lavapipe_icd

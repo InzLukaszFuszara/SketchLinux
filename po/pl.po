@@ -276,3 +276,374 @@ msgstr "wznosi się w stronę"
 
 msgid "vertical"
 msgstr "pionowo"
+
+# Milestone M1: window, inspector, dialogs, navigation cube and selection.
+
+msgid "Navigation cube: click a face, edge or corner, drag to orbit"
+msgstr "Kostka nawigacyjna: kliknij ścianę, krawędź lub narożnik, przeciągnij, aby obrócić"
+
+msgid "Navigation cube"
+msgstr "Kostka nawigacyjna"
+
+msgid "New"
+msgstr "Nowy"
+
+msgid "New empty document"
+msgstr "Nowy pusty dokument"
+
+msgid "Samples"
+msgstr "Przykłady"
+
+msgid "Open a sample file"
+msgstr "Otwórz plik przykładowy"
+
+msgid "Document"
+msgstr "Dokument"
+
+msgid "next mode"
+msgstr "następny tryb"
+
+msgid "_View"
+msgstr "_Widok"
+
+msgid "_Plane"
+msgstr "_Płaszczyzna"
+
+msgid "_Section"
+msgstr "P_rzekrój"
+
+msgid "Collapse the ribbon to its tabs"
+msgstr "Zwiń wstążkę do samych kart"
+
+msgid "or double-click a tab"
+msgstr "lub kliknij kartę dwukrotnie"
+
+msgid "Collapse the ribbon"
+msgstr "Zwiń wstążkę"
+
+msgid "Drag to orbit, Shift+drag to pan, scroll to zoom, click to select"
+msgstr "Przeciągnij, aby obrócić, Shift+przeciągnij, aby przesunąć, przewiń, aby przybliżyć, kliknij, aby zaznaczyć"
+
+msgid "no Vulkan device"
+msgstr "brak urządzenia Vulkan"
+
+msgid "Open sample"
+msgstr "Otwórz przykład"
+
+msgid "Preferences"
+msgstr "Preferencje"
+
+msgid "Keyboard Shortcuts"
+msgstr "Skróty klawiszowe"
+
+msgid "Diagnostics"
+msgstr "Diagnostyka"
+
+msgid "Welcome Tour"
+msgstr "Przewodnik powitalny"
+
+msgid "Command palette"
+msgstr "Paleta poleceń"
+
+msgid "Inspector"
+msgstr "Inspektor"
+
+msgid "Open the sample"
+msgstr "Otwórz przykład"
+
+msgid "Orbit left by 15°"
+msgstr "Obróć w lewo o 15°"
+
+msgid "Orbit up by 15°"
+msgstr "Obróć w górę o 15°"
+
+msgid "Clear the selection"
+msgstr "Wyczyść zaznaczenie"
+
+msgid "Selection"
+msgstr "Zaznaczenie"
+
+msgid "Next section display mode"
+msgstr "Następny tryb wyświetlania przekroju"
+
+msgid "Ribbon tab"
+msgstr "Karta wstążki"
+
+msgid "Window"
+msgstr "Okno"
+
+msgid "Type a command, e.g. top view"
+msgstr "Wpisz polecenie, np. widok z góry"
+
+msgid "Click an element in the view; Shift adds, Ctrl toggles, Esc clears"
+msgstr "Kliknij element w widoku; Shift dodaje, Ctrl przełącza, Esc czyści"
+
+msgid "Name"
+msgstr "Nazwa"
+
+msgid "Vertices, edges, faces"
+msgstr "Wierzchołki, krawędzie, ściany"
+
+msgid "Projection"
+msgstr "Rzutowanie"
+
+msgid "Direction"
+msgstr "Kierunek"
+
+msgid "Pivot"
+msgstr "Środek obrotu"
+
+msgid "Distance"
+msgstr "Odległość"
+
+msgid "Orientation (quaternion)"
+msgstr "Orientacja (kwaternion)"
+
+msgid "Vector"
+msgstr "Wektor"
+
+msgid "Vertex"
+msgstr "Wierzchołek"
+
+msgid "Length"
+msgstr "Długość"
+
+msgid "Edge"
+msgstr "Krawędź"
+
+msgid "Area"
+msgstr "Pole"
+
+msgid "Normal"
+msgstr "Normalna"
+
+msgid "Face"
+msgstr "Ściana"
+
+msgid "Curve"
+msgstr "Krzywa"
+
+msgid "Nothing selected"
+msgstr "Nic nie zaznaczono"
+
+msgid "Under the pointer"
+msgstr "Pod wskaźnikiem"
+
+msgid "Empty document"
+msgstr "Pusty dokument"
+
+msgid "Perspective"
+msgstr "Perspektywa"
+
+msgid "Free trackball"
+msgstr "Swobodny trackball"
+
+msgid "Custom"
+msgstr "Własny"
+
+msgid "Selected"
+msgstr "Zaznaczono"
+
+msgid "Yes"
+msgstr "Tak"
+
+msgid "No"
+msgstr "Nie"
+
+msgid "Vulkan device"
+msgstr "Urządzenie Vulkan"
+
+msgid "Device type"
+msgstr "Typ urządzenia"
+
+msgid "Vulkan version"
+msgstr "Wersja Vulkan"
+
+msgid "Driver"
+msgstr "Sterownik"
+
+msgid "dma-buf export"
+msgstr "Eksport dma-buf"
+
+msgid "dma-buf error"
+msgstr "Błąd dma-buf"
+
+msgid "Wide lines"
+msgstr "Szerokie linie"
+
+msgid "Supersampling"
+msgstr "Nadpróbkowanie"
+
+msgid "Not available"
+msgstr "Niedostępne"
+
+msgid "Frame transfer"
+msgstr "Przesyłanie klatek"
+
+msgid "Last frame"
+msgstr "Ostatnia klatka"
+
+msgid "GTK renderer"
+msgstr "Renderer GTK"
+
+msgid "Display"
+msgstr "Ekran"
+
+msgid "General"
+msgstr "Ogólne"
+
+msgid "Navigation"
+msgstr "Nawigacja"
+
+msgid "Orbit about the point under the cursor"
+msgstr "Obracaj wokół punktu pod kursorem"
+
+msgid "Otherwise the view orbits about its centre"
+msgstr "W przeciwnym razie widok obraca się wokół swojego środka"
+
+msgid "Startup"
+msgstr "Uruchamianie"
+
+msgid "Show the welcome tour"
+msgstr "Pokaż przewodnik powitalny"
+
+msgid "On the next start of SketchLinux"
+msgstr "Przy następnym uruchomieniu SketchLinux"
+
+msgid "Appearance"
+msgstr "Wygląd"
+
+msgid "Style"
+msgstr "Styl"
+
+msgid "Colour scheme"
+msgstr "Schemat kolorów"
+
+msgid "Horizon"
+msgstr "Horyzont"
+
+msgid "Sky and ground behind the object"
+msgstr "Niebo i ziemia za obiektem"
+
+msgid "Silhouettes"
+msgstr "Sylwetki"
+
+msgid "Outline the contour of the object"
+msgstr "Obrysuj kontur obiektu"
+
+msgid "Grid and axes"
+msgstr "Siatka i osie"
+
+msgid "Floor grid with the X, Y and Z axes"
+msgstr "Siatka podłogi z osiami X, Y i Z"
+
+msgid "Include this information when you report a problem"
+msgstr "Dołącz te informacje, gdy zgłaszasz problem"
+
+msgid "Copy to clipboard"
+msgstr "Kopiuj do schowka"
+
+msgid "Copied"
+msgstr "Skopiowano"
+
+msgid "Welcome"
+msgstr "Witaj"
+
+msgid "Welcome to SketchLinux"
+msgstr "Witaj w SketchLinux"
+
+msgid "Sketch Bézier curves on tiltable planes, weave them into 3D and print the result. This short tour shows the basics."
+msgstr "Szkicuj krzywe Béziera na pochylanych płaszczyznach, splataj je w bryłę 3D i drukuj wynik. Ten krótki przewodnik pokazuje podstawy."
+
+msgid "Look around"
+msgstr "Rozejrzyj się"
+
+msgid "Drag to orbit about the point under the cursor, Shift+drag to pan and scroll to zoom. Click the navigation cube for standard views; Home shows everything."
+msgstr "Przeciągnij, aby obracać wokół punktu pod kursorem, Shift+przeciągnij, aby przesuwać, i przewiń, aby przybliżać. Kliknij kostkę nawigacyjną, aby wybrać widok standardowy; Home pokazuje całość."
+
+msgid "Planes and sections"
+msgstr "Płaszczyzny i przekroje"
+
+msgid "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
+msgstr "Wpisz wektor płaszczyzny, np. 0; 0; 100, aby pochylić płaszczyznę szkicu o 45°. Na karcie Przekrój plastry wyróżniają to, co dzieje się wewnątrz obiektu."
+
+msgid "Previous"
+msgstr "Wstecz"
+
+msgid "Next"
+msgstr "Dalej"
+
+msgid "Get Started"
+msgstr "Zaczynamy"
+
+msgid "Open a sample file to explore the 3D view, or start on the empty floor plan"
+msgstr "Otwórz plik przykładowy, aby poznać widok 3D, albo zacznij na pustym rzucie"
+
+msgid "Start on the empty floor plan"
+msgstr "Zacznij na pustym rzucie"
+
+msgid "Follow system"
+msgstr "Zgodnie z systemem"
+
+msgid "Light"
+msgstr "Jasny"
+
+msgid "Dark"
+msgstr "Ciemny"
+
+msgid "Back view"
+msgstr "Widok z tyłu"
+
+msgid "Left view"
+msgstr "Widok z lewej"
+
+msgid "Bottom view"
+msgstr "Widok z dołu"
+
+msgid "3D view"
+msgstr "Widok 3D"
+
+msgid "Discrete GPU"
+msgstr "Oddzielny procesor graficzny"
+
+msgid "Integrated GPU"
+msgstr "Zintegrowany procesor graficzny"
+
+msgid "Virtual GPU"
+msgstr "Wirtualny procesor graficzny"
+
+msgid "Software (CPU)"
+msgstr "Programowy (CPU)"
+
+msgid "Other"
+msgstr "Inny"
+
+msgid "vertex"
+msgid_plural "vertices"
+msgstr[0] "wierzchołek"
+msgstr[1] "wierzchołki"
+msgstr[2] "wierzchołków"
+
+msgid "edge"
+msgid_plural "edges"
+msgstr[0] "krawędź"
+msgstr[1] "krawędzie"
+msgstr[2] "krawędzi"
+
+msgid "face"
+msgid_plural "faces"
+msgstr[0] "ściana"
+msgstr[1] "ściany"
+msgstr[2] "ścian"
+
+msgid "curve"
+msgid_plural "curves"
+msgstr[0] "krzywa"
+msgstr[1] "krzywe"
+msgstr[2] "krzywych"
+
+msgid "CPU copy"
+msgstr "kopia przez CPU"
+
+msgid "dma-buf (zero copy)"
+msgstr "dma-buf (bez kopiowania)"

@@ -1,0 +1,138 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! User preferences, stored as a key file in the XDG config directory (inside the Flatpak
+//! sandbox this is the app's own config directory, so no extra permission is needed).
+
+use std::path::PathBuf;
+
+use gtk::glib;
+use sketch_core::{OrbitMode, Unit};
+
+/// Colour scheme preference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StylePreference {
+    /// Follow the system (default).
+    #[default]
+    System,
+    /// Always light.
+    Light,
+    /// Always dark.
+    Dark,
+}
+
+impl StylePreference {
+    pub const ALL: [StylePreference; 3] = [Self::System, Self::Light, Self::Dark];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::System => "Follow system",
+            Self::Light => "Light",
+            Self::Dark => "Dark",
+        }
+    }
+}
+
+/// Preferences of the application.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    pub unit: Unit,
+    pub orbit_mode: OrbitMode,
+    pub orbit_about_cursor: bool,
+    pub style: StylePreference,
+    pub horizon: bool,
+    pub silhouettes: bool,
+    pub grid: bool,
+    pub welcome_shown: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            unit: Unit::Millimetre,
+            orbit_mode: OrbitMode::Trackball,
+            orbit_about_cursor: true,
+            style: StylePreference::System,
+            horizon: true,
+            silhouettes: true,
+            grid: true,
+            welcome_shown: false,
+        }
+    }
+}
+
+const GROUP: &str = "sketchlinux";
+
+fn path() -> PathBuf {
+    glib::user_config_dir()
+        .join("sketchlinux")
+        .join("settings.ini")
+}
+
+impl Settings {
+    /// Loads the settings; missing or invalid keys keep their defaults.
+    pub fn load() -> Self {
+        let mut s = Self::default();
+        let file = glib::KeyFile::new();
+        if file
+            .load_from_file(path(), glib::KeyFileFlags::NONE)
+            .is_err()
+        {
+            return s;
+        }
+        let string = |k: &str| file.string(GROUP, k).ok().map(|v| v.to_string());
+        let boolean = |k: &str, d: bool| file.boolean(GROUP, k).unwrap_or(d);
+        if let Some(u) = string("unit").and_then(|u| Unit::from_symbol(&u)) {
+            s.unit = u;
+        }
+        s.orbit_mode = match string("orbit-mode").as_deref() {
+            Some("turntable") => OrbitMode::Turntable,
+            _ => OrbitMode::Trackball,
+        };
+        s.style = StylePreference::ALL
+            .into_iter()
+            .find(|p| string("style").as_deref() == Some(p.key()))
+            .unwrap_or_default();
+        s.orbit_about_cursor = boolean("orbit-about-cursor", s.orbit_about_cursor);
+        s.horizon = boolean("horizon", s.horizon);
+        s.silhouettes = boolean("silhouettes", s.silhouettes);
+        s.grid = boolean("grid", s.grid);
+        s.welcome_shown = boolean("welcome-shown", s.welcome_shown);
+        s
+    }
+
+    /// Saves the settings (errors are reported on stderr, never fatal).
+    pub fn save(&self) {
+        let file = glib::KeyFile::new();
+        file.set_string(GROUP, "unit", self.unit.symbol());
+        file.set_string(
+            GROUP,
+            "orbit-mode",
+            match self.orbit_mode {
+                OrbitMode::Trackball => "trackball",
+                OrbitMode::Turntable => "turntable",
+            },
+        );
+        file.set_string(GROUP, "style", self.style.key());
+        file.set_boolean(GROUP, "orbit-about-cursor", self.orbit_about_cursor);
+        file.set_boolean(GROUP, "horizon", self.horizon);
+        file.set_boolean(GROUP, "silhouettes", self.silhouettes);
+        file.set_boolean(GROUP, "grid", self.grid);
+        file.set_boolean(GROUP, "welcome-shown", self.welcome_shown);
+        let p = path();
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Err(e) = file.save_to_file(&p) {
+            eprintln!("cannot save settings to {}: {e}", p.display());
+        }
+    }
+}

@@ -9,13 +9,17 @@ Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densif
 turn it into solids and print it in several materials — in a native GNOME application rendered
 with Vulkan and scriptable in Ruby.
 
-> **Status: early development.** The main window renders a 3D sample object with Vulkan, orbits
-> it on a quaternion trackball and shows the five section display modes, in English or Polish.
+> **Status: early development.** The application shell (milestone M1) is in place: a GNOME
+> window with a ribbon, an inspector, a command palette, a navigation cube with 26 views, GPU
+> picking and selection, orbit about the point under the cursor, light and dark themes and the
+> five section display modes, in English or Polish.
 > The headless JSON-RPC mode drives everything from Ruby, and the BDD, Rust and mathematical
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
 
-![SketchLinux with the ribbon, a typed plane vector (0; 0; 50) and the Polish UI](design/screenshots/m1-ribbon-pl-plane.png)
+![SketchLinux with the ribbon, the navigation cube and the inspector](design/screenshots/m1-shell-en.png)
+
+![The dark theme with the command palette, in Polish](design/screenshots/m1-dark-palette-pl.png)
 
 ![Section display modes: Off, Highlight, X-ray, Cut, Slab](design/screenshots/m3-section-modes.png)
 

@@ -272,3 +272,370 @@ msgstr ""
 
 msgid "vertical"
 msgstr ""
+
+# Milestone M1: window, inspector, dialogs, navigation cube and selection.
+
+msgid "Navigation cube: click a face, edge or corner, drag to orbit"
+msgstr ""
+
+msgid "Navigation cube"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "New empty document"
+msgstr ""
+
+msgid "Samples"
+msgstr ""
+
+msgid "Open a sample file"
+msgstr ""
+
+msgid "Document"
+msgstr ""
+
+msgid "next mode"
+msgstr ""
+
+msgid "_View"
+msgstr ""
+
+msgid "_Plane"
+msgstr ""
+
+msgid "_Section"
+msgstr ""
+
+msgid "Collapse the ribbon to its tabs"
+msgstr ""
+
+msgid "or double-click a tab"
+msgstr ""
+
+msgid "Collapse the ribbon"
+msgstr ""
+
+msgid "Drag to orbit, Shift+drag to pan, scroll to zoom, click to select"
+msgstr ""
+
+msgid "no Vulkan device"
+msgstr ""
+
+msgid "Open sample"
+msgstr ""
+
+msgid "Preferences"
+msgstr ""
+
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+msgid "Diagnostics"
+msgstr ""
+
+msgid "Welcome Tour"
+msgstr ""
+
+msgid "Command palette"
+msgstr ""
+
+msgid "Inspector"
+msgstr ""
+
+msgid "Open the sample"
+msgstr ""
+
+msgid "Orbit left by 15°"
+msgstr ""
+
+msgid "Orbit up by 15°"
+msgstr ""
+
+msgid "Clear the selection"
+msgstr ""
+
+msgid "Selection"
+msgstr ""
+
+msgid "Next section display mode"
+msgstr ""
+
+msgid "Ribbon tab"
+msgstr ""
+
+msgid "Window"
+msgstr ""
+
+msgid "Type a command, e.g. top view"
+msgstr ""
+
+msgid "Click an element in the view; Shift adds, Ctrl toggles, Esc clears"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Vertices, edges, faces"
+msgstr ""
+
+msgid "Projection"
+msgstr ""
+
+msgid "Direction"
+msgstr ""
+
+msgid "Pivot"
+msgstr ""
+
+msgid "Distance"
+msgstr ""
+
+msgid "Orientation (quaternion)"
+msgstr ""
+
+msgid "Vector"
+msgstr ""
+
+msgid "Vertex"
+msgstr ""
+
+msgid "Length"
+msgstr ""
+
+msgid "Edge"
+msgstr ""
+
+msgid "Area"
+msgstr ""
+
+msgid "Normal"
+msgstr ""
+
+msgid "Face"
+msgstr ""
+
+msgid "Curve"
+msgstr ""
+
+msgid "Nothing selected"
+msgstr ""
+
+msgid "Under the pointer"
+msgstr ""
+
+msgid "Empty document"
+msgstr ""
+
+msgid "Perspective"
+msgstr ""
+
+msgid "Free trackball"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Selected"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Vulkan device"
+msgstr ""
+
+msgid "Device type"
+msgstr ""
+
+msgid "Vulkan version"
+msgstr ""
+
+msgid "Driver"
+msgstr ""
+
+msgid "dma-buf export"
+msgstr ""
+
+msgid "dma-buf error"
+msgstr ""
+
+msgid "Wide lines"
+msgstr ""
+
+msgid "Supersampling"
+msgstr ""
+
+msgid "Not available"
+msgstr ""
+
+msgid "Frame transfer"
+msgstr ""
+
+msgid "Last frame"
+msgstr ""
+
+msgid "GTK renderer"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Navigation"
+msgstr ""
+
+msgid "Orbit about the point under the cursor"
+msgstr ""
+
+msgid "Otherwise the view orbits about its centre"
+msgstr ""
+
+msgid "Startup"
+msgstr ""
+
+msgid "Show the welcome tour"
+msgstr ""
+
+msgid "On the next start of SketchLinux"
+msgstr ""
+
+msgid "Appearance"
+msgstr ""
+
+msgid "Style"
+msgstr ""
+
+msgid "Colour scheme"
+msgstr ""
+
+msgid "Horizon"
+msgstr ""
+
+msgid "Sky and ground behind the object"
+msgstr ""
+
+msgid "Silhouettes"
+msgstr ""
+
+msgid "Outline the contour of the object"
+msgstr ""
+
+msgid "Grid and axes"
+msgstr ""
+
+msgid "Floor grid with the X, Y and Z axes"
+msgstr ""
+
+msgid "Include this information when you report a problem"
+msgstr ""
+
+msgid "Copy to clipboard"
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Welcome"
+msgstr ""
+
+msgid "Welcome to SketchLinux"
+msgstr ""
+
+msgid "Sketch Bézier curves on tiltable planes, weave them into 3D and print the result. This short tour shows the basics."
+msgstr ""
+
+msgid "Look around"
+msgstr ""
+
+msgid "Drag to orbit about the point under the cursor, Shift+drag to pan and scroll to zoom. Click the navigation cube for standard views; Home shows everything."
+msgstr ""
+
+msgid "Planes and sections"
+msgstr ""
+
+msgid "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Get Started"
+msgstr ""
+
+msgid "Open a sample file to explore the 3D view, or start on the empty floor plan"
+msgstr ""
+
+msgid "Start on the empty floor plan"
+msgstr ""
+
+msgid "Follow system"
+msgstr ""
+
+msgid "Light"
+msgstr ""
+
+msgid "Dark"
+msgstr ""
+
+msgid "Back view"
+msgstr ""
+
+msgid "Left view"
+msgstr ""
+
+msgid "Bottom view"
+msgstr ""
+
+msgid "3D view"
+msgstr ""
+
+msgid "Discrete GPU"
+msgstr ""
+
+msgid "Integrated GPU"
+msgstr ""
+
+msgid "Virtual GPU"
+msgstr ""
+
+msgid "Software (CPU)"
+msgstr ""
+
+msgid "Other"
+msgstr ""
+
+msgid "vertex"
+msgid_plural "vertices"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "edge"
+msgid_plural "edges"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "face"
+msgid_plural "faces"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "curve"
+msgid_plural "curves"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "CPU copy"
+msgstr ""
+
+msgid "dma-buf (zero copy)"
+msgstr ""

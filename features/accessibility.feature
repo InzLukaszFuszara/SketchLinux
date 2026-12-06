@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+@M1 @a11y
+Feature: Every control can be used with a screen reader and the keyboard
+  As a designer who uses Orca or works without a mouse
+  I want every control of SketchLinux to have a name and to be reachable with the keyboard
+  So that I can use the whole program (ROADMAP §5.5)
+
+  Scenario Outline: Every control of the main window has an accessible name
+    When the main window opens in "<locale>" at 1280 × 860 px
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And every ribbon button should have a tooltip
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
+
+  Scenario Outline: Every tab of the ribbon has accessible controls
+    When the main window opens on the "<tab>" tab
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+
+    Examples:
+      | tab     |
+      | plane   |
+      | section |
+
+  Scenario Outline: Dialogs have accessible controls
+    When the main window opens with the action "<action>"
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+
+    Examples:
+      | action              |
+      | win.command-palette |
+      | win.preferences     |
+      | win.diagnostics     |
+      | win.welcome         |
+
+  Scenario: A narrow window keeps every control named
+    When the main window opens in "en" at 560 × 800 px
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+
+  Scenario: The empty document offers the samples
+    When the main window opens without a document
+    Then every control should have an accessible name
+    And there should be controls named "Vase", "Torus" and "Cylinder"

@@ -1,2 +1,8 @@
+crates/sketch-app/src/commands.rs
+crates/sketch-app/src/dialogs.rs
+crates/sketch-app/src/inspector.rs
+crates/sketch-app/src/navcube.rs
+crates/sketch-app/src/settings.rs
 crates/sketch-app/src/ui.rs
+crates/sketch-app/src/viewport.rs
 crates/sketch-doc/src/lib.rs

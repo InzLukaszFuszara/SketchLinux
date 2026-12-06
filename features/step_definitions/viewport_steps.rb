@@ -5,7 +5,7 @@ require "oracle" # expected values come from the independent oracle (ROADMAP §6
 VIEWPORT = [800, 600].freeze
 
 Given("the sample torus is open") do
-  doc.load_sample("torus")
+  @bounds = doc.load_sample("torus")
 end
 
 Given("the camera looks at the origin from the Front view") do
@@ -73,7 +73,16 @@ end
 When("I click the {string} face of the navigation cube") do |view|
   @halfway = doc.camera.set_view(view, progress: 0.5)["orientation"]
   @target_view = view
-  doc.camera.set_view(view)
+  @transition = doc.camera.set_view(view)["transition_ms"]
+end
+
+Given("the system asks for reduced motion") do
+  doc.view.style(reduced_motion: true)
+end
+
+Then("the camera should look straight down at the floor plan immediately") do
+  expect(@transition).to eq(0)
+  expect(doc.camera.back).to be_close_to_vector([0, 0, 1], 1e-9)
 end
 
 Then("halfway through the animation the camera orientation should equal slerp\\(Front, Top, {float})") do |t|
@@ -115,4 +124,116 @@ end
 
 Then("the camera distance should be within {float} % of the distance before zooming") do |pct|
   expect((doc.camera.state["distance"] - @distance_before).abs / @distance_before * 100).to be <= pct
+end
+
+# --- Orbit about the point under the cursor ([MATH-14.7]) -----------------------------------
+
+# Pixel of the torus ring's front surface: the tube centre on the +X side, seen from the Front.
+def torus_ring_pixel
+  lo = @bounds["min"]
+  hi = @bounds["max"]
+  centre_z = (lo[2] + hi[2]) / 2.0
+  doc.camera.project([40.0, 0.0, centre_z], viewport: VIEWPORT)
+end
+
+When("I press the middle button over the top of the torus and drag") do
+  x, y = torus_ring_pixel
+  @press = [x, y - 8.0] # towards the top of the tube
+  @drag = doc.camera.drag([@press, [x + 60, y + 20], [x + 140, y + 55]], viewport: VIEWPORT, about: :cursor)
+end
+
+Then("the point of the torus under the cursor should stay at the same place on screen") do
+  centre = @drag["orbit_centre"]
+  expect(centre).not_to be_nil, "the press point should have hit the torus"
+  expect(Quat.angle_between(@before, doc.camera.orientation)).to be > 5.0
+  expect(doc.camera.project(centre, viewport: VIEWPORT)).to be_close_to_vector(@press, 1e-6)
+end
+
+When("I press the middle button over the background and drag") do
+  @pivot_before = doc.camera.state["pivot"]
+  @drag = doc.camera.drag([[20, 20], [120, 60]], viewport: VIEWPORT, about: :cursor)
+end
+
+Then("the camera should have orbited about the pivot") do
+  expect(@drag["orbit_centre"]).to be_nil
+  expect(Quat.angle_between(@before, doc.camera.orientation)).to be > 5.0
+  expect(doc.camera.state["pivot"]).to be_close_to_vector(@pivot_before, 1e-9)
+end
+
+# --- Navigation cube ([MATH-14.6]) ----------------------------------------------------------
+
+Then("the navigation cube should offer {int} different views") do |count|
+  @views = doc.camera.cube_views
+  expect(@views.size).to eq(count)
+  expect(@views.map { _1["direction"] }.uniq.size).to eq(count)
+  expect(@views.map { _1["name"] }.uniq.size).to eq(count)
+end
+
+Then("every view should look along the oracle's direction for its faces, edges and corners") do
+  @views.each do |v|
+    expected = Oracle::Camera.cube_view(*v["direction"]).map(&:to_f)
+    actual = doc.camera.set_view(v["name"])["orientation"]
+    expect(Quat.dot(actual, expected).abs).to be_within(1e-12).of(1.0), v["name"]
+  end
+end
+
+Then("the camera should look along {vector}") do |direction|
+  n = Math.sqrt(direction.sum { _1 * _1 })
+  expect(doc.camera.back.map(&:-@)).to be_close_to_vector(direction.map { _1 / n }, 1e-9)
+end
+
+Then("the view's up axis should be upright") do
+  expect(doc.camera.up[2]).to be > 0
+  expect(doc.camera.right[2].abs).to be <= 1e-9
+end
+
+Then("the view's up axis should be the Z axis") do
+  expect(doc.camera.up).to be_close_to_vector([0, 0, 1], 1e-9)
+end
+
+Then("the view's up axis should be the Y axis") do
+  expect(doc.camera.up).to be_close_to_vector([0, 1, 0], 1e-9)
+end
+
+# --- Picking and selection --------------------------------------------------------------------
+
+When("I pick at the centre of the torus ring in the Front view") do
+  @pick_at = torus_ring_pixel
+  @picked = doc.view.pick(@pick_at, viewport: VIEWPORT, radius: 0)
+end
+
+When("I pick at pixel \\({int}, {int})") do |x, y|
+  @picked = doc.view.pick([x, y], viewport: VIEWPORT)
+end
+
+Then("a face should be picked") do
+  expect(@picked).not_to be_nil
+  expect(@picked["kind"]).to eq("face")
+end
+
+Then("nothing should be picked") do
+  expect(@picked).to be_nil
+end
+
+Then("the picked point should lie on the screen under the cursor within {float} px") do |tol|
+  expect(doc.camera.project(@picked["point"], viewport: VIEWPORT)).to be_close_to_vector(@pick_at, tol)
+end
+
+Then("the picked point should lie on the torus within {float} mm") do |tol|
+  x, y, z = @picked["point"]
+  centre_z = (@bounds["min"][2] + @bounds["max"][2]) / 2.0
+  rho = Math.hypot(x, y)
+  expect((Math.hypot(rho - 40.0, z - centre_z) - 14.0).abs).to be <= tol
+end
+
+When("I select the picked element") do
+  doc.view.select([{ kind: @picked["kind"], index: @picked["index"] }])
+end
+
+Then("the selection should hold exactly the picked element") do
+  expect(doc.view.selection).to eq([{ "kind" => @picked["kind"], "index" => @picked["index"] }])
+end
+
+Given("the dark theme") do
+  doc.view.style(theme: :dark)
 end

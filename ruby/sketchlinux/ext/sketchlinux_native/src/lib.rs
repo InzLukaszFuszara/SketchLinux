@@ -154,6 +154,32 @@ fn camera_slerp(ruby: &Ruby, q0: Vec<f64>, q1: Vec<f64>, t: f64) -> Result<Vec<f
     Ok(quat_out(slerp(quat(ruby, q0)?, quat(ruby, q1)?, t)))
 }
 
+/// `Camera.cube_view(x, y, z) → [w, x, y, z]` — `[MATH-14.6]`.
+fn camera_cube_view(ruby: &Ruby, x: i64, y: i64, z: i64) -> Result<Vec<f64>, Error> {
+    let c = |v: i64| i8::try_from(v).unwrap_or(i8::MAX);
+    sketch_core::CubeView::new(c(x), c(y), c(z))
+        .map(|v| quat_out(v.orientation()))
+        .ok_or_else(|| arg_error(ruby, "components must be -1, 0 or 1 and not all zero"))
+}
+
+/// `Camera.pivot_after_orbit(q_press, q, pivot_press, centre) → [x, y, z]` — `[MATH-14.7]`.
+fn camera_pivot_after_orbit(
+    ruby: &Ruby,
+    q_press: Vec<f64>,
+    q: Vec<f64>,
+    pivot: Vec<f64>,
+    centre: Vec<f64>,
+) -> Result<Vec<f64>, Error> {
+    Ok(sketch_core::camera::pivot_after_orbit(
+        quat(ruby, q_press)?,
+        quat(ruby, q)?,
+        vec3(ruby, pivot)?,
+        vec3(ruby, centre)?,
+    )
+    .to_array()
+    .to_vec())
+}
+
 /// `Section.plane_section(positions, triangles, normal, offset) → [[ [x,y,z], … ], …]` — `[MATH-15.1]`.
 fn section_plane(
     ruby: &Ruby,
@@ -343,6 +369,8 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     cam.define_singleton_method("orientation_after_drag", function!(camera_after_drag, 3))?;
     cam.define_singleton_method("slerp", function!(camera_slerp, 3))?;
     cam.define_singleton_method("zoom_at", function!(camera_zoom_at, 7))?;
+    cam.define_singleton_method("cube_view", function!(camera_cube_view, 3))?;
+    cam.define_singleton_method("pivot_after_orbit", function!(camera_pivot_after_orbit, 4))?;
     let units = native.define_module("Units")?;
     units.define_singleton_method("parse", function!(units_parse, 2))?;
     units.define_singleton_method("mm_per_unit", function!(units_factor, 1))?;

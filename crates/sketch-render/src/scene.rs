@@ -1,0 +1,269 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the renderer draws: the scene description, section display modes, themes and the
+//! elements that can be picked, hovered and selected (ROADMAP §3.15).
+
+use glam::DVec3;
+use sketch_core::{Camera, Frame, Slab, TriMesh};
+
+/// Section display mode (ROADMAP §3.15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SectionMode {
+    /// Normal rendering.
+    #[default]
+    Off,
+    /// Inside highlighted, outside dimmed.
+    Highlight,
+    /// Outside translucent, inside highlighted.
+    XRay,
+    /// Everything above the slab hidden.
+    Cut,
+    /// Only the slab content visible.
+    Slab,
+}
+
+impl SectionMode {
+    /// All modes in UI order.
+    pub const ALL: [SectionMode; 5] = [
+        SectionMode::Off,
+        SectionMode::Highlight,
+        SectionMode::XRay,
+        SectionMode::Cut,
+        SectionMode::Slab,
+    ];
+
+    /// English name (message id) and API name.
+    pub fn name(self) -> &'static str {
+        match self {
+            SectionMode::Off => "Off",
+            SectionMode::Highlight => "Highlight",
+            SectionMode::XRay => "X-ray",
+            SectionMode::Cut => "Cut",
+            SectionMode::Slab => "Slab",
+        }
+    }
+
+    /// Parses an API name (case-insensitive).
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|m| m.name().eq_ignore_ascii_case(name))
+    }
+
+    /// The next mode (cycling shortcut).
+    pub fn next(self) -> Self {
+        Self::ALL[(self as usize + 1) % Self::ALL.len()]
+    }
+
+    pub(crate) fn index(self) -> f32 {
+        self as u8 as f32
+    }
+}
+
+/// Where an element lies relative to the slab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Region {
+    /// `δ` above the upper bound.
+    Above,
+    /// Inside the slab.
+    Inside,
+    /// `δ` below the lower bound.
+    Below,
+}
+
+/// How an element is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    /// Ordinary shading.
+    Normal,
+    /// Faded towards the background.
+    Dimmed,
+    /// See-through.
+    Translucent,
+    /// Accent colour, see-through highlight of its edges where applicable.
+    Highlighted,
+    /// Not drawn and not pickable.
+    Hidden,
+}
+
+impl Style {
+    /// API name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Style::Normal => "normal",
+            Style::Dimmed => "dimmed",
+            Style::Translucent => "translucent",
+            Style::Highlighted => "highlighted",
+            Style::Hidden => "hidden",
+        }
+    }
+}
+
+impl SectionMode {
+    /// The table of ROADMAP §3.15; `shaders/scene.wgsl` implements the same table.
+    pub fn style(self, region: Region) -> Style {
+        use Region::*;
+        match (self, region) {
+            (SectionMode::Off, _) => Style::Normal,
+            (_, Inside) => Style::Highlighted,
+            (SectionMode::Highlight, _) => Style::Dimmed,
+            (SectionMode::XRay, _) => Style::Translucent,
+            (SectionMode::Cut, Above) => Style::Hidden,
+            (SectionMode::Cut, Below) => Style::Normal,
+            (SectionMode::Slab, _) => Style::Hidden,
+        }
+    }
+}
+
+/// Light or dark style, following the system (libadwaita) style.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Theme {
+    /// Adwaita light.
+    #[default]
+    Light,
+    /// Adwaita dark.
+    Dark,
+}
+
+impl Theme {
+    /// Background (view) colour.
+    pub fn background(self) -> [f32; 3] {
+        match self {
+            Theme::Light => [0.965, 0.961, 0.957],
+            Theme::Dark => [0.141, 0.141, 0.149],
+        }
+    }
+
+    /// Background as 8-bit RGB (for coverage measurements).
+    pub fn background_rgb8(self) -> [u8; 3] {
+        self.background().map(|c| (c * 255.0).round() as u8)
+    }
+
+    pub(crate) fn grid(self) -> [f32; 4] {
+        match self {
+            Theme::Light => [0.80, 0.80, 0.82, 1.0],
+            Theme::Dark => [0.30, 0.30, 0.33, 1.0],
+        }
+    }
+
+    pub(crate) fn silhouette(self) -> [f32; 4] {
+        match self {
+            Theme::Light => [0.10, 0.12, 0.16, 1.0],
+            Theme::Dark => [0.02, 0.02, 0.03, 1.0],
+        }
+    }
+
+    pub(crate) fn curve(self) -> [f32; 4] {
+        match self {
+            Theme::Light => [0.10, 0.30, 0.66, 1.0],
+            Theme::Dark => [0.55, 0.75, 1.0, 1.0],
+        }
+    }
+}
+
+/// Kind of a pickable element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ElementKind {
+    /// A mesh vertex (index into `positions`).
+    Vertex,
+    /// A drawn mesh edge (index into `edges`).
+    Edge,
+    /// A mesh triangle (index into `triangles`).
+    Face,
+    /// A curve (index into the scene's curves).
+    Curve,
+}
+
+impl ElementKind {
+    /// API name.
+    pub fn name(self) -> &'static str {
+        match self {
+            ElementKind::Vertex => "vertex",
+            ElementKind::Edge => "edge",
+            ElementKind::Face => "face",
+            ElementKind::Curve => "curve",
+        }
+    }
+
+    /// Parses an API name.
+    pub fn parse(name: &str) -> Option<Self> {
+        [Self::Vertex, Self::Edge, Self::Face, Self::Curve]
+            .into_iter()
+            .find(|k| k.name() == name)
+    }
+}
+
+/// A pickable element of the scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Element {
+    /// What it is.
+    pub kind: ElementKind,
+    /// Index within its kind.
+    pub index: u32,
+}
+
+/// Result of picking at a pixel.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pick {
+    /// The picked element.
+    pub element: Element,
+    /// World point: the surface point under the cursor (depth buffer), the vertex itself or the
+    /// point of the edge or curve nearest to the cursor.
+    pub point: DVec3,
+}
+
+/// What to draw.
+pub struct Scene<'a> {
+    /// The object.
+    pub mesh: &'a TriMesh,
+    /// The camera.
+    pub camera: &'a Camera,
+    /// Active section slab, if any.
+    pub slab: Option<Slab>,
+    /// Section display mode.
+    pub mode: SectionMode,
+    /// Floor grid and axes.
+    pub grid: bool,
+    /// Grid spacing in millimetres (10 mm metric, 25.4 mm US).
+    pub grid_spacing: f64,
+    /// Active sketch plane, drawn as its own grid unless it is the floor plan.
+    pub plane: Option<Frame>,
+    /// Curves as world-space polylines.
+    pub curves: &'a [Vec<DVec3>],
+    /// Selected elements (outline + tint).
+    pub selected: &'a [Element],
+    /// Element under the pointer (pre-highlight of what a click would pick).
+    pub hovered: Option<Element>,
+    /// Light or dark style.
+    pub theme: Theme,
+    /// Sky and ground with the horizon line.
+    pub horizon: bool,
+    /// Silhouette lines.
+    pub silhouettes: bool,
+    /// Changes whenever `mesh` or `curves` change; GPU buffers are cached per revision.
+    /// `0` disables caching.
+    pub revision: u64,
+}
+
+impl<'a> Scene<'a> {
+    /// A scene with defaults: grid, horizon and silhouettes on, light theme, no section.
+    pub fn new(mesh: &'a TriMesh, camera: &'a Camera) -> Self {
+        Self {
+            mesh,
+            camera,
+            slab: None,
+            mode: SectionMode::Off,
+            grid: true,
+            grid_spacing: 10.0,
+            plane: None,
+            curves: &[],
+            selected: &[],
+            hovered: None,
+            theme: Theme::Light,
+            horizon: true,
+            silhouettes: true,
+            revision: 0,
+        }
+    }
+}

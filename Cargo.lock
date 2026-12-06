@@ -1921,6 +1921,7 @@ dependencies = [
  "glam",
  "gtk4",
  "libadwaita",
+ "serde_json",
  "sketch-core",
  "sketch-doc",
  "sketch-render",
