@@ -44,13 +44,31 @@ Feature: Section display modes highlight operations inside the object
     When I move the slab to height 80 mm
     Then the points selected at height 50 mm should be drawn with the "selected elsewhere" marker
 
-  @pending
   Scenario: Picking reaches the inside in Slab mode
     Given the section display mode is "slab"
-    When I click on the cylinder axis at height 50 mm from the Front view
+    And the camera looks at the model from "Top Front"
+    When I click on the far wall of the cylinder at height 50 mm
     Then an element inside the slab should be picked, not the outer wall in front of it
+
+  Scenario: Without a section the same click hits the near wall
+    Given the section display mode is "off"
+    And the camera looks at the model from "Top Front"
+    When I click on the far wall of the cylinder at height 50 mm
+    Then the outer wall in front of the slab should be picked
+
+  Scenario Outline: The GPU section outline agrees with the CPU reference
+    Given the section display mode is "<mode>"
+    When I rotate the slab to vector <vector>
+    Then the GPU and CPU section outlines should agree within 0.5 % in length
+
+    Examples:
+      | mode  | vector                  |
+      | slab  | 0 % X, 0 % Y, 0 % Z     |
+      | cut   | 0 % X, 0 % Y, 30 % Z    |
+      | x-ray | -100 % X, -100 % Y, 0 % Z |
 
   @render
   Scenario: Cut mode caps the section
+    # The cylinder is closed: its cut is capped with the hatched section fill.
     When I choose the section display mode "cut"
     Then the viewport should match the reference image "cylinder-cut.png"

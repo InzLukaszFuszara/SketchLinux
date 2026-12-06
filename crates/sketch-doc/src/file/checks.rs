@@ -1,0 +1,220 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Exact checks of `.skl` reading, migration and autosaves (ROADMAP §6.2: the nightly mutation
+//! run must find these functions covered).
+
+use std::ffi::OsString;
+use std::io::Cursor;
+use std::time::{Duration, SystemTime};
+
+use glam::DVec3;
+
+use super::*;
+use crate::ops::Operation;
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("skl-checks-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn with_box() -> Document {
+    let mut doc = Document::new();
+    let id = doc.fresh_id();
+    doc.apply(Operation::AddBody {
+        id,
+        name: "Box".into(),
+        mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0))),
+        parent: None,
+    })
+    .unwrap();
+    doc
+}
+
+#[test]
+fn entries_are_limited_to_2_gib() {
+    assert_eq!(MAX_ENTRY, 2_147_483_648);
+}
+
+#[test]
+fn messages_of_file_errors() {
+    assert_eq!(
+        FileError::NotADocument.to_string(),
+        "The file is not a SketchLinux document"
+    );
+    assert_eq!(
+        FileError::Newer(3).message_id(),
+        "The file was made with a newer version of SketchLinux. Update SketchLinux to open it."
+    );
+    assert_eq!(
+        FileError::Damaged("bad mesh".into()).to_string(),
+        "The file is damaged and cannot be opened (bad mesh)"
+    );
+    assert_eq!(
+        FileError::Io("disk full".into()).to_string(),
+        "The file cannot be read or written (disk full)"
+    );
+}
+
+#[test]
+fn an_entry_may_be_as_large_as_the_limit_but_no_larger() {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("a.bin", zip::write::SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(&[7u8; 100]).unwrap();
+    let bytes = zip.finish().unwrap().into_inner();
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    assert_eq!(read_entry_up_to(&mut zip, "a.bin", 100).unwrap().len(), 100);
+    assert_eq!(
+        read_entry_up_to(&mut zip, "a.bin", 99),
+        Err(FileError::Damaged("a.bin is too large".into()))
+    );
+    assert_eq!(
+        read_entry(&mut zip, "b.bin"),
+        Err(FileError::Damaged("missing b.bin".into()))
+    );
+}
+
+#[test]
+fn a_thumbnail_is_not_a_mesh() {
+    let doc = with_box();
+    let bytes = to_bytes(&doc, Some(b"\x89PNG not really")).unwrap();
+    let back = from_bytes(&bytes).unwrap();
+    assert_eq!(back.state_hash(), doc.state_hash());
+    // A mesh entry that is not CBOR is damage.
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut source = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    for i in 0..source.len() {
+        let mut f = source.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        let mut data = Vec::new();
+        f.read_to_end(&mut data).unwrap();
+        zip.start_file(&name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(&data).unwrap();
+    }
+    zip.start_file(
+        "meshes/extra.cbor",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(b"not cbor").unwrap();
+    let broken = zip.finish().unwrap().into_inner();
+    assert!(matches!(from_bytes(&broken), Err(FileError::Damaged(_))));
+}
+
+#[test]
+fn files_open_and_migrate_from_disk() {
+    let dir = scratch("open");
+    let path = dir.join("box.skl");
+    let doc = with_box();
+    save(&doc, &path, Some(b"png")).unwrap();
+    let back = open(&path).unwrap();
+    assert_eq!(back.state_hash(), doc.state_hash());
+    assert!(!back.is_dirty());
+    assert!(matches!(
+        open(&dir.join("missing.skl")),
+        Err(FileError::Io(_))
+    ));
+    // A current file migrates as version 1 and keeps its thumbnail.
+    let out = dir.join("out.skl");
+    assert_eq!(migrate(&path, &out), Ok(1));
+    let mut zip = zip::ZipArchive::new(Cursor::new(std::fs::read(&out).unwrap())).unwrap();
+    assert_eq!(read_entry(&mut zip, "thumbnail.png").unwrap(), b"png");
+    // A version 0 file migrates as version 0 and comes out as version 1.
+    let v0 = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../features/reference/files/v0-table.skl"
+    );
+    assert_eq!(migrate(Path::new(v0), &out), Ok(0));
+    assert_eq!(
+        manifest(&std::fs::read(&out).unwrap())
+            .unwrap()
+            .format_version,
+        FORMAT_VERSION
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_autosave_directory_follows_xdg() {
+    let os = |s: &str| Some(OsString::from(s));
+    assert_eq!(
+        autosave_dir_in(os("/state"), os("/home/ann")),
+        PathBuf::from("/state/sketchlinux/autosave")
+    );
+    assert_eq!(
+        autosave_dir_in(os(""), os("/home/ann")),
+        PathBuf::from("/home/ann/.local/state/sketchlinux/autosave")
+    );
+    assert_eq!(
+        autosave_dir_in(None, os("/home/ann")),
+        PathBuf::from("/home/ann/.local/state/sketchlinux/autosave")
+    );
+    assert_eq!(
+        autosave_dir_in(None, None),
+        std::env::temp_dir().join("sketchlinux").join("autosave")
+    );
+    assert!(autosave_dir().ends_with("sketchlinux/autosave"));
+}
+
+#[test]
+fn autosaves_are_written_listed_and_removed() {
+    let a = autosave_key();
+    let b = autosave_key();
+    assert_ne!(a, b);
+    assert!(a.starts_with(&format!("{}-", std::process::id())));
+    let path = autosave_path(&a);
+    assert_eq!(path, autosave_dir().join(format!("{a}.skl")));
+    assert_eq!(write_autosave(b"autosave", &a), Ok(path.clone()));
+    assert_eq!(std::fs::read(&path).unwrap(), b"autosave");
+    assert!(autosaves().iter().any(|s| s.path == path));
+    remove_autosave(&a);
+    assert!(!path.exists());
+    assert!(autosaves().iter().all(|s| s.path != path));
+}
+
+#[test]
+fn autosaves_in_a_directory_newest_first() {
+    let dir = scratch("autosaves");
+    let now = SystemTime::now();
+    for (name, age) in [("old.skl", 60), ("new.skl", 0), ("notes.txt", 0)] {
+        let p = dir.join(name);
+        std::fs::write(&p, b"x").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&p)
+            .unwrap()
+            .set_modified(now - Duration::from_secs(age))
+            .unwrap();
+    }
+    let found: Vec<_> = autosaves_in(&dir)
+        .into_iter()
+        .map(|a| a.path.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(found, vec!["new.skl", "old.skl"]);
+    assert!(autosaves_in(&dir.join("missing")).is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_scale_left_unset_by_the_migrations_damages_the_file() {
+    let ok = DocumentFile {
+        base: DocumentState::default(),
+        timeline: Timeline::default(),
+        parametric: false,
+        issued_ids: 0,
+    };
+    assert_eq!(check_scales(&ok), Ok(()));
+    let mut document = ok.clone();
+    document.base.pov_scale = crate::model::unset_scale();
+    assert!(matches!(
+        check_scales(&document),
+        Err(FileError::Damaged(_))
+    ));
+    let mut plane = ok;
+    plane.base.planes.values_mut().next().unwrap().scale = 0.0;
+    assert!(matches!(check_scales(&plane), Err(FileError::Damaged(_))));
+}

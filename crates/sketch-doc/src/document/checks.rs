@@ -1,0 +1,236 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Exact checks of the document's counters, undo memory budget, merging and timeline edits
+//! (ROADMAP §6.2: the nightly mutation run must find these functions covered).
+
+use std::sync::Arc;
+
+use glam::DVec3;
+
+use super::*;
+use crate::model::FLOOR_PLAN;
+use crate::polymesh::PolyMesh;
+use crate::selection::PickMethod;
+
+fn add_box(doc: &mut Document) -> Id {
+    let id = doc.fresh_id();
+    doc.apply(Operation::AddBody {
+        id,
+        name: "Box".into(),
+        mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0))),
+        parent: None,
+    })
+    .unwrap();
+    id
+}
+
+fn rename(id: Id, name: &str) -> Operation {
+    Operation::Rename {
+        element: ElementRef::Object(id),
+        name: name.into(),
+    }
+}
+
+#[test]
+fn the_default_undo_budget_is_256_mib() {
+    assert_eq!(DEFAULT_UNDO_BUDGET, 268_435_456);
+    assert_eq!(Document::new().undo_budget, DEFAULT_UNDO_BUDGET);
+}
+
+#[test]
+fn revisions_and_the_saved_state() {
+    let mut doc = Document::new();
+    assert_eq!((doc.revision(), doc.model_revision()), (0, 0));
+    assert!(!doc.is_dirty());
+    let b = add_box(&mut doc);
+    assert_eq!((doc.revision(), doc.model_revision()), (1, 1));
+    assert!(doc.is_dirty());
+    doc.mark_saved();
+    assert!(!doc.is_dirty());
+    // Selecting changes the revision only.
+    doc.selection_changed();
+    assert_eq!((doc.revision(), doc.model_revision()), (2, 1));
+    assert!(!doc.is_dirty());
+    doc.apply(rename(b, "Crate")).unwrap();
+    assert_eq!((doc.revision(), doc.model_revision()), (3, 2));
+    assert!(doc.is_dirty());
+    doc.mark_saved();
+    doc.mark_unsaved();
+    assert!(doc.is_dirty());
+    assert_eq!(doc.object_ids(), [b].into_iter().collect());
+}
+
+#[test]
+fn ids_handed_out_are_remembered() {
+    let mut doc = Document::new();
+    assert_eq!(doc.issued_ids(), 100);
+    let a = doc.fresh_id();
+    let b = doc.fresh_id();
+    assert_eq!((a, b), (Id(101), Id(102)));
+    assert_eq!(doc.issued_ids(), 102);
+    doc.set_issued_ids(150);
+    assert_eq!(doc.fresh_id(), Id(151));
+    doc.set_issued_ids(10);
+    assert_eq!(doc.issued_ids(), 151);
+}
+
+#[test]
+fn a_samples_base_is_its_starting_point() {
+    let doc = crate::samples::document("box").unwrap();
+    assert_eq!(doc.base().objects.len(), 1);
+    assert!(doc.timeline().features.is_empty());
+    assert_eq!(doc.base(), doc.state());
+}
+
+#[test]
+fn undo_memory_is_counted_per_step() {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    // The first step stored the empty document.
+    assert_eq!(doc.undo_bytes(), 0);
+    let box_bytes = doc.state().bytes();
+    assert!(box_bytes > 256);
+    doc.apply(rename(b, "A")).unwrap();
+    // The second stored the box and one feature.
+    assert_eq!(doc.undo_bytes(), box_bytes + 256);
+    doc.apply(rename(b, "B")).unwrap();
+    assert_eq!(doc.undo_bytes(), 2 * box_bytes + 256 + 2 * 256);
+    doc.undo().unwrap();
+    assert_eq!(doc.undo_bytes(), box_bytes + 256);
+    assert_eq!(doc.redo_labels(), vec!["Rename"]);
+    doc.redo().unwrap();
+    assert_eq!(doc.undo_bytes(), 2 * box_bytes + 256 + 2 * 256);
+    assert!(doc.redo_labels().is_empty());
+}
+
+#[test]
+fn the_oldest_steps_go_when_the_budget_is_exceeded() {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    let step = doc.state().bytes() + 256;
+    // The budget of the second and third rename steps.
+    doc.undo_budget = (step + 256) + (step + 512);
+    doc.apply(rename(b, "A")).unwrap();
+    doc.apply(rename(b, "B")).unwrap();
+    assert_eq!(doc.undo_labels(), vec!["Add body", "Rename", "Rename"]);
+    doc.apply(rename(b, "C")).unwrap();
+    // Now over budget: the oldest steps go until it fits exactly.
+    assert_eq!(doc.undo_labels(), vec!["Rename", "Rename"]);
+    assert_eq!(doc.undo_bytes(), (step + 256) + (step + 512));
+    // Even with no budget the last step stays undoable.
+    doc.undo_budget = 0;
+    doc.apply(rename(b, "D")).unwrap();
+    assert_eq!(doc.undo_labels(), vec!["Rename"]);
+    assert_eq!(doc.undo_bytes(), step + 3 * 256);
+}
+
+#[test]
+fn ending_a_drag_starts_a_new_step() {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    let mv = Operation::Move {
+        elements: vec![ElementRef::Object(b)],
+        delta: DVec3::X,
+    };
+    doc.apply_merging(mv.clone(), 0).unwrap();
+    doc.end_merge();
+    doc.apply_merging(mv.clone(), 10).unwrap();
+    assert_eq!(doc.undo_labels(), vec!["Add body", "Move", "Move"]);
+    doc.apply_merging(mv, 20).unwrap();
+    assert_eq!(doc.undo_labels().len(), 3);
+    assert_eq!(doc.timeline().features.len(), 3);
+}
+
+#[test]
+fn deleted_selected_elements_are_reported_once() {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    let face = ElementRef::Face { body: b, f: 0 };
+    let state = doc.state().clone();
+    doc.selection
+        .pick(
+            &state,
+            PickMethod::Elements {
+                elements: vec![face, ElementRef::Object(b)],
+                how: "click".into(),
+            },
+            None,
+        )
+        .unwrap();
+    let report = doc
+        .apply(Operation::Delete {
+            elements: vec![face],
+        })
+        .unwrap();
+    assert_eq!(report.vanished, vec![face]);
+    // Undo brings it back; redo prunes it again.
+    doc.undo().unwrap();
+    doc.selection
+        .pick(
+            &doc.state().clone(),
+            PickMethod::Elements {
+                elements: vec![face],
+                how: "click".into(),
+            },
+            None,
+        )
+        .unwrap();
+    assert_eq!(doc.redo().unwrap().vanished, vec![face]);
+}
+
+#[test]
+fn deleting_features_moves_the_marker_only_when_they_were_active() {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    doc.apply(rename(b, "A")).unwrap();
+    doc.apply(rename(b, "B")).unwrap();
+    let ids: Vec<Id> = doc.timeline().features.iter().map(|f| f.id).collect();
+    doc.rollback_to(2).unwrap();
+    // The first inactive feature: the marker stays.
+    doc.delete_feature(ids[2]).unwrap();
+    assert_eq!(doc.timeline().marker, 2);
+    assert_eq!(doc.timeline().features.len(), 2);
+    // An active one: the marker follows.
+    doc.delete_feature(ids[1]).unwrap();
+    assert_eq!(doc.timeline().marker, 1);
+    assert_eq!(doc.state().objects[&b].name, "Box");
+    assert_eq!(doc.delete_feature(ids[1]), Err(DocError::NoSuchElement));
+    assert_eq!(
+        doc.edit_feature(ids[0], rename(b, "C")),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(doc.rollback_to(5), Err(DocError::NoSuchElement));
+    assert_eq!(
+        doc.active_plane().name,
+        doc.state().planes[&FLOOR_PLAN].name
+    );
+}
+
+#[test]
+fn a_construction_plane_whose_input_goes_is_flagged_in_the_timeline() {
+    use crate::construct::{Construction, Distance, Input};
+    let mut doc = Document::new();
+    let body = add_box(&mut doc);
+    let plane = doc.fresh_id();
+    doc.apply(Operation::AddConstructionPlane {
+        id: plane,
+        name: "Offset".into(),
+        construction: Construction::Offset {
+            base: Input::Face { body, f: 1 },
+            distance: Distance::Mm(2.0),
+        },
+        scale: 1000.0,
+    })
+    .unwrap();
+    assert_eq!(doc.timeline().features[1].error, None);
+    doc.apply(Operation::Delete {
+        elements: vec![ElementRef::Face { body, f: 1 }],
+    })
+    .unwrap();
+    assert_eq!(
+        doc.timeline().features[1].error.as_deref(),
+        Some("An input of the construction plane is missing")
+    );
+    assert_eq!(doc.timeline().features[2].error, None);
+}

@@ -27,5 +27,4 @@ crates/sketch-core/src/pov.rs:151:41: replace * with / in Pov::tilt # signum is 
 crates/sketch-core/src/section.rs:30:43: replace >= with < in plane_section # flips above/below for every vertex: the same edges cross, the loops are identical
 crates/sketch-core/src/section.rs:31:37: replace < with > in plane_section # edge key orientation (a,b) vs (b,a) is only used for lookup, consistently
 crates/sketch-core/src/section.rs:31:37: replace < with <= in plane_section # a == b never happens for an edge
-crates/sketch-core/src/slab.rs:51:24: replace * with / in Slab::contains # tolerance 1e-9*(1+d) vs 1e-9/(1+d): both far below any test or modelling resolution (1e-6 mm)
-crates/sketch-core/src/slab.rs:51:31: replace + with * in Slab::contains # tolerance 1e-9*(1+d) vs 1e-9*d: same as above
+crates/sketch-core/src/construction.rs:203:14: replace < with <= in axis_parameter # 1 − (a·d)²/(d·d) never rounds to exactly 1e-9 (a search over the neighbouring doubles finds no input), and either side of that boundary is a ray too close to the axis to trust

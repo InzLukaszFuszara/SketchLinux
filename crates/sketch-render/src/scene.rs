@@ -44,6 +44,16 @@ impl SectionMode {
         }
     }
 
+    /// The mode drawn for a stored mode name with *isolate* on or off: isolating shows only
+    /// what is inside the slab, as the Slab mode does (ROADMAP §7 M3.5).
+    pub fn effective(name: &str, isolate: bool) -> Self {
+        match Self::parse(name).unwrap_or(SectionMode::Off) {
+            SectionMode::Off => SectionMode::Off,
+            _ if isolate => SectionMode::Slab,
+            m => m,
+        }
+    }
+
     /// Parses an API name (case-insensitive).
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL
@@ -140,6 +150,16 @@ impl Theme {
         self.background().map(|c| (c * 255.0).round() as u8)
     }
 
+    /// Section fill of the caps: Okabe–Ito blue, safe for colour-blind viewers next to the
+    /// orange of the inside highlight; the caps are hatched as well, so they never rely on
+    /// colour alone.
+    pub fn section_fill(self) -> [f32; 4] {
+        match self {
+            Theme::Light => [0.0, 0.447, 0.698, 1.0],
+            Theme::Dark => [0.337, 0.706, 0.914, 1.0],
+        }
+    }
+
     pub(crate) fn grid(self) -> [f32; 4] {
         match self {
             Theme::Light => [0.80, 0.80, 0.82, 1.0],
@@ -229,6 +249,12 @@ pub struct Scene<'a> {
     pub grid_spacing: f64,
     /// Active sketch plane, drawn as its own grid unless it is the floor plan.
     pub plane: Option<Frame>,
+    /// Draw the active plane's grid (it follows the plane; off hides it).
+    pub plane_grid: bool,
+    /// Draw the plane gizmo (U, W, N arrows and tilt rings) at the plane's origin.
+    pub gizmo: bool,
+    /// Where the gizmo is drawn instead of the plane (the section slab's frame).
+    pub gizmo_frame: Option<Frame>,
     /// Curves as world-space polylines.
     pub curves: &'a [Vec<DVec3>],
     /// Selected elements (outline + tint).
@@ -257,6 +283,9 @@ impl<'a> Scene<'a> {
             grid: true,
             grid_spacing: 10.0,
             plane: None,
+            plane_grid: true,
+            gizmo: false,
+            gizmo_frame: None,
             curves: &[],
             selected: &[],
             hovered: None,

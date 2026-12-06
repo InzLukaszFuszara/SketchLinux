@@ -6,7 +6,9 @@
 // Pass kinds: 0 opaque surface, 1 translucent surface (X-ray outside), 2 depth-tested woven
 // edges, 3 see-through highlight lines (no depth test), 4 flat colour without clipping (grid,
 // axes, section outlines), 5 flat colour clipped by the section (silhouettes, curves, planes,
-// selection), 6 background with horizon (vertices already in clip space).
+// selection), 6 background with horizon (vertices already in clip space), 7 stencil count for
+// one section cap (color.x: +1 keeps δ ≤ bound, −1 keeps δ ≥ bound; color.y: bound),
+// 8 section cap with the hatched fill (color: fill).
 
 struct PushConstants {
     mvp: mat4x4<f32>,
@@ -92,6 +94,21 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) ve
     if (pass_kind == 4) {
         return pc.color;
     }
+    if (pass_kind == 7) {
+        let d = dot(pc.plane.xyz, in.world) - pc.plane.w;
+        if (pc.color.x * (d - pc.color.y) > 0.0) {
+            discard;
+        }
+        return vec4<f32>(0.0);
+    }
+    if (pass_kind == 8) {
+        // Diagonal hatching in screen space, so the cut never relies on colour alone.
+        let t = fract((in.position.x + in.position.y) / 14.0);
+        if (t < 0.28) {
+            return vec4<f32>(pc.color.rgb * 0.45, 1.0);
+        }
+        return vec4<f32>(mix(pc.color.rgb, vec3<f32>(1.0), 0.35), 1.0);
+    }
     let bg = pc.color.rgb;
     let r = region(in.world);
     let highlighted = mode != 0 && r == 1;
@@ -152,4 +169,32 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) ve
         return vec4<f32>(mix(BASE, bg, 0.3), 0.16);
     }
     return vec4<f32>(colour, 1.0);
+}
+
+// Weighted blended order-independent transparency (McGuire & Bavoil 2013) for the X-ray mode:
+// the see-through outside of the slab is accumulated without sorting, then composited over
+// the opaque image by `composite.wgsl`.
+struct OitOut {
+    @location(0) accum: vec4<f32>,
+    @location(1) reveal: vec4<f32>,
+};
+
+@fragment
+fn fs_oit(in: VertexOut, @builtin(front_facing) front: bool) -> OitOut {
+    if (region(in.world) == 1) {
+        discard;
+    }
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let lambert = max(dot(n, normalize(pc.light.xyz)), 0.0);
+    let colour = mix(BASE, pc.color.rgb, 0.3) * (0.80 + 0.30 * lambert);
+    let a = 0.16;
+    let z = in.position.z;
+    let w = clamp(a * 0.03 / (1e-5 + z * z * z * z), 0.01, 3000.0);
+    var out: OitOut;
+    out.accum = vec4<f32>(colour * a, a) * w;
+    out.reveal = vec4<f32>(a);
+    return out;
 }

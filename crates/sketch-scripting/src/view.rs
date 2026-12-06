@@ -8,7 +8,7 @@ use glam::{DQuat, DVec3};
 use serde_json::{Value, json};
 use sketch_core::camera::{slerp, view_transition_ms};
 use sketch_core::section::{plane_section, polyline_length};
-use sketch_core::{Camera, CubeView, OrbitMode, Pov, Slab, SlabMode};
+use sketch_core::{Camera, CubeView, OrbitMode, Slab};
 use sketch_doc::{Document, ElementRef, Section};
 use sketch_render::{Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, Theme};
 
@@ -26,6 +26,10 @@ pub(crate) struct View {
     revision: u64,
     section: Section,
     selected: Vec<Element>,
+    /// The active sketch plane, drawn with its own grid.
+    plane: Option<sketch_core::Frame>,
+    plane_grid: bool,
+    gizmo: bool,
     pub(crate) renderer: Option<OffscreenRenderer>,
 }
 
@@ -41,6 +45,9 @@ impl Default for View {
             revision: 0,
             section: Section::default(),
             selected: Vec::new(),
+            plane: None,
+            plane_grid: true,
+            gizmo: false,
             renderer: None,
         }
     }
@@ -77,6 +84,7 @@ impl View {
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         self.section = doc.state().section.clone();
+        self.plane = Some(doc.active_plane().frame());
         let (tri, ver, edg) = self.scene.highlight(doc.selection.items());
         self.selected = tri
             .into_iter()
@@ -112,7 +120,7 @@ impl View {
     }
 
     fn mode(&self) -> SectionMode {
-        SectionMode::parse(&self.section.mode).unwrap_or(SectionMode::Off)
+        SectionMode::effective(&self.section.mode, self.section.isolate)
     }
 
     fn render_scene(&self) -> Scene<'_> {
@@ -123,6 +131,9 @@ impl View {
         scene.horizon = self.horizon;
         scene.selected = &self.selected;
         scene.revision = self.revision;
+        scene.plane = self.plane;
+        scene.plane_grid = self.plane_grid;
+        scene.gizmo = self.gizmo;
         scene
     }
 
@@ -166,13 +177,7 @@ impl View {
     }
 
     fn slab(&self) -> Option<Slab> {
-        Slab::new(
-            DVec3::new(0.0, 0.0, self.section.height),
-            Pov::FLOOR_PLAN,
-            self.section.depth,
-            SlabMode::Centred,
-        )
-        .ok()
+        self.section.slab()
     }
 
     pub(crate) fn state(&self) -> Value {
@@ -185,6 +190,16 @@ impl View {
             "right": right.to_array(), "up": up.to_array(), "back": back.to_array(),
             "fov_y_deg": self.camera.fov_y_deg, "orthographic": self.camera.orthographic,
         })
+    }
+
+    /// Turns the camera towards `orientation` (at `progress` of the animation) and centres
+    /// `pivot`; returns the state with the transition time.
+    pub(crate) fn look_at(&mut self, orientation: DQuat, pivot: DVec3, progress: f64) -> Value {
+        self.camera.orientation = slerp(self.camera.orientation, orientation, progress);
+        self.camera.pivot = self.camera.pivot.lerp(pivot, progress);
+        let mut state = self.state();
+        state["transition_ms"] = json!(view_transition_ms(self.reduced_motion));
+        state
     }
 
     pub(crate) fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
@@ -302,10 +317,18 @@ impl View {
                 if let Some(r) = p.get("reduced_motion").and_then(Value::as_bool) {
                     self.reduced_motion = r;
                 }
+                if let Some(g) = p.get("plane_grid").and_then(Value::as_bool) {
+                    self.plane_grid = g;
+                }
+                if let Some(g) = p.get("gizmo").and_then(Value::as_bool) {
+                    self.gizmo = g;
+                }
                 Ok(json!({
                     "theme": if self.theme == Theme::Dark { "dark" } else { "light" },
                     "horizon": self.horizon,
                     "reduced_motion": self.reduced_motion,
+                    "plane_grid": self.plane_grid,
+                    "gizmo": self.gizmo,
                     "background": self.theme.background_rgb8(),
                 }))
             }
@@ -318,6 +341,28 @@ impl View {
                 };
                 Ok(json!(self.mode().style(region).name()))
             }
+            "view.section_outline_length" => {
+                // Total outline length from the compute shader the renderer draws with and from
+                // the CPU reference ([MATH-15.1]); they must agree within 0.5 %.
+                let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
+                let n = slab.frame.n;
+                let o = n.dot(slab.frame.origin);
+                let (lo, hi) = slab.range();
+                let cpu: f64 = [o + hi, o + lo]
+                    .into_iter()
+                    .flat_map(|off| plane_section(&self.scene.mesh, n, off))
+                    .map(|poly| polyline_length(&poly))
+                    .sum();
+                self.renderer()?;
+                let revision = self.revision;
+                let mesh = &self.scene.mesh;
+                let renderer = self.renderer.as_mut().expect("created above");
+                let segments = renderer
+                    .section_outline(mesh, revision, &slab)
+                    .map_err(|e| render_error(&e.to_string()))?;
+                let gpu: f64 = segments.iter().map(|[a, b]| a.distance(*b)).sum();
+                Ok(json!({"cpu": cpu, "gpu": gpu, "segments": segments.len()}))
+            }
             "view.section_outline" => {
                 if self.mode() == SectionMode::Off {
                     return Ok(json!([]));
@@ -325,7 +370,8 @@ impl View {
                 let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
                 let n = slab.frame.n;
                 let o = n.dot(slab.frame.origin);
-                let loops: Vec<Value> = [o + slab.depth / 2.0, o - slab.depth / 2.0]
+                let (lo, hi) = slab.range();
+                let loops: Vec<Value> = [o + hi, o + lo]
                     .into_iter()
                     .flat_map(|off| plane_section(&self.scene.mesh, n, off))
                     .map(|poly| {

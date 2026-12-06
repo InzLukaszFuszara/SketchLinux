@@ -4,16 +4,147 @@ module SketchLinux
   # Tilt of a plane relative to the floor plan.
   Tilt = Struct.new(:angle_deg, :rising_towards)
 
-  # Live proxy of the document's active sketch plane; every reader asks the program.
-  class Plane
-    def initialize(client)
-      @client = client
+  # A percent-offset vector (POV): three percentages that tilt the reference axis away from the
+  # floor plan's "up" (ROADMAP §3.1). A plain value; `Pov.new(0, 0, 100)` tilts 45° towards +X.
+  class Pov
+    attr_reader :x, :y, :z, :scale
+
+    # `scale:` is the scale of 100 % in mm (ROADMAP §3.1); nil leaves it to the plane or
+    # document the POV is used with.
+    def initialize(x = 0, y = 0, z = 0, scale: nil)
+      @x = Float(x)
+      @y = Float(y)
+      @z = Float(z)
+      raise ArgumentError, "The coordinates must be finite numbers" unless to_a.all?(&:finite?)
+
+      @scale = scale && Pov.check_scale(Float(scale))
     end
 
+    # Returns `mm` if it is a valid scale of 100 % (positive and finite); raises otherwise.
+    def self.check_scale(mm)
+      return mm if mm.is_a?(Numeric) && mm.finite? && mm.positive?
+
+      raise ArgumentError, "The scale of 100 % must be a positive length, e.g. 100 mm"
+    end
+
+    # Parses text typed on the keyboard ("0; 0; 100", "12,5; 0; 0", "pov 0 0 100") with the
+    # program's own parser; raises {ApiError} with a localised message.
+    def self.parse(text, client: SketchLinux.client)
+      raise ConnectionError, "call SketchLinux.connect first" unless client
+
+      r = client.call("pov.parse", { text: text })
+      raise ArgumentError, "#{text.inspect} gives only a scale, no vector" unless r["pov"]
+
+      new(*r["pov"], scale: r["scale"])
+    end
+
+    # The POV whose plane has the normal `m` (canonical, `[MATH-13.1]`).
+    def self.canonical(normal)
+      m = normal.map(&:to_f)
+      return new(*Native::Pov.canonical(m)) if Native.available?
+
+      len = Math.sqrt(m.sum { _1 * _1 })
+      raise ArgumentError, "The vector has zero length" if len.zero?
+
+      nx, ny, nz = m[2] / len, m[1] / len, -m[0] / len
+      nx >= 0.5 ? new(0, 100 * ny / nx, 100 * nz / nx) : new(100 * (nx - 1), 100 * ny, 100 * nz)
+    end
+
+    def self.[](*values) = new(*values.flatten)
+
+    def to_a = [x, y, z]
+
+    # Unit normal of a plane with this POV (`[MATH-2.1]`); raises for the zero vector.
+    def normal
+      v = [-z / 100.0, y / 100.0, 1 + (x / 100.0)]
+      len = Math.sqrt(v.sum { _1 * _1 })
+      raise ArgumentError, "The vector has zero length" if len < 1e-12
+
+      v.map { _1 / len }
+    end
+
+    # Plane frame `{"u"=>…, "w"=>…, "n"=>…}` (`[MATH-2.2]`, `[MATH-3.1]`).
+    def frame
+      return Native::Plane.frame(to_a) if Native.available?
+
+      m = normal
+      projected = [1 - (m[0] * m[0]), -m[0] * m[1], -m[0] * m[2]]
+      len = Math.sqrt(projected.sum { _1 * _1 })
+      u = len < 1e-12 ? [0.0, m[0].positive? ? 1.0 : -1.0, 0.0] : projected.map { _1 / len }
+      w = [(m[1] * u[2]) - (m[2] * u[1]), (m[2] * u[0]) - (m[0] * u[2]), (m[0] * u[1]) - (m[1] * u[0])]
+      { "u" => u, "w" => w, "n" => m }
+    end
+
+    # How the plane of this POV is tilted away from the floor plan.
+    # @return [Tilt]
+    def tilt
+      m = normal
+      angle = Math.acos(m[2].clamp(-1.0, 1.0)) * 180 / Math::PI
+      h = Math.hypot(m[0], m[1])
+      rising = m[2].abs < 1e-9 || h < 1e-9 ? nil : [-m[0] / h * (m[2] <=> 0), -m[1] / h * (m[2] <=> 0)]
+      Tilt.new(angle, rising)
+    end
+
+    # POV vector `V(p, s) = s · (−p_z/100, p_y/100, 1 + pₓ/100)` in mm (`[MATH-1.3]`).
+    def vector(scale: self.scale)
+      s = Pov.check_scale(scale || raise(ArgumentError, "no scale of 100 % given"))
+      [s * -z / 100.0, s * y / 100.0, s * (1 + (x / 100.0))]
+    end
+
+    # Percent length `ℓ = s · q / 100` in mm (`[MATH-1.4]`), e.g. `length(50)` is half the scale.
+    def length(percent, scale: self.scale)
+      Pov.check_scale(scale || raise(ArgumentError, "no scale of 100 % given")) * Float(percent) / 100.0
+    end
+
+    # The same POV with another scale.
+    def with_scale(scale) = Pov.new(x, y, z, scale: scale)
+
+    def zero? = to_a.all?(&:zero?)
+    def ==(other) = other.is_a?(Pov) && to_a == other.to_a && scale == other.scale
+    alias eql? ==
+    def hash = [*to_a, scale].hash
+
+    def to_s
+      text = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix('.0')} %" }.join("; ")
+      scale ? "#{text}; #{(scale.round(6) + 0.0).to_s.delete_suffix('.0')} mm" : text
+    end
+    def inspect = "#<SketchLinux::Pov #{self}>"
+  end
+
+  # A sketch plane of the document. Every reader asks the program, so a proxy stays current
+  # after undo. `Plane.new(client)` follows whichever plane is active.
+  class Plane
+    def initialize(client, id = nil)
+      @client = client
+      @id = id
+    end
+
+    # Stable id (the floor plan is 1).
+    def id = @id || data["id"]
     def name = data["name"]
+    def active? = data["active"]
+    def floor_plan? = id == 1
+    # Origin in mm.
     def origin = data["origin"]
-    # Percent-offset vector `[x, y, z]` (zero = floor plan).
+    # Percent-offset vector `[x, y, z]` (zero = floor plan); see also #to_pov.
     def pov = data["pov"]
+    # @return [Pov] with the plane's scale
+    def to_pov
+      d = data
+      Pov.new(*d["pov"], scale: d["scale"])
+    end
+
+    # The scale of 100 % in mm.
+    def pov_scale = data["scale"]
+    # POV vector `V` (mm) and its length `|V|` (`[MATH-1.3]`).
+    def vector = data["vector"]
+    def vector_length = data["vector_length"]
+
+    # Sets the scale of 100 %: mm as a number, or text in any unit ("2 m", "3' 6\"").
+    def pov_scale=(value)
+      params = value.is_a?(String) ? { text: value } : { scale: Float(value) }
+      @client.call("plane.set_scale", target.merge(params))
+    end
     # Plane normal `N` (ROADMAP [MATH-2.1]).
     def normal = data["normal"]
     def u = data["u"]
@@ -25,19 +156,170 @@ module SketchLinux
       Tilt.new(t["angle_deg"], t["rising_towards"])
     end
 
-    # Sets the vector from text typed on the keyboard, e.g. "0; 0; 100" or "12,5; 0; 0".
+    # Sets the vector from text typed on the keyboard, e.g. "0; 0; 100" or "12,5; 0; 0"; also
+    # "0; 0; 100; 2 m" (with the scale of 100 %) and "100 % = 2 m" (the scale only).
     def pov_text=(text)
-      @client.call("plane.set_pov_text", { text: text })
+      @client.call("plane.set_pov_text", target.merge(text: text))
     end
 
-    # Sets the percent-offset vector; raises {ApiError} for invalid vectors (nothing changes).
+    # Sets the percent-offset vector (an array or a {Pov}); raises {ApiError} for invalid
+    # vectors (nothing changes).
     def pov=(value)
-      @client.call("plane.set_pov", { pov: value.map(&:to_f) })
+      @client.call("plane.set_pov", target.merge(pov: value.to_a.map(&:to_f)))
+      self.pov_scale = value.scale if value.is_a?(Pov) && value.scale
     end
+
+    # Moves the origin (mm). `at_ms` merges a drag into one undo step, like Document#move.
+    def set_origin(xyz, at_ms: nil)
+      @client.call("plane.set_origin", target.merge({ origin: xyz.map(&:to_f), at_ms: at_ms }.compact))
+    end
+
+    def origin=(xyz)
+      set_origin(xyz)
+    end
+
+    # Types the origin as text, e.g. "0; 0; 3 m" (bare numbers in the document's unit).
+    def origin_text=(text)
+      @client.call("plane.set_pov_text", target.merge(text: "origin #{text}"))
+    end
+
+    # Puts the origin where a click at pixel `at` lands: a vertex under the pointer snaps to its
+    # position, a face gives the surface point, empty space the point on the plane. Returns what
+    # it snapped to (:vertex, :face or :plane).
+    def pick_origin(at, viewport: [800, 600])
+      r = @client.call("plane.pick_origin", target.merge(at: at, viewport: viewport))
+      r["snapped"].to_sym
+    end
+
+    # Drags a gizmo handle (:u, :w, :n move the origin along an axis — [MATH-3.2]; :tilt_u and
+    # :tilt_w turn the plane about an axis — [MATH-3.3]) along pixel points `[[x, y], …]`. One
+    # drag is one undo step.
+    def drag_gizmo(handle, path, viewport: [800, 600])
+      @client.call("plane.drag_gizmo", target.merge(handle: handle.to_s, path: path, viewport: viewport))
+    end
+
+    # Moves the origin one step (10 % of the scale of 100 %, or `step`: mm or text such as
+    # "5 %") along :u, :"-u", :w, :"-w", :n or :"-n", as the arrow keys on the gizmo do.
+    def nudge(direction, step: nil)
+      @client.call("plane.nudge", target.merge({ direction: direction.to_s, step: step }.compact))
+    end
+
+    # Saves the plane under a new name (a named plane with the same origin, vector and scale)
+    # and makes the copy active unless `activate: false`.
+    def save_as(name, activate: true)
+      raise ArgumentError, "only the active plane can be saved" unless active?
+
+      Plane.new(@client, @client.call("plane.save_as", { name: name, activate: activate })["id"])
+    end
+
+    # How a construction plane is built ({"kind" => "offset", "label" => …, "params" => …}), or
+    # nil for a free plane.
+    def construction = data["construction"]
+    def construction? = !construction.nil?
+    # Why a construction plane cannot follow its inputs (translated), or nil.
+    def broken = data["broken"]
+    def broken? = !broken.nil?
+
+    # Changes the construction of a construction plane (e.g. a new angle or distance); see
+    # Planes#construct for the arguments.
+    def construction=(spec)
+      kind, params = spec.first
+      @client.call("plane.set_construction", target.merge(construction: Planes.spec(kind, params)))
+    end
+
+    def name=(text)
+      @client.call("document.rename", { element: { plane: id }, name: text })
+    end
+
+    # Makes this plane the active sketch plane.
+    def activate
+      @client.call("plane.set_active", { plane: id })
+      self
+    end
+
+    # Deletes the plane; the floor plan cannot be deleted. If it was active, the floor plan
+    # becomes active.
+    def delete = @client.call("document.delete", { elements: [{ plane: id }] })
+
+    def ==(other) = other.is_a?(Plane) && other.id == id
+    alias eql? ==
+    def hash = id.hash
+    def inspect = "#<SketchLinux::Plane #{id} #{name.inspect}>"
 
     private
 
-    def data = @client.call("plane.active")
+    def target = @id ? { plane: @id } : {}
+
+    def data = @id ? @client.call("plane.get", { plane: @id }) : @client.call("plane.active")
+  end
+
+  # The document's sketch planes (the floor plan first).
+  class Planes
+    include Enumerable
+
+    def initialize(client)
+      @client = client
+    end
+
+    def each(&)
+      @client.call("plane.list").map { |p| Plane.new(@client, p["id"]) }.each(&)
+    end
+
+    def size = @client.call("plane.list").size
+
+    # The plane named `name`, or nil.
+    def [](name) = find { |p| p.name == name }
+
+    def floor_plan = Plane.new(@client, 1)
+
+    # The active plane (fixed to the plane active now; see Document#active_plane for a proxy
+    # that follows activation).
+    def active = Plane.new(@client, @client.call("plane.active")["id"])
+
+    def active=(plane)
+      @client.call("plane.set_active", { plane: plane.is_a?(Plane) ? plane.id : plane })
+    end
+
+    # Adds a plane. `pov` is an array, a {Pov} or text ("0; 0; 100"); `origin` in mm.
+    def add(name:, pov: [0, 0, 0], origin: [0, 0, 0])
+      params = { name: name, origin: origin.map(&:to_f) }
+      params[:scale] = pov.scale if pov.is_a?(Pov) && pov.scale
+      if pov.is_a?(String)
+        params[:text] = pov
+      else
+        params[:pov] = pov.to_a.map(&:to_f)
+      end
+      Plane.new(@client, @client.call("plane.add", params)["id"])
+    end
+
+    # Adds a construction plane that follows its inputs (ROADMAP §7 M3.4). Inputs are points
+    # (`[x, y, z]` or "0; 0; 3 m"), mesh elements (`{ vertex: { body: 101, v: 3 } }`, `{ face: …
+    # }`, `{ edge: { body:, a:, b: } }`) or planes. Kinds:
+    #
+    # - `:three_points, points: [p, q, r]` — [MATH-2.4]
+    # - `:tangent, face:, point:` — [MATH-2.5]
+    # - `:angle_to_edge, edge:, angle:` (degrees from the edge's first face) — [MATH-2.6]
+    # - `:mid_plane, a:, b:` (two points or two parallel faces) — [MATH-2.7]
+    # - `:offset, base:, distance:` (a plane or face; mm, "2 m" or "50 %") — [MATH-2.8]
+    def construct(kind, name: nil, activate: false, **params)
+      call = { construction: Planes.spec(kind, params), activate: activate }
+      call[:name] = name if name
+      Plane.new(@client, @client.call("plane.construct", call)["id"])
+    end
+
+    # @api private
+    def self.spec(kind, params)
+      conv = lambda do |v|
+        case v
+        when Plane then { plane: v.id }
+        when Array then v.map(&:to_f)
+        else v
+        end
+      end
+      out = { kind: kind.to_s }
+      params.each { |k, v| out[k] = k.to_s == "points" ? v.map(&conv) : conv.call(v) }
+      out
+    end
   end
 
   # The open document.
@@ -46,8 +328,22 @@ module SketchLinux
       @client = client
     end
 
-    # @return [Plane]
+    # @return [Plane] proxy that follows whichever plane is active
     def active_plane = Plane.new(@client)
+
+    # @return [Planes]
+    def planes = Planes.new(@client)
+
+    # Scale of 100 % (mm) given to new planes and tool frames.
+    def pov_scale = info["pov_scale"]
+
+    # Metre presets of the scale of 100 %: label (in the UI language, e.g. "0,1 m") → mm.
+    def pov_scale_presets = @client.call("plane.scale_presets").to_h { [_1["label"], _1["mm"]] }
+
+    # Sets the default scale of 100 %: mm as a number, or text in any unit ("1 m").
+    def pov_scale=(value)
+      @client.call("document.set_pov_scale", value.is_a?(String) ? { text: value } : { scale: Float(value) })
+    end
 
     # @return [Camera]
     def camera = Camera.new(@client)

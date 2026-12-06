@@ -10,10 +10,14 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Pov, PovError, Unit};
+use sketch_core::construction::ConstructionError;
+use sketch_core::{Pov, PovError, Unit, check_scale};
+
+use crate::construct::Construction;
 
 use crate::model::{
-    Definition, DocumentState, ElementRef, Id, Object, ObjectKind, Section, SelectionSet, Tag,
+    Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
+    SelectionSet, Tag,
 };
 use crate::polymesh::PolyMesh;
 use crate::selection::SetRecipe;
@@ -33,6 +37,12 @@ pub enum DocError {
     WrongKind,
     /// Grouping would put an object inside itself.
     Cycle,
+    /// The floor plan is part of every document.
+    FloorPlan,
+    /// A coordinate is not a finite number.
+    NotFinite,
+    /// The inputs of a construction plane do not give a plane.
+    Construction(ConstructionError),
 }
 
 impl From<PovError> for DocError {
@@ -46,11 +56,17 @@ impl DocError {
     pub fn message_id(&self) -> &'static str {
         match self {
             DocError::Pov(PovError::ZeroLength) => "The vector has zero length",
+            DocError::Pov(PovError::Scale) => {
+                "The scale of 100 % must be a positive length, e.g. 100 mm"
+            }
             DocError::NothingToUndo => "Nothing to undo",
             DocError::NoSuchElement => "The element no longer exists",
             DocError::Locked => "The element is locked by a tag",
             DocError::WrongKind => "This operation does not apply to the element",
             DocError::Cycle => "A group cannot contain itself",
+            DocError::FloorPlan => "The floor plan cannot be deleted",
+            DocError::NotFinite => "The coordinates must be finite numbers",
+            DocError::Construction(e) => e.message_id(),
         }
     }
 }
@@ -209,6 +225,61 @@ pub enum Operation {
         /// New percent-offset vector.
         pov: Pov,
     },
+    /// Adds a named sketch plane.
+    AddPlane {
+        /// Id of the new plane.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// Origin in world coordinates (mm).
+        origin: DVec3,
+        /// Percent-offset vector.
+        pov: Pov,
+        /// Scale of 100 % (mm).
+        scale: f64,
+    },
+    /// Adds a construction plane built from other elements; it follows them (ROADMAP §7 M3.4).
+    AddConstructionPlane {
+        /// Id of the new plane.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// How the plane is built.
+        construction: Construction,
+        /// Scale of 100 % (mm).
+        scale: f64,
+    },
+    /// Changes how a construction plane is built (e.g. its angle or distance).
+    SetConstruction {
+        /// The plane.
+        plane: Id,
+        /// The new construction.
+        construction: Construction,
+    },
+    /// Sets the scale of 100 % of a plane.
+    SetPlaneScale {
+        /// The plane.
+        plane: Id,
+        /// New scale (mm).
+        scale: f64,
+    },
+    /// Sets the document's default scale of 100 % (for new planes and tool frames).
+    SetDefaultScale {
+        /// New scale (mm).
+        scale: f64,
+    },
+    /// Moves the origin of a plane.
+    SetPlaneOrigin {
+        /// The plane.
+        plane: Id,
+        /// New origin in world coordinates (mm).
+        origin: DVec3,
+    },
+    /// Makes a plane the active sketch plane.
+    SetActivePlane {
+        /// The plane.
+        plane: Id,
+    },
     /// Changes the document's units.
     SetUnits {
         /// New unit.
@@ -255,6 +326,13 @@ impl Operation {
             Operation::SetTagVisible { .. } => "Show or hide tag",
             Operation::SetTagLocked { .. } => "Lock or unlock tag",
             Operation::SetPlanePov { .. } => "Change plane vector",
+            Operation::AddPlane { .. } => "Add plane",
+            Operation::AddConstructionPlane { .. } => "Add construction plane",
+            Operation::SetConstruction { .. } => "Edit construction plane",
+            Operation::SetPlaneScale { .. } => "Change plane scale",
+            Operation::SetDefaultScale { .. } => "Change default scale",
+            Operation::SetPlaneOrigin { .. } => "Move plane origin",
+            Operation::SetActivePlane { .. } => "Activate plane",
             Operation::SetUnits { .. } => "Change units",
             Operation::CreateSet { .. } => "Create selection set",
             Operation::DeleteSet { .. } => "Delete selection set",
@@ -287,6 +365,17 @@ impl Operation {
                 Operation::SetPlanePov { plane: p0, .. },
                 Operation::SetPlanePov { plane: p1, .. },
             ) if p0 == p1 => Some(self.clone()),
+            (
+                Operation::SetPlaneOrigin { plane: p0, .. },
+                Operation::SetPlaneOrigin { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (
+                Operation::SetPlaneScale { plane: p0, .. },
+                Operation::SetPlaneScale { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (Operation::SetDefaultScale { .. }, Operation::SetDefaultScale { .. }) => {
+                Some(self.clone())
+            }
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
                 if a == b =>
@@ -330,6 +419,17 @@ impl Operation {
             Operation::Delete { elements } => {
                 let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
                 for e in elements {
+                    if let ElementRef::Plane(id) = *e {
+                        if id == FLOOR_PLAN {
+                            return Err(DocError::FloorPlan);
+                        }
+                        st.planes.remove(&id).ok_or(DocError::NoSuchElement)?;
+                        if st.active_plane == id {
+                            st.active_plane = FLOOR_PLAN;
+                        }
+                        lineage.removed.push(*e);
+                        continue;
+                    }
                     check_editable(st, e)?;
                     match *e {
                         ElementRef::Object(id) => lineage.extend(delete_object(st, id)),
@@ -638,7 +738,94 @@ impl Operation {
             }
             Operation::SetPlanePov { plane, pov } => {
                 pov.plane_normal()?;
-                st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?.pov = *pov;
+                let p = st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?;
+                p.pov = *pov;
+                p.free();
+            }
+            Operation::AddPlane {
+                id,
+                name,
+                origin,
+                pov,
+                scale,
+            } => {
+                pov.plane_normal()?;
+                check_scale(*scale)?;
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                st.reserve(*id);
+                st.planes.insert(
+                    *id,
+                    Plane {
+                        name: name.clone(),
+                        origin: *origin,
+                        pov: *pov,
+                        scale: *scale,
+                        construction: None,
+                        broken: None,
+                    },
+                );
+            }
+            Operation::AddConstructionPlane {
+                id,
+                name,
+                construction,
+                scale,
+            } => {
+                check_scale(*scale)?;
+                let made = construction.compute(st, *scale)?;
+                let pov = made.pov()?;
+                st.reserve(*id);
+                st.planes.insert(
+                    *id,
+                    Plane {
+                        name: name.clone(),
+                        origin: made.origin,
+                        pov,
+                        scale: *scale,
+                        construction: Some(construction.clone()),
+                        broken: None,
+                    },
+                );
+            }
+            Operation::SetConstruction {
+                plane,
+                construction,
+            } => {
+                let p = st.planes.get(plane).ok_or(DocError::NoSuchElement)?;
+                if p.construction.is_none() {
+                    return Err(DocError::WrongKind);
+                }
+                let made = construction.compute(st, p.scale)?;
+                let pov = made.pov()?;
+                let p = st.planes.get_mut(plane).expect("checked");
+                p.origin = made.origin;
+                p.pov = pov;
+                p.construction = Some(construction.clone());
+                p.broken = None;
+            }
+            Operation::SetPlaneScale { plane, scale } => {
+                check_scale(*scale)?;
+                st.planes
+                    .get_mut(plane)
+                    .ok_or(DocError::NoSuchElement)?
+                    .scale = *scale;
+            }
+            Operation::SetDefaultScale { scale } => st.pov_scale = check_scale(*scale)?,
+            Operation::SetPlaneOrigin { plane, origin } => {
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                let p = st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?;
+                p.origin = *origin;
+                p.free();
+            }
+            Operation::SetActivePlane { plane } => {
+                if !st.planes.contains_key(plane) {
+                    return Err(DocError::NoSuchElement);
+                }
+                st.active_plane = *plane;
             }
             Operation::SetUnits { unit } => st.unit = *unit,
             Operation::CreateSet { id, name, recipe } => {
@@ -661,12 +848,14 @@ impl Operation {
                     || !section.height.is_finite()
                     || !section.depth.is_finite()
                     || section.depth < 0.0
+                    || !section.origin.is_finite()
                 {
                     return Err(DocError::WrongKind);
                 }
                 st.section = section.clone();
             }
         }
+        st.refresh_constructions();
         Ok(lineage)
     }
 }
@@ -748,6 +937,9 @@ pub(crate) fn variant_name(v: Option<serde_json::Value>) -> String {
         _ => String::new(),
     }
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

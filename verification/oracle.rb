@@ -70,6 +70,23 @@ module Oracle
       Vec.normalize(raw(p))
     end
 
+    # [MATH-1.3] V(p, s) = s · (−p_z/100, p_y/100, 1 + pₓ/100) (exact, Rational)
+    def vector(p, s)
+      s = scale(s)
+      x, y, z = exact(p)
+      [-s * z / 100, s * y / 100, s * (1 + x / 100)]
+    end
+
+    # [MATH-1.4] ℓ(q, s) = s · q / 100
+    def percent_length(q, s) = scale(s) * exact([q]).first / 100
+
+    def scale(s)
+      s = exact([s]).first
+      raise ArgumentError, "The scale of 100 % must be a positive length, e.g. 100 mm" unless s.positive?
+
+      s
+    end
+
     # [MATH-13.1] canonical POV of a plane normal m
     def canonical(m)
       m = Vec.normalize(exact(m))
@@ -365,5 +382,111 @@ module Oracle
     MM_PER_UNIT = { "mm" => 1r, "cm" => 10r, "m" => 1000r, "in" => 254r / 10, "ft" => 12 * 254r / 10 }.freeze
 
     def mm_per_unit(symbol) = MM_PER_UNIT.fetch(symbol)
+  end
+end
+
+# Construction planes and the plane gizmo (ROADMAP §7 M3.3–M3.4), in exact or 50-digit arithmetic.
+module Oracle
+  module Construction
+    module_function
+
+    def big3(v) = v.map { Vec.big(_1) }
+
+    def unit(v)
+      v = big3(v)
+      len = BigMath.sqrt(Vec.dot(v, v), DIGITS)
+      raise ArgumentError, "degenerate" if len.zero?
+
+      v.map { _1.div(len, DIGITS) }
+    end
+
+    # [MATH-2.4] o = a, m = normalize((b − a) × (c − a))
+    def three_points(a, b, c)
+      n = Vec.cross(Vec.sub(big3(b), big3(a)), Vec.sub(big3(c), big3(a)))
+      raise ArgumentError, "collinear" if Vec.dot(n, n).zero?
+
+      { "origin" => big3(a), "normal" => unit(n) }
+    end
+
+    # [MATH-2.5] o = p, m = normalize(n_face)
+    def tangent(face_normal, point) = { "origin" => big3(point), "normal" => unit(face_normal) }
+
+    # [MATH-2.6] m = m₀ cos θ + (e × m₀) sin θ + e (e·m₀)(1 − cos θ), e = normalize(b − a), o = a
+    def angle_to_edge(a, b, m0, degrees)
+      e = unit(Vec.sub(big3(b), big3(a)))
+      m0 = unit(m0)
+      th = Vec.big(degrees) * BigMath.PI(DIGITS) / 180
+      c = BigMath.cos(th, DIGITS)
+      s = BigMath.sin(th, DIGITS)
+      m = Vec.add(Vec.add(Vec.scale(m0, c), Vec.scale(Vec.cross(e, m0), s)),
+                  Vec.scale(e, Vec.dot(e, m0) * (1 - c)))
+      { "origin" => big3(a), "normal" => unit(m) }
+    end
+
+    # [MATH-2.7] two points: o = (a + b)/2, m = normalize(b − a)
+    def mid_points(a, b)
+      { "origin" => Vec.scale(Vec.add(big3(a), big3(b)), BigDecimal("0.5")), "normal" => unit(Vec.sub(big3(b), big3(a))) }
+    end
+
+    # [MATH-2.7] two parallel faces: m = n₁, o = p₁ + ((p₂ − p₁)·m / 2) m
+    def mid_faces(p1, n1, p2, n2)
+      m = unit(n1)
+      raise ArgumentError, "not parallel" if Vec.dot(m, unit(n2)).abs < 1 - BigDecimal("1e-9")
+
+      d = Vec.dot(Vec.sub(big3(p2), big3(p1)), m) / 2
+      { "origin" => Vec.add(big3(p1), Vec.scale(m, d)), "normal" => m }
+    end
+
+    # [MATH-2.8] o' = o + d m
+    def offset(origin, normal, distance)
+      m = unit(normal)
+      { "origin" => Vec.add(big3(origin), Vec.scale(m, Vec.big(distance))), "normal" => m }
+    end
+  end
+
+  module Gizmo
+    module_function
+
+    # [MATH-3.2] t of the point on the axis o + t·a (unit a) closest to the ray p + s·d:
+    # t = ((p − o)·a − ((p − o)·d)(a·d)/(d·d)) / (1 − (a·d)²/(d·d))
+    def axis_parameter(origin, axis, ray_origin, ray_dir)
+      a = Construction.unit(axis)
+      d = Construction.big3(ray_dir)
+      w = Vec.sub(Construction.big3(ray_origin), Construction.big3(origin))
+      dd = Vec.dot(d, d)
+      ad = Vec.dot(a, d)
+      denom = 1 - ad * ad / dd
+      return nil if denom < BigDecimal("1e-9")
+
+      (Vec.dot(w, a) - Vec.dot(w, d) * ad / dd) / denom
+    end
+
+    # [MATH-3.3] angle (degrees) between the hits x₀, x₁ of two rays on the ring plane:
+    # atan2(a·(v₀ × v₁), v₀·v₁), vᵢ = xᵢ − o
+    def ring_angle(origin, axis, press, now)
+      a = Construction.unit(axis)
+      o = Construction.big3(origin)
+      hit = lambda do |(ro, rd)|
+        ro = Construction.big3(ro)
+        rd = Construction.big3(rd)
+        s = Vec.dot(Vec.sub(o, ro), a) / Vec.dot(rd, a)
+        Vec.sub(Vec.add(ro, Vec.scale(rd, s)), o)
+      end
+      v0 = hit.call(press)
+      v1 = hit.call(now)
+      y = Vec.dot(a, Vec.cross(v0, v1))
+      x = Vec.dot(v0, v1)
+      Math.atan2(y.to_f, x.to_f) * 180 / Math::PI
+    end
+  end
+
+  module Camera
+    module_function
+
+    # [MATH-14.9] look at a plane: camera right = u, up = w, back = m
+    def look_at_plane(pov)
+      f = Plane.frame(pov)
+      Quaternion.from_columns(f["u"], f["w"], f["n"])
+    end
   end
 end

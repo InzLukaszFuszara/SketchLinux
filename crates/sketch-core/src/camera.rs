@@ -219,6 +219,12 @@ pub fn look_orientation(back: DVec3, up: DVec3) -> DQuat {
     DQuat::from_mat3(&DMat3::from_cols(x, y, z)).normalize()
 }
 
+/// *Look at plane*: the view straight onto a plane from its front side, `back = m`,
+/// `right = u`, `up = w` — `[MATH-14.9]`.
+pub fn look_at_plane(frame: &crate::Frame) -> DQuat {
+    DQuat::from_mat3(&DMat3::from_cols(frame.u, frame.w, frame.n)).normalize()
+}
+
 /// Maps a pointer position to the trackball (Shoemake arcball with Bell's hyperbolic sheet)
 /// — `[MATH-14.1]`.
 pub fn sphere_point(px: f64, py: f64, width: f64, height: f64, radius: f64) -> DVec3 {
@@ -476,12 +482,26 @@ impl Camera {
         p.truncate() / p.w
     }
 
+    /// The pointer ray through pixel `(px, py)`, from the near plane into the scene (used by
+    /// the plane gizmo, `[MATH-3.2]`, `[MATH-3.3]`).
+    pub fn ray(&self, px: f64, py: f64, width: f64, height: f64) -> crate::construction::Ray {
+        let near = self.unproject(px, py, 0.0, width, height);
+        let far = self.unproject(px, py, 1.0, width, height);
+        crate::construction::Ray {
+            origin: near,
+            dir: far - near,
+        }
+    }
+
     /// Frames a bounding sphere.
     pub fn zoom_extents(&mut self, centre: DVec3, radius: f64) {
         self.pivot = centre;
         self.distance = radius.max(1e-3) / (self.fov_y_deg.to_radians() / 2.0).sin() * 1.1;
     }
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

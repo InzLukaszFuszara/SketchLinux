@@ -40,6 +40,7 @@ with `LANGUAGE=en` or `LANGUAGE=pl` in front of the command.
 - [[Window and navigation]]: the window, the 3D view, the navigation cube, units, sections
 - [[Documents and files]]: opening, saving, autosave and recovering after a crash
 - [[Undo and timeline]]: undo, redo and the parametric timeline
+- [[Sketch planes]]: the plane vector, the scale of 100 % and named planes
 - [[Selection]]: clicking, box select, the filter, operators, queries, history and sets
 - [[Groups, components and tags]]: the outliner and organising a model
 - [[Keyboard shortcuts]]

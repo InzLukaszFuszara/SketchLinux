@@ -53,4 +53,5 @@ After("@undoable") do |scenario|
   count.times { doc.redo }
   expect(doc.state_hash).to eq(after_hash)
   expect(timeline_snapshot).to eq(after_timeline)
+  check_persistence! if scenario.source_tag_names.include?("@persist")
 end

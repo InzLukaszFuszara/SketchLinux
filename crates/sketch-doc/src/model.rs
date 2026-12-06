@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Frame, Pov, Unit};
+use sketch_core::{Frame, Pov, Slab, SlabMode, Unit, default_scale};
 
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -219,16 +219,47 @@ pub struct Plane {
     pub origin: DVec3,
     /// Percent-offset vector.
     pub pov: Pov,
+    /// The scale of 100 % in mm (ROADMAP §3.1); unset (NaN) only while a version 0 file is
+    /// read, before its migration.
+    #[serde(default = "unset_scale")]
+    pub scale: f64,
+    /// How a construction plane is built from other elements; `None` for a free plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub construction: Option<crate::construct::Construction>,
+    /// Why a construction plane could not be recomputed (message id); it keeps its last place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broken: Option<String>,
+}
+
+/// Placeholder for scales missing from version 0 files (filled in by the migration).
+pub(crate) fn unset_scale() -> f64 {
+    f64::NAN
 }
 
 impl Plane {
+    /// Frees a construction plane from its inputs (after it is moved or tilted by hand).
+    pub fn free(&mut self) {
+        self.construction = None;
+        self.broken = None;
+    }
+
     /// The floor plan, the default plane of every new document.
     pub fn floor_plan() -> Self {
         Self {
             name: "Floor plan".into(),
             origin: DVec3::ZERO,
             pov: Pov::FLOOR_PLAN,
+            scale: default_scale(Unit::default()),
+            construction: None,
+            broken: None,
         }
+    }
+
+    /// The POV vector `V(p, s)` of the plane (mm) — `[MATH-1.3]`.
+    pub fn vector(&self) -> DVec3 {
+        self.pov
+            .vector(self.scale)
+            .expect("planes always hold a valid scale")
     }
 
     /// The plane's frame `(o; U, W, N)`.
@@ -268,18 +299,35 @@ pub struct DocumentState {
     /// Section display of the document (ROADMAP §3.15).
     #[serde(default)]
     pub section: Section,
+    /// Scale of 100 % (mm) given to new planes and tool frames (ROADMAP §3.1).
+    #[serde(default = "unset_scale")]
+    pub pov_scale: f64,
 }
 
-/// Section display settings: mode name (`off`, `highlight`, `x-ray`, `cut`, `slab`) and the
-/// horizontal slab (height of its middle and depth, mm).
+/// Section display settings and the section slab (ROADMAP §3.4, §3.15): mode name (`off`,
+/// `highlight`, `x-ray`, `cut`, `slab`), the slab's reference plane (origin and POV, like a
+/// sketch plane), its offset along the normal (`height`), depth and placement.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
     /// Mode name.
     pub mode: String,
-    /// Height of the slab's middle (mm).
+    /// Offset of the slab's reference plane from `origin` along its normal (mm); for the
+    /// floor-plan slab at the world origin, its height.
     pub height: f64,
     /// Slab depth (mm).
     pub depth: f64,
+    /// Origin of the slab's plane (mm).
+    #[serde(default)]
+    pub origin: DVec3,
+    /// Orientation of the slab (percent-offset vector, zero = horizontal).
+    #[serde(default)]
+    pub pov: Pov,
+    /// Centred on its plane or in front of it.
+    #[serde(default)]
+    pub placement: SlabMode,
+    /// Show only what lies in the slab.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub isolate: bool,
 }
 
 impl Default for Section {
@@ -288,7 +336,30 @@ impl Default for Section {
             mode: "off".into(),
             height: 0.0,
             depth: 16.0,
+            origin: DVec3::ZERO,
+            pov: Pov::FLOOR_PLAN,
+            placement: SlabMode::Centred,
+            isolate: false,
         }
+    }
+}
+
+impl Section {
+    /// The slab: its reference plane passes through `origin + height · m` — `[MATH-4.1]`.
+    pub fn slab(&self) -> Option<Slab> {
+        let n = self.pov.plane_normal().ok()?;
+        Slab::new(
+            self.origin + n * self.height,
+            self.pov,
+            self.depth,
+            self.placement,
+        )
+        .ok()
+    }
+
+    /// The slab's frame (reference plane), for the gizmo and *look at*.
+    pub fn frame(&self) -> Option<Frame> {
+        self.slab().map(|s| s.frame)
     }
 }
 
@@ -306,6 +377,7 @@ impl Default for DocumentState {
             unit: Unit::default(),
             next_id: 100,
             section: Section::default(),
+            pov_scale: default_scale(Unit::default()),
         }
     }
 }
@@ -461,3 +533,6 @@ impl DocumentState {
             .sum()
     }
 }
+
+#[cfg(test)]
+mod checks;

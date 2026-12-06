@@ -65,3 +65,59 @@ RSpec.describe "[MATH-13.1] canonical POV" do
     end
   end
 end
+
+# Metamorphic check (issue #20): turning the whole scene by a rotation R and taking the frame
+# of the canonical POV of the turned normal must describe every point the same way. The new
+# in-plane axes may differ from R·u, R·w by a turn about the normal, so the normal coordinate
+# and the in-plane radius are compared; with the frame turned as a whole, all three are equal.
+RSpec.describe "[MATH-3.1] [MATH-13.1] rotating the scene and the frame together" do
+  # Exact rotation from an integer quaternion q: R·v = q v q* / |q|².
+  def rotation(q)
+    n2 = Oracle::Quaternion.dot(q, q).to_r
+    ->(v) { Oracle::Camera.rotate(q, v).map { _1 / n2 } }
+  end
+
+  def local(frame, origin, x)
+    d = Oracle::Vec.sub(x, origin)
+    %w[u w n].map { Oracle::Vec.dot(d, frame[_1]) }
+  end
+
+  def case_gen
+    property_of do
+      [Array.new(3) { range(-300, 300) }, Array.new(4) { range(-9, 9) },
+       Array.new(3) { range(-1000, 1000) }, Array.new(3) { range(-1000, 1000) }]
+    end
+  end
+
+  it "keeps local coordinates (oracle)" do
+    tol = BigDecimal("1e-25")
+    case_gen.check(300) do |pov, q, origin, x|
+      next if Oracle::Pov.degenerate?(pov) || q.all?(&:zero?)
+
+      rot = rotation(q)
+      f = Oracle::Plane.frame(pov)
+      before = local(f, origin, x)
+      turned = %w[u w n].to_h { [_1, rot.(f[_1])] }
+      expect_close(local(turned, rot.(origin), rot.(x)), before, tol)
+
+      after = local(Oracle::Plane.frame(Oracle::Pov.canonical(turned["n"])), rot.(origin), rot.(x))
+      expect((after[2] - before[2]).abs).to be <= tol
+      expect(((after[0]**2) + (after[1]**2) - (before[0]**2) - (before[1]**2)).abs).to be <= tol
+    end
+  end
+
+  it "keeps local coordinates (native)" do
+    native!
+    case_gen.check(2_000) do |pov, q, origin, x|
+      next if Oracle::Pov.degenerate?(pov) || q.all?(&:zero?)
+
+      rot = ->(v) { rotation(q).(v).map(&:to_f) }
+      before = local(SketchLinux::Native::Plane.frame(pov.map(&:to_f)), origin, x)
+      m = rot.(SketchLinux::Native::Plane.frame(pov.map(&:to_f))["n"])
+      frame = SketchLinux::Native::Plane.frame(SketchLinux::Native::Pov.canonical(m))
+      after = local(frame, rot.(origin), rot.(x))
+      expect((after[2] - before[2]).abs).to be <= 1e-7
+      expect(Math.hypot(after[0], after[1])).to be_within(1e-7).of(Math.hypot(before[0], before[1]))
+    end
+  end
+end

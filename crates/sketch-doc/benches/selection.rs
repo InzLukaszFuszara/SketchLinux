@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Selection benchmarks (ROADMAP §6.3, issue M2.9). Run with `cargo bench -p sketch-doc`.
-//! Target: a rubber band over 1 M faces in under 100 ms.
+//! Targets: a rubber band over 1 M faces and a section slab over 1 M vertices (M3.5), each in
+//! under 100 ms.
 #![allow(missing_docs)]
 
 use std::hint::black_box;
@@ -10,8 +11,8 @@ use std::sync::Arc;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use glam::DVec3;
-use sketch_core::Camera;
-use sketch_doc::pick::region_pick;
+use sketch_core::{Camera, Pov, Slab, SlabMode};
+use sketch_doc::pick::{region_pick, slab_pick};
 use sketch_doc::polymesh::{Face, Vertex};
 use sketch_doc::{Document, Filter, Kind, Operation, PolyMesh, Region};
 
@@ -80,6 +81,24 @@ fn bench(c: &mut Criterion) {
     ] {
         group.bench_function(name, |b| {
             b.iter(|| region_pick(&st, &camera, viewport, black_box(&region), &faces))
+        });
+    }
+    group.finish();
+
+    // A vertical slab 100 mm deep across the middle of the grid: about 10 % of the points.
+    let slab = Slab::new(
+        DVec3::ZERO,
+        Pov::new(-100.0, 0.0, -100.0),
+        100.0,
+        SlabMode::Centred,
+    )
+    .unwrap();
+    let vertices = Filter::of([Kind::Vertex]);
+    let mut group = c.benchmark_group("slab over 1 M vertices");
+    group.sample_size(10);
+    for (name, crossing) in [("window", false), ("crossing", true)] {
+        group.bench_function(name, |b| {
+            b.iter(|| slab_pick(&st, black_box(&slab), crossing, &vertices))
         });
     }
     group.finish();

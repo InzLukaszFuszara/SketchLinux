@@ -7,11 +7,6 @@ Given("a woven cylinder of radius {int} mm and height {int} mm with {int} mm den
   expect(density).to eq(2) # the built-in sample has 2 mm rows
 end
 
-Given("a section slab at height {float} mm with vector {float} % X, {float} % Y, {float} % Z and depth {float} mm") do |height, x, y, z, depth|
-  expect([x, y, z]).to eq([0, 0, 0]), "only floor-plan slabs are scriptable so far"
-  doc.view.set_slab(height: height, depth: depth)
-end
-
 When("I choose the section display mode {string}") do |mode|
   doc.view.section_mode = mode
 end
@@ -32,4 +27,28 @@ end
 
 Then("each polyline should have a length within {float} % of {float} mm") do |pct, length|
   @outline.each { |p| expect((p["length"] - length).abs / length * 100).to be <= pct }
+end
+
+When("I click on the far wall of the cylinder at height {float} mm") do |z|
+  pixel = doc.camera.project([0, 20, z])
+  @picked = doc.view.pick(pixel.map(&:round))
+end
+
+Then("an element inside the slab should be picked, not the outer wall in front of it") do
+  expect(@picked).not_to be_nil
+  point = @picked["point"]
+  expect(point[2]).to be_between(48 - 1e-6, 52 + 1e-6)
+  expect(point[1]).to be > 15 # the far wall, behind the axis
+end
+
+Then("the outer wall in front of the slab should be picked") do
+  expect(@picked).not_to be_nil
+  expect(@picked["point"][1]).to be < -15 # the near wall
+  expect(@picked["point"][2]).to be > 52
+end
+
+Then("the GPU and CPU section outlines should agree within {float} % in length") do |pct|
+  lengths = doc.view.section_outline_length
+  expect(lengths["cpu"]).to be > 0
+  expect((lengths["gpu"] - lengths["cpu"]).abs / lengths["cpu"] * 100).to be <= pct
 end

@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, gio};
-use sketch_core::units::{format_length, format_number, parse_length};
-use sketch_core::{CubeView, OrbitMode, Pov, StandardView, Unit};
+use sketch_core::units::{format_length, format_number, parse_length, parse_length_or_percent};
+use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, Pov, PovEntry, StandardView, Unit};
 use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
@@ -219,6 +219,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let comma = tr("pl", "Floor plan") == t("Floor plan"); // Polish UI uses the decimal comma
     let settings = Rc::new(RefCell::new(Settings::load()));
     let viewport = Viewport::new();
+    viewport.state.borrow_mut().locale = locale_owned.clone();
     let toasts = adw::ToastOverlay::new();
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
@@ -436,12 +437,120 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .zip(["X %", "Y %", "Z %"])
         .map(|(e, l)| labelled_entry(l, e))
         .collect();
+    // Scale of 100 % (ROADMAP §3.1): a length in any unit, with metre presets.
+    let scale_entry = gtk::Entry::builder()
+        .width_chars(9)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(t(
+            "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)",
+        ))
+        .build();
+    scale_entry.update_property(&[gtk::accessible::Property::Label(&t("Scale of 100 %"))]);
+    let scale_menu = gio::Menu::new();
+    for (i, &mm) in METRE_PRESETS.iter().enumerate() {
+        scale_menu.append(
+            Some(&format_length(mm, Unit::Metre, 1, comma)),
+            Some(&format!("win.scale-preset-{i}")),
+        );
+    }
+    let scale_presets = gtk::MenuButton::builder()
+        .icon_name("pan-down-symbolic")
+        .menu_model(&scale_menu)
+        .tooltip_text(t("Metre presets of the scale of 100 %"))
+        .valign(gtk::Align::End)
+        .build();
+    scale_presets.update_property(&[gtk::accessible::Property::Label(&t(
+        "Metre presets of the scale of 100 %",
+    ))]);
+    let scale_box = gtk::Box::builder().spacing(2).build();
+    scale_box.append(&labelled_entry("100 % =", &scale_entry));
+    scale_box.append(&scale_presets);
     let mut vector_widgets: Vec<&gtk::Widget> = fields_box.iter().collect();
+    vector_widgets.push(scale_box.upcast_ref());
     vector_widgets.push(apply_pov.upcast_ref());
+    // Origin, view and named planes (ROADMAP §7 M3.3).
+    let origin_entry = gtk::Entry::builder()
+        .width_chars(16)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(t(
+            "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)",
+        ))
+        .build();
+    origin_entry.update_property(&[gtk::accessible::Property::Label(&t("Plane origin"))]);
+    let pick_origin = ribbon_toggle(
+        "⌖",
+        &t("Pick origin"),
+        &t("Click a point in the 3D view to place the origin (snaps to vertices and faces)"),
+    );
+    let look_button = ribbon_button(
+        "⊡",
+        &t("Look at plane"),
+        &format!(
+            "{} (Shift+V)",
+            t("Look straight at the plane, U to the right")
+        ),
+    );
+    look_button.set_action_name(Some("win.look-at-plane"));
+    let grid_toggle = ribbon_toggle(
+        "#",
+        &t("Plane grid"),
+        &t("Show the grid of the active plane"),
+    );
+    grid_toggle.set_active(true);
+    let gizmo_toggle = ribbon_toggle(
+        "✥",
+        &t("Gizmo"),
+        &t(
+            "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard",
+        ),
+    );
+    gizmo_toggle.set_active(true);
+    let planes_model = gtk::StringList::new(&[]);
+    let planes_drop = gtk::DropDown::builder()
+        .model(&planes_model)
+        .tooltip_text(t("Named planes: choose one to make it active"))
+        .valign(gtk::Align::End)
+        .build();
+    planes_drop.update_property(&[gtk::accessible::Property::Label(&t("Named planes"))]);
+    let plane_ids: Rc<RefCell<Vec<sketch_doc::Id>>> = Rc::default();
+    let plane_name_entry = gtk::Entry::builder()
+        .width_chars(8)
+        .css_classes(["ribbon-field"])
+        .placeholder_text(t("Name"))
+        .tooltip_text(t("Name of the plane to save"))
+        .build();
+    plane_name_entry.update_property(&[gtk::accessible::Property::Label(&t(
+        "Name of the plane to save",
+    ))]);
+    let save_plane = ribbon_button(
+        "＋",
+        &t("Save plane"),
+        &t("Save the active plane under the name"),
+    );
+    let origin_box = labelled_entry(&t("Origin"), &origin_entry);
+    let planes_box = gtk::Box::builder().spacing(2).build();
+    planes_box.append(&planes_drop);
+    planes_box.append(&labelled_entry(&t("Name"), &plane_name_entry));
     let plane_page = page(&[
         group(
             &t("Plane vector (percent offsets from the X axis)"),
             &vector_widgets,
+        ),
+        group(
+            &t("Origin"),
+            &[
+                origin_box.upcast_ref(),
+                pick_origin.upcast_ref(),
+                gizmo_toggle.upcast_ref(),
+            ],
+        ),
+        group(
+            &t("View"),
+            &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
+        ),
+        group(
+            &t("Named planes"),
+            &[planes_box.upcast_ref(), save_plane.upcast_ref()],
         ),
         group(
             &t("Presets"),
@@ -482,6 +591,56 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     depth_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab depth"))]);
     let height_w = labelled_entry(&t("Height"), &height_entry);
     let depth_w = labelled_entry(&t("Depth"), &depth_entry);
+    // Slab vector, placement, isolate and moves (ROADMAP §7 M3.5).
+    let slab_vector_entry = gtk::Entry::builder()
+        .width_chars(14)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(t(
+            "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)",
+        ))
+        .build();
+    slab_vector_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab vector"))]);
+    let slab_vector_w = labelled_entry(&t("Vector"), &slab_vector_entry);
+    let centred_toggle = ribbon_toggle(
+        "⊟",
+        &t("Centred"),
+        &t("The slab reaches half its depth to each side of its plane"),
+    );
+    let in_front_toggle = ribbon_toggle(
+        "⊏",
+        &t("In front"),
+        &t("The slab reaches its whole depth in front of its plane"),
+    );
+    in_front_toggle.set_group(Some(&centred_toggle));
+    centred_toggle.set_active(true);
+    let isolate_toggle = ribbon_toggle("◻", &t("Isolate"), &t("Draw only what is inside the slab"));
+    let slice_back = ribbon_button(
+        "⇤",
+        &t("Slice back"),
+        &format!("{} ([)", t("Step the slab back by its depth")),
+    );
+    slice_back.set_action_name(Some("win.slice-back"));
+    let slice_forward = ribbon_button(
+        "⇥",
+        &t("Slice forward"),
+        &format!("{} (])", t("Step the slab through the model by its depth")),
+    );
+    slice_forward.set_action_name(Some("win.slice-forward"));
+    let follow_view = ribbon_button(
+        "⊙",
+        &t("Follow view"),
+        &t("Turn the slab to face the camera"),
+    );
+    follow_view.set_action_name(Some("win.slab-follow-view"));
+    let select_slab = ribbon_button(
+        "⬚",
+        &t("Select in slab"),
+        &format!(
+            "{} (Shift+S)",
+            t("Add everything inside the slab to the selection, with the filter")
+        ),
+    );
+    select_slab.set_action_name(Some("win.select-in-slab"));
     let section_page = page(&[
         group(
             &t("Section view"),
@@ -490,7 +649,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .map(|b| b.upcast_ref::<gtk::Widget>())
                 .collect::<Vec<_>>(),
         ),
-        group(&t("Slab"), &[&height_w, &depth_w]),
+        group(&t("Slab"), &[&height_w, &depth_w, &slab_vector_w]),
+        group(
+            &t("Placement"),
+            &[
+                centred_toggle.upcast_ref(),
+                in_front_toggle.upcast_ref(),
+                isolate_toggle.upcast_ref(),
+            ],
+        ),
+        group(
+            &t("Move"),
+            &[
+                slice_back.upcast_ref(),
+                slice_forward.upcast_ref(),
+                follow_view.upcast_ref(),
+            ],
+        ),
+        group(&t("Pick"), &[select_slab.upcast_ref()]),
     ]);
 
     // ---------------------------------------------------------------- Select tab
@@ -780,7 +956,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // ---------------------------------------------------------------- context bar
     let measurements = gtk::Entry::builder().width_chars(18).placeholder_text("0; 0; 100")
-        .tooltip_text(t("Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)")).build();
+        .tooltip_text(t("Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)")).build();
     measurements.update_property(&[gtk::accessible::Property::Label(&t("Measurements"))]);
     let plane_label = gtk::Label::builder()
         .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -897,6 +1073,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     // ---------------------------------------------------------------- synchronisation
     let sync = {
         let vp = viewport.clone();
+        let scale_entry = scale_entry.clone();
         let (fields, tilt_label, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
             tilt_label.clone(),
@@ -905,6 +1082,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             section_label.clone(),
         );
         let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
+        let (slab_vector_entry, centred_toggle, in_front_toggle, isolate_toggle) = (
+            slab_vector_entry.clone(),
+            centred_toggle.clone(),
+            in_front_toggle.clone(),
+            isolate_toggle.clone(),
+        );
+        let (origin_entry, planes_model, planes_drop, plane_ids) = (
+            origin_entry.clone(),
+            planes_model.clone(),
+            planes_drop.clone(),
+            plane_ids.clone(),
+        );
         let (mode_buttons, unit_drop, syncing) =
             (mode_buttons.clone(), unit_drop.clone(), syncing.clone());
         let tt = tt.clone();
@@ -921,12 +1110,48 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             if unit_drop.selected() != unit_index {
                 unit_drop.set_selected(unit_index);
             }
+            // Named planes, in id order (the floor plan first).
+            let planes: Vec<(sketch_doc::Id, String)> = st
+                .doc
+                .state()
+                .planes
+                .iter()
+                .map(|(id, p)| (*id, tt(&p.name)))
+                .collect();
+            if *plane_ids.borrow() != planes.iter().map(|p| p.0).collect::<Vec<_>>()
+                || (0..planes_model.n_items())
+                    .filter_map(|i| planes_model.string(i))
+                    .map(|s| s.to_string())
+                    .ne(planes.iter().map(|p| p.1.clone()))
+            {
+                let names: Vec<&str> = planes.iter().map(|p| p.1.as_str()).collect();
+                planes_model.splice(0, planes_model.n_items(), &names);
+                *plane_ids.borrow_mut() = planes.iter().map(|p| p.0).collect();
+            }
+            let active = st.doc.state().active_plane;
+            if let Some(i) = plane_ids.borrow().iter().position(|id| *id == active)
+                && planes_drop.selected() != i as u32
+            {
+                planes_drop.set_selected(i as u32);
+            }
             syncing.set(false);
+            let o = st.plane_origin;
+            if !origin_entry.has_focus() {
+                origin_entry.set_text(&format!(
+                    "{}; {}; {}",
+                    format_length(o.x, st.unit, 2, comma),
+                    format_length(o.y, st.unit, 2, comma),
+                    format_length(o.z, st.unit, 2, comma)
+                ));
+            }
+            origin_entry.remove_css_class("error");
             let p = st.plane_pov;
             for (e, v) in fields.iter().zip([p.x, p.y, p.z]) {
                 e.set_text(&format_number(v, 3, comma));
                 e.remove_css_class("error");
             }
+            scale_entry.set_text(&format_length(st.plane_scale, st.unit, 3, comma));
+            scale_entry.remove_css_class("error");
             let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
             let tilt_text = match p.tilt().ok() {
                 Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
@@ -945,11 +1170,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 None => String::new(),
             };
             tilt_label.set_label(&tilt_text);
-            let name = if p == Pov::FLOOR_PLAN {
-                tt("Floor plan")
-            } else {
-                tt("Custom plane")
-            };
+            let name = tt(&st.doc.active_plane().name);
             plane_label.set_label(&format!(
                 "{}: {name} ({}; {}; {})",
                 tt("Plane"),
@@ -961,6 +1182,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
             height_entry.set_text(&format_length(st.slab_height, st.unit, 2, comma));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
+            let section = &st.doc.state().section;
+            if !slab_vector_entry.has_focus() {
+                let v = section.pov;
+                slab_vector_entry.set_text(&format!(
+                    "{}; {}; {}",
+                    format_number(v.x, 2, comma),
+                    format_number(v.y, 2, comma),
+                    format_number(v.z, 2, comma)
+                ));
+            }
+            slab_vector_entry.remove_css_class("error");
+            syncing.set(true);
+            match section.placement {
+                sketch_core::SlabMode::Centred => centred_toggle.set_active(true),
+                sketch_core::SlabMode::InFront => in_front_toggle.set_active(true),
+            }
+            isolate_toggle.set_active(section.isolate);
+            syncing.set(false);
         })
     };
     sync();
@@ -1046,6 +1285,192 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let f = apply_fields.clone();
     apply_pov.connect_clicked(move |_| f());
 
+    // Plane origin: "x; y; z" in any unit (also "origin …").
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        origin_entry.connect_activate(move |e| {
+            let unit = vp.state.borrow().unit;
+            let text = e.text().to_string();
+            let origin = sketch_core::pov::parse_point(&text, unit).or_else(|| {
+                PovEntry::parse(&text, unit)
+                    .ok()
+                    .and_then(|entry| entry.origin)
+            });
+            match origin.map(|o| vp.state.borrow_mut().set_plane_origin(o, false)) {
+                Some(Ok(())) => {
+                    sync();
+                    vp.refresh();
+                    vp.notify_document();
+                    vp.announce_plane();
+                }
+                Some(Err(err)) => {
+                    e.add_css_class("error");
+                    show_error(tt(err.message_id()));
+                }
+                None => {
+                    e.add_css_class("error");
+                    show_error(tt(&sketch_core::PovParseError::Origin.to_string()));
+                }
+            }
+        });
+    }
+    {
+        let vp = viewport.clone();
+        pick_origin.connect_toggled(move |b| {
+            vp.state.borrow_mut().pick_origin = b.is_active();
+            if b.is_active() {
+                vp.widget.grab_focus();
+            }
+        });
+        // The toggle follows the viewport: the click that places the origin ends picking.
+        let (vp, b) = (viewport.clone(), pick_origin.clone());
+        viewport.connect_document(move || {
+            let picking = vp.state.borrow().pick_origin;
+            if b.is_active() != picking {
+                b.set_active(picking);
+            }
+        });
+    }
+    {
+        let vp = viewport.clone();
+        grid_toggle.connect_toggled(move |b| {
+            vp.state.borrow_mut().plane_grid = b.is_active();
+            vp.refresh();
+        });
+    }
+    // The gizmo shows while the Plane tab is open.
+    let update_gizmo: Rc<dyn Fn()> = {
+        let (vp, stack, toggle) = (viewport.clone(), stack.clone(), gizmo_toggle.clone());
+        Rc::new(move || {
+            // On the Section tab the gizmo moves and turns the slab while a mode is on.
+            let tab = stack.visible_child_name();
+            let on_slab =
+                tab.as_deref() == Some("section") && vp.state.borrow().mode != SectionMode::Off;
+            let show = toggle.is_active() && (tab.as_deref() == Some("plane") || on_slab);
+            let changed = {
+                let st = vp.state.borrow();
+                st.gizmo != show || st.slab_gizmo != on_slab
+            };
+            if changed {
+                {
+                    let mut st = vp.state.borrow_mut();
+                    st.gizmo = show;
+                    st.slab_gizmo = on_slab;
+                }
+                vp.refresh();
+                if on_slab {
+                    vp.announce_slab();
+                } else {
+                    vp.announce_plane();
+                }
+            }
+        })
+    };
+    {
+        let f = update_gizmo.clone();
+        gizmo_toggle.connect_toggled(move |_| f());
+        let f = update_gizmo.clone();
+        stack.connect_visible_child_notify(move |_| f());
+        let f = update_gizmo.clone();
+        viewport.connect_document(move || f());
+        update_gizmo();
+    }
+    {
+        let (vp, ids, syncing, sync) = (
+            viewport.clone(),
+            plane_ids.clone(),
+            syncing.clone(),
+            sync.clone(),
+        );
+        planes_drop.connect_selected_notify(move |d| {
+            if syncing.get() {
+                return;
+            }
+            let id = ids.borrow().get(d.selected() as usize).copied();
+            if let Some(id) = id {
+                let r = vp.state.borrow_mut().activate_plane(id);
+                if let Err(e) = r {
+                    eprintln!("{}", e.message_id());
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_plane();
+            }
+        });
+    }
+    let save_active_plane: Rc<dyn Fn()> = {
+        let (vp, sync, entry, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            plane_name_entry.clone(),
+            tt.clone(),
+        );
+        Rc::new(move || {
+            let mut name = entry.text().trim().to_owned();
+            if name.is_empty() {
+                let n = vp.state.borrow().doc.state().planes.len();
+                name = format!("{} {n}", tt("Plane"));
+            }
+            let r = vp.state.borrow_mut().save_plane_as(&name);
+            match r {
+                Ok(_) => entry.set_text(""),
+                Err(e) => eprintln!("{}", e.message_id()),
+            }
+            sync();
+            vp.refresh();
+            vp.notify_document();
+        })
+    };
+    {
+        let f = save_active_plane.clone();
+        save_plane.connect_clicked(move |_| f());
+        let f = save_active_plane.clone();
+        plane_name_entry.connect_activate(move |_| f());
+    }
+
+    // Scale of 100 %: "2 m", "3' 6\"", "100 % = 2 m" or "scale 2 m".
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        scale_entry.connect_activate(move |e| {
+            let unit = vp.state.borrow().unit;
+            let text = e.text().to_string();
+            let scale = if text.contains('%') || text.trim().chars().any(char::is_alphabetic) {
+                PovEntry::parse(&text, unit)
+                    .ok()
+                    .and_then(|entry| entry.scale)
+            } else {
+                None
+            }
+            .or_else(|| parse_length(&text, unit).ok());
+            let result = match scale {
+                Some(mm) => vp.state.borrow_mut().set_plane_scale(mm),
+                None => Err(sketch_doc::DocError::Pov(sketch_core::PovError::Scale)),
+            };
+            match result {
+                Ok(()) => {
+                    sync();
+                    vp.refresh();
+                    vp.notify_document();
+                }
+                Err(err) => {
+                    e.add_css_class("error");
+                    show_error(tt(err.message_id()));
+                }
+            }
+        });
+    }
+
     // Slab height and depth with units.
     for (entry, is_height) in [(height_entry.clone(), true), (depth_entry.clone(), false)] {
         let (vp, sync, show_error, tt) = (
@@ -1055,8 +1480,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             tt.clone(),
         );
         entry.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            match parse_length(&e.text(), unit) {
+            let (unit, scale) = {
+                let st = vp.state.borrow();
+                (st.unit, st.plane_scale)
+            };
+            match parse_length_or_percent(&e.text(), unit, scale) {
                 Ok(mm) if is_height || mm > 0.0 => {
                     {
                         let mut st = vp.state.borrow_mut();
@@ -1090,10 +1518,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let text = e.text().to_string();
             let on_section = stack.visible_child_name().as_deref() == Some("section");
             if on_section {
-                let unit = vp.state.borrow().unit;
+                let (unit, scale) = {
+                    let st = vp.state.borrow();
+                    (st.unit, st.plane_scale)
+                };
                 let parts: Vec<&str> = text.split(';').collect();
-                let lengths: Result<Vec<f64>, _> =
-                    parts.iter().map(|p| parse_length(p, unit)).collect();
+                let lengths: Result<Vec<f64>, _> = parts
+                    .iter()
+                    .map(|p| parse_length_or_percent(p, unit, scale))
+                    .collect();
                 let result = match lengths.as_deref() {
                     Ok([h]) => vp
                         .state
@@ -1110,11 +1543,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     return show_error(tt(e.message_id()));
                 }
             } else {
-                match Pov::parse(&text) {
-                    Ok(p) if p.plane_normal().is_ok() => {
-                        let _ = vp.state.borrow_mut().set_plane(p);
+                // "0; 0; 100", "0; 0; 100; 2 m", "100 % = 2 m" or "scale 2 m".
+                let unit = vp.state.borrow().unit;
+                match PovEntry::parse(&text, unit) {
+                    Ok(entry) => {
+                        if let Err(err) = vp.state.borrow_mut().set_plane_entry(entry) {
+                            return show_error(tt(err.message_id()));
+                        }
                     }
-                    Ok(_) => return show_error(tt("The vector has zero length")),
                     Err(err) => return show_error(tt(&err.to_string())),
                 }
             }
@@ -1124,6 +1560,93 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
+    // Slab vector: "-100; -100; 0" turns the slab about its reference point; "origin 0; 0; 50"
+    // moves it.
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        slab_vector_entry.connect_activate(move |e| {
+            let unit = vp.state.borrow().unit;
+            let entry = match PovEntry::parse(&e.text(), unit) {
+                Ok(entry) if entry.pov.is_some() || entry.origin.is_some() => entry,
+                Ok(_) => {
+                    e.add_css_class("error");
+                    return show_error(tt("Type the slab vector, e.g. -100; -100; 0"));
+                }
+                Err(err) => {
+                    e.add_css_class("error");
+                    return show_error(tt(&err.to_string()));
+                }
+            };
+            if let Some(pov) = entry.pov
+                && let Err(err) = pov.plane_normal()
+            {
+                e.add_css_class("error");
+                return show_error(tt(&err.to_string()));
+            }
+            let r = vp.state.borrow_mut().edit_section(
+                |s| {
+                    if let Some(pov) = entry.pov {
+                        if let Some(f) = s.frame() {
+                            s.origin = f.origin;
+                            s.height = 0.0;
+                        }
+                        s.pov = pov;
+                    }
+                    if let Some(o) = entry.origin {
+                        s.origin = o;
+                        s.height = 0.0;
+                    }
+                },
+                false,
+            );
+            if let Err(err) = r {
+                return show_error(tt(err.message_id()));
+            }
+            sync();
+            vp.refresh();
+            vp.notify_document();
+            vp.announce_slab();
+        });
+    }
+    for (toggle, placement) in [
+        (&centred_toggle, sketch_core::SlabMode::Centred),
+        (&in_front_toggle, sketch_core::SlabMode::InFront),
+    ] {
+        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
+        toggle.connect_toggled(move |b| {
+            if b.is_active() && !syncing.get() {
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .edit_section(|s| s.placement = placement, false);
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            }
+        });
+    }
+    {
+        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
+        isolate_toggle.connect_toggled(move |b| {
+            if !syncing.get() {
+                let on = b.is_active();
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .edit_section(|s| s.isolate = on, false);
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            }
+        });
+    }
     for (i, b) in mode_buttons.iter().enumerate() {
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         b.connect_toggled(move |b| {
@@ -1135,6 +1658,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 sync();
                 vp.refresh();
                 vp.notify_document();
+                vp.announce_slab();
             }
         });
     }
@@ -1588,6 +2112,69 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             },
         );
     }
+    {
+        let vp = viewport.clone();
+        commands.add(
+            w,
+            "look-at-plane",
+            t("Look at plane"),
+            section("Plane"),
+            Some("<shift>v"),
+            None,
+            move || vp.look_at_plane(),
+        );
+        let b = pick_origin.clone();
+        commands.add(
+            w,
+            "pick-plane-origin",
+            t("Pick the origin of the plane"),
+            section("Plane"),
+            None,
+            None,
+            move || b.set_active(true),
+        );
+        let b = grid_toggle.clone();
+        commands.add(
+            w,
+            "plane-grid",
+            t("Show or hide the plane grid"),
+            section("Plane"),
+            None,
+            None,
+            move || b.set_active(!b.is_active()),
+        );
+        let f = save_active_plane.clone();
+        commands.add(
+            w,
+            "save-plane",
+            t("Save the active plane under the name"),
+            section("Plane"),
+            None,
+            None,
+            move || f(),
+        );
+    }
+    for (i, &mm) in METRE_PRESETS.iter().enumerate() {
+        let (vp, sync) = (viewport.clone(), sync.clone());
+        commands.add(
+            w,
+            &format!("scale-preset-{i}"),
+            format!(
+                "{} = {}",
+                t("Scale of 100 %"),
+                format_length(mm, Unit::Metre, 1, comma)
+            ),
+            section("Plane"),
+            None,
+            None,
+            move || {
+                let _ = vp.state.borrow_mut().set_plane_scale(mm);
+                sync();
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
     for (i, mode) in SectionMode::ALL.iter().enumerate() {
         let b = mode_buttons[i].clone();
         commands.add(
@@ -1616,6 +2203,72 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .position(|m| *m == next)
                     .unwrap_or(0);
                 buttons[i].set_active(true);
+            },
+        );
+    }
+    for (name, label, accel, steps) in [
+        ("slice-forward", "Slice forward", None, 1.0),
+        ("slice-back", "Slice back", None, -1.0),
+    ] {
+        let (vp, sync) = (viewport.clone(), sync.clone());
+        commands.add(
+            w,
+            name,
+            t(label),
+            section("Section"),
+            accel,
+            None,
+            move || {
+                if let Err(e) = vp.state.borrow_mut().slice_through(steps) {
+                    eprintln!("slab: {}", e.message_id());
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            },
+        );
+    }
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        commands.add(
+            w,
+            "slab-follow-view",
+            t("Slab follows the view"),
+            section("Section"),
+            None,
+            None,
+            move || {
+                if let Err(e) = vp.state.borrow_mut().slab_follow_view() {
+                    return show_error(tt(e.message_id()));
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            },
+        );
+    }
+    {
+        let (vp, show_error, tt) = (viewport.clone(), show_error.clone(), tt.clone());
+        commands.add(
+            w,
+            "select-in-slab",
+            t("Select in slab"),
+            section("Selection"),
+            Some("<shift>s"),
+            None,
+            move || {
+                if let Err(e) = vp.state.borrow_mut().select_in_slab(None) {
+                    return show_error(tt(e.message_id()));
+                }
+                vp.refresh();
+                vp.notify_document();
             },
         );
     }
@@ -1857,11 +2510,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(u) = env("SKETCHLINUX_UNIT").and_then(|u| Unit::from_symbol(&u)) {
         unit_drop.set_selected(Unit::ALL.iter().position(|x| *x == u).unwrap_or(0) as u32);
     }
-    if let Some(text) = env("SKETCHLINUX_PLANE")
-        && let Ok(p) = Pov::parse(&text)
-    {
-        let _ = viewport.state.borrow_mut().set_plane(p);
-        sync();
+    if let Some(text) = env("SKETCHLINUX_PLANE") {
+        // Like the Measurements box: "0; 0; 100", "0; 0; 100; 2 m" or "100 % = 2 m".
+        let unit = viewport.state.borrow().unit;
+        if let Ok(entry) = PovEntry::parse(&text, unit) {
+            let _ = viewport.state.borrow_mut().set_plane_entry(entry);
+            sync();
+        }
     }
     if let Some(view) = env("SKETCHLINUX_VIEW").and_then(|v| CubeView::parse(&v)) {
         viewport.state.borrow_mut().camera.orientation = view.orientation();
@@ -1896,8 +2551,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {
         // Give dialogs time to finish their opening animation, then report and quit.
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
+        let vp = viewport.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-            crate::a11y::write_report(&win, &path, &locale);
+            let view = vp.state.borrow().description.clone();
+            crate::a11y::write_report(&win, &path, &locale, &view);
             app.quit();
         });
     }

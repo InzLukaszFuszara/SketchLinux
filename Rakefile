@@ -18,7 +18,8 @@ task :program do
 end
 
 desc "Run the BDD suite against the real program (English, then Polish @i18n)"
-task bdd: :program do
+# The plane steps compare the Ruby API with the native extension (ROADMAP §6.3).
+task bdd: %i[program native] do
   sh "bundle exec cucumber"
   sh({ "SKETCHLINUX_LOCALE" => "pl" }, "bundle exec cucumber --profile pl")
 end
@@ -68,6 +69,7 @@ task bench: :native do
 
   sh "cargo bench -p sketch-core --bench geometry -- --quick"
   sh "cargo bench -p sketch-doc --bench selection"
+  sh "cargo bench -p sketch-render --bench frame"
   # Targets of the roadmap; BENCH_STRICT=1 (nightly) fails when one is missed.
   sh "ruby scripts/check-criterion.rb" do |ok, _|
     abort "criterion targets missed" if !ok && ENV["BENCH_STRICT"] == "1"

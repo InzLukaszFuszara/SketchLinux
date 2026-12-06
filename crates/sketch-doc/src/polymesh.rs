@@ -36,7 +36,7 @@ pub type EdgeKey = (u32, u32);
 
 /// Sorted edge key.
 pub fn edge_key(a: u32, b: u32) -> EdgeKey {
-    if a < b { (a, b) } else { (b, a) }
+    (a.min(b), a.max(b))
 }
 
 /// A polygon mesh.
@@ -337,8 +337,10 @@ impl PolyMesh {
                     *v = keep;
                 }
             }
+            // `keep` now appears at most twice; after `dedup` only the wrap-around pair can
+            // remain, and a face shorter than three vanishes anyway.
             f.verts.dedup();
-            while f.verts.len() > 1 && f.verts.first() == f.verts.last() {
+            if f.verts.len() >= 3 && f.verts.first() == f.verts.last() {
                 f.verts.pop();
             }
             if f.verts.len() < 3 {
@@ -407,6 +409,9 @@ impl PolyMesh {
                 .sum::<usize>()
     }
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

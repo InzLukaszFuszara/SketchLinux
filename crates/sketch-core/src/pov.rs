@@ -7,6 +7,7 @@ use glam::DVec3;
 use serde::{Deserialize, Serialize};
 
 use crate::EPSILON;
+use crate::units::{Unit, parse_length};
 
 /// Errors of percent-offset vectors.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
@@ -14,6 +15,9 @@ pub enum PovError {
     /// `v = x̂ + p/100` has (almost) zero length, so it defines no direction.
     #[error("The vector has zero length")]
     ZeroLength,
+    /// The scale of 100 % is not a positive, finite length.
+    #[error("The scale of 100 % must be a positive length, e.g. 100 mm")]
+    Scale,
 }
 
 /// Errors of typed vectors.
@@ -22,6 +26,129 @@ pub enum PovParseError {
     /// The text does not contain exactly three numbers.
     #[error("Enter three percentages, e.g. 0; 0; 100")]
     NotThreeNumbers,
+    /// The scale part (`…; 2 m`, `100 % = 2 m`, `scale 2 m`) is not a positive length.
+    #[error("The scale of 100 % must be a positive length, e.g. 100 mm")]
+    Scale,
+    /// The origin (`origin 0; 0; 3 m`) is not three lengths.
+    #[error("Enter the origin as three lengths, e.g. origin 0; 0; 3 m")]
+    Origin,
+}
+
+/// Metre presets of the scale of 100 % in mm: 0.1 m, 1 m, 10 m and 100 m (ROADMAP §3.1).
+pub const METRE_PRESETS: [f64; 4] = [100.0, 1_000.0, 10_000.0, 100_000.0];
+
+/// The default scale of 100 %: 100 of the document's unit, in millimetres (ROADMAP §3.1).
+pub fn default_scale(unit: Unit) -> f64 {
+    100.0 * unit.mm_per_unit()
+}
+
+/// Accepts a scale of 100 % (mm) if it is positive and finite.
+pub fn check_scale(scale: f64) -> Result<f64, PovError> {
+    if scale.is_finite() && scale > 0.0 {
+        Ok(scale)
+    } else {
+        Err(PovError::Scale)
+    }
+}
+
+/// The step of a keyboard nudge of the plane origin or gizmo: 10 % of the scale of 100 %.
+pub fn nudge_step(scale: f64) -> f64 {
+    scale / 10.0
+}
+
+/// Percent length `ℓ(q, s) = s · q / 100` — `[MATH-1.4]`.
+pub fn percent_length(q: f64, scale: f64) -> Result<f64, PovError> {
+    Ok(check_scale(scale)? * q / 100.0)
+}
+
+/// What the user typed in the vector field or the Measurements box: a POV, a scale of 100 %
+/// (mm), or both.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PovEntry {
+    /// The three percentages, if given.
+    pub pov: Option<Pov>,
+    /// The scale of 100 % in mm, if given.
+    pub scale: Option<f64>,
+    /// A new origin in mm (`origin 0; 0; 3 m`), if given.
+    pub origin: Option<DVec3>,
+}
+
+impl PovEntry {
+    /// Parses `0; 0; 100`, `0; 0; 100; 2 m` (fourth value: the scale), `100 % = 2 m` or
+    /// `scale 2 m`. Lengths without a unit are in `unit`.
+    ///
+    /// `origin 0; 0; 3 m` (also `o …`, `początek …`) sets only the plane's origin.
+    pub fn parse(text: &str, unit: Unit) -> Result<Self, PovParseError> {
+        let lowered = text.trim().to_lowercase();
+        if let Some(rest) = origin_only(&lowered) {
+            return Ok(Self {
+                pov: None,
+                scale: None,
+                origin: Some(parse_point(rest, unit).ok_or(PovParseError::Origin)?),
+            });
+        }
+        if let Some(rest) = scale_only(&lowered) {
+            return Ok(Self {
+                pov: None,
+                scale: Some(parse_scale(rest, unit)?),
+                origin: None,
+            });
+        }
+        let parts: Vec<&str> = text.split(';').collect();
+        if parts.len() == 4 {
+            return Ok(Self {
+                pov: Some(Pov::parse(&parts[..3].join(";"))?),
+                scale: Some(parse_scale(parts[3], unit)?),
+                origin: None,
+            });
+        }
+        Ok(Self {
+            pov: Some(Pov::parse(text)?),
+            scale: None,
+            origin: None,
+        })
+    }
+}
+
+/// The text after `origin`, `początek` or `o`, if the text sets only the origin.
+fn origin_only(lowered: &str) -> Option<&str> {
+    for word in ["origin", "początek", "o "] {
+        if let Some(rest) = lowered.strip_prefix(word) {
+            return Some(rest.trim_start_matches([' ', '=', ':']));
+        }
+    }
+    None
+}
+
+/// Three lengths separated by `;` (or `,` when there is no `;`), in `unit` unless they carry
+/// their own: `0; 0; 3 m`, `1,5 m; 0; 0`.
+pub fn parse_point(text: &str, unit: Unit) -> Option<DVec3> {
+    let sep = if text.contains(';') { ';' } else { ',' };
+    let v: Vec<f64> = text
+        .split(sep)
+        .map(|p| parse_length(p, unit).ok())
+        .collect::<Option<_>>()?;
+    match v.as_slice() {
+        [x, y, z] => Some(DVec3::new(*x, *y, *z)),
+        _ => None,
+    }
+}
+
+/// The length after `scale`, `skala` or `100 % =`, if the text is a scale on its own.
+fn scale_only(lowered: &str) -> Option<&str> {
+    for word in ["scale", "skala"] {
+        if let Some(rest) = lowered.strip_prefix(word) {
+            return Some(rest.trim_start_matches([' ', '=', ':']));
+        }
+    }
+    let rest = lowered.strip_prefix("100")?.trim_start();
+    let rest = rest.strip_prefix('%')?.trim_start();
+    Some(rest.strip_prefix('=')?.trim_start())
+}
+
+fn parse_scale(text: &str, unit: Unit) -> Result<f64, PovParseError> {
+    let mm = parse_length(text, unit).map_err(|_| PovParseError::Scale)?;
+    check_scale(mm).map_err(|_| PovParseError::Scale)
 }
 
 /// A percent-offset vector: percentages by which a direction is shifted away from the
@@ -105,6 +232,15 @@ impl Pov {
         DVec3::new(1.0 + self.x / 100.0, self.y / 100.0, self.z / 100.0)
     }
 
+    /// POV vector in the world `V(p, s) = s · (−p_z/100, p_y/100, 1 + pₓ/100)` — `[MATH-1.3]`.
+    ///
+    /// Its direction is the plane normal for every scale; its length gives percentages a
+    /// length (`s` is the scale of 100 % in mm).
+    pub fn vector(&self, scale: f64) -> Result<DVec3, PovError> {
+        let s = check_scale(scale)?;
+        Ok(s * DVec3::new(-self.z / 100.0, self.y / 100.0, 1.0 + self.x / 100.0))
+    }
+
     /// Unit direction `n = v / |v|` — `[MATH-1.2]`.
     pub fn direction(&self) -> Result<DVec3, PovError> {
         let v = self.raw_vector();
@@ -164,9 +300,76 @@ fn clean(v: f64) -> f64 {
 }
 
 #[cfg(test)]
+mod checks;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use approx::assert_abs_diff_eq;
+
+    #[test]
+    fn vector_has_the_length_of_the_scale_and_the_plane_direction() {
+        let v = Pov::FLOOR_PLAN.vector(2000.0).unwrap();
+        assert_abs_diff_eq!(v, DVec3::new(0.0, 0.0, 2000.0));
+        let p = Pov::new(0.0, 0.0, 100.0);
+        let v = p.vector(100.0).unwrap();
+        assert_abs_diff_eq!(v, DVec3::new(-100.0, 0.0, 100.0));
+        assert_abs_diff_eq!(v.normalize(), p.plane_normal().unwrap(), epsilon = 1e-12);
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(p.vector(bad), Err(PovError::Scale));
+            assert_eq!(percent_length(50.0, bad), Err(PovError::Scale));
+        }
+        assert_eq!(percent_length(50.0, 2000.0), Ok(1000.0));
+        assert_eq!(default_scale(Unit::Metre), 100_000.0);
+    }
+
+    #[test]
+    fn parses_the_scale_in_the_measurements_box() {
+        let e = PovEntry::parse("0; 0; 100; 2 m", Unit::Millimetre).unwrap();
+        assert_eq!(e.pov, Some(Pov::new(0.0, 0.0, 100.0)));
+        assert_eq!(e.scale, Some(2000.0));
+        let e = PovEntry::parse("12,5; 0; 0; 2,5", Unit::Metre).unwrap();
+        assert_eq!(e.pov, Some(Pov::new(12.5, 0.0, 0.0)));
+        assert_eq!(e.scale, Some(2500.0));
+        for text in [
+            "100 % = 2 m",
+            "100% =2m",
+            "scale 2 m",
+            "Scale: 2 m",
+            "skala 2 m",
+        ] {
+            let e = PovEntry::parse(text, Unit::Millimetre).unwrap();
+            assert_eq!((e.pov, e.scale), (None, Some(2000.0)), "{text}");
+        }
+        let e = PovEntry::parse("0 0 100", Unit::Millimetre).unwrap();
+        assert_eq!(e.scale, None);
+        let e = PovEntry::parse("origin 0; 0,5; 3 m", Unit::Metre).unwrap();
+        assert_eq!(
+            (e.pov, e.origin),
+            (None, Some(DVec3::new(0.0, 500.0, 3000.0)))
+        );
+        assert_eq!(
+            PovEntry::parse("początek 1, 2, 3", Unit::Millimetre)
+                .unwrap()
+                .origin,
+            Some(DVec3::new(1.0, 2.0, 3.0))
+        );
+        assert_eq!(
+            PovEntry::parse("origin 1; 2", Unit::Millimetre),
+            Err(PovParseError::Origin)
+        );
+        for text in ["0; 0; 100; 0 m", "0; 0; 100; -2 m", "scale abc", "100 % ="] {
+            assert_eq!(
+                PovEntry::parse(text, Unit::Millimetre),
+                Err(PovParseError::Scale),
+                "{text}"
+            );
+        }
+        assert_eq!(
+            PovEntry::parse("0; 100", Unit::Millimetre),
+            Err(PovParseError::NotThreeNumbers)
+        );
+    }
 
     #[test]
     fn parses_typed_vectors() {

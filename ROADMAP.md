@@ -161,6 +161,47 @@ point(s, t) = o + s·u + t·w                        plane (origin o, POV p)
 
 Every orientation is reachable; the zero-length vector is the only degenerate input.
 
+**Plane view — the plane sets the camera.** Making a plane active (Plane tab presets, typed
+vector, named plane, *look at plane*) turns the camera to look **at the plane from its front
+side**, so the user sees the elements **behind the plane**; everything **in front of the plane**
+(between the camera and the plane) is **not drawn**. The plane acts as a one-sided clipping
+plane `[MATH-2.3]`:
+
+```
+δ(x) = m · (x − o)                         signed distance from the plane (front: δ > 0)
+c_plane(x) = −δ(x)                         clip distance; the fragment is drawn when c ≥ 0  [MATH-2.3]
+eye = c_v + d · m,   back = m,   right = u,   up = w      camera of the plane view (§3.14)
+```
+
+- The camera **back axis is the plane normal `m`**, `u` points right and `w` up, exactly like
+  *look at plane*; the transition is animated with slerp `[MATH-14.4]` (instant with reduced
+  motion). `c_v` is the view centre (§3.14, `[MATH-14.8]`) projected onto the plane.
+- Elements cut by the plane are drawn up to the plane, with the section outline and caps of the
+  section modes (§3.15); the plane clip combines with the slab clip distances `[MATH-15.2]`.
+- Orbiting away from the plane keeps the clip, so the user can look at the cut obliquely;
+  **Plane view** is a toggle on the Plane tab, in the command palette and in Ruby
+  (`View#plane_clip`), on by default. With it off, switching planes does not move the camera
+  and nothing is clipped.
+- **Picking follows what is visible**: clipped elements cannot be picked or hovered.
+- The toggle is stored per document. A new document opens on the floor plan in the usual 3D
+  view: the camera turns and the clip starts only when the user switches the plane.
+
+**Construction planes** are built from other elements and keep references to them; they are
+recomputed after every edit, so they follow their inputs, and their timeline feature is
+flagged when an input disappears. Each gives an origin `o` and a unit normal `m`, which the
+canonical POV `[MATH-13.1]` turns into an ordinary plane (editable like any other: moving or
+tilting one by hand frees it from its inputs):
+
+```
+three points a, b, c:      o = a,   m = normalize((b − a) × (c − a))                       [MATH-2.4]
+tangent to a face at p:    o = p,   m = n_face                                             [MATH-2.5]
+angle θ to an edge a → b:  e = normalize(b − a),  m₀ = normal of the edge's first face,
+                           m = m₀ cos θ + (e × m₀) sin θ + e (e·m₀)(1 − cos θ),  o = a     [MATH-2.6]
+mid-plane, two points:     o = (a + b)/2,   m = normalize(b − a)
+mid-plane, two faces:      m = n₁,   o = p₁ + ((p₂ − p₁)·m / 2) m    (|n₁·n₂| ≥ 1 − 10⁻⁹)   [MATH-2.7]
+offset d from a plane/face: o' = o + d m   (d a length or a percent length [MATH-1.4])    [MATH-2.8]
+```
+
 ### 3.3 POV frame — one frame for every tool `[MATH-3]`
 
 The plane basis of §3.2 is also **the** rotated coordinate frame of the program:
@@ -170,6 +211,21 @@ F(p) = [ u  w  m ]          right-handed orthonormal (u × w = m)               
 axes:  U = u,  W = w,  N = m
 local → world:  x = o + F(p) · (a, b, c)
 ```
+
+**Plane gizmo.** At the plane's origin a gizmo shows `U`, `W` and `N` as arrows with a ring
+about `U` and one about `W`. Dragging an arrow moves the origin along its axis; dragging a ring
+tilts the plane and updates the percentages live (canonical POV `[MATH-13.1]`). One drag is one
+undo step. The pointer ray `r(s) = p + s·d` drives both:
+
+```
+arrow along unit a through o:  t = ((p − o)·a − ((p − o)·d)(a·d)/(d·d)) / (1 − (a·d)²/(d·d))
+                               o' = o + (t_now − t_press) a                                  [MATH-3.2]
+ring about unit a through o:   xᵢ = rᵢ ∩ {(x − o)·a = 0},  vᵢ = xᵢ − o
+                               θ = atan2(a·(v₀ × v₁), v₀·v₁),   m' = rot(a, θ) m             [MATH-3.3]
+```
+
+From the keyboard, `Shift+←/→` and `Shift+↑/↓` move the origin along `U` and `W`, and
+`Shift+Page Up/Down` along `N`, by 10 % of the scale of 100 %; the percentages can be typed.
 
 "Along X / Y / Z in the rotated space" means along `U` / `W` / `N`. The zero POV gives the world
 axes (`U = x̂`, `W = ŷ`, `N = ẑ`), so world-aligned work needs no special case. Sketch planes,
@@ -422,6 +478,30 @@ q = normalize(q_press ⊗ q_drag⁻¹)                                          
 eye = c + q ⊗ (0, 0, d) ⊗ q*,   view matrix = rotation(q*) · translation(−eye)
 ```
 
+**Centring when switching from the ribbon.** Every ribbon button that changes the view or the
+plane — standard views, plane presets, section modes, *look at plane*, zoom extents — ends with
+the **render centred in the window**: the view centre `c_v` moves to the centre of the visible
+model's bounding box (after clipping), so the model sits in the middle of the viewport, not
+of the window behind the side panels `[MATH-14.8]`:
+
+```
+c_v = centre of AABB(visible geometry)               (world origin when the document is empty)
+d   = max(d_now, r / sin(fov/2))   r = bounding-sphere radius     (zoom out only if it does not fit)  [MATH-14.8]
+viewport centre = centre of the 3D view widget, excluding the ribbon, side panel and context bar
+```
+
+**Look at plane** turns the camera straight onto a plane: its axes become the plane's frame, so
+the camera looks along `−m`, `U` points right and `W` up, and the pivot moves to the plane's
+origin (shortcut `Shift+V`, command palette, Plane tab, Ruby `Camera#look_at_plane`):
+
+```
+q = quat([ u  w  m ])      columns: right = u, up = w, back = m                      [MATH-14.9]
+```
+
+The camera's orientation is set by the button (or kept); only the pivot and, when needed, the
+distance change, in the same animated transition. Orbiting, panning and zooming with the mouse
+never re-centre on their own.
+
 **Animated transitions** (standard views, *look at plane*, navigation cube, zoom extents) use
 **slerp** along the shortest arc, eased over 250 ms, and are instant when the system asks for
 reduced motion:
@@ -654,7 +734,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
 - **Plane tab**: three percentage fields (X %, Y %, Z %; Enter applies, invalid input is marked
   and explained in a toast), the *100 % =* scale field with its metre presets (§3.1), presets,
   live tilt readout
-  (*"Tilt 26.6°, rising towards +X"*).
+  (*"Tilt 26.6°, rising towards +X"*), and the **Plane view** toggle: switching the plane turns
+  the camera to the plane and hides what is in front of it (§3.2). Buttons on every tab that
+  change the view or the plane leave the render **centred in the 3D view** (§3.14).
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
   cursor, touchpad gestures, navigation cube with animated views (§3.14); hover pre-highlights what
@@ -855,12 +937,16 @@ The Nightly workflow (`.github/workflows/nightly.yml`) runs every night, by hand
 of every release. The release workflow publishes nothing unless both CI and the full Nightly
 suite pass on the same commit. It contains:
 
-- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`);
+- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`),
+  split into shards of a few files that run in parallel (the last shard of a crate takes every
+  file the others do not name, so new files are always mutated);
 - `cargo-fuzz` on every target in `fuzz/fuzz_targets/` (a target missing from the workflow fails
   the job);
 - property tests (`PROPTEST_CASES=4096`) and mathematical verification with fresh seeds;
 - every BDD scenario in random order, in English and Polish;
-- criterion benchmarks with strict targets (`scripts/check-criterion.rb`) and `rake bench`;
+- criterion benchmarks against the roadmap targets (`scripts/check-criterion.rb`) and `rake bench`;
+  on the shared CI runners a CPU target fails only above 1.5 × the target
+  (`CRITERION_CI_FACTOR`), and a mean between the two is reported as over target;
 - `cargo audit` of the workspace and the fuzz targets.
 
 **After every milestone**, before its release:
@@ -1018,8 +1104,10 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 
 ### M3 — Planes, POV, section slabs and soft falloff
 
-- [ ] `Pov`, plane and frame maths `[MATH-1…3]` in `sketch-core`
-- [ ] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
+- [x] `Pov`, plane and frame maths `[MATH-1…3]` in `sketch-core`; planes are document
+      objects (add, rename, delete, origin, active plane — all undoable and saved); Ruby
+      `SketchLinux::Pov` and `Document#planes`; metamorphic frame check in the oracle
+- [x] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
       frame coordinates in `sketch-core` with oracle specs (incl. the metamorphic check that the
       normal does not depend on `s`); *100 % =* field on the Plane tab and in the tool frame,
       metre presets 0.1 m, 1 m, 10 m, 100 m (menu and command palette),
@@ -1027,27 +1115,58 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       per-document default, per-plane and per-frame values; `.skl` format version 1 with a
       migration from version 0 (old files get `100` of their unit); Ruby
       `Pov.new(x, y, z, scale:)`, `Pov#vector`, `Pov#length(percent)`, `Plane#pov_scale=`,
-      `Document#pov_scale=`; scenarios in `planes.feature`
+      `Document#pov_scale=`; scenarios in `planes.feature` (the field in the tool frame and
+      per-frame values come with the tool frame below)
 - [ ] Plane panel: three percentage fields (expressions later in M6), live tilt readout, presets;
       **new documents open on the floor plan**
-- [ ] Plane origin by click or typed; on-canvas gizmo; plane-aligned grid; *look at plane*; named planes
-- [ ] **Construction planes**: three points, tangent, angle to edge, mid-plane, offset — each
-      convertible to a POV
-- [ ] **Section slabs** `[MATH-4]`: depth, modes, isolate, follow view, slice-through, band on sketches
+- [x] Plane origin by click (snapping to vertices and faces) or typed (`origin x; y; z`);
+      on-canvas gizmo `[MATH-3.2]` `[MATH-3.3]` with keyboard nudges and accessible names;
+      plane-aligned grid (can be switched off); *look at plane* `[MATH-14.9]`; named planes
+      (save the active plane, list them on the Plane tab and in the outliner, activate);
+      scenarios in `plane_tools.feature`
+- [ ] **Plane view** (§3.2) `[MATH-2.3]`: activating a plane turns the camera to look at it from
+      its front side (back = `m`, `u` right, animated), elements behind the plane are shown and
+      everything in front of it is clipped (clip distance with the slab clips, section outline
+      and caps at the plane, picking respects the clip); toggle on the Plane tab, in the palette
+      and in Ruby `View#plane_clip`, stored per document; oracle spec and scenarios in
+      `planes.feature` and `section_rendering.feature`
+- [ ] **Centre the render when switching from the ribbon** (§3.14) `[MATH-14.8]`: standard views,
+      plane presets, section modes, *look at plane* and zoom extents end with the visible model
+      centred in the 3D view (not the window behind the side panels), zooming out only when it
+      does not fit; one animated transition; oracle spec and scenarios in
+      `viewport_navigation.feature`
+- [x] **Construction planes** `[MATH-2.4]`–`[MATH-2.8]`: three points, tangent, angle to edge,
+      mid-plane, offset (length or percent) — each converted to a POV `[MATH-13.1]`, editable
+      like any plane; timeline features that reference their inputs, follow them and are
+      flagged when an input disappears; oracle spec with the canonical POV round trip;
+      `construction_planes.feature`
+- [x] **Section slabs** `[MATH-4]` as a pick method (window/crossing, filter, *add* by default):
+      origin, POV, depth, centred/in front; depth typed, Ctrl+wheel; moved and turned by typing,
+      the gizmo on the Section tab or *follow view*; *isolate*; *slice-through* (`[`/`]`); the
+      selection is kept while the slab moves and the history records each step's slab; Ruby
+      `SectionSlab`, `View#slab`; `selection_slabs.feature`; Criterion: 1 M vertices in < 100 ms
+      (the band on sketches comes with the curves in M4)
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
-- [ ] Stencil caps with section fill (back faces shaded as interior for now); weighted blended
-      OIT for X-ray (single alpha-blended pass for now)
+- [x] Stencil caps with the hatched section fill on watertight meshes (open meshes get the
+      outline only); weighted blended OIT for X-ray (accumulation and revealage images,
+      composited before the overlays)
 - [x] **See-through highlight** of the slab's edges inside the object (Highlight, X-ray)
 - [ ] See-through highlight of operation previews; "selected elsewhere" markers and ghosts
-- [x] **Section outline** polylines `[MATH-15.1]` (CPU); [ ] compute shader
-- [ ] Picking respects clipping; screen-reader announcement of the section mode
+- [x] **Section outline** polylines `[MATH-15.1]` (CPU reference); compute shader that draws
+      the outline indirectly, agreeing with the CPU within 0.5 % in length
+- [x] Picking respects clipping (a click in Cut or Slab mode reaches the inside);
+      screen-reader announcement of the section mode and the slab; colour-blind-safe section
+      fill (Okabe–Ito blue next to the orange highlight) with hatching and outlines;
+      frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
 - [ ] **Section planes** (cut view, section fill, outline export as curves)
 - [ ] **Soft falloff core** `[MATH-8.1]`: standard profiles, Euclidean metric in the POV frame,
       heat map, on-canvas radius rings
 - [ ] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
 - [ ] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
+- [ ] **Open groups and component instances** to edit them in place (carried over from M2):
+      outside dimmed, picking inside an instance, edits change every instance, breadcrumbs
 
 **Exit:** `planes.feature`, `selection_slabs.feature` and `section_rendering.feature` pass; 60 fps
 in every section mode on 1 M triangles.

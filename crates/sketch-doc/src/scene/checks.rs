@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Exact checks of the drawable scene: buffer maps, open contexts and highlights (ROADMAP
+//! §6.2: the nightly mutation run must find these functions covered).
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use glam::DVec3;
+
+use super::*;
+use crate::model::{Object, Tag};
+use crate::polymesh::PolyMesh;
+
+fn object(kind: ObjectKind, parent: Option<Id>) -> Object {
+    Object {
+        name: "O".into(),
+        kind,
+        parent,
+        transform: DAffine3::IDENTITY,
+        tags: BTreeSet::new(),
+    }
+}
+
+fn body(min: DVec3) -> ObjectKind {
+    ObjectKind::Body(Arc::new(PolyMesh::cuboid(min, DVec3::ONE)))
+}
+
+/// Box A at the top level; group G holding box B, moved by 10 along X.
+fn doc() -> DocumentState {
+    let mut st = DocumentState::default();
+    st.objects.insert(Id(200), object(body(DVec3::ZERO), None));
+    st.objects.insert(Id(300), object(ObjectKind::Group, None));
+    st.objects.get_mut(&Id(300)).unwrap().transform = DAffine3::from_translation(DVec3::X * 10.0);
+    st.objects
+        .insert(Id(301), object(body(DVec3::Z * 5.0), Some(Id(300))));
+    st
+}
+
+#[test]
+fn buffers_map_back_to_elements() {
+    let scene = Scene::build(&doc(), None);
+    assert_eq!(scene.mesh.positions.len(), 16);
+    assert_eq!(scene.mesh.triangles.len(), 24);
+    assert_eq!(scene.mesh.edges.len(), 24);
+    // The second box's buffers start after the first one's.
+    assert_eq!(scene.mesh.triangles[12], [8, 11, 10]);
+    assert_eq!(scene.mesh.edges[12], [8, 9]);
+    assert_eq!(scene.mesh.positions[8], DVec3::new(10.0, 0.0, 5.0));
+    assert_eq!(
+        scene.vertices[8],
+        ElementRef::Vertex {
+            body: Id(301),
+            v: 0
+        }
+    );
+    assert_eq!(scene.edges[12], ElementRef::edge(Id(301), 0, 1));
+    assert_eq!(
+        scene.triangle_faces[12],
+        ElementRef::Face {
+            body: Id(301),
+            f: 0
+        }
+    );
+    // At the root the group is the reported object.
+    assert_eq!(scene.triangle_objects[0], Id(200));
+    assert_eq!(scene.triangle_objects[12], Id(300));
+    assert_eq!(scene.vertex_objects[8], Id(300));
+}
+
+#[test]
+fn an_open_group_reports_its_children() {
+    let scene = Scene::build(&doc(), Some(Id(300)));
+    assert_eq!(scene.triangle_objects[12], Id(301));
+    assert_eq!(scene.vertex_objects[8], Id(301));
+    // Outside the open group objects report themselves.
+    assert_eq!(scene.triangle_objects[0], Id(200));
+}
+
+#[test]
+fn hidden_objects_are_left_out() {
+    let mut st = doc();
+    st.tags.insert(
+        Id(500),
+        Tag {
+            name: "Hidden".into(),
+            visible: false,
+            locked: false,
+        },
+    );
+    st.objects.get_mut(&Id(300)).unwrap().tags.insert(Id(500));
+    let scene = Scene::build(&st, None);
+    assert_eq!(scene.mesh.triangles.len(), 12);
+    assert!(scene.triangle_objects.iter().all(|o| *o == Id(200)));
+}
+
+#[test]
+fn highlights_of_selected_elements_and_objects() {
+    let scene = Scene::build(&doc(), None);
+    let sel = |e: &[ElementRef]| scene.highlight(&e.iter().copied().collect());
+    assert_eq!(sel(&[]), (vec![], vec![], vec![]));
+    assert_eq!(
+        sel(&[ElementRef::Face {
+            body: Id(200),
+            f: 1
+        }]),
+        (vec![2, 3], vec![], vec![])
+    );
+    let (tris, _, _) = sel(&[ElementRef::Object(Id(300))]);
+    assert_eq!(tris, (12..24).collect::<Vec<u32>>());
+    assert_eq!(
+        sel(&[
+            ElementRef::Vertex {
+                body: Id(301),
+                v: 1
+            },
+            ElementRef::edge(Id(200), 0, 1),
+        ]),
+        (vec![], vec![9], vec![0])
+    );
+}

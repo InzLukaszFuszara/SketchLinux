@@ -51,6 +51,21 @@ msgstr ""
 msgid "Change plane vector"
 msgstr ""
 
+msgid "Add plane"
+msgstr ""
+
+msgid "Move plane origin"
+msgstr ""
+
+msgid "Activate plane"
+msgstr ""
+
+msgid "The floor plan cannot be deleted"
+msgstr ""
+
+msgid "The coordinates must be finite numbers"
+msgstr ""
+
 msgid "Drag to orbit, Shift+drag to pan, scroll to zoom"
 msgstr ""
 
@@ -171,7 +186,7 @@ msgstr ""
 msgid "Measurements"
 msgstr ""
 
-msgid "Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgid "Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
 msgstr ""
 
 msgid "Normal display; the slab is not shown"
@@ -1143,4 +1158,244 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Box select"
+msgstr ""
+
+msgid "Change plane scale"
+msgstr ""
+
+msgid "Change default scale"
+msgstr ""
+
+msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
+msgstr ""
+
+msgid "Scale of 100 %"
+msgstr ""
+
+msgid "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
+msgstr ""
+
+msgid "Metre presets of the scale of 100 %"
+msgstr ""
+
+msgid "Vector length |V|"
+msgstr ""
+
+msgid "The three points lie on one line"
+msgstr ""
+
+msgid "The two points coincide"
+msgstr ""
+
+msgid "The faces are not parallel"
+msgstr ""
+
+msgid "The element has no direction"
+msgstr ""
+
+msgid "Enter the origin as three lengths, e.g. origin 0; 0; 3 m"
+msgstr ""
+
+msgid "An input of the construction plane is missing"
+msgstr ""
+
+msgid "Add construction plane"
+msgstr ""
+
+msgid "Edit construction plane"
+msgstr ""
+
+msgid "Three points"
+msgstr ""
+
+msgid "Tangent to face"
+msgstr ""
+
+msgid "Angle to edge"
+msgstr ""
+
+msgid "Mid-plane"
+msgstr ""
+
+msgid "Offset"
+msgstr ""
+
+msgid "Enter a name for the plane"
+msgstr ""
+
+msgid "Click a point in the model or on the plane"
+msgstr ""
+
+msgid "Move origin along U"
+msgstr ""
+
+msgid "Move origin along W"
+msgstr ""
+
+msgid "Move origin along the normal"
+msgstr ""
+
+msgid "Tilt about U"
+msgstr ""
+
+msgid "Tilt about W"
+msgstr ""
+
+msgid "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
+msgstr ""
+
+msgid "Sketch plane"
+msgstr ""
+
+msgid "origin"
+msgstr ""
+
+msgid "vector"
+msgstr ""
+
+msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
+msgstr ""
+
+msgid "Plane origin"
+msgstr ""
+
+msgid "Pick origin"
+msgstr ""
+
+msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
+msgstr ""
+
+msgid "Look at plane"
+msgstr ""
+
+msgid "Look straight at the plane, U to the right"
+msgstr ""
+
+msgid "Plane grid"
+msgstr ""
+
+msgid "Show the grid of the active plane"
+msgstr ""
+
+msgid "Gizmo"
+msgstr ""
+
+msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
+msgstr ""
+
+msgid "Named planes: choose one to make it active"
+msgstr ""
+
+msgid "Named planes"
+msgstr ""
+
+msgid "Name of the plane to save"
+msgstr ""
+
+msgid "Save plane"
+msgstr ""
+
+msgid "Save the active plane under the name"
+msgstr ""
+
+msgid "Origin"
+msgstr ""
+
+msgid "Pick the origin of the plane"
+msgstr ""
+
+msgid "Show or hide the plane grid"
+msgstr ""
+
+msgid "Construction plane"
+msgstr ""
+
+msgid "active"
+msgstr ""
+
+msgid "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
+msgstr ""
+
+msgid "Slab vector"
+msgstr ""
+
+msgid "Centred"
+msgstr ""
+
+msgid "The slab reaches half its depth to each side of its plane"
+msgstr ""
+
+msgid "In front"
+msgstr ""
+
+msgid "The slab reaches its whole depth in front of its plane"
+msgstr ""
+
+msgid "Isolate"
+msgstr ""
+
+msgid "Draw only what is inside the slab"
+msgstr ""
+
+msgid "Slice back"
+msgstr ""
+
+msgid "Step the slab back by its depth"
+msgstr ""
+
+msgid "Slice forward"
+msgstr ""
+
+msgid "Step the slab through the model by its depth"
+msgstr ""
+
+msgid "Follow view"
+msgstr ""
+
+msgid "Turn the slab to face the camera"
+msgstr ""
+
+msgid "Select in slab"
+msgstr ""
+
+msgid "Add everything inside the slab to the selection, with the filter"
+msgstr ""
+
+msgid "Placement"
+msgstr ""
+
+msgid "Type the slab vector, e.g. -100; -100; 0"
+msgstr ""
+
+msgid "Slab follows the view"
+msgstr ""
+
+msgid "centred"
+msgstr ""
+
+msgid "in front"
+msgstr ""
+
+msgid "slab height"
+msgstr ""
+
+msgid "depth"
+msgstr ""
+
+msgid "isolated"
+msgstr ""
+
+msgid "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
+msgstr ""
+
+msgid "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+msgstr ""
+
+msgid "The slab needs a positive depth"
+msgstr ""
+
+msgid "The slab needs a valid plane vector"
+msgstr ""
+
+msgid "The slab depth cannot be negative"
 msgstr ""

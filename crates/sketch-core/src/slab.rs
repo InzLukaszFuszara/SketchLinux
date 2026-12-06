@@ -11,6 +11,7 @@ use crate::pov::{Pov, PovError};
 
 /// Where the slab lies relative to its mid-plane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 pub enum SlabMode {
     /// `−D/2 ≤ δ ≤ D/2`.
     #[default]
@@ -30,6 +31,30 @@ pub struct Slab {
     pub mode: SlabMode,
 }
 
+impl SlabMode {
+    /// Script name (`centred`, `in_front`).
+    pub fn name(self) -> &'static str {
+        match self {
+            SlabMode::Centred => "centred",
+            SlabMode::InFront => "in_front",
+        }
+    }
+
+    /// Parses a script name (`centred`/`centered`, `in front`/`in_front`).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s
+            .trim()
+            .to_ascii_lowercase()
+            .replace([' ', '-'], "_")
+            .as_str()
+        {
+            "centred" | "centered" | "center" | "centre" => Some(SlabMode::Centred),
+            "in_front" | "front" => Some(SlabMode::InFront),
+            _ => None,
+        }
+    }
+}
+
 impl Slab {
     /// Creates a slab.
     pub fn new(origin: DVec3, pov: Pov, depth: f64, mode: SlabMode) -> Result<Self, PovError> {
@@ -38,6 +63,14 @@ impl Slab {
             depth: depth.max(0.0),
             mode,
         })
+    }
+
+    /// The interval of signed distances `[lo, hi]` the slab covers — `[MATH-4.1]`.
+    pub fn range(&self) -> (f64, f64) {
+        match self.mode {
+            SlabMode::Centred => (-self.depth / 2.0, self.depth / 2.0),
+            SlabMode::InFront => (0.0, self.depth),
+        }
     }
 
     /// Signed distance `δ(x) = m · (x − o)` — `[MATH-4.1]`.
@@ -60,6 +93,9 @@ impl Slab {
         !points.is_empty() && points.iter().all(|p| self.contains(*p))
     }
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

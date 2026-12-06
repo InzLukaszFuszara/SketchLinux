@@ -153,3 +153,88 @@ fn frames_are_shared_as_dmabuf_when_supported() {
         index: 0,
     };
 }
+
+/// Pixels close to the section fill (or its hatching), seen from above.
+fn cap_pixels(r: &mut OffscreenRenderer, mesh: &TriMesh, mode: SectionMode) -> usize {
+    let cam = torus_camera(mesh, StandardView::Top);
+    let mut scene = Scene::new(mesh, &cam);
+    scene.revision = 0;
+    scene.mode = mode;
+    scene.slab = Some(
+        Slab::new(
+            DVec3::new(0.0, 0.0, 50.0),
+            Pov::FLOOR_PLAN,
+            4.0,
+            SlabMode::Centred,
+        )
+        .unwrap(),
+    );
+    let img = r.render(&scene, 200, 150).unwrap();
+    let fill = Theme::Light.section_fill();
+    let near =
+        |c: [u8; 4], k: f32| (0..3).all(|i| (f32::from(c[i]) - fill[i] * k * 255.0).abs() < 40.0);
+    img.pixels
+        .chunks_exact(4)
+        .filter(|c| {
+            let c = [c[0], c[1], c[2], c[3]];
+            near(c, 0.45)
+                || (0..3).all(|i| {
+                    (f32::from(c[i]) - (fill[i] + (1.0 - fill[i]) * 0.35) * 255.0).abs() < 40.0
+                })
+        })
+        .count()
+}
+
+#[test]
+fn closed_meshes_are_capped_and_open_ones_only_outlined() {
+    let Some(mut r) = renderer() else { return };
+    let closed = TriMesh::sample_cylinder();
+    assert!(closed.is_watertight());
+    let mut open = closed.clone();
+    // Drop the top lid: the tube is open.
+    let lid = 63;
+    open.triangles.truncate(open.triangles.len() - lid);
+    assert!(!open.is_watertight());
+    let off = cap_pixels(&mut r, &closed, SectionMode::Off);
+    let cut = cap_pixels(&mut r, &closed, SectionMode::Cut);
+    let slab = cap_pixels(&mut r, &closed, SectionMode::Slab);
+    let open_cut = cap_pixels(&mut r, &open, SectionMode::Cut);
+    assert!(cut > off + 800, "cut {cut} vs off {off}");
+    assert!(slab > off + 800, "slab {slab} vs off {off}");
+    assert!(
+        open_cut < off + 200,
+        "open mesh capped: {open_cut} vs {off}"
+    );
+}
+
+#[test]
+fn gpu_section_outline_matches_the_cpu_reference() {
+    let Some(mut r) = renderer() else { return };
+    let mesh = TriMesh::torus(40.0, 14.0, 64, 28);
+    for pov in [
+        Pov::FLOOR_PLAN,
+        Pov::new(0.0, 0.0, 30.0),
+        Pov::new(-100.0, -100.0, 0.0),
+    ] {
+        let slab = Slab::new(DVec3::new(3.0, 1.0, 5.0), pov, 6.0, SlabMode::Centred).unwrap();
+        let gpu: f64 = r
+            .section_outline(&mesh, 7, &slab)
+            .unwrap()
+            .iter()
+            .map(|[a, b]| a.distance(*b))
+            .sum();
+        let n = slab.frame.n;
+        let o = n.dot(slab.frame.origin);
+        let (lo, hi) = slab.range();
+        let cpu: f64 = [o + hi, o + lo]
+            .into_iter()
+            .flat_map(|off| sketch_core::section::plane_section(&mesh, n, off))
+            .map(|p| p.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>())
+            .sum();
+        assert!(cpu > 0.0);
+        assert!(
+            (gpu - cpu).abs() / cpu < 0.005,
+            "{pov:?}: gpu {gpu} cpu {cpu}"
+        );
+    }
+}

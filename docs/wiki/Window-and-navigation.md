@@ -86,6 +86,8 @@ You can also type a plane as three percentages, the *plane vector*, either in th
 fields of the tab or in the Measurements box, for example `0; 0; 100` (a 45° slope). Press
 Enter or click **Apply**. The tab shows how much the plane is tilted.
 
+More about planes, named planes and the scale of 100 %: [[Sketch planes]].
+
 ## Section views
 
 The **Section** tab cuts the model with a horizontal slab so that you can look inside:
@@ -100,7 +102,22 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 
 **Ctrl+M** switches to the next mode. Set the **Slab height** and **Slab depth** in the
 tab or type them in the Measurements box as `height; depth`, for example `50 mm; 4 mm`.
-Parts that a section hides cannot be selected.
+Parts that a section hides cannot be selected, and a click reaches what lies behind them:
+in **Cut** or **Slab** mode you can pick the inside of the model.
+
+Where a closed model is cut, the cut face is filled with blue and hatched with diagonal
+lines, so you can tell it apart without relying on colour. A model that is not closed (for
+example a surface with a hole) shows only the orange outline of the cut. In **X-ray** mode
+the see-through parts are blended in the right order however they overlap.
+
+![Cut mode: the cut is filled and hatched](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-slab-en.png)
+
+The slab does not have to be horizontal. Type a **Vector** on the Section tab (as for
+[[sketch planes|Sketch planes]]) or click **Follow view**; with the **Gizmo** on, the gizmo
+moves and turns the slab while the Section tab is open. **Centred** and **In front** say on
+which side of its plane the slab lies, **Isolate** shows only what is inside it, `[` and `]`
+step it through the model, and Ctrl+wheel changes its depth. A screen reader announces the
+mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.
 
 ![The section modes Off, Highlight, X-ray, Cut and Slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
 

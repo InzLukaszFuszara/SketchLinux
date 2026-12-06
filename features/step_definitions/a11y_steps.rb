@@ -57,7 +57,7 @@ end
 
 Then("there should be controls named {string}, {string} and {string}") do |*names|
   texts = @report["controls"].map { _1["text"] }
-  names.each { |n| expect(texts).to include(a_string_including(n)) }
+  names.each { |n| expect(texts).to include(a_string_including(SketchLinux.t(n))) }
 end
 
 Then("the window title should name the document {string}") do |name|
@@ -67,4 +67,33 @@ end
 Then("there should be a control named {string}") do |name|
   texts = @report["controls"].map { _1["text"] }
   expect(texts).to include(a_string_including(name)), "no control named #{name.inspect} among #{texts.inspect}"
+end
+
+When("the main window opens on the {string} tab in {string}") do |tab, locale|
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab })
+  # Translate the expected names into the window's language.
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("the 3D view should describe the plane gizmo and its keyboard keys") do
+  t = ->(id) { SketchLinux.t(id) }
+  description = @report["view_description"]
+  expect(description).to include(t.call("Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"))
+  %w[Move\ origin\ along\ U Move\ origin\ along\ W Tilt\ about\ U Tilt\ about\ W].each do |id|
+    expect(description).to include(t.call(id))
+  end
+end
+
+When("the main window opens on the {string} tab in {string} with the section mode {string}") do |tab, locale, mode|
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_SAMPLE" => "cylinder",
+                                     "SKETCHLINUX_SECTION_MODE" => mode })
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("the 3D view should announce the section mode {string} and the slab keys") do |mode|
+  t = ->(id) { SketchLinux.t(id) }
+  description = @report["view_description"]
+  expect(description).to include("#{t.call('Section view')}: #{t.call(mode)}")
+  expect(description).to include(t.call("[ and ] step the slab through the model, Ctrl+wheel changes its depth"))
+  expect(description).to include(t.call("Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"))
 end

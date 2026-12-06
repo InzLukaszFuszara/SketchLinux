@@ -26,7 +26,7 @@ bundle exec rake native                              # native Ruby extension
   `flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml`.
   CI does both automatically. Keep `runtime-version` on a supported GNOME runtime.
 
-## JSON-RPC protocol (protocol 2, M0–M2)
+## JSON-RPC protocol (protocol 2, M0–M3)
 
 One JSON-RPC 2.0 object per line on stdin/stdout. Public methods (`rpc.methods` lists them).
 Elements are referred to by stable ids (`{"face": {"body": 101, "f": 3}}`, `{"object": 101}`,
@@ -56,13 +56,40 @@ selection elements that vanished.
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,
   `set.apply`, `set.delete`
-- **Planes and units**: `plane.active`, `plane.set_pov`, `plane.set_pov_text`; `units.parse`,
-  `units.format`
+- **Planes and units**: `plane.list`, `plane.get`, `plane.active`, `plane.add` (`name`,
+  `pov` or `text`, `origin`, `scale`), `plane.set_active`, `plane.set_origin` (`at_ms` merges a
+  drag), `plane.set_pov` and `plane.set_pov_text` (text may add the scale: `0; 0; 100; 2 m`,
+  or give only it: `100 % = 2 m`), `plane.set_scale`, `plane.scale_presets`; every plane
+  method takes an optional `plane` id (default: the active plane) and returns the plane with
+  `scale`, `vector` and `vector_length`; renaming and deleting go through `document.rename` and
+  `document.delete` with `{"plane": id}`; `document.set_pov_scale`; `pov.parse`;
+  `units.parse` (`50 %` is a percent length of the active plane's scale), `units.format`
+- **Placing planes**: `plane.set_pov_text` also takes the origin (`origin 0; 0; 3 m`);
+  `plane.pick_origin` (`at`, `viewport`; snaps to a vertex, a face or the plane and returns
+  `snapped`), `plane.drag_gizmo` (`handle` `u`, `w`, `n`, `tilt_u`, `tilt_w`, `path`; one undo
+  step), `plane.nudge` (`direction` `u`, `-u`, `w`, `-w`, `n`, `-n`; `step` in mm or text,
+  default 10 % of the scale), `plane.save_as` (`name`, `activate`), `camera.look_at_plane`
+  (`plane`, `progress`; returns `transition_ms`); `view.set_style` takes `plane_grid` and
+  `gizmo`
+- **Construction planes**: `plane.construct` (`construction`: `{"kind": "three_points",
+  "points": [...]}`, `tangent` with `face` and `point`, `angle_to_edge` with `edge` and
+  `angle`, `mid_plane` with `a` and `b`, `offset` with `base` and `distance` — mm, `"2 m"` or
+  `"50 %"`; inputs are `[x, y, z]`, text or element references) and
+  `plane.set_construction`; plane JSON has `construction` and `broken` (why it cannot follow
+  its inputs)
 - **Camera**: `camera.state`, `camera.set_view` (any of the 26 navigation-cube views, e.g.
   `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns
   `orbit_centre`), `camera.orbit_step`, `camera.zoom`, `camera.project`
-- **View**: `view.set_section` (an undoable document edit), `view.section_style`,
+- **Section slabs**: `view.set_section` (an undoable document edit) takes `mode`, `height` and
+  `depth` (mm or `"50 %"`), `origin`, `pov` or `text` (turns the slab about its reference
+  point), `placement` (`centred`, `in_front`), `isolate` and `follow_view`; `view.slab`
+  returns the slab with `reference` and `normal`; `view.slice_through` (`steps`, by the depth);
+  `selection.slab` (`crossing`, `operator` — *add* by default) picks everything inside;
+  `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
+  `selection.history` lists each step's `slab`; `view.section_outline_length` returns the
+  outline's total length from the GPU compute shader (`gpu`) and the CPU reference (`cpu`)
+- **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),
   `view.select`, `view.screenshot`

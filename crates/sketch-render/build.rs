@@ -7,7 +7,27 @@ use std::{env, fs, path::PathBuf};
 
 fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    for name in ["scene", "pick"] {
+    // (file, [(stage, entry point, output suffix)])
+    let vf = |frag: &'static str, suffix: &'static str| {
+        vec![
+            (naga::ShaderStage::Vertex, "vs_main", "vert"),
+            (naga::ShaderStage::Fragment, frag, suffix),
+        ]
+    };
+    let shaders = [
+        ("scene", {
+            let mut v = vf("fs_main", "frag");
+            v.push((naga::ShaderStage::Fragment, "fs_oit", "oit.frag"));
+            v
+        }),
+        ("pick", vf("fs_main", "frag")),
+        ("composite", vf("fs_main", "frag")),
+        (
+            "outline",
+            vec![(naga::ShaderStage::Compute, "cs_main", "comp")],
+        ),
+    ];
+    for (name, entries) in shaders {
         let path = format!("shaders/{name}.wgsl");
         println!("cargo:rerun-if-changed={path}");
         let source = fs::read_to_string(&path).unwrap();
@@ -19,10 +39,7 @@ fn main() {
         )
         .validate(&module)
         .unwrap_or_else(|e| panic!("{e:?}"));
-        for (stage, entry, suffix) in [
-            (naga::ShaderStage::Vertex, "vs_main", "vert"),
-            (naga::ShaderStage::Fragment, "fs_main", "frag"),
-        ] {
+        for (stage, entry, suffix) in entries {
             let mut options = naga::back::spv::Options {
                 lang_version: (1, 0),
                 ..Default::default()

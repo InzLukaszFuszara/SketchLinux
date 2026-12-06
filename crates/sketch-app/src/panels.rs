@@ -179,6 +179,24 @@ impl Outliner {
             let changed = this.changed.clone();
             glib::idle_add_local_once(move || changed());
         });
+        // Activating a plane's row (Enter or a double click) makes it the active plane.
+        let this = self.clone();
+        self.list.connect_row_activated(move |_, row| {
+            let plane =
+                this.rows
+                    .borrow()
+                    .iter()
+                    .find(|(r, _)| r == row)
+                    .and_then(|(_, e)| match e {
+                        ElementRef::Plane(id) => Some(*id),
+                        _ => None,
+                    });
+            if let Some(plane) = plane {
+                this.edit(Operation::SetActivePlane { plane });
+                this.vp.refresh();
+                this.vp.announce_plane();
+            }
+        });
         let keys = gtk::EventControllerKey::new();
         let this = self.clone();
         keys.connect_key_pressed(move |_, key, _, _| {
@@ -326,7 +344,17 @@ impl Outliner {
         }
         walk(doc, None, 0, &mut items, &t);
         for (id, p) in &doc.planes {
-            items.push((0, ElementRef::Plane(*id), t(&p.name), t("Plane")));
+            let mut sub = match &p.construction {
+                Some(c) => format!("{} · {}", t("Construction plane"), t(c.label())),
+                None => t("Plane"),
+            };
+            if *id == doc.active_plane {
+                sub = format!("{sub} · {}", t("active"));
+            }
+            if let Some(why) = &p.broken {
+                sub = format!("{sub} · {}", t(why));
+            }
+            items.push((0, ElementRef::Plane(*id), t(&p.name), sub));
         }
         for (id, tag) in &doc.tags {
             let mut sub = t("Tag");

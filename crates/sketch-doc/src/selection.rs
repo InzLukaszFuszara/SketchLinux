@@ -161,6 +161,15 @@ pub enum PickMethod {
         /// The set.
         set: Id,
     },
+    /// Everything inside a section slab (window: wholly inside; crossing: touching it); the
+    /// slab is recorded with the step — `[MATH-4.2]`.
+    Slab {
+        /// The slab.
+        slab: pick::SlabPick,
+        /// Crossing instead of window.
+        #[serde(default)]
+        crossing: bool,
+    },
 }
 
 impl PickMethod {
@@ -291,7 +300,13 @@ impl Selection {
         method: PickMethod,
         operator: Option<Operator>,
     ) -> Result<usize, SelectionError> {
-        let operator = operator.or(self.sticky).unwrap_or_default();
+        // With a slab the sticky operator defaults to *add*: slice after slice builds up.
+        let default = if matches!(method, PickMethod::Slab { .. }) {
+            Operator::Add
+        } else {
+            Operator::Replace
+        };
+        let operator = operator.or(self.sticky).unwrap_or(default);
         let p = evaluate(st, &method, &self.items, &self.filter)?;
         self.save_undo();
         self.items = operator.combine(&self.items, &p);
@@ -504,6 +519,12 @@ pub fn evaluate(
             query::select(st, text, filter).map_err(SelectionError::Query)?
         }
         PickMethod::Set { set } => set_elements(st, *set)?,
+        PickMethod::Slab { slab, crossing } => {
+            let slab = slab.slab().ok_or(SelectionError::BadSeed)?;
+            pick::slab_pick(st, &slab, *crossing, filter)
+                .into_iter()
+                .collect()
+        }
     };
     Ok(raw
         .into_iter()
@@ -524,6 +545,9 @@ pub fn set_elements(st: &DocumentState, set: Id) -> Result<BTreeSet<ElementRef>,
         SetRecipe::Steps { steps } => replay(st, steps).0,
     })
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

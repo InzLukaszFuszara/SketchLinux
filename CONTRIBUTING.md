@@ -37,9 +37,13 @@ reuse lint
 
 ## Mutation testing and fuzzing
 
-`cargo mutants -p sketch-core` must not report survivors that are missing from
-`.cargo/mutants-baseline.txt`. If your change kills a listed mutant, delete its line; never add a
-line without a reason (equivalent mutant, or an issue number). Fuzz targets live in `fuzz/`
+`cargo mutants -p sketch-core` and `cargo mutants -p sketch-doc` must not report survivors
+that are missing from `.cargo/mutants-baseline.txt` and `.cargo/mutants-baseline-sketch-doc.txt`
+(check with `ruby scripts/check-mutants.rb mutants.out/missed.txt <baseline>`; one file is
+quicker with `-f <path>`). If your change kills a listed mutant, delete its line; never add a
+line without a reason (equivalent mutant, or an issue number). The Nightly workflow runs the
+crates in parallel shards of a few files each (`.github/workflows/nightly.yml`); a file split
+off into a new shard must be excluded from its crate's last shard. Fuzz targets live in `fuzz/`
 (`cargo +nightly fuzz run <target>`); a crash found there becomes a regression test.
 
 ## Translations

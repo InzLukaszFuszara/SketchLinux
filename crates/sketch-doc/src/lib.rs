@@ -5,6 +5,7 @@
 //! serialisable operations on a timeline, memory-bounded undo with drag merging, and the
 //! universal selection with operators, pick methods, queries, history and sets.
 
+pub mod construct;
 pub mod document;
 pub mod file;
 pub mod model;
@@ -16,6 +17,7 @@ pub mod samples;
 pub mod scene;
 pub mod selection;
 
+pub use construct::{Construction, Distance, Input, Snap};
 pub use document::{Document, EditReport, Feature, Timeline, state_hash};
 pub use file::FileError;
 pub use model::{

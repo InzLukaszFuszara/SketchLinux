@@ -2037,6 +2037,7 @@ name = "sketch-render"
 version = "0.2.0"
 dependencies = [
  "ash",
+ "criterion",
  "glam",
  "naga",
  "png",
