@@ -99,6 +99,39 @@ n = v / |v|
   spaces separate the numbers. Anything else is refused with *"Enter three percentages, e.g.
   0; 0; 100"* and nothing changes.
 
+**Scale of 100 %** `[MATH-1.3]` `[MATH-1.4]`. Besides the three percentages, the user sets
+**what length 100 % stands for**: the scale `s`, a positive length (e.g. `100 % = 2 m`). The
+reference axis is then a vector of length `s`, and every 100 % moves its tip by `s`:
+
+```
+V(p, s) = s · Q·v = s · (−p_z/100,  p_y/100,  1 + pₓ/100)      POV vector (world)   [MATH-1.3]
+ℓ(q, s) = s · q / 100                                           percent length       [MATH-1.4]
+x = o + (s / 100) · F(p) · (a, b, c)                            percent coordinates in the frame
+```
+
+(`Q` and `F(p)` are those of §3.2–3.3; the zero POV gives `V = s·ẑ`, straight up from the floor
+plan.)
+
+- **Directions do not depend on the scale.** `n = V / |V|` is the same for every `s > 0`, so
+  the plane normal, the tilt and the frame `F(p)` of §3.2–3.3 are unchanged; the scale only
+  gives the percentages a **length**. Existing planes and documents keep their orientation.
+- **Where the scale is used:** the POV vector `V` as a displacement or a step (Move along a POV,
+  Array and POV array spacing, §3.11, §3.13); **percent lengths** in any length field — `50 %`
+  is half the scale (extrude distance, offsets, slab height and depth, falloff radii); **percent
+  coordinates** `a; b; c` in the tool frame; the inspector shows `|V|` and `s` in the
+  document's unit next to the tilt.
+- **Setting it:** a *100 % =* length field next to the three percentage fields (any unit,
+  §3.16: `2 m`, `3' 6"`, `1 1/2 in`); in the Measurements box as a fourth value
+  (`0; 0; 100; 2 m`) or on its own (`100 % = 2 m`, `scale 2 m`).
+- **Default and storage:** a new document starts with `100 % = 100` of its unit (`100 mm`, so
+  `1 % = 1 mm`; `100 in` in an inch document). The scale is stored as a length, so changing the
+  document's unit later converts its display but never its value. Each plane and each tool
+  frame (§3.13) has its own scale, taken from the document's when it is created; a locked tool
+  frame keeps its scale. Presets store directions only and keep the current scale.
+- **Refused input:** a number without a unit is in the document's unit; zero, negative or
+  non-finite values are refused with *"The scale of 100 % must be a positive length, e.g.
+  100 mm"* and nothing changes.
+
 ### 3.2 Sketch plane — the floor plan is the default `[MATH-2]`
 
 The world is **Z-up**. The **default plane is the floor plan** (XY, normal `ẑ`) and corresponds to
@@ -292,7 +325,9 @@ plane by Levenberg–Marquardt; geometry is coloured under / fully / over-constr
 ### 3.11 POV patterns
 
 **POV array**: copies of a curve on planes with interpolated POV (e.g. `p_z` 0 → 100 % in 10 steps
-fans planes up from the floor like book pages), then weave — a rotated loft. **POV interpolation**
+fans planes up from the floor like book pages), then weave — a rotated loft. With the scale of
+100 % (§3.1) the planes can also be **spaced** by the POV vector `V(p, s)` or by a percent
+length, e.g. ten planes `10 %` apart along `N`. **POV interpolation**
 of the deformation frame gives twist and bend. **Mirror** across any POV plane, live.
 
 ### 3.12 Print materials
@@ -309,7 +344,7 @@ feature size.
 
 Every 3D modelling tool works in a **tool frame** `(origin o, POV p)` with axes `U, W, N`
 (§3.3) — exactly like sketch planes and slabs. The frame is set with the **same widget in every
-tool**: three percentage fields, origin, and a source:
+tool**: three percentage fields, the **scale of 100 %** (§3.1), origin, and a source:
 
 | Source | Result |
 |---|---|
@@ -327,9 +362,11 @@ p = 100 · (n_x − 1, n_y, n_z)              otherwise                         
 ```
 
 so a face tilted 45° up towards +X reads `0 %, 0 %, 100 %`, a front face `−100 %, −100 %, 0 %`,
-matching the presets. The frame is drawn as a gizmo, can be **locked** across tool switches,
-and is always visible in the context bar. The Measurements box accepts frame coordinates
-(`u; w; n`) and an inline override (`pov 0 0 100`).
+matching the presets. A picked direction keeps the frame's scale; picking **two points**
+also sets the scale to their distance, so `100 %` is exactly the picked span. The frame is
+drawn as a gizmo, can be **locked** across tool switches, and is always visible in the context
+bar. The Measurements box accepts frame coordinates (`u; w; n`, also in percent of the scale:
+`50 %; 0; 25 %`), an inline override (`pov 0 0 100`) and a scale (`100 % = 2 m`).
 
 | Tool | Use of the tool frame | Main options |
 |---|---|---|
@@ -611,7 +648,8 @@ with constraints*, *two-colour print export*, *write a first extension*.
   navigation (Alt+letter to open a tab). Symbols are chosen from fonts available on GNOME
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
 - **Plane tab**: three percentage fields (X %, Y %, Z %; Enter applies, invalid input is marked
-  and explained in a toast), presets, live tilt readout (*"Tilt 26.6°, rising towards +X"*).
+  and explained in a toast), the *100 % =* scale field (§3.1), presets, live tilt readout
+  (*"Tilt 26.6°, rising towards +X"*).
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
   cursor, touchpad gestures, navigation cube with animated views (§3.14); hover pre-highlights what
@@ -846,7 +884,7 @@ milestone added (§5.8).
 | M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
 | M1 | 0.1 | Application shell with ribbon, 3D object rendering, quaternion trackball, zoom, units | `Camera` (quaternion, pivot, `zoom`, `set_view`, `cube_views`, `drag(about:)`), `View#screenshot`, `#pick`, `#select`, `#style`, `Units` | `viewport_navigation`, `units`, `accessibility` |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
-| M3 | 0.3 | Planes, POV, tool frame, slabs with section display modes, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs`, `section_rendering` |
+| M3 | 0.3 | Planes, POV with the scale of 100 %, tool frame, slabs with section display modes, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs`, `section_rendering` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
 | M5 | 0.5 | Advanced plane editing (Inkscape) | `Shape`, `CurveEffect`, `ReferenceImage` | `curve_preparation`, `node_editing`, `path_operations` |
 | M6 | 0.6 | Constraints and user parameters | `Constraint`, `Dimension`, `Parameter` | `constraints_parameters` |
@@ -976,6 +1014,14 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 ### M3 — Planes, POV, section slabs and soft falloff
 
 - [ ] `Pov`, plane and frame maths `[MATH-1…3]` in `sketch-core`
+- [ ] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
+      frame coordinates in `sketch-core` with oracle specs (incl. the metamorphic check that the
+      normal does not depend on `s`); *100 % =* field on the Plane tab and in the tool frame,
+      fourth value and `100 % = …` in the Measurements box, `%` accepted in length fields;
+      per-document default, per-plane and per-frame values; `.skl` format version 1 with a
+      migration from version 0 (old files get `100` of their unit); Ruby
+      `Pov.new(x, y, z, scale:)`, `Pov#vector`, `Pov#length(percent)`, `Plane#pov_scale=`,
+      `Document#pov_scale=`; scenarios in `planes.feature`
 - [ ] Plane panel: three percentage fields (expressions later in M6), live tilt readout, presets;
       **new documents open on the floor plan**
 - [ ] Plane origin by click or typed; on-canvas gizmo; plane-aligned grid; *look at plane*; named planes

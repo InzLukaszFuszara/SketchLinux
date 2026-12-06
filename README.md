@@ -46,7 +46,9 @@ with Vulkan and scriptable in Ruby.
 
 - **Percent-offset planes** — the floor plan is the default (`0 %, 0 %, 0 %`); percentage offsets
   relative to the X axis tilt it (`0, 0, 100` → 45° slope; `-100, -100, 0` → Front plane). Type
-  them on the keyboard (`0; 0; 100`, `12,5; 0; 0`) in the ribbon or the Measurements box.
+  them on the keyboard (`0; 0; 100`, `12,5; 0; 0`) in the ribbon or the Measurements box. Set
+  what length **100 %** stands for (`100 % = 2 m`), and the same percentages also give vectors,
+  distances and coordinates in the tilted frame.
 - **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section, Select tabs).
 - **Zoom in and out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon), zoom extents.
 - **Metric and US units** — mm, cm, m, in, ft; type lengths in any unit (`2,5 cm`, `3' 6"`,
