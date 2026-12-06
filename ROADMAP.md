@@ -1144,12 +1144,17 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       (the band on sketches comes with the curves in M4)
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
-- [ ] Stencil caps with section fill (back faces shaded as interior for now); weighted blended
-      OIT for X-ray (single alpha-blended pass for now)
+- [x] Stencil caps with the hatched section fill on watertight meshes (open meshes get the
+      outline only); weighted blended OIT for X-ray (accumulation and revealage images,
+      composited before the overlays)
 - [x] **See-through highlight** of the slab's edges inside the object (Highlight, X-ray)
 - [ ] See-through highlight of operation previews; "selected elsewhere" markers and ghosts
-- [x] **Section outline** polylines `[MATH-15.1]` (CPU); [ ] compute shader
-- [ ] Picking respects clipping; screen-reader announcement of the section mode
+- [x] **Section outline** polylines `[MATH-15.1]` (CPU reference); compute shader that draws
+      the outline indirectly, agreeing with the CPU within 0.5 % in length
+- [x] Picking respects clipping (a click in Cut or Slab mode reaches the inside);
+      screen-reader announcement of the section mode and the slab; colour-blind-safe section
+      fill (Okabe–Ito blue next to the orange highlight) with hatching and outlines;
+      frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
 - [ ] **Section planes** (cut view, section fill, outline export as curves)
 - [ ] **Soft falloff core** `[MATH-8.1]`: standard profiles, Euclidean metric in the POV frame,
       heat map, on-canvas radius rings

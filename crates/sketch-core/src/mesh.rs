@@ -38,6 +38,37 @@ impl TriMesh {
         )
     }
 
+    /// Whether the mesh is closed: every edge, with coincident positions welded, belongs to
+    /// exactly two triangles. Only closed meshes get section caps (ROADMAP §3.15).
+    pub fn is_watertight(&self) -> bool {
+        if self.triangles.is_empty() {
+            return false;
+        }
+        // Weld by position, to 1 nm, so that flat-shaded copies of a vertex count as one.
+        let mut ids = std::collections::HashMap::new();
+        let welded: Vec<u32> = self
+            .positions
+            .iter()
+            .map(|p| {
+                let key = (p * 1e6).round().as_i64vec3().to_array();
+                let next = ids.len() as u32;
+                *ids.entry(key).or_insert(next)
+            })
+            .collect();
+        let mut edges: std::collections::HashMap<(u32, u32), u32> =
+            std::collections::HashMap::new();
+        for t in &self.triangles {
+            for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                let (a, b) = (welded[a as usize], welded[b as usize]);
+                if a == b {
+                    continue;
+                }
+                *edges.entry((a.min(b), a.max(b))).or_default() += 1;
+            }
+        }
+        edges.values().all(|&n| n == 2)
+    }
+
     /// Bounding sphere `(centre, radius)`.
     pub fn bounding_sphere(&self) -> (DVec3, f64) {
         let (lo, hi) = self.bounds();
@@ -140,5 +171,20 @@ impl TriMesh {
     /// Cylinder of the BDD scenarios (radius 20 mm, height 100 mm, about 2 mm density).
     pub fn sample_cylinder() -> Self {
         Self::woven_revolution(100.0, 51, 63, |_| 20.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closed_and_open_meshes() {
+        assert!(TriMesh::sample_cylinder().is_watertight());
+        assert!(TriMesh::torus(40.0, 14.0, 32, 12).is_watertight());
+        let mut open = TriMesh::sample_cylinder();
+        open.triangles.pop();
+        assert!(!open.is_watertight());
+        assert!(!TriMesh::default().is_watertight());
     }
 }

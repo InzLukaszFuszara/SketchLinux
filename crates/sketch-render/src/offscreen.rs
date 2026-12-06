@@ -13,12 +13,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use ash::vk;
 use glam::{DVec3, Mat4};
-use sketch_core::section::plane_section;
 use sketch_core::{Slab, TriMesh};
 
 use crate::RenderError;
+
+mod section;
 use crate::geometry::{Adjacency, grid_extent, horizon_line, marker, outline_of_faces};
 use crate::scene::{Element, ElementKind, Pick, Scene, SectionMode};
+use section::{ACCUM_FORMAT, REVEAL_FORMAT, SectionPasses};
 
 /// Supersampling factor (rendered at `SS×` and box-filtered down on the GPU).
 pub const SS: u32 = 2;
@@ -29,6 +31,12 @@ const PICK_FRAG: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pick.frag.spv
 
 const COLOR_FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
 const DEPTH_FORMAT: vk::Format = vk::Format::D32_SFLOAT;
+/// Depth and stencil formats for the scene pass, in order of preference (the stencil counts
+/// the surfaces in front of a section cap).
+const DEPTH_STENCIL_FORMATS: [vk::Format; 2] = [
+    vk::Format::D32_SFLOAT_S8_UINT,
+    vk::Format::D24_UNORM_S8_UINT,
+];
 const ID_FORMAT: vk::Format = vk::Format::R32_UINT;
 /// `DRM_FORMAT_ABGR8888` ('AB24'): bytes R, G, B, A in memory, like `R8G8B8A8_UNORM`.
 pub const DRM_FORMAT_ABGR8888: u32 = u32::from_le_bytes(*b"AB24");
@@ -214,6 +222,10 @@ struct Target {
     color: Image,
     depth: Image,
     framebuffer: vk::Framebuffer,
+    /// X-ray transparency: accumulated colour and revealage, and their framebuffer.
+    accum: Image,
+    reveal: Image,
+    oit_framebuffer: vk::Framebuffer,
     /// 1× image the supersampled one is box-filtered into.
     resolved: Image,
     readback: Buffer,
@@ -244,6 +256,8 @@ struct MeshBuffers {
     tri_count: u32,
     edge_count: u32,
     adjacency: Adjacency,
+    /// Every edge has exactly two faces: the section can be capped.
+    watertight: bool,
 }
 
 struct PickBuffers {
@@ -262,6 +276,10 @@ struct Pipelines {
     background: vk::Pipeline,
     pick_tris: vk::Pipeline,
     pick_lines: vk::Pipeline,
+    /// Counts the surfaces clipped by one cap plane in the stencil (no colour, no depth).
+    stencil: vk::Pipeline,
+    /// Draws a section cap where the stencil count is odd, and clears the count.
+    cap: vk::Pipeline,
 }
 
 /// A draw call of the scene pass.
@@ -279,7 +297,13 @@ enum Draw {
         pipeline: vk::Pipeline,
         triangles: bool,
         pass: f32,
+        /// Flat colour, or for the stencil pass: side (±1) and the cap's bound.
+        color: [f32; 4],
     },
+    /// The section outline computed on the GPU, drawn indirectly.
+    Outline { color: [f32; 4] },
+    /// The see-through surfaces of the X-ray mode (weighted blended transparency).
+    XRay,
     /// Triangles of the mesh by index list in the dynamic index buffer.
     Faces {
         first: u32,
@@ -299,6 +323,8 @@ pub struct OffscreenRenderer {
     pick_pass: vk::RenderPass,
     layout: vk::PipelineLayout,
     pipelines: Pipelines,
+    depth_format: vk::Format,
+    section: SectionPasses,
     memory: vk::PhysicalDeviceMemoryProperties,
     target: Option<Target>,
     pick_target: Option<PickTarget>,
@@ -393,8 +419,17 @@ impl OffscreenRenderer {
                     .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
                 None,
             )?;
-            let render_pass = create_render_pass(&device, COLOR_FORMAT, false)?;
-            let pick_pass = create_render_pass(&device, ID_FORMAT, true)?;
+            let depth_format = DEPTH_STENCIL_FORMATS
+                .into_iter()
+                .find(|f| {
+                    instance
+                        .get_physical_device_format_properties(physical, *f)
+                        .optimal_tiling_features
+                        .contains(vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT)
+                })
+                .ok_or(RenderError::NoDevice)?;
+            let render_pass = create_render_pass(&device, COLOR_FORMAT, depth_format, false)?;
+            let pick_pass = create_render_pass(&device, ID_FORMAT, DEPTH_FORMAT, true)?;
             let range = [vk::PushConstantRange::default()
                 .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)
                 .size(std::mem::size_of::<Push>() as u32)];
@@ -405,6 +440,8 @@ impl OffscreenRenderer {
             let wide = supported.wide_lines == vk::TRUE;
             let line_width = if wide { 2.5 * SS as f32 / 2.0 } else { 1.0 };
             let pipelines = create_pipelines(&device, render_pass, pick_pass, layout, line_width)?;
+            let section =
+                SectionPasses::new(&device, COLOR_FORMAT, depth_format, render_pass, layout)?;
             let memory = instance.get_physical_device_memory_properties(physical);
             let external_fd = dmabuf_supported
                 .then(|| ash::khr::external_memory_fd::Device::new(&instance, &device));
@@ -436,6 +473,8 @@ impl OffscreenRenderer {
                 pick_pass,
                 layout,
                 pipelines,
+                depth_format,
+                section,
                 memory,
                 target: None,
                 pick_target: None,
@@ -448,6 +487,39 @@ impl OffscreenRenderer {
                 device_name,
             })
         }
+    }
+
+    /// The section outline of `mesh` at the two planes of `slab`, computed by the compute shader
+    /// the renderer draws it with ([MATH-15.1]): segments as pairs of world points. The CPU
+    /// reference is `sketch_core::section::plane_section`.
+    pub fn section_outline(
+        &mut self,
+        mesh: &TriMesh,
+        revision: u64,
+        slab: &Slab,
+    ) -> Result<Vec<[DVec3; 2]>, RenderError> {
+        self.ensure_mesh(mesh, revision)?;
+        if mesh.triangles.is_empty() {
+            return Ok(Vec::new());
+        }
+        let n = slab.frame.n;
+        let offset = n.dot(slab.frame.origin);
+        let (lo, hi) = slab.range();
+        let planes = [
+            (n.as_vec3(), (offset + hi) as f32),
+            (n.as_vec3(), (offset + lo) as f32),
+        ];
+        // SAFETY: one command buffer, submitted and waited for before reading back.
+        unsafe {
+            let cmd = self.begin()?;
+            self.record_outline(cmd, &planes)?;
+            self.submit_and_wait(cmd)?;
+        }
+        Ok(self
+            .read_segments()?
+            .into_iter()
+            .map(|[a, b]| [a.as_dvec3(), b.as_dvec3()])
+            .collect())
     }
 
     /// Device and driver information.
@@ -518,12 +590,19 @@ impl OffscreenRenderer {
             }
             self.mesh = Some(MeshBuffers {
                 revision,
-                vertices: self.upload(&vertices, vk::BufferUsageFlags::VERTEX_BUFFER)?,
-                triangles: self.upload(&tris, vk::BufferUsageFlags::INDEX_BUFFER)?,
+                vertices: self.upload(
+                    &vertices,
+                    vk::BufferUsageFlags::VERTEX_BUFFER | vk::BufferUsageFlags::STORAGE_BUFFER,
+                )?,
+                triangles: self.upload(
+                    &tris,
+                    vk::BufferUsageFlags::INDEX_BUFFER | vk::BufferUsageFlags::STORAGE_BUFFER,
+                )?,
                 edges: self.upload(&edges, vk::BufferUsageFlags::INDEX_BUFFER)?,
                 tri_count: tris.len() as u32,
                 edge_count: edges.len() as u32,
                 adjacency: Adjacency::new(mesh),
+                watertight: mesh.is_watertight(),
             });
         }
         Ok(())
@@ -641,13 +720,61 @@ impl OffscreenRenderer {
             pipeline: p.opaque,
             triangles: true,
             pass: 0.0,
+            color: [0.0; 4],
         });
         draws.push(Draw::Mesh {
             pipeline: p.lines,
             triangles: false,
             pass: 2.0,
+            color: [0.0; 4],
         });
         let _ = mesh_draws_at;
+
+        // Section caps (Cut, Slab) on watertight meshes: for each cap plane, the stencil counts
+        // the surface layers left by clipping at that plane alone; where the count is odd the
+        // view looks into the solid, and the cap is drawn there with the hatched section fill.
+        let watertight = self.mesh.as_ref().is_some_and(|m| m.watertight);
+        if let Some(slab) = scene.slab
+            && watertight
+            && matches!(scene.mode, SectionMode::Cut | SectionMode::Slab)
+        {
+            let (lo, hi) = slab.range();
+            let mut caps = vec![(1.0f32, hi)];
+            if scene.mode == SectionMode::Slab {
+                caps.push((-1.0, lo));
+            }
+            let (centre, r) = mesh.bounding_sphere();
+            let n = slab.frame.n;
+            let base = n.dot(slab.frame.origin);
+            for (side, bound) in caps {
+                draws.push(Draw::Mesh {
+                    pipeline: p.stencil,
+                    triangles: true,
+                    pass: 7.0,
+                    color: [side, bound as f32, 0.0, 0.0],
+                });
+                let o = base + bound;
+                let c = centre - n * (n.dot(centre) - o);
+                let e = r * 1.05 + 1.0;
+                let corner = |a: f64, b: f64| c + slab.frame.u * (a * e) + slab.frame.w * (b * e);
+                let quad = [
+                    corner(-1.0, -1.0),
+                    corner(1.0, -1.0),
+                    corner(1.0, 1.0),
+                    corner(-1.0, -1.0),
+                    corner(1.0, 1.0),
+                    corner(-1.0, 1.0),
+                ];
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    &quad,
+                    p.cap,
+                    8.0,
+                    theme.section_fill(),
+                );
+            }
+        }
 
         if scene.silhouettes && !mesh.triangles.is_empty() {
             let adjacency = &self.mesh.as_ref().expect("uploaded").adjacency;
@@ -740,17 +867,19 @@ impl OffscreenRenderer {
                     GizmoHandle::N => [0.21, 0.52, 0.89, 1.0],
                 };
                 let seg: Vec<DVec3> = line.windows(2).flat_map(|w| [w[0], w[1]]).collect();
-                add(&mut vertices, &mut draws, &seg, p.lines, 5.0, colour);
+                // The slab's gizmo usually sits inside the model: draw it on top.
+                let pipeline = if scene.gizmo_frame.is_some() {
+                    p.overlay
+                } else {
+                    p.lines
+                };
+                add(&mut vertices, &mut draws, &seg, pipeline, 4.0, colour);
             }
         }
 
         // X-ray: translucent outside
         if scene.mode == SectionMode::XRay {
-            draws.push(Draw::Mesh {
-                pipeline: p.translucent,
-                triangles: true,
-                pass: 1.0,
-            });
+            draws.push(Draw::XRay);
         }
 
         // Selection and hover: tint, outline (depth-tested and faintly see-through), markers.
@@ -823,6 +952,7 @@ impl OffscreenRenderer {
 
         // See-through highlight of the inside and section outlines.
         let (plane, slab_bounds, has_slab) = slab_push(scene.slab, scene.mode);
+        let mut outline_planes: Vec<(glam::Vec3, f32)> = Vec::new();
         if matches!(
             scene.mode,
             SectionMode::Highlight | SectionMode::XRay | SectionMode::Cut | SectionMode::Slab
@@ -832,27 +962,22 @@ impl OffscreenRenderer {
                     pipeline: p.overlay,
                     triangles: false,
                     pass: 3.0,
+                    color: [0.0; 4],
                 });
             }
-            if let Some(slab) = scene.slab {
+            if let Some(slab) = scene.slab
+                && !mesh.triangles.is_empty()
+            {
+                // Computed on the GPU ([MATH-15.1]); `plane_section` is the CPU reference.
                 let n = slab.frame.n;
                 let offset = n.dot(slab.frame.origin);
-                for o in [
-                    offset + slab_bounds[0] as f64,
-                    offset + slab_bounds[1] as f64,
-                ] {
-                    for poly in plane_section(mesh, n, o) {
-                        let seg: Vec<DVec3> = poly.windows(2).flat_map(|w| [w[0], w[1]]).collect();
-                        add(
-                            &mut vertices,
-                            &mut draws,
-                            &seg,
-                            p.overlay,
-                            4.0,
-                            [0.60, 0.22, 0.0, 1.0],
-                        );
-                    }
-                }
+                outline_planes = slab_bounds
+                    .iter()
+                    .map(|b| (n.as_vec3(), (offset + f64::from(*b)) as f32))
+                    .collect();
+                draws.push(Draw::Outline {
+                    color: [0.60, 0.22, 0.0, 1.0],
+                });
             }
         }
 
@@ -871,7 +996,7 @@ impl OffscreenRenderer {
                 plane: if pass == 6.0 { horizon } else { plane },
                 slab: [slab_bounds[0], slab_bounds[1], scene.mode.index(), pass],
                 light: [light.x, light.y, light.z, has_slab],
-                color: if pass == 4.0 || pass == 5.0 {
+                color: if pass == 4.0 || pass == 5.0 || pass == 7.0 || pass == 8.0 {
                     colour
                 } else {
                     themed
@@ -900,10 +1025,13 @@ impl OffscreenRenderer {
         unsafe {
             let vbuf = self.upload(&vertices, vk::BufferUsageFlags::VERTEX_BUFFER)?;
             let fbuf = self.upload(&face_indices, vk::BufferUsageFlags::INDEX_BUFFER)?;
+            let cmd = self.begin()?;
+            if !outline_planes.is_empty() {
+                self.record_outline(cmd, &outline_planes)?;
+            }
             let target = self.target.as_ref().expect("target created");
             let mb = self.mesh.as_ref().expect("mesh uploaded");
             let d = &self.device;
-            let cmd = self.begin()?;
             let clear = [
                 vk::ClearValue {
                     color: vk::ClearColorValue {
@@ -918,19 +1046,8 @@ impl OffscreenRenderer {
                 },
             ];
             let area = rect(0, 0, w, h);
-            d.cmd_begin_render_pass(
-                cmd,
-                &vk::RenderPassBeginInfo::default()
-                    .render_pass(self.render_pass)
-                    .framebuffer(target.framebuffer)
-                    .render_area(area)
-                    .clear_values(&clear),
-                vk::SubpassContents::INLINE,
-            );
-            d.cmd_set_viewport(cmd, 0, &[viewport(w, h)]);
-            d.cmd_set_scissor(cmd, 0, &[area]);
             let stages = vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT;
-            for draw in &draws {
+            let record = |draw: &Draw| {
                 match draw {
                     Draw::Lines {
                         pipeline,
@@ -954,6 +1071,7 @@ impl OffscreenRenderer {
                         pipeline,
                         triangles,
                         pass,
+                        color,
                     } => {
                         let (buf, n) = if *triangles {
                             (&mb.triangles, mb.tri_count)
@@ -961,7 +1079,7 @@ impl OffscreenRenderer {
                             (&mb.edges, mb.edge_count)
                         };
                         if n == 0 {
-                            continue;
+                            return;
                         }
                         d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, *pipeline);
                         d.cmd_bind_vertex_buffers(cmd, 0, &[mb.vertices.buffer], &[0]);
@@ -971,7 +1089,7 @@ impl OffscreenRenderer {
                             self.layout,
                             stages,
                             0,
-                            bytes(&push(*pass, [0.0; 4])),
+                            bytes(&push(*pass, *color)),
                         );
                         d.cmd_draw_indexed(cmd, n, 1, 0, 0, 0);
                     }
@@ -996,9 +1114,90 @@ impl OffscreenRenderer {
                         );
                         d.cmd_draw_indexed(cmd, *count, 1, *first, 0, 0);
                     }
+                    Draw::Outline { color } => {
+                        let Some((segments, indirect)) = self.section.segments.as_ref() else {
+                            return;
+                        };
+                        d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, p.overlay);
+                        d.cmd_bind_vertex_buffers(cmd, 0, &[segments.buffer], &[0]);
+                        d.cmd_push_constants(
+                            cmd,
+                            self.layout,
+                            stages,
+                            0,
+                            bytes(&push(4.0, *color)),
+                        );
+                        d.cmd_draw_indirect(cmd, indirect.buffer, 0, 1, 16);
+                    }
+                    // Recorded in its own pass below.
+                    Draw::XRay => {}
+                }
+            };
+            let begin =
+                |pass: vk::RenderPass, framebuffer: vk::Framebuffer, clear: &[vk::ClearValue]| {
+                    d.cmd_begin_render_pass(
+                        cmd,
+                        &vk::RenderPassBeginInfo::default()
+                            .render_pass(pass)
+                            .framebuffer(framebuffer)
+                            .render_area(area)
+                            .clear_values(clear),
+                        vk::SubpassContents::INLINE,
+                    );
+                    d.cmd_set_viewport(cmd, 0, &[viewport(w, h)]);
+                    d.cmd_set_scissor(cmd, 0, &[area]);
+                };
+            match draws.iter().position(|d| matches!(d, Draw::XRay)) {
+                None => {
+                    begin(self.render_pass, target.framebuffer, &clear);
+                    draws.iter().for_each(record);
+                    d.cmd_end_render_pass(cmd);
+                }
+                Some(at) => {
+                    // X-ray: opaque part, see-through surfaces accumulated without sorting,
+                    // then their composite and the overlays.
+                    let s = &self.section;
+                    begin(s.keep_pass, target.framebuffer, &clear);
+                    draws[..at].iter().for_each(record);
+                    d.cmd_end_render_pass(cmd);
+                    let oit_clear = [
+                        vk::ClearValue {
+                            color: vk::ClearColorValue { float32: [0.0; 4] },
+                        },
+                        vk::ClearValue {
+                            color: vk::ClearColorValue { float32: [1.0; 4] },
+                        },
+                    ];
+                    begin(s.oit_pass, target.oit_framebuffer, &oit_clear);
+                    if mb.tri_count > 0 {
+                        d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, s.oit);
+                        d.cmd_bind_vertex_buffers(cmd, 0, &[mb.vertices.buffer], &[0]);
+                        d.cmd_bind_index_buffer(cmd, mb.triangles.buffer, 0, vk::IndexType::UINT32);
+                        d.cmd_push_constants(
+                            cmd,
+                            self.layout,
+                            stages,
+                            0,
+                            bytes(&push(1.0, [0.0; 4])),
+                        );
+                        d.cmd_draw_indexed(cmd, mb.tri_count, 1, 0, 0, 0);
+                    }
+                    d.cmd_end_render_pass(cmd);
+                    begin(s.after_pass, target.framebuffer, &[]);
+                    d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, s.composite);
+                    d.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        s.composite_layout(),
+                        0,
+                        &[s.composite_set],
+                        &[],
+                    );
+                    d.cmd_draw(cmd, 3, 1, 0, 0);
+                    draws[at + 1..].iter().for_each(record);
+                    d.cmd_end_render_pass(cmd);
                 }
             }
-            d.cmd_end_render_pass(cmd);
 
             // Box filter SS× → 1× on the GPU (linear blit of an exact 2× image).
             barrier(
@@ -1607,9 +1806,9 @@ impl OffscreenRenderer {
             let depth = self.create_image(
                 w,
                 h,
-                DEPTH_FORMAT,
+                self.depth_format,
                 vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT,
-                vk::ImageAspectFlags::DEPTH,
+                vk::ImageAspectFlags::DEPTH | vk::ImageAspectFlags::STENCIL,
             )?;
             let views = [color.view, depth.view];
             let framebuffer = self.device.create_framebuffer(
@@ -1621,6 +1820,28 @@ impl OffscreenRenderer {
                     .layers(1),
                 None,
             )?;
+            let target_image = |format| {
+                self.create_image(
+                    w,
+                    h,
+                    format,
+                    vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::SAMPLED,
+                    vk::ImageAspectFlags::COLOR,
+                )
+            };
+            let accum = target_image(ACCUM_FORMAT)?;
+            let reveal = target_image(REVEAL_FORMAT)?;
+            let oit_views = [accum.view, reveal.view, depth.view];
+            let oit_framebuffer = self.device.create_framebuffer(
+                &vk::FramebufferCreateInfo::default()
+                    .render_pass(self.section.oit_pass)
+                    .attachments(&oit_views)
+                    .width(w)
+                    .height(h)
+                    .layers(1),
+                None,
+            )?;
+            self.bind_oit_images(accum.view, reveal.view);
             let (ow, oh) = (w / SS, h / SS);
             let resolved = self.create_image(
                 ow,
@@ -1640,6 +1861,9 @@ impl OffscreenRenderer {
                 color,
                 depth,
                 framebuffer,
+                accum,
+                reveal,
+                oit_framebuffer,
                 resolved,
                 readback,
             });
@@ -1701,7 +1925,8 @@ impl OffscreenRenderer {
         // SAFETY: the target is idle.
         unsafe {
             self.device.destroy_framebuffer(t.framebuffer, None);
-            for img in [t.color, t.depth, t.resolved] {
+            self.device.destroy_framebuffer(t.oit_framebuffer, None);
+            for img in [t.color, t.depth, t.resolved, t.accum, t.reveal] {
                 self.destroy_image(img);
             }
             self.free_buffer(t.readback);
@@ -1733,6 +1958,11 @@ impl Drop for OffscreenRenderer {
             for s in std::mem::take(&mut self.slots) {
                 self.free_buffer(s.buffer);
             }
+            if let Some((a, b)) = self.section.segments.take() {
+                self.free_buffer(a);
+                self.free_buffer(b);
+            }
+            self.section.destroy(&self.device);
             let p = self.pipelines;
             for pipeline in [
                 p.opaque,
@@ -1742,6 +1972,8 @@ impl Drop for OffscreenRenderer {
                 p.background,
                 p.pick_tris,
                 p.pick_lines,
+                p.stencil,
+                p.cap,
             ] {
                 self.device.destroy_pipeline(pipeline, None);
             }
@@ -1945,6 +2177,7 @@ unsafe fn barrier(
 unsafe fn create_render_pass(
     device: &ash::Device,
     color_format: vk::Format,
+    depth_format: vk::Format,
     keep_depth: bool,
 ) -> Result<vk::RenderPass, RenderError> {
     let attachments = [
@@ -1956,9 +2189,11 @@ unsafe fn create_render_pass(
             .initial_layout(vk::ImageLayout::UNDEFINED)
             .final_layout(vk::ImageLayout::TRANSFER_SRC_OPTIMAL),
         vk::AttachmentDescription::default()
-            .format(DEPTH_FORMAT)
+            .format(depth_format)
             .samples(vk::SampleCountFlags::TYPE_1)
             .load_op(vk::AttachmentLoadOp::CLEAR)
+            .stencil_load_op(vk::AttachmentLoadOp::CLEAR)
+            .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
             .store_op(if keep_depth {
                 vk::AttachmentStoreOp::STORE
             } else {
@@ -2016,7 +2251,19 @@ fn spirv(bytes: &[u8]) -> Vec<u32> {
 }
 
 /// (topology, depth test, depth write, depth bias, blending)
-type Config = (vk::PrimitiveTopology, bool, bool, bool, bool);
+/// Topology, depth test, depth write, depth bias, blending, stencil use.
+type Config = (vk::PrimitiveTopology, bool, bool, bool, bool, Stencil);
+
+/// How a pipeline uses the stencil buffer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stencil {
+    /// Not at all.
+    Off,
+    /// Inverts the lowest bit for every surface layer; writes no colour and no depth.
+    Count,
+    /// Draws where the count is odd and resets it.
+    Cap,
+}
 
 #[allow(clippy::too_many_arguments)]
 unsafe fn build_pipelines(
@@ -2057,8 +2304,11 @@ unsafe fn build_pipelines(
     let multisample = vk::PipelineMultisampleStateCreateInfo::default()
         .rasterization_samples(vk::SampleCountFlags::TYPE_1);
     let mut out = Vec::new();
-    for &(topology, test, write, bias, blend) in configs {
-        let attachment = [if blend {
+    for &(topology, test, write, bias, blend, stencil) in configs {
+        let attachment = [if stencil == Stencil::Count {
+            vk::PipelineColorBlendAttachmentState::default()
+                .color_write_mask(vk::ColorComponentFlags::empty())
+        } else if blend {
             vk::PipelineColorBlendAttachmentState::default()
                 .blend_enable(true)
                 .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
@@ -2082,10 +2332,28 @@ unsafe fn build_pipelines(
             .depth_bias_enable(bias)
             .depth_bias_constant_factor(1.0)
             .depth_bias_slope_factor(1.0);
+        let op = |compare, pass, reference| {
+            vk::StencilOpState::default()
+                .fail_op(vk::StencilOp::KEEP)
+                .pass_op(pass)
+                .depth_fail_op(pass)
+                .compare_op(compare)
+                .compare_mask(1)
+                .write_mask(1)
+                .reference(reference)
+        };
+        let face = match stencil {
+            Stencil::Off => op(vk::CompareOp::ALWAYS, vk::StencilOp::KEEP, 0),
+            Stencil::Count => op(vk::CompareOp::ALWAYS, vk::StencilOp::INVERT, 0),
+            Stencil::Cap => op(vk::CompareOp::EQUAL, vk::StencilOp::ZERO, 1),
+        };
         let depth = vk::PipelineDepthStencilStateCreateInfo::default()
             .depth_test_enable(test)
             .depth_write_enable(write)
-            .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
+            .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL)
+            .stencil_test_enable(stencil != Stencil::Off)
+            .front(face)
+            .back(face);
         let info = vk::GraphicsPipelineCreateInfo::default()
             .stages(&stages)
             .vertex_input_state(vertex_input)
@@ -2162,11 +2430,13 @@ unsafe fn create_pipelines(
             FRAG,
             &scene_input,
             &[
-                (tri, true, true, true, true),     // opaque
-                (tri, true, false, true, true),    // translucent
-                (line, true, false, false, true),  // lines
-                (line, false, false, false, true), // overlay
-                (tri, false, false, false, false), // background
+                (tri, true, true, true, true, Stencil::Off),     // opaque
+                (tri, true, false, true, true, Stencil::Off),    // translucent
+                (line, true, false, false, true, Stencil::Off),  // lines
+                (line, false, false, false, true, Stencil::Off), // overlay
+                (tri, false, false, false, false, Stencil::Off), // background
+                (tri, false, false, false, false, Stencil::Count), // stencil count
+                (tri, true, true, false, false, Stencil::Cap),   // section cap
             ],
         )?
     };
@@ -2181,8 +2451,8 @@ unsafe fn create_pipelines(
             PICK_FRAG,
             &pick_input,
             &[
-                (tri, true, true, true, false),
-                (line, true, true, false, false),
+                (tri, true, true, true, false, Stencil::Off),
+                (line, true, true, false, false, Stencil::Off),
             ],
         )?
     };
@@ -2194,5 +2464,7 @@ unsafe fn create_pipelines(
         background: scene[4],
         pick_tris: pick[0],
         pick_lines: pick[1],
+        stencil: scene[5],
+        cap: scene[6],
     })
 }

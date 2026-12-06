@@ -1033,8 +1033,10 @@ mod tests {
     #[test]
     fn slab_picks_window_and_crossing() {
         let (st, b) = torus();
+        // The torus lies on z ≥ 0 with its mid-plane at z = 14.
+        let mid = DVec3::new(0.0, 0.0, 14.0);
         let slab = sketch_core::Slab::new(
-            DVec3::ZERO,
+            mid,
             sketch_core::Pov::FLOOR_PLAN,
             8.0,
             sketch_core::SlabMode::Centred,
@@ -1049,7 +1051,7 @@ mod tests {
                 panic!("not a vertex: {e:?}")
             };
             let p = t.transform_point3(m.position(v).unwrap());
-            assert!(p.z.abs() <= 4.0 + 1e-9);
+            assert!((p.z - 14.0).abs() <= 4.0 + 1e-9);
         }
         let faces = Filter::of([Kind::Face]);
         let window = slab_pick(&st, &slab, false, &faces);
@@ -1058,7 +1060,7 @@ mod tests {
         assert!(window.iter().all(|f| crossing.contains(f)));
         // In front: only the upper half of the band.
         let front = sketch_core::Slab::new(
-            DVec3::ZERO,
+            mid,
             sketch_core::Pov::FLOOR_PLAN,
             4.0,
             sketch_core::SlabMode::InFront,

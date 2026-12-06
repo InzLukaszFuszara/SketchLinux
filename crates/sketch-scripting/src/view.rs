@@ -341,6 +341,28 @@ impl View {
                 };
                 Ok(json!(self.mode().style(region).name()))
             }
+            "view.section_outline_length" => {
+                // Total outline length from the compute shader the renderer draws with and from
+                // the CPU reference ([MATH-15.1]); they must agree within 0.5 %.
+                let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
+                let n = slab.frame.n;
+                let o = n.dot(slab.frame.origin);
+                let (lo, hi) = slab.range();
+                let cpu: f64 = [o + hi, o + lo]
+                    .into_iter()
+                    .flat_map(|off| plane_section(&self.scene.mesh, n, off))
+                    .map(|poly| polyline_length(&poly))
+                    .sum();
+                self.renderer()?;
+                let revision = self.revision;
+                let mesh = &self.scene.mesh;
+                let renderer = self.renderer.as_mut().expect("created above");
+                let segments = renderer
+                    .section_outline(mesh, revision, &slab)
+                    .map_err(|e| render_error(&e.to_string()))?;
+                let gpu: f64 = segments.iter().map(|[a, b]| a.distance(*b)).sum();
+                Ok(json!({"cpu": cpu, "gpu": gpu, "segments": segments.len()}))
+            }
             "view.section_outline" => {
                 if self.mode() == SectionMode::Off {
                     return Ok(json!([]));

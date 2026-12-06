@@ -113,6 +113,10 @@ module SketchLinux
     # @return [Array<Hash>] polylines with "closed", "length", "points"
     def section_outline = @client.call("view.section_outline")
 
+    # Total length of the section outline from the GPU compute shader the view draws with and
+    # from the CPU reference: Hash with "gpu", "cpu" (mm) and "segments".
+    def section_outline_length = @client.call("view.section_outline_length")
+
     # Look of the view: `theme` :light or :dark, `horizon` true/false, `reduced_motion` true/false
     # (view changes jump instead of animating), `plane_grid` (the grid of the active plane) and
     # `gizmo` (the plane gizmo) true/false. Returns the current style with "background".

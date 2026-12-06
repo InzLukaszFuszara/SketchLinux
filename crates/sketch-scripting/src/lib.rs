@@ -136,6 +136,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.select",
     "view.section_style",
     "view.section_outline",
+    "view.section_outline_length",
     "view.screenshot",
 ];
 

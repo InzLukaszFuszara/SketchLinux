@@ -68,6 +68,7 @@ task bench: :native do
 
   sh "cargo bench -p sketch-core --bench geometry -- --quick"
   sh "cargo bench -p sketch-doc --bench selection"
+  sh "cargo bench -p sketch-render --bench frame"
   # Targets of the roadmap; BENCH_STRICT=1 (nightly) fails when one is missed.
   sh "ruby scripts/check-criterion.rb" do |ok, _|
     abort "criterion targets missed" if !ok && ENV["BENCH_STRICT"] == "1"

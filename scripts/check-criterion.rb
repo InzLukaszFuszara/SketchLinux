@@ -15,16 +15,32 @@ TARGETS = {
   "slab over 1 M vertices/crossing" => [100.0, "M3.5: section slab over 1 M vertices"]
 }.freeze
 
+# 60 fps in every section mode on 1 M triangles (M3.6). Frame times are measured on whatever
+# Vulkan device the bench found; on a software renderer (lavapipe, kind "CPU") they are only
+# reported, because the target is about GPUs.
+FRAME_TARGETS = %w[off highlight x-ray cut slab].to_h do |mode|
+  ["frame on 1 M triangles/#{mode}", [1000.0 / 60, "M3.6: 60 fps on 1 M triangles"]]
+end.freeze
+
 dir = ARGV[0] || File.expand_path("../target/criterion", __dir__)
-failed = TARGETS.map do |name, (max_ms, source)|
+device_file = File.join(dir, "frame-device.json")
+device = File.exist?(device_file) ? JSON.parse(File.read(device_file)) : nil
+software = device.nil? || device["kind"] == "CPU"
+puts "frame times measured on #{device ? device['device'] : 'no Vulkan device'}#{software ? ' (software: reported, not held to the GPU target)' : ''}"
+failed = TARGETS.merge(FRAME_TARGETS).map do |name, (max_ms, source)|
+  frame = FRAME_TARGETS.key?(name)
   file = File.join(dir, name, "new", "estimates.json")
   unless File.exist?(file)
     puts format("%-40s MISSING (no %s)", name, file)
-    next true
+    next !(frame && software)
   end
   mean_ms = JSON.parse(File.read(file)).dig("mean", "point_estimate") / 1e6
   ok = mean_ms <= max_ms
-  puts format("%-40s %8.1f ms  (target ≤ %.0f ms, %s) %s", name, mean_ms, max_ms, source, ok ? "OK" : "MISSED")
-  !ok
+  verdict = if ok then "OK"
+            elsif frame && software then "REPORTED (software renderer)"
+            else "MISSED"
+            end
+  puts format("%-40s %8.1f ms  (target ≤ %.1f ms, %s) %s", name, mean_ms, max_ms, source, verdict)
+  !ok && !(frame && software)
 end
 abort "criterion targets missed" if failed.any?

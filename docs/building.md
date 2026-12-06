@@ -87,7 +87,8 @@ selection elements that vanished.
   returns the slab with `reference` and `normal`; `view.slice_through` (`steps`, by the depth);
   `selection.slab` (`crossing`, `operator` — *add* by default) picks everything inside;
   `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
-  `selection.history` lists each step's `slab`
+  `selection.history` lists each step's `slab`; `view.section_outline_length` returns the
+  outline's total length from the GPU compute shader (`gpu`) and the CPU reference (`cpu`)
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

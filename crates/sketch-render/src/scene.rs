@@ -150,6 +150,16 @@ impl Theme {
         self.background().map(|c| (c * 255.0).round() as u8)
     }
 
+    /// Section fill of the caps: Okabe–Ito blue, safe for colour-blind viewers next to the
+    /// orange of the inside highlight; the caps are hatched as well, so they never rely on
+    /// colour alone.
+    pub fn section_fill(self) -> [f32; 4] {
+        match self {
+            Theme::Light => [0.0, 0.447, 0.698, 1.0],
+            Theme::Dark => [0.337, 0.706, 0.914, 1.0],
+        }
+    }
+
     pub(crate) fn grid(self) -> [f32; 4] {
         match self {
             Theme::Light => [0.80, 0.80, 0.82, 1.0],

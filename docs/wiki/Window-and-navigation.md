@@ -102,7 +102,15 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 
 **Ctrl+M** switches to the next mode. Set the **Slab height** and **Slab depth** in the
 tab or type them in the Measurements box as `height; depth`, for example `50 mm; 4 mm`.
-Parts that a section hides cannot be selected.
+Parts that a section hides cannot be selected, and a click reaches what lies behind them:
+in **Cut** or **Slab** mode you can pick the inside of the model.
+
+Where a closed model is cut, the cut face is filled with blue and hatched with diagonal
+lines, so you can tell it apart without relying on colour. A model that is not closed (for
+example a surface with a hole) shows only the orange outline of the cut. In **X-ray** mode
+the see-through parts are blended in the right order however they overlap.
+
+![Cut mode: the cut is filled and hatched](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-slab-en.png)
 
 The slab does not have to be horizontal. Type a **Vector** on the Section tab (as for
 [[sketch planes|Sketch planes]]) or click **Follow view**; with the **Gizmo** on, the gizmo
