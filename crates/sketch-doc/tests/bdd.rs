@@ -6,9 +6,10 @@
 #![allow(missing_docs)]
 
 use cucumber::{World, given, then, when};
+use glam::DVec3;
 use sketch_core::units::{format_length, parse_length};
 use sketch_core::{Pov, Unit};
-use sketch_doc::{DocError, Document, FLOOR_PLAN, Operation};
+use sketch_doc::{DocError, Document, ElementRef, FLOOR_PLAN, Id, Operation};
 
 const TOL: f64 = 1e-4;
 
@@ -20,6 +21,7 @@ struct CoreWorld {
     message: Option<String>,
     mm: Option<f64>,
     text: String,
+    parsed: Option<Pov>,
 }
 
 fn close(a: [f64; 3], b: [f64; 3]) -> bool {
@@ -162,6 +164,141 @@ fn units_are(w: &mut CoreWorld, unit: String) {
 fn bare_length(w: &mut CoreWorld, text: String, mm: f64) {
     let got = parse_length(&text, w.doc.state().unit).expect("a length");
     assert!((got - mm).abs() < 1e-9);
+}
+
+fn plane_named(w: &CoreWorld, name: &str) -> Id {
+    w.doc
+        .state()
+        .planes
+        .iter()
+        .find(|(_, p)| p.name == name)
+        .map(|(id, _)| *id)
+        .unwrap_or_else(|| panic!("no plane {name:?}"))
+}
+
+fn add_plane(w: &mut CoreWorld, name: String, pov: Pov, origin: DVec3) {
+    let id = w.doc.fresh_id();
+    w.doc
+        .apply(Operation::AddPlane {
+            id,
+            name,
+            origin,
+            pov,
+        })
+        .expect("plane added");
+}
+
+#[when(
+    regex = r#"^I add a plane "(.+)" with vector (\S+) % X, (\S+) % Y, (\S+) % Z at \((\S+), (\S+), (\S+)\)$"#
+)]
+#[allow(clippy::too_many_arguments)]
+fn add_plane_at(
+    w: &mut CoreWorld,
+    name: String,
+    x: f64,
+    y: f64,
+    z: f64,
+    ox: f64,
+    oy: f64,
+    oz: f64,
+) {
+    add_plane(w, name, Pov::new(x, y, z), DVec3::new(ox, oy, oz));
+}
+
+#[given(regex = r#"^a plane "(.+)" with vector (\S+) % X, (\S+) % Y, (\S+) % Z$"#)]
+fn a_plane(w: &mut CoreWorld, name: String, x: f64, y: f64, z: f64) {
+    add_plane(w, name, Pov::new(x, y, z), DVec3::ZERO);
+}
+
+#[when(regex = r#"^I make the plane "(.+)" active$"#)]
+#[given(regex = r#"^the plane "(.+)" is active$"#)]
+fn activate(w: &mut CoreWorld, name: String) {
+    let plane = plane_named(w, &name);
+    w.doc
+        .apply(Operation::SetActivePlane { plane })
+        .expect("activated");
+}
+
+#[when(regex = r#"^I delete the plane "(.+)"$"#)]
+fn delete_plane(w: &mut CoreWorld, name: String) {
+    let plane = plane_named(w, &name);
+    w.error = w
+        .doc
+        .apply(Operation::Delete {
+            elements: vec![ElementRef::Plane(plane)],
+        })
+        .err();
+}
+
+#[when(regex = r#"^I rename the plane "(.+)" to "(.+)"$"#)]
+fn rename_plane(w: &mut CoreWorld, name: String, new_name: String) {
+    let plane = plane_named(w, &name);
+    w.doc
+        .apply(Operation::Rename {
+            element: ElementRef::Plane(plane),
+            name: new_name,
+        })
+        .expect("renamed");
+}
+
+#[when(regex = r#"^I drag the origin of the plane "(.+)" up to (\S+) mm in (\d+) steps$"#)]
+fn drag_origin(w: &mut CoreWorld, name: String, height: f64, steps: u32) {
+    let plane = plane_named(w, &name);
+    for i in 1..=steps {
+        let origin = DVec3::new(0.0, 0.0, height * f64::from(i) / f64::from(steps));
+        w.doc
+            .apply_merging(
+                Operation::SetPlaneOrigin { plane, origin },
+                1000 + u64::from(i) * 16,
+            )
+            .expect("moved");
+    }
+    w.doc.end_merge();
+}
+
+#[then(
+    regex = r#"^the active sketch plane should be "(.+)" with its origin at \((\S+), (\S+), (\S+)\)$"#
+)]
+fn active_is(w: &mut CoreWorld, name: String, x: f64, y: f64, z: f64) {
+    let plane = w.doc.active_plane();
+    assert_eq!(plane.name, name);
+    assert!(close(plane.origin.to_array(), [x, y, z]));
+}
+
+#[then(regex = r"^the document should have (\d+) sketch planes?$")]
+fn plane_count(w: &mut CoreWorld, n: usize) {
+    assert_eq!(w.doc.state().planes.len(), n);
+    assert!(w.doc.state().planes.contains_key(&FLOOR_PLAN));
+}
+
+#[then(regex = r#"^the document should have a plane "(.+)"$"#)]
+fn has_plane(w: &mut CoreWorld, name: String) {
+    plane_named(w, &name);
+}
+
+#[then(regex = r#"^the undo history should list "(.+)"$"#)]
+fn undo_history(w: &mut CoreWorld, labels: String) {
+    assert_eq!(w.doc.undo_labels().join(", "), labels);
+}
+
+#[when(regex = r#"^I parse "(.+)" as a vector$"#)]
+fn parse_vector(w: &mut CoreWorld, text: String) {
+    w.parsed = Some(Pov::parse(&text).expect("a vector"));
+}
+
+#[then(regex = r"^the parsed vector should be (\S+) % X, (\S+) % Y, (\S+) % Z$")]
+fn parsed_is(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let p = w.parsed.expect("parsed");
+    assert!(close([p.x, p.y, p.z], [x, y, z]));
+}
+
+#[then(regex = r"^the parsed vector should tilt the plane by (\S+)° rising towards ([+-][XYZ])$")]
+fn parsed_tilt(w: &mut CoreWorld, angle: f64, a: String) {
+    let tilt = w.parsed.expect("parsed").tilt().unwrap();
+    assert!((tilt.angle_deg - angle).abs() <= TOL);
+    let r = tilt.rising_towards.expect("tilted plane");
+    let e = axis(&a);
+    assert!(close([r.x, r.y, 0.0], [e[0], e[1], 0.0]));
 }
 
 fn main() {

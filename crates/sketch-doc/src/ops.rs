@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use sketch_core::{Pov, PovError, Unit};
 
 use crate::model::{
-    Definition, DocumentState, ElementRef, Id, Object, ObjectKind, Section, SelectionSet, Tag,
+    Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
+    SelectionSet, Tag,
 };
 use crate::polymesh::PolyMesh;
 use crate::selection::SetRecipe;
@@ -33,6 +34,10 @@ pub enum DocError {
     WrongKind,
     /// Grouping would put an object inside itself.
     Cycle,
+    /// The floor plan is part of every document.
+    FloorPlan,
+    /// A coordinate is not a finite number.
+    NotFinite,
 }
 
 impl From<PovError> for DocError {
@@ -51,6 +56,8 @@ impl DocError {
             DocError::Locked => "The element is locked by a tag",
             DocError::WrongKind => "This operation does not apply to the element",
             DocError::Cycle => "A group cannot contain itself",
+            DocError::FloorPlan => "The floor plan cannot be deleted",
+            DocError::NotFinite => "The coordinates must be finite numbers",
         }
     }
 }
@@ -209,6 +216,29 @@ pub enum Operation {
         /// New percent-offset vector.
         pov: Pov,
     },
+    /// Adds a named sketch plane.
+    AddPlane {
+        /// Id of the new plane.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// Origin in world coordinates (mm).
+        origin: DVec3,
+        /// Percent-offset vector.
+        pov: Pov,
+    },
+    /// Moves the origin of a plane.
+    SetPlaneOrigin {
+        /// The plane.
+        plane: Id,
+        /// New origin in world coordinates (mm).
+        origin: DVec3,
+    },
+    /// Makes a plane the active sketch plane.
+    SetActivePlane {
+        /// The plane.
+        plane: Id,
+    },
     /// Changes the document's units.
     SetUnits {
         /// New unit.
@@ -255,6 +285,9 @@ impl Operation {
             Operation::SetTagVisible { .. } => "Show or hide tag",
             Operation::SetTagLocked { .. } => "Lock or unlock tag",
             Operation::SetPlanePov { .. } => "Change plane vector",
+            Operation::AddPlane { .. } => "Add plane",
+            Operation::SetPlaneOrigin { .. } => "Move plane origin",
+            Operation::SetActivePlane { .. } => "Activate plane",
             Operation::SetUnits { .. } => "Change units",
             Operation::CreateSet { .. } => "Create selection set",
             Operation::DeleteSet { .. } => "Delete selection set",
@@ -286,6 +319,10 @@ impl Operation {
             (
                 Operation::SetPlanePov { plane: p0, .. },
                 Operation::SetPlanePov { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (
+                Operation::SetPlaneOrigin { plane: p0, .. },
+                Operation::SetPlaneOrigin { plane: p1, .. },
             ) if p0 == p1 => Some(self.clone()),
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
@@ -330,6 +367,17 @@ impl Operation {
             Operation::Delete { elements } => {
                 let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
                 for e in elements {
+                    if let ElementRef::Plane(id) = *e {
+                        if id == FLOOR_PLAN {
+                            return Err(DocError::FloorPlan);
+                        }
+                        st.planes.remove(&id).ok_or(DocError::NoSuchElement)?;
+                        if st.active_plane == id {
+                            st.active_plane = FLOOR_PLAN;
+                        }
+                        lineage.removed.push(*e);
+                        continue;
+                    }
                     check_editable(st, e)?;
                     match *e {
                         ElementRef::Object(id) => lineage.extend(delete_object(st, id)),
@@ -639,6 +687,41 @@ impl Operation {
             Operation::SetPlanePov { plane, pov } => {
                 pov.plane_normal()?;
                 st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?.pov = *pov;
+            }
+            Operation::AddPlane {
+                id,
+                name,
+                origin,
+                pov,
+            } => {
+                pov.plane_normal()?;
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                st.reserve(*id);
+                st.planes.insert(
+                    *id,
+                    Plane {
+                        name: name.clone(),
+                        origin: *origin,
+                        pov: *pov,
+                    },
+                );
+            }
+            Operation::SetPlaneOrigin { plane, origin } => {
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                st.planes
+                    .get_mut(plane)
+                    .ok_or(DocError::NoSuchElement)?
+                    .origin = *origin;
+            }
+            Operation::SetActivePlane { plane } => {
+                if !st.planes.contains_key(plane) {
+                    return Err(DocError::NoSuchElement);
+                }
+                st.active_plane = *plane;
             }
             Operation::SetUnits { unit } => st.unit = *unit,
             Operation::CreateSet { id, name, recipe } => {

@@ -484,6 +484,122 @@ mod tests {
     }
 
     #[test]
+    fn planes_are_added_activated_moved_and_deleted() {
+        use crate::model::FLOOR_PLAN;
+        let mut doc = Document::new();
+        let before = doc.state_hash();
+        let id = doc.fresh_id();
+        doc.apply(Operation::AddPlane {
+            id,
+            name: "Roof".into(),
+            origin: DVec3::new(0.0, 0.0, 3000.0),
+            pov: Pov::new(0.0, 0.0, 100.0),
+        })
+        .unwrap();
+        doc.apply(Operation::SetActivePlane { plane: id }).unwrap();
+        assert_eq!(doc.active_plane().name, "Roof");
+        doc.apply(Operation::SetPlaneOrigin {
+            plane: id,
+            origin: DVec3::new(0.0, 0.0, 3200.0),
+        })
+        .unwrap();
+        assert_eq!(doc.active_plane().origin.z, 3200.0);
+        doc.apply(Operation::Delete {
+            elements: vec![ElementRef::Plane(id)],
+        })
+        .unwrap();
+        assert_eq!(doc.state().active_plane, FLOOR_PLAN);
+        assert_eq!(doc.state().planes.len(), 1);
+        for _ in 0..4 {
+            doc.undo().unwrap();
+        }
+        assert_eq!(doc.state_hash(), before);
+    }
+
+    #[test]
+    fn planes_reject_invalid_input() {
+        use crate::model::FLOOR_PLAN;
+        let mut doc = Document::new();
+        let err = |doc: &mut Document, op| doc.apply(op).unwrap_err().message_id();
+        assert_eq!(
+            err(
+                &mut doc,
+                Operation::Delete {
+                    elements: vec![ElementRef::Plane(FLOOR_PLAN)],
+                }
+            ),
+            "The floor plan cannot be deleted"
+        );
+        let id = doc.fresh_id();
+        assert_eq!(
+            err(
+                &mut doc,
+                Operation::AddPlane {
+                    id,
+                    name: "Bad".into(),
+                    origin: DVec3::new(f64::NAN, 0.0, 0.0),
+                    pov: Pov::FLOOR_PLAN,
+                }
+            ),
+            "The coordinates must be finite numbers"
+        );
+        assert_eq!(
+            err(
+                &mut doc,
+                Operation::AddPlane {
+                    id,
+                    name: "Bad".into(),
+                    origin: DVec3::ZERO,
+                    pov: Pov::new(-100.0, 0.0, 0.0),
+                }
+            ),
+            "The vector has zero length"
+        );
+        assert_eq!(
+            err(
+                &mut doc,
+                Operation::SetPlaneOrigin {
+                    plane: FLOOR_PLAN,
+                    origin: DVec3::splat(f64::INFINITY),
+                }
+            ),
+            "The coordinates must be finite numbers"
+        );
+        for op in [
+            Operation::SetActivePlane { plane: Id(999) },
+            Operation::SetPlaneOrigin {
+                plane: Id(999),
+                origin: DVec3::ZERO,
+            },
+            Operation::Delete {
+                elements: vec![ElementRef::Plane(Id(999))],
+            },
+        ] {
+            assert_eq!(err(&mut doc, op), DocError::NoSuchElement.message_id());
+        }
+        assert!(doc.timeline().features.is_empty());
+    }
+
+    #[test]
+    fn dragging_a_plane_origin_is_one_undo_step() {
+        use crate::model::FLOOR_PLAN;
+        let mut doc = Document::new();
+        for i in 0..10 {
+            doc.apply_merging(
+                Operation::SetPlaneOrigin {
+                    plane: FLOOR_PLAN,
+                    origin: DVec3::new(f64::from(i), 0.0, 0.0),
+                },
+                1000 + u64::from(i as u32) * 16,
+            )
+            .unwrap();
+        }
+        doc.end_merge();
+        assert_eq!(doc.undo_labels(), vec!["Move plane origin"]);
+        assert_eq!(doc.active_plane().origin.x, 9.0);
+    }
+
+    #[test]
     fn failed_operation_changes_nothing() {
         let mut doc = Document::new();
         let err = doc.apply(Operation::SetPlanePov {

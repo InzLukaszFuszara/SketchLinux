@@ -52,3 +52,49 @@ Feature: Sketch planes from percent-offset vectors
     When I type "0; 100" as the plane vector
     Then the sketch plane should be unchanged
     And I should see the message "Enter three percentages, e.g. 0; 0; 100"
+
+  @undoable @persist
+  Scenario: Adding a named plane and making it active
+    Given a new empty document
+    When I add a plane "Roof" with vector 0 % X, 0 % Y, 100 % Z at (0, 0, 3000)
+    And I make the plane "Roof" active
+    Then the active sketch plane should be "Roof" with its origin at (0, 0, 3000)
+    And the sketch plane normal should be approximately (-0.7071, 0.0, 0.7071)
+    And the document should have 2 sketch planes
+
+  @undoable @persist
+  Scenario: Deleting the active plane returns to the floor plan
+    Given a new empty document
+    And a plane "Wall" with vector -100 % X, -100 % Y, 0 % Z
+    And the plane "Wall" is active
+    When I delete the plane "Wall"
+    Then the active sketch plane should be "Floor plan" with its origin at (0, 0, 0)
+    And the document should have 1 sketch plane
+
+  @i18n
+  Scenario: The floor plan cannot be deleted
+    Given a new empty document
+    When I delete the plane "Floor plan"
+    Then the sketch plane should be unchanged
+    And I should see the message "The floor plan cannot be deleted"
+
+  @undoable @persist
+  Scenario: Renaming a plane
+    Given a new empty document
+    And a plane "Wall" with vector -100 % X, -100 % Y, 0 % Z
+    When I rename the plane "Wall" to "North wall"
+    Then the document should have a plane "North wall"
+
+  @undoable @persist
+  Scenario: Dragging the origin of a plane makes one undo step
+    Given a new empty document
+    When I drag the origin of the plane "Floor plan" up to 100 mm in 20 steps
+    Then the active sketch plane should be "Floor plan" with its origin at (0, 0, 100)
+    And the undo history should list "Move plane origin"
+
+  Scenario: A typed vector can be checked before it is used
+    Given a new empty document
+    When I parse "0; 0; 100" as a vector
+    Then the parsed vector should be 0 % X, 0 % Y, 100 % Z
+    And the parsed vector should tilt the plane by 45° rising towards +X
+    And the sketch plane should be unchanged

@@ -46,3 +46,70 @@ Then("I should see the message {string}") do |english|
   # @i18n: in another language the text must really be translated.
   expect(@error.localized_message).not_to eq(english) unless LOCALE == "en"
 end
+
+def plane_named(name)
+  doc.planes[name] or raise "no plane #{name.inspect} (have #{doc.planes.map(&:name).inspect})"
+end
+
+When("I add a plane {string} with vector {float} % X, {float} % Y, {float} % Z at {vector}") do |name, x, y, z, origin|
+  doc.planes.add(name: name, pov: SketchLinux::Pov.new(x, y, z), origin: origin)
+end
+
+Given("a plane {string} with vector {float} % X, {float} % Y, {float} % Z") do |name, x, y, z|
+  doc.planes.add(name: name, pov: [x, y, z])
+end
+
+When("I make the plane {string} active") do |name|
+  plane_named(name).activate
+end
+
+Given("the plane {string} is active") do |name|
+  doc.planes.active = plane_named(name)
+end
+
+When("I delete the plane {string}") do |name|
+  @error = capture_api_error { plane_named(name).delete }
+end
+
+When("I rename the plane {string} to {string}") do |name, new_name|
+  plane_named(name).name = new_name
+end
+
+When("I drag the origin of the plane {string} up to {float} mm in {int} steps") do |name, height, steps|
+  plane = plane_named(name)
+  (1..steps).each { |i| plane.set_origin([0, 0, height * i / steps], at_ms: 1000 + (i * 16)) }
+  doc.end_drag
+end
+
+Then("the active sketch plane should be {string} with its origin at {vector}") do |name, origin|
+  active = doc.active_plane
+  expect(active.name).to eq(name)
+  expect(active).to be_active
+  expect(active.origin).to be_close_to_vector(origin, TOLERANCE)
+  expect(doc.planes.active).to eq(plane_named(name))
+end
+
+Then("the document should have {int} sketch plane(s)") do |count|
+  expect(doc.planes.size).to eq(count)
+  expect(doc.planes.first).to be_floor_plan
+end
+
+Then("the document should have a plane {string}") do |name|
+  expect(doc.planes[name]).not_to be_nil
+end
+
+When("I parse {string} as a vector") do |text|
+  @parsed = SketchLinux::Pov.parse(text)
+end
+
+Then("the parsed vector should be {float} % X, {float} % Y, {float} % Z") do |x, y, z|
+  expect(@parsed).to eq(SketchLinux::Pov.new(x, y, z))
+  expect(@parsed.normal).to be_close_to_vector(SketchLinux::Native::Plane.frame(@parsed.to_a)["n"], TOLERANCE)
+end
+
+Then("the parsed vector should tilt the plane by {float}° rising towards {axis}") do |angle, axis|
+  tilt = @parsed.tilt
+  expect(tilt.angle_deg).to be_within(TOLERANCE).of(angle)
+  expect(tilt.rising_towards).to be_close_to_vector(axis.first(2), TOLERANCE)
+  expect(@parsed.frame["w"]).to be_close_to_vector(SketchLinux::Native::Plane.frame(@parsed.to_a)["w"], TOLERANCE)
+end

@@ -55,6 +55,21 @@ msgstr "Nie ma nic do cofnięcia"
 msgid "Change plane vector"
 msgstr "Zmiana wektora płaszczyzny"
 
+msgid "Add plane"
+msgstr "Dodanie płaszczyzny"
+
+msgid "Move plane origin"
+msgstr "Przesunięcie początku płaszczyzny"
+
+msgid "Activate plane"
+msgstr "Aktywacja płaszczyzny"
+
+msgid "The floor plan cannot be deleted"
+msgstr "Rzutu poziomego nie można usunąć"
+
+msgid "The coordinates must be finite numbers"
+msgstr "Współrzędne muszą być liczbami skończonymi"
+
 msgid "Drag to orbit, Shift+drag to pan, scroll to zoom"
 msgstr "Przeciągnij, aby obracać, Shift+przeciągnij, aby przesuwać, kółko — przybliżanie"
 
