@@ -18,7 +18,7 @@ pub mod slab;
 pub mod units;
 
 pub use bezier::CubicBezier;
-pub use camera::{Camera, OrbitMode, StandardView};
+pub use camera::{Camera, CubeView, OrbitMode, StandardView};
 pub use falloff::Falloff;
 pub use frame::Frame;
 pub use mesh::TriMesh;

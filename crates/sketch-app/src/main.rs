@@ -6,12 +6,19 @@
 //! * `sketchlinux` — the GNOME application;
 //! * `sketchlinux --headless --rpc=stdio` — no window, JSON-RPC on stdin/stdout (Ruby, BDD);
 //! * `sketchlinux --probe-vulkan` — lists Vulkan devices;
-//! * `sketchlinux --render=out.png [--sample=vase|torus|cylinder] [--view=Iso] [--mode=X-ray]
-//!   [--slab-height=60] [--slab-depth=20] [--size=1200x800]` — renders without a window;
+//! * `sketchlinux --render=out.png [--sample=vase|torus|cylinder] [--view=Iso|"Top Front"…]
+//!   [--mode=X-ray] [--slab-height=60] [--slab-depth=20] [--size=1200x800] [--theme=dark]
+//!   [--horizon=off]` — renders without a window;
 //! * `--locale=pl|en` overrides the language.
 
+mod a11y;
+mod commands;
+mod dialogs;
 mod i18n;
+mod inspector;
+mod navcube;
 mod render_cli;
+mod settings;
 mod ui;
 mod viewport;
 

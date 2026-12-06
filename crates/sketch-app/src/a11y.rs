@@ -1,0 +1,131 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Accessibility report for the `@a11y` scenarios (ROADMAP §5.5, §6.1).
+//!
+//! With `SKETCHLINUX_A11Y_REPORT=<file>` (and `GTK_A11Y=test`, which gives every widget GTK's
+//! test AT context) the window walks its widget tree once it is shown, writes one JSON entry per
+//! visible control (its accessible name source, whether the keyboard reaches it, its tooltip)
+//! and quits. The `sketchlinux` gem reads the file in `SketchLinux::Testing.a11y_report`.
+
+use adw::prelude::*;
+use gtk::AccessibleProperty;
+use serde_json::{Value, json};
+
+/// Is the widget a control a user operates (and therefore needs a name and the keyboard)?
+fn is_control(w: &gtk::Widget) -> bool {
+    w.is::<gtk::Button>()
+        || w.is::<gtk::ToggleButton>()
+        || w.is::<gtk::MenuButton>()
+        || w.is::<gtk::CheckButton>()
+        || w.is::<gtk::Switch>()
+        || w.is::<gtk::Entry>()
+        || w.is::<gtk::SearchEntry>()
+        || w.is::<gtk::SpinButton>()
+        || w.is::<gtk::DropDown>()
+        || w.is::<gtk::Scale>()
+        || w.downcast_ref::<gtk::ListBoxRow>()
+            .is_some_and(|r| r.is_activatable() && r.is_focusable())
+        || (w.is::<gtk::DrawingArea>() && w.is_focusable())
+        || w.has_css_class("viewport")
+}
+
+/// Visible text inside a widget (GTK names buttons and rows after their content).
+fn content_text(w: &gtk::Widget) -> String {
+    let mut out = Vec::new();
+    collect_text(w, &mut out);
+    out.join(" ").trim().to_owned()
+}
+
+fn collect_text(w: &gtk::Widget, out: &mut Vec<String>) {
+    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+        // Symbols alone (e.g. "⊕") are not a name a screen reader can say usefully.
+        if l.text().chars().any(char::is_alphanumeric) {
+            out.push(l.text().to_string());
+        }
+    }
+    if let Some(r) = w.downcast_ref::<adw::PreferencesRow>() {
+        out.push(r.title().to_string());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        collect_text(&c, out);
+        child = c.next_sibling();
+    }
+}
+
+fn reaches_keyboard(w: &gtk::Widget) -> bool {
+    if w.is_focusable() && w.can_focus() {
+        return true;
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if reaches_keyboard(&c) {
+            return true;
+        }
+        child = c.next_sibling();
+    }
+    false
+}
+
+fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
+    // Minimise, maximise and close are deliberately not in the focus chain on GNOME (Super+H,
+    // Super+Up and Ctrl+Q / Alt+F4 do their work).
+    if !w.is_mapped() || w.is::<gtk::WindowControls>() {
+        return;
+    }
+    if is_control(w) {
+        let source = if gtk::test_accessible_has_property(w, AccessibleProperty::Label) {
+            "label"
+        } else if gtk::test_accessible_has_relation(w, gtk::AccessibleRelation::LabelledBy) {
+            "labelled-by"
+        } else if !content_text(w).is_empty() {
+            "content"
+        } else if w
+            .downcast_ref::<gtk::Entry>()
+            .and_then(|e| e.placeholder_text())
+            .is_some()
+        {
+            "placeholder"
+        } else if w.tooltip_text().is_some_and(|t| !t.trim().is_empty()) {
+            // Last step of the accessible-name computation (accname 2I); libadwaita's own
+            // icon buttons (e.g. the preferences search) are named this way.
+            "tooltip"
+        } else {
+            "none"
+        };
+        out.push(json!({
+            "type": w.type_().name(),
+            "role": format!("{:?}", w.accessible_role()),
+            "name_source": source,
+            "text": content_text(w),
+            "tooltip": w.tooltip_text().map(|t| t.to_string()),
+            "keyboard": reaches_keyboard(w),
+        }));
+        // The parts of a control (a drop-down's button, an entry's text) belong to it.
+        return;
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        walk(&c, out);
+        child = c.next_sibling();
+    }
+}
+
+/// Writes the report for everything shown in `window` (dialogs presented in it included).
+pub fn write_report(window: &adw::ApplicationWindow, path: &str, locale: &str) {
+    let mut controls = Vec::new();
+    walk(window.upcast_ref(), &mut controls);
+    let report = json!({
+        "locale": locale,
+        "at_context": std::env::var("GTK_A11Y").unwrap_or_default(),
+        "width": window.width(),
+        "controls": controls,
+    });
+    if let Err(e) = std::fs::write(
+        path,
+        serde_json::to_string_pretty(&report).unwrap_or_default(),
+    ) {
+        eprintln!("sketchlinux: cannot write the accessibility report {path}: {e}");
+    }
+}

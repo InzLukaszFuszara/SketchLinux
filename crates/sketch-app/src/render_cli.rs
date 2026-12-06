@@ -6,8 +6,8 @@
 use std::process::ExitCode;
 
 use glam::DVec3;
-use sketch_core::{Camera, Pov, Slab, SlabMode, StandardView, TriMesh};
-use sketch_render::{OffscreenRenderer, Scene, SectionMode};
+use sketch_core::{Camera, CubeView, Pov, Slab, SlabMode, StandardView, TriMesh};
+use sketch_render::{OffscreenRenderer, Scene, SectionMode, Theme};
 
 /// Built-in sample object by name.
 pub fn sample(name: &str) -> Option<TriMesh> {
@@ -33,12 +33,8 @@ pub fn run(path: &str, args: &[String]) -> ExitCode {
         }
     };
     let view = opt(args, "--view")
-        .and_then(|v| {
-            StandardView::ALL
-                .into_iter()
-                .find(|s| s.name().eq_ignore_ascii_case(v))
-        })
-        .unwrap_or(StandardView::Iso);
+        .and_then(CubeView::parse)
+        .unwrap_or(CubeView::from(StandardView::Iso));
     let mode = opt(args, "--mode")
         .and_then(SectionMode::parse)
         .unwrap_or(SectionMode::Off);
@@ -65,15 +61,13 @@ pub fn run(path: &str, args: &[String]) -> ExitCode {
         SlabMode::Centred,
     )
     .ok();
-    let scene = Scene {
-        mesh: &mesh,
-        camera: &camera,
-        slab,
-        mode,
-        grid: true,
-        grid_spacing: 10.0,
-        plane: None,
-    };
+    let mut scene = Scene::new(&mesh, &camera);
+    scene.slab = slab;
+    scene.mode = mode;
+    if opt(args, "--theme") == Some("dark") {
+        scene.theme = Theme::Dark;
+    }
+    scene.horizon = opt(args, "--horizon") != Some("off");
     let result = OffscreenRenderer::new()
         .and_then(|mut r| r.render(&scene, width, height))
         .and_then(|img| img.write_png(std::path::Path::new(path)));

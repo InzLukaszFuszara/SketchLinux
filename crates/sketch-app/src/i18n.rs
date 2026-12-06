@@ -27,6 +27,14 @@ pub fn tr(locale: &str, message_id: &str) -> String {
         .unwrap_or_else(|| message_id.to_owned())
 }
 
+/// Translates a message with a plural form for `n` (Polish has three forms).
+pub fn trn(locale: &str, one: &str, many: &str, n: u64) -> String {
+    catalogs()
+        .get(locale)
+        .map(|c| c.ngettext(one, many, n).to_owned())
+        .unwrap_or_else(|| if n == 1 { one } else { many }.to_owned())
+}
+
 /// Picks the UI language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG`.
 pub fn detect_locale() -> String {
     for var in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"] {

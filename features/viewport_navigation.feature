@@ -45,7 +45,6 @@ Feature: Rendering the 3D object and orbiting it with a quaternion trackball
     And I zoom in by a factor of 0.5556 at pixel (620, 150)
     Then the camera distance should be within 0.1 % of the distance before zooming
 
-  @pending @ui
   Scenario: Reduced motion switches views instantly
     Given the system asks for reduced motion
     When I click the "Top" face of the navigation cube
@@ -56,7 +55,47 @@ Feature: Rendering the 3D object and orbiting it with a quaternion trackball
     When I perform 100 random trackball drags
     Then the view's up axis should stay in the plane spanned by the world Z axis and the view direction
 
-  @pending
   Scenario: Orbit pivots around the point under the cursor
     When I press the middle button over the top of the torus and drag
     Then the point of the torus under the cursor should stay at the same place on screen
+
+  Scenario: Orbiting from the background turns about the pivot
+    When I press the middle button over the background and drag
+    Then the camera should have orbited about the pivot
+
+  Scenario: The navigation cube has 26 views
+    Then the navigation cube should offer 26 different views
+    And every view should look along the oracle's direction for its faces, edges and corners
+
+  Scenario Outline: Edges and corners of the navigation cube
+    When I click the "<view>" face of the navigation cube
+    Then the camera should look along <direction>
+    And the view's up axis should be <up>
+
+    Examples:
+      | view            | direction    | up         |
+      | Top Front       | (0, 1, -1)   | upright    |
+      | Front Right     | (-1, 1, 0)   | the Z axis |
+      | Top Front Right | (-1, 1, -1)  | upright    |
+      | Bottom Back     | (0, -1, 1)   | upright    |
+      | Top             | (0, 0, -1)   | the Y axis |
+
+  Scenario: Picking finds the face under the cursor
+    When I pick at the centre of the torus ring in the Front view
+    Then a face should be picked
+    And the picked point should lie on the screen under the cursor within 0.75 px
+    And the picked point should lie on the torus within 0.5 mm
+
+  Scenario: Picking the background finds nothing
+    When I pick at pixel (20, 20)
+    Then nothing should be picked
+
+  Scenario: Selecting elements
+    When I pick at the centre of the torus ring in the Front view
+    And I select the picked element
+    Then the selection should hold exactly the picked element
+
+  @render
+  Scenario: The dark theme with the horizon
+    Given the dark theme
+    Then the viewport should match the reference image "torus-front-dark.png"

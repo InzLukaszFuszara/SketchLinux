@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Accessibility checks on the real window (GTK's test AT context, ROADMAP §5.5).
+
+def open_window(locale: LOCALE, size: [1280, 860], env: {})
+  env = { "SKETCHLINUX_SAMPLE" => "torus" }.merge(env)
+  @report = SketchLinux::Testing.a11y_report(locale: locale, size: size, env: env)
+  expect(@report["at_context"]).to eq("test")
+  expect(@report["controls"]).not_to be_empty
+end
+
+When("the main window opens in {string} at {int} × {int} px") do |locale, w, h|
+  open_window(locale: locale, size: [w, h])
+end
+
+When("the main window opens on the {string} tab") do |tab|
+  open_window(env: { "SKETCHLINUX_TAB" => tab })
+end
+
+When("the main window opens with the action {string}") do |action|
+  open_window(env: { "SKETCHLINUX_ACTION" => action })
+end
+
+When("the main window opens without a document") do
+  open_window(locale: "en", env: { "SKETCHLINUX_SAMPLE" => "" })
+end
+
+def describe_control(c) = "#{c['type']} #{c['text'].inspect} (tooltip #{c['tooltip'].inspect})"
+
+Then("every control should have an accessible name") do
+  unnamed = @report["controls"].select { %w[none placeholder].include?(_1["name_source"]) }
+  expect(unnamed).to be_empty, "controls without a name: #{unnamed.map { describe_control(_1) }.join('; ')}"
+end
+
+Then("every control should be reachable with the keyboard") do
+  unreachable = @report["controls"].reject { _1["keyboard"] }
+  expect(unreachable).to be_empty, "not reachable with Tab: #{unreachable.map { describe_control(_1) }.join('; ')}"
+end
+
+Then("every ribbon button should have a tooltip") do
+  buttons = @report["controls"].select { _1["role"] == "Button" && _1["text"] != "" && _1["type"] == "GtkButton" }
+  without = buttons.reject { _1["tooltip"].to_s.strip != "" }
+  # The stack switcher's tabs name themselves; every other text button explains itself.
+  expect(without).to be_empty, "buttons without a tooltip: #{without.map { describe_control(_1) }.join('; ')}"
+end
+
+Then("there should be controls named {string}, {string} and {string}") do |*names|
+  texts = @report["controls"].map { _1["text"] }
+  names.each { |n| expect(texts).to include(a_string_including(n)) }
+end

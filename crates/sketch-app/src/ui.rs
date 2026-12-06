@@ -1,22 +1,33 @@
 // SPDX-FileCopyrightText: 2026 SketchLinux contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! GNOME user interface: ribbon with UTF-8 icons and tooltips, 3D viewport, context bar with
-//! the Measurements box (ROADMAP §5.3, §3.14–3.16).
+//! GNOME user interface (ROADMAP §5): header bar with the command palette, ribbon with UTF-8
+//! symbols, captions, tooltips, Alt+letter tabs and collapsing, 3D viewport with the navigation
+//! cube, inspector sidebar, context bar with the Measurements box, adaptive breakpoints,
+//! preferences, keyboard shortcuts, first-run welcome and the empty state.
 
+use std::cell::{Cell, RefCell};
 use std::process::ExitCode;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, gio};
 use sketch_core::units::{format_length, format_number, parse_length};
-use sketch_core::{OrbitMode, Pov, StandardView, Unit};
-use sketch_render::SectionMode;
+use sketch_core::{CubeView, OrbitMode, Pov, StandardView, TriMesh, Unit};
+use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
-use crate::i18n::tr;
+use crate::commands::Commands;
+use crate::dialogs::{self, unit_name};
+use crate::i18n::{tr, trn};
+use crate::inspector::{Inspector, selection_summary};
+use crate::navcube::NavCube;
 use crate::render_cli::sample;
+use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
+
+/// Translates a plural pair for a count.
+type Plural = dyn Fn(&str, &str, u64) -> String;
 
 const CSS: &str = "
 .ribbon { padding: 4px 8px 6px 8px; }
@@ -25,11 +36,24 @@ const CSS: &str = "
 .ribbon-icon { font-size: 20px; }
 .ribbon-group-title { font-size: 0.8em; opacity: 0.65; }
 .ribbon-field { min-width: 64px; }
+.welcome-symbol { font-size: 72px; opacity: 0.8; }
+.sample-icon { font-size: 34px; }
+.sample-button { padding: 12px 18px; min-width: 88px; }
+.empty-state { background: alpha(@view_bg_color, 0.92); }
+.viewport-hint { background: alpha(@view_bg_color, 0.75); border-radius: 6px; padding: 2px 8px; }
 ";
 
 /// Runs the GTK application and returns its exit code.
 pub fn run(locale: String) -> ExitCode {
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let mut flags = gio::ApplicationFlags::empty();
+    if std::env::var_os("SKETCHLINUX_A11Y_REPORT").is_some() {
+        // Reports run beside a user's open window; never hand over to it.
+        flags |= gio::ApplicationFlags::NON_UNIQUE;
+    }
+    let app = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(flags)
+        .build();
     app.connect_startup(|_| {
         let provider = gtk::CssProvider::new();
         provider.load_from_string(CSS);
@@ -51,7 +75,7 @@ fn strings(items: &[String]) -> gtk::StringList {
     gtk::StringList::new(&refs)
 }
 
-/// Ribbon button: a UTF-8 symbol above a short caption, with a tooltip.
+/// Ribbon button content: a UTF-8 symbol above a short caption.
 fn ribbon_content(icon: &str, caption: &str) -> gtk::Box {
     let b = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
@@ -66,7 +90,7 @@ fn ribbon_content(icon: &str, caption: &str) -> gtk::Box {
     b.append(
         &gtk::Label::builder()
             .label(caption)
-            .css_classes(["caption"])
+            .css_classes(["caption", "ribbon-caption"])
             .build(),
     );
     b
@@ -86,6 +110,17 @@ fn ribbon_toggle(icon: &str, caption: &str, tooltip: &str) -> gtk::ToggleButton 
     let button = gtk::ToggleButton::builder()
         .child(&ribbon_content(icon, caption))
         .tooltip_text(tooltip)
+        .css_classes(["flat", "ribbon-button"])
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label(caption)]);
+    button
+}
+
+fn ribbon_menu(icon: &str, caption: &str, tooltip: &str, menu: &gio::Menu) -> gtk::MenuButton {
+    let button = gtk::MenuButton::builder()
+        .child(&ribbon_content(icon, caption))
+        .tooltip_text(tooltip)
+        .menu_model(menu)
         .css_classes(["flat", "ribbon-button"])
         .build();
     button.update_property(&[gtk::accessible::Property::Label(caption)]);
@@ -114,10 +149,12 @@ fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
             .css_classes(["ribbon-group-title"])
             .build(),
     );
+    g.update_property(&[gtk::accessible::Property::Label(title)]);
     g
 }
 
-fn page(groups: &[gtk::Box]) -> gtk::Box {
+/// A ribbon page; scrolls horizontally when the window is too narrow (ROADMAP §5.4).
+fn page(groups: &[gtk::Box]) -> gtk::ScrolledWindow {
     let p = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
@@ -129,7 +166,12 @@ fn page(groups: &[gtk::Box]) -> gtk::Box {
         }
         p.append(g);
     }
-    p
+    gtk::ScrolledWindow::builder()
+        .child(&p)
+        .hscrollbar_policy(gtk::PolicyType::Automatic)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .build()
 }
 
 fn labelled_entry(label: &str, entry: &gtk::Entry) -> gtk::Widget {
@@ -140,7 +182,7 @@ fn labelled_entry(label: &str, entry: &gtk::Entry) -> gtk::Widget {
     b.append(
         &gtk::Label::builder()
             .label(label)
-            .css_classes(["caption"])
+            .css_classes(["caption", "ribbon-caption"])
             .xalign(0.0)
             .build(),
     );
@@ -148,22 +190,100 @@ fn labelled_entry(label: &str, entry: &gtk::Entry) -> gtk::Widget {
     b.upcast()
 }
 
+/// All descendants carrying a CSS class (captions hidden on narrow windows).
+fn find_with_class(root: &gtk::Widget, class: &str, out: &mut Vec<gtk::Widget>) {
+    if root.has_css_class(class) {
+        out.push(root.clone());
+    }
+    let mut child = root.first_child();
+    while let Some(c) = child {
+        find_with_class(&c, class, out);
+        child = c.next_sibling();
+    }
+}
+
+#[allow(clippy::too_many_lines)]
 fn build_window(app: &adw::Application, locale: &str) {
-    let locale = locale.to_owned();
-    let tt = Rc::new(move |id: &str| tr(&locale, id));
+    let locale_owned = locale.to_owned();
+    let tt: Rc<dyn Fn(&str) -> String> = {
+        let l = locale_owned.clone();
+        Rc::new(move |id: &str| tr(&l, id))
+    };
+    let tn: Rc<Plural> = {
+        let l = locale_owned.clone();
+        Rc::new(move |one: &str, many: &str, n: u64| trn(&l, one, many, n))
+    };
     let t = |id: &str| tt(id);
     let comma = tr("pl", "Floor plan") == t("Floor plan"); // Polish UI uses the decimal comma
+    let settings = Rc::new(RefCell::new(Settings::load()));
     let viewport = Viewport::new();
     let toasts = adw::ToastOverlay::new();
+    let commands = Commands::default();
+    let empty_dismissed = Rc::new(Cell::new(false));
+
+    // ---------------------------------------------------------------- settings → view
+    let style_manager = adw::StyleManager::default();
+    let apply_settings: Rc<dyn Fn()> = {
+        let (vp, settings, sm) = (viewport.clone(), settings.clone(), style_manager.clone());
+        Rc::new(move || {
+            let s = settings.borrow();
+            sm.set_color_scheme(match s.style {
+                StylePreference::System => adw::ColorScheme::Default,
+                StylePreference::Light => adw::ColorScheme::ForceLight,
+                StylePreference::Dark => adw::ColorScheme::ForceDark,
+            });
+            {
+                let mut st = vp.state.borrow_mut();
+                st.unit = s.unit;
+                st.horizon = s.horizon;
+                st.silhouettes = s.silhouettes;
+                st.grid = s.grid;
+                st.orbit_about_cursor = s.orbit_about_cursor;
+                st.theme = if sm.is_dark() {
+                    Theme::Dark
+                } else {
+                    Theme::Light
+                };
+            }
+            vp.set_orbit_mode(s.orbit_mode);
+        })
+    };
+    if let Ok(scheme) = std::env::var("SKETCHLINUX_THEME") {
+        settings.borrow_mut().style = match scheme.as_str() {
+            "dark" => StylePreference::Dark,
+            "light" => StylePreference::Light,
+            _ => StylePreference::System,
+        };
+    }
+    apply_settings();
+    {
+        let vp = viewport.clone();
+        style_manager.connect_dark_notify(move |sm| {
+            vp.state.borrow_mut().theme = if sm.is_dark() {
+                Theme::Dark
+            } else {
+                Theme::Light
+            };
+            vp.refresh();
+        });
+    }
 
     // ---------------------------------------------------------------- View tab
-    let samples = ["vase", "torus", "cylinder"];
-    let sample_names: Vec<String> = ["Vase", "Torus", "Cylinder"].iter().map(|s| t(s)).collect();
-    let sample_drop = gtk::DropDown::builder()
-        .model(&strings(&sample_names))
-        .tooltip_text(t("Sample object"))
-        .valign(gtk::Align::Center)
-        .build();
+    let new_button = ribbon_button(
+        "▢",
+        &t("New"),
+        &format!("{} (Ctrl+N)", t("New empty document")),
+    );
+    new_button.set_action_name(Some("win.new"));
+    let samples_menu = gio::Menu::new();
+    for (name, label) in [
+        ("vase", "Vase"),
+        ("torus", "Torus"),
+        ("cylinder", "Cylinder"),
+    ] {
+        samples_menu.append(Some(&t(label)), Some(&format!("win.sample-{name}")));
+    }
+    let samples_button = ribbon_menu("⚱", &t("Samples"), &t("Open a sample file"), &samples_menu);
 
     let mut view_buttons = Vec::new();
     for (view, icon, key) in [
@@ -177,8 +297,7 @@ fn build_window(app: &adw::Application, locale: &str) {
             &t(view.name()),
             &format!("{} ({key})", t(&format!("{} view", view.name()))),
         );
-        let vp = viewport.clone();
-        b.connect_clicked(move |_| vp.go_to(view));
+        b.set_action_name(Some(&format!("win.view-{}", view.name().to_lowercase())));
         view_buttons.push(b);
     }
     let zoom_in = ribbon_button(
@@ -186,45 +305,47 @@ fn build_window(app: &adw::Application, locale: &str) {
         &t("Zoom in"),
         &format!("{} (+, {})", t("Zoom in"), t("mouse wheel")),
     );
+    zoom_in.set_action_name(Some("win.zoom-in"));
     let zoom_out = ribbon_button(
         "⊖",
         &t("Zoom out"),
         &format!("{} (−, {})", t("Zoom out"), t("mouse wheel")),
     );
+    zoom_out.set_action_name(Some("win.zoom-out"));
     let extents = ribbon_button(
         "⤢",
         &t("Zoom extents"),
         &format!("{} (Home)", t("Show the whole object")),
     );
-    let vp = viewport.clone();
-    zoom_in.connect_clicked(move |_| vp.zoom_at(1.25, None));
-    let vp = viewport.clone();
-    zoom_out.connect_clicked(move |_| vp.zoom_at(0.8, None));
-    let vp = viewport.clone();
-    extents.connect_clicked(move |_| {
-        vp.state.borrow_mut().zoom_extents();
-        vp.refresh();
-    });
+    extents.set_action_name(Some("win.zoom-extents"));
     let turntable = ribbon_toggle("⟳", &t("Turntable"), &t("Keep Z up while orbiting"));
-    let vp = viewport.clone();
-    turntable.connect_toggled(move |b| {
-        vp.set_orbit_mode(if b.is_active() {
-            OrbitMode::Turntable
-        } else {
-            OrbitMode::Trackball
+    turntable.set_active(settings.borrow().orbit_mode == OrbitMode::Turntable);
+    {
+        let (vp, settings) = (viewport.clone(), settings.clone());
+        turntable.connect_toggled(move |b| {
+            let mode = if b.is_active() {
+                OrbitMode::Turntable
+            } else {
+                OrbitMode::Trackball
+            };
+            settings.borrow_mut().orbit_mode = mode;
+            settings.borrow().save();
+            vp.set_orbit_mode(mode);
+            vp.refresh();
         });
-        vp.refresh();
-    });
+    }
     let ortho = ribbon_toggle(
         "◫",
         &t("Parallel"),
-        &t("Parallel projection instead of perspective"),
+        &format!("{} (5)", t("Parallel projection instead of perspective")),
     );
-    let vp = viewport.clone();
-    ortho.connect_toggled(move |b| {
-        vp.state.borrow_mut().camera.orthographic = b.is_active();
-        vp.refresh();
-    });
+    {
+        let vp = viewport.clone();
+        ortho.connect_toggled(move |b| {
+            vp.state.borrow_mut().camera.orthographic = b.is_active();
+            vp.refresh();
+        });
+    }
     let unit_names: Vec<String> = Unit::ALL
         .iter()
         .map(|u| format!("{} — {}", u.symbol(), t(unit_name(*u))))
@@ -233,10 +354,20 @@ fn build_window(app: &adw::Application, locale: &str) {
         .model(&strings(&unit_names))
         .tooltip_text(t("Units for input and display"))
         .valign(gtk::Align::Center)
+        .selected(
+            Unit::ALL
+                .iter()
+                .position(|u| *u == settings.borrow().unit)
+                .unwrap_or(0) as u32,
+        )
         .build();
+    unit_drop.update_property(&[gtk::accessible::Property::Label(&t("Units"))]);
 
     let view_page = page(&[
-        group(&t("Object"), &[sample_drop.upcast_ref()]),
+        group(
+            &t("Document"),
+            &[new_button.upcast_ref(), samples_button.upcast_ref()],
+        ),
         group(
             &t("Views"),
             &view_buttons
@@ -277,20 +408,22 @@ fn build_window(app: &adw::Application, locale: &str) {
         &format!("{} (Enter)", t("Apply the typed percentages")),
     );
     let tilt_label = gtk::Label::builder().xalign(0.0).width_chars(28).build();
-    let presets: Vec<(Pov, &str, String)> = vec![
-        (Pov::FLOOR_PLAN, "▭", t("Floor plan")),
-        (Pov::FRONT, "▯", t("Front")),
-        (Pov::RIGHT, "◫", t("Right")),
-        (Pov::new(0.0, 0.0, 100.0), "◿", t("45° slope")),
+    let presets: Vec<(Pov, &str, &str, String)> = vec![
+        (Pov::FLOOR_PLAN, "▭", "floor", t("Floor plan")),
+        (Pov::FRONT, "▯", "front", t("Front")),
+        (Pov::RIGHT, "◫", "right", t("Right")),
+        (Pov::new(0.0, 0.0, 100.0), "◿", "slope", t("45° slope")),
     ];
     let preset_buttons: Vec<gtk::Button> = presets
         .iter()
-        .map(|(p, icon, name)| {
-            ribbon_button(
+        .map(|(p, icon, key, name)| {
+            let b = ribbon_button(
                 icon,
                 name,
                 &format!("{name}: {} %; {} %; {} %", p.x, p.y, p.z),
-            )
+            );
+            b.set_action_name(Some(&format!("win.plane-{key}")));
+            b
         })
         .collect();
     let fields_box: Vec<gtk::Widget> = pov_fields
@@ -319,7 +452,11 @@ fn build_window(app: &adw::Application, locale: &str) {
     let mode_icons = ["○", "◐", "◌", "◒", "▤"];
     let mut mode_buttons: Vec<gtk::ToggleButton> = Vec::new();
     for (mode, icon) in SectionMode::ALL.iter().zip(mode_icons) {
-        let b = ribbon_toggle(icon, &t(mode.name()), &t(section_tooltip(*mode)));
+        let b = ribbon_toggle(
+            icon,
+            &t(mode.name()),
+            &format!("{} (Ctrl+M: {})", t(section_tooltip(*mode)), t("next mode")),
+        );
         if let Some(first) = mode_buttons.first() {
             b.set_group(Some(first));
         }
@@ -351,51 +488,140 @@ fn build_window(app: &adw::Application, locale: &str) {
         group(&t("Slab"), &[&height_w, &depth_w]),
     ]);
 
+    // ---------------------------------------------------------------- ribbon
     let stack = gtk::Stack::builder()
         .transition_type(gtk::StackTransitionType::Crossfade)
         .build();
-    stack.add_titled(&view_page, Some("view"), &t("View"));
-    stack.add_titled(&plane_page, Some("plane"), &t("Plane"));
-    stack.add_titled(&section_page, Some("section"), &t("Section"));
+    // Underlined letters are the Alt+letter shortcuts of the tabs (ROADMAP §5.3).
+    for (child, name, title) in [
+        (view_page.upcast_ref::<gtk::Widget>(), "view", "_View"),
+        (plane_page.upcast_ref(), "plane", "_Plane"),
+        (section_page.upcast_ref(), "section", "_Section"),
+    ] {
+        let p = stack.add_titled(child, Some(name), &t(title));
+        p.set_use_underline(true);
+    }
     let switcher = gtk::StackSwitcher::builder()
         .stack(&stack)
         .halign(gtk::Align::Start)
+        .hexpand(true)
         .css_classes(["ribbon-tabs"])
         .build();
+    let collapse_button = gtk::ToggleButton::builder()
+        .label("⌃")
+        .css_classes(["flat", "circular"])
+        .valign(gtk::Align::Center)
+        .margin_end(8)
+        .tooltip_text(format!(
+            "{} (Ctrl+F1, {})",
+            t("Collapse the ribbon to its tabs"),
+            t("or double-click a tab")
+        ))
+        .build();
+    collapse_button.update_property(&[gtk::accessible::Property::Label(&t("Collapse the ribbon"))]);
+    let tab_row = gtk::Box::builder().build();
+    tab_row.append(&switcher);
+    tab_row.append(&collapse_button);
     let ribbon = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
-    ribbon.append(&switcher);
+    ribbon.append(&tab_row);
     ribbon.append(&stack);
     ribbon.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     ribbon.update_property(&[gtk::accessible::Property::Label(&t("Ribbon"))]);
+    {
+        let stack = stack.clone();
+        collapse_button.connect_toggled(move |b| {
+            stack.set_visible(!b.is_active());
+            b.set_label(if b.is_active() { "⌄" } else { "⌃" });
+        });
+    }
+    {
+        // Double-click a tab to collapse or expand the ribbon.
+        let click = gtk::GestureClick::new();
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let b = collapse_button.clone();
+        click.connect_pressed(move |_, n, _, _| {
+            if n == 2 {
+                b.set_active(!b.is_active());
+            }
+        });
+        switcher.add_controller(click);
+        // Choosing a tab of a collapsed ribbon shows it again.
+        let b = collapse_button.clone();
+        stack.connect_visible_child_notify(move |_| b.set_active(false));
+    }
 
     // ---------------------------------------------------------------- viewport overlay
-    let overlay = gtk::Overlay::builder().child(&viewport.area).build();
+    let overlay = gtk::Overlay::builder().child(&viewport.widget).build();
+    viewport
+        .widget
+        .update_property(&[gtk::accessible::Property::Label(&t("3D view"))]);
+    let cube = NavCube::new(&viewport, tt.clone());
+    overlay.add_overlay(&cube.area);
+    // Hint and renderer status share one strip so that long translations never overlap.
     let instruction = gtk::Label::builder()
-        .label(t("Drag to orbit, Shift+drag to pan, scroll to zoom"))
-        .halign(gtk::Align::Start)
+        .label(t(
+            "Drag to orbit, Shift+drag to pan, scroll to zoom, click to select",
+        ))
+        .xalign(0.0)
+        .hexpand(true)
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .css_classes(["dim-label", "viewport-hint"])
+        .build();
+    let status = gtk::Label::builder()
+        .ellipsize(gtk::pango::EllipsizeMode::Start)
+        .hexpand(true)
+        .xalign(1.0)
+        .css_classes(["dim-label", "caption", "viewport-hint"])
+        .build();
+    let hint_strip = gtk::Box::builder()
+        .spacing(12)
         .valign(gtk::Align::End)
         .margin_start(12)
-        .margin_bottom(10)
-        .css_classes(["dim-label"])
-        .build();
-    overlay.add_overlay(&instruction);
-    let status = gtk::Label::builder()
-        .halign(gtk::Align::End)
-        .valign(gtk::Align::End)
         .margin_end(12)
         .margin_bottom(10)
-        .css_classes(["dim-label", "caption"])
+        .can_target(false)
         .build();
-    overlay.add_overlay(&status);
+    hint_strip.append(&instruction);
+    hint_strip.append(&status);
+    overlay.add_overlay(&hint_strip);
+    let load_sample: Rc<dyn Fn(&str)> = {
+        let vp = viewport.clone();
+        Rc::new(move |name: &str| {
+            if let Some(mesh) = sample(name) {
+                vp.state.borrow_mut().set_mesh(mesh, name);
+                vp.refresh();
+            }
+        })
+    };
+    let start_empty: Rc<dyn Fn()> = {
+        let (vp, dismissed) = (viewport.clone(), empty_dismissed.clone());
+        Rc::new(move || {
+            dismissed.set(true);
+            vp.refresh();
+        })
+    };
+    let empty = dialogs::empty_state(&*tt, load_sample.clone(), start_empty.clone());
+    overlay.add_overlay(&empty);
 
     // ---------------------------------------------------------------- context bar
     let measurements = gtk::Entry::builder().width_chars(18).placeholder_text("0; 0; 100")
         .tooltip_text(t("Measurements: type the plane vector (e.g. 0; 0; 100) or, on the Section tab, height; depth (e.g. 50 mm; 4 mm)")).build();
     measurements.update_property(&[gtk::accessible::Property::Label(&t("Measurements"))]);
-    let plane_label = gtk::Label::new(None);
-    let unit_label = gtk::Label::builder().css_classes(["dim-label"]).build();
+    let plane_label = gtk::Label::builder()
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .build();
+    let selection_label = gtk::Label::builder()
+        .css_classes(["dim-label"])
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .build();
+    let section_label = gtk::Label::builder()
+        .css_classes(["dim-label", "context-detail"])
+        .build();
+    let unit_label = gtk::Label::builder()
+        .css_classes(["dim-label", "context-detail"])
+        .build();
     let context_bar = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
@@ -404,22 +630,45 @@ fn build_window(app: &adw::Application, locale: &str) {
         .margin_top(6)
         .margin_bottom(6)
         .build();
-    context_bar.append(&gtk::Label::new(Some(&format!("{}:", t("Measurements")))));
+    let measurements_title = gtk::Label::new(Some(&format!("{}:", t("Measurements"))));
+    context_bar.append(&measurements_title);
     context_bar.append(&measurements);
     context_bar.append(&gtk::Box::builder().hexpand(true).build());
-    context_bar.append(&plane_label);
+    context_bar.append(&selection_label);
     context_bar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
-    context_bar.append(&unit_label);
+    context_bar.append(&plane_label);
+    for label in [&section_label, &unit_label] {
+        context_bar.append(
+            &gtk::Separator::builder()
+                .orientation(gtk::Orientation::Vertical)
+                .css_classes(["context-detail"])
+                .build(),
+        );
+        context_bar.append(label);
+    }
     context_bar.update_property(&[gtk::accessible::Property::Label(&t("Context bar"))]);
+
+    // ---------------------------------------------------------------- inspector
+    let inspector = Inspector::new(tt.clone(), comma);
+    let split = adw::OverlaySplitView::builder()
+        .sidebar_position(gtk::PackType::End)
+        .sidebar(&inspector.widget)
+        .min_sidebar_width(260.0)
+        .max_sidebar_width(340.0)
+        .show_sidebar(std::env::var("SKETCHLINUX_INSPECTOR").as_deref() != Ok("0"))
+        .build();
+    toasts.set_child(Some(&overlay));
+    split.set_content(Some(&toasts));
 
     // ---------------------------------------------------------------- synchronisation
     let sync = {
         let vp = viewport.clone();
-        let (fields, tilt_label, plane_label, unit_label) = (
+        let (fields, tilt_label, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
             tilt_label.clone(),
             plane_label.clone(),
             unit_label.clone(),
+            section_label.clone(),
         );
         let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
         let tt = tt.clone();
@@ -431,8 +680,7 @@ fn build_window(app: &adw::Application, locale: &str) {
                 e.remove_css_class("error");
             }
             let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
-            let tilt = p.tilt().ok();
-            let tilt_text = match tilt {
+            let tilt_text = match p.tilt().ok() {
                 Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
                 Some(tl) => {
                     let dir = tl
@@ -461,6 +709,7 @@ fn build_window(app: &adw::Application, locale: &str) {
                 pct(p.y),
                 pct(p.z)
             ));
+            section_label.set_label(&format!("{}: {}", tt("Section"), tt(st.mode.name())));
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
             height_entry.set_text(&format_length(st.slab_height, st.unit, 2, comma));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
@@ -513,14 +762,6 @@ fn build_window(app: &adw::Application, locale: &str) {
     }
     let f = apply_fields.clone();
     apply_pov.connect_clicked(move |_| f());
-    for (button, (pov, _, _)) in preset_buttons.iter().zip(presets.clone()) {
-        let (vp, sync) = (viewport.clone(), sync.clone());
-        button.connect_clicked(move |_| {
-            vp.state.borrow_mut().plane_pov = pov;
-            sync();
-            vp.refresh();
-        });
-    }
 
     // Slab height and depth with units.
     for (entry, is_height) in [(height_entry.clone(), true), (depth_entry.clone(), false)] {
@@ -593,73 +834,569 @@ fn build_window(app: &adw::Application, locale: &str) {
     }
 
     for (i, b) in mode_buttons.iter().enumerate() {
-        let vp = viewport.clone();
+        let (vp, sync) = (viewport.clone(), sync.clone());
         b.connect_toggled(move |b| {
             if b.is_active() {
                 vp.state.borrow_mut().mode = SectionMode::ALL[i];
-                vp.refresh();
-            }
-        });
-    }
-    {
-        let (vp, sync) = (viewport.clone(), sync.clone());
-        unit_drop.connect_selected_notify(move |d| {
-            vp.state.borrow_mut().unit = Unit::ALL[d.selected() as usize];
-            sync();
-            vp.refresh();
-        });
-    }
-    {
-        let (vp, sync) = (viewport.clone(), sync.clone());
-        sample_drop.connect_selected_notify(move |d| {
-            if let Some(mesh) = sample(samples[d.selected() as usize]) {
-                vp.state.borrow_mut().set_mesh(mesh);
                 sync();
                 vp.refresh();
             }
         });
     }
     {
+        let (vp, sync, settings) = (viewport.clone(), sync.clone(), settings.clone());
+        unit_drop.connect_selected_notify(move |d| {
+            let unit = Unit::ALL[d.selected() as usize];
+            vp.state.borrow_mut().unit = unit;
+            settings.borrow_mut().unit = unit;
+            settings.borrow().save();
+            sync();
+            vp.refresh();
+        });
+    }
+    let window_title = adw::WindowTitle::new(&t("SketchLinux"), &t("Untitled"));
+    {
         let vp = viewport.clone();
-        let renderer_label = t("Renderer");
+        let window_title = window_title.clone();
+        let (renderer_label, tt, tn) = (t("Renderer"), tt.clone(), tn.clone());
+        let (inspector, empty, dismissed, selection_label) = (
+            inspector.clone(),
+            empty.clone(),
+            empty_dismissed.clone(),
+            selection_label.clone(),
+        );
         viewport.connect_changed(move || {
             let st = vp.state.borrow();
             let zoom = format_length(st.camera.distance, st.unit, 1, comma);
+            let device = if st.device.is_empty() {
+                tt("no Vulkan device")
+            } else {
+                st.device.clone()
+            };
+            let transfer = st.transfer.map(|t| tt(t.name())).unwrap_or_default();
             status.set_label(&format!(
-                "{renderer_label}: {} · {:.0} ms · ⟷ {zoom}",
-                st.device, st.last_frame_ms
+                "{renderer_label}: {device} · {transfer} · {:.0} ms · ⟷ {zoom}",
+                st.last_frame_ms
             ));
+            empty.set_visible(st.mesh.positions.is_empty() && !dismissed.get());
+            selection_label.set_label(&selection_summary(&st.selected, &*tt, &*tn));
+            let document = if st.sample.is_empty() {
+                tt("Untitled")
+            } else {
+                let mut name = st.sample.clone();
+                name[..1].make_ascii_uppercase();
+                tt(&name)
+            };
+            if window_title.subtitle() != document {
+                window_title.set_subtitle(&document);
+            }
+            inspector.update(&st);
         });
     }
 
-    // ---------------------------------------------------------------- window
+    // ---------------------------------------------------------------- header bar
     let menu = gio::Menu::new();
-    menu.append(Some(&t("About SketchLinux")), Some("app.about"));
-    menu.append(Some(&t("Quit")), Some("app.quit"));
+    let file_section = gio::Menu::new();
+    file_section.append(Some(&t("New")), Some("win.new"));
+    file_section.append_submenu(Some(&t("Open sample")), &samples_menu);
+    menu.append_section(None, &file_section);
+    let app_section = gio::Menu::new();
+    app_section.append(Some(&t("Preferences")), Some("win.preferences"));
+    app_section.append(
+        Some(&t("Keyboard Shortcuts")),
+        Some("win.show-help-overlay"),
+    );
+    app_section.append(Some(&t("Diagnostics")), Some("win.diagnostics"));
+    app_section.append(Some(&t("Welcome Tour")), Some("win.welcome"));
+    app_section.append(Some(&t("About SketchLinux")), Some("app.about"));
+    app_section.append(Some(&t("Quit")), Some("app.quit"));
+    menu.append_section(None, &app_section);
     let menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&menu)
         .tooltip_text(t("Main Menu"))
         .primary(true)
         .build();
+    menu_button.update_property(&[gtk::accessible::Property::Label(&t("Main Menu"))]);
+    let palette_button = gtk::Button::builder()
+        .icon_name("system-search-symbolic")
+        .action_name("win.command-palette")
+        .tooltip_text(format!("{} (Ctrl+K)", t("Command palette")))
+        .build();
+    palette_button.update_property(&[gtk::accessible::Property::Label(&t("Command palette"))]);
+    let inspector_button = gtk::ToggleButton::builder()
+        .icon_name("sidebar-show-right-symbolic")
+        .tooltip_text(format!("{} (F9)", t("Inspector")))
+        .active(split.shows_sidebar())
+        .build();
+    inspector_button.update_property(&[gtk::accessible::Property::Label(&t("Inspector"))]);
     let header = adw::HeaderBar::builder()
-        .title_widget(&adw::WindowTitle::new(&t("SketchLinux"), &t("Untitled")))
+        .title_widget(&window_title)
         .build();
     header.pack_end(&menu_button);
+    header.pack_end(&inspector_button);
+    header.pack_end(&palette_button);
 
-    toasts.set_child(Some(&overlay));
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
     view.add_top_bar(&ribbon);
-    view.set_content(Some(&toasts));
+    view.set_content(Some(&split));
     view.add_bottom_bar(&context_bar);
+    let (width, height) = std::env::var("SKETCHLINUX_SIZE")
+        .ok()
+        .and_then(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some((w.parse().ok()?, h.parse().ok()?))
+        })
+        .unwrap_or((1280, 860));
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title(t("SketchLinux"))
-        .default_width(1280)
-        .default_height(860)
+        .default_width(width)
+        .default_height(height)
+        .width_request(360)
+        .height_request(400)
         .content(&view)
         .build();
+
+    // ---------------------------------------------------------------- adaptive layout
+    let narrow = Rc::new(Cell::new(false));
+    let mut captions = Vec::new();
+    find_with_class(ribbon.upcast_ref(), "ribbon-caption", &mut captions);
+    let mut titles = Vec::new();
+    find_with_class(ribbon.upcast_ref(), "ribbon-group-title", &mut titles);
+    let captions = Rc::new(captions);
+    let titles = Rc::new(titles);
+    let mut details = Vec::new();
+    find_with_class(context_bar.upcast_ref(), "context-detail", &mut details);
+    details.push(selection_label.clone().upcast());
+    let details = Rc::new(details);
+    let compact = {
+        let (captions, titles, details) = (captions.clone(), titles.clone(), details.clone());
+        let (instruction, measurements_title) = (instruction.clone(), measurements_title.clone());
+        Rc::new(move |level: u8| {
+            // 0 wide, 1 medium (captions hidden), 2 narrow (group titles and hints too).
+            for c in captions.iter() {
+                c.set_visible(level == 0);
+            }
+            for c in titles.iter() {
+                c.set_visible(level < 2);
+            }
+            for c in details.iter() {
+                c.set_visible(level < 2);
+            }
+            instruction.set_visible(level < 2);
+            measurements_title.set_visible(level < 2);
+        })
+    };
+    for (condition, level) in [("max-width: 1000sp", 1u8), ("max-width: 640sp", 2u8)] {
+        let bp = adw::Breakpoint::new(
+            adw::BreakpointCondition::parse(condition).expect("valid breakpoint"),
+        );
+        bp.add_setter(&split, "collapsed", Some(&true.to_value()));
+        {
+            let (compact, narrow) = (compact.clone(), narrow.clone());
+            bp.connect_apply(move |_| {
+                compact(level);
+                narrow.set(level == 2);
+            });
+        }
+        {
+            let (compact, narrow) = (compact.clone(), narrow.clone());
+            bp.connect_unapply(move |_| {
+                compact(0);
+                narrow.set(false);
+            });
+        }
+        window.add_breakpoint(bp);
+    }
+    {
+        let ib = inspector_button.clone();
+        split.connect_show_sidebar_notify(move |s| ib.set_active(s.shows_sidebar()));
+    }
+
+    // ---------------------------------------------------------------- actions
+    let section = |s: &str| t(s);
+    let w = &window;
+    let vp = viewport.clone();
+    let reset_empty = empty_dismissed.clone();
+    commands.add(
+        w,
+        "new",
+        t("New empty document"),
+        section("Document"),
+        Some("<primary>n"),
+        None,
+        move || {
+            reset_empty.set(false);
+            vp.state.borrow_mut().set_mesh(TriMesh::default(), "");
+            vp.refresh();
+        },
+    );
+    for (name, label) in [
+        ("vase", "Vase"),
+        ("torus", "Torus"),
+        ("cylinder", "Cylinder"),
+    ] {
+        let load = load_sample.clone();
+        commands.add(
+            w,
+            &format!("sample-{name}"),
+            format!("{}: {}", t("Open the sample"), t(label)),
+            section("Document"),
+            None,
+            None,
+            move || load(name),
+        );
+    }
+    for (view, key) in [
+        (StandardView::Front, Some("1")),
+        (StandardView::Back, None),
+        (StandardView::Right, Some("3")),
+        (StandardView::Left, None),
+        (StandardView::Top, Some("7")),
+        (StandardView::Bottom, None),
+        (StandardView::Iso, Some("0")),
+    ] {
+        let vp = viewport.clone();
+        commands.add(
+            w,
+            &format!("view-{}", view.name().to_lowercase()),
+            t(&format!("{} view", view.name())),
+            section("View"),
+            None,
+            key,
+            move || vp.go_to(CubeView::from(view)),
+        );
+    }
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "zoom-in",
+        t("Zoom in"),
+        section("View"),
+        Some("<primary>plus"),
+        Some("plus"),
+        move || vp.zoom_at(1.25, None),
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "zoom-out",
+        t("Zoom out"),
+        section("View"),
+        Some("<primary>minus"),
+        Some("minus"),
+        move || vp.zoom_at(0.8, None),
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "zoom-extents",
+        t("Zoom extents"),
+        section("View"),
+        None,
+        Some("Home"),
+        move || {
+            vp.state.borrow_mut().zoom_extents();
+            vp.refresh();
+        },
+    );
+    let o = ortho.clone();
+    commands.add(
+        w,
+        "toggle-parallel",
+        t("Parallel projection instead of perspective"),
+        section("View"),
+        None,
+        Some("5"),
+        move || o.set_active(!o.is_active()),
+    );
+    let tb = turntable.clone();
+    commands.add(
+        w,
+        "toggle-turntable",
+        t("Keep Z up while orbiting"),
+        section("View"),
+        None,
+        None,
+        move || tb.set_active(!tb.is_active()),
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "orbit-left",
+        t("Orbit left by 15°"),
+        section("View"),
+        None,
+        Some("Left"),
+        move || {
+            vp.state.borrow_mut().camera.orbit_step(true, -15.0);
+            vp.refresh();
+        },
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "orbit-up",
+        t("Orbit up by 15°"),
+        section("View"),
+        None,
+        Some("Up"),
+        move || {
+            vp.state.borrow_mut().camera.orbit_step(false, -15.0);
+            vp.refresh();
+        },
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "clear-selection",
+        t("Clear the selection"),
+        section("Selection"),
+        None,
+        Some("Escape"),
+        move || vp.clear_selection(),
+    );
+    for (pov, _, key, name) in presets.iter().cloned() {
+        let (vp, sync) = (viewport.clone(), sync.clone());
+        commands.add(
+            w,
+            &format!("plane-{key}"),
+            format!("{}: {name}", t("Plane")),
+            section("Plane"),
+            None,
+            None,
+            move || {
+                vp.state.borrow_mut().plane_pov = pov;
+                sync();
+                vp.refresh();
+            },
+        );
+    }
+    for (i, mode) in SectionMode::ALL.iter().enumerate() {
+        let b = mode_buttons[i].clone();
+        commands.add(
+            w,
+            &format!("section-{}", mode.name().to_lowercase()),
+            format!("{}: {}", t("Section view"), t(mode.name())),
+            section("Section"),
+            None,
+            None,
+            move || b.set_active(true),
+        );
+    }
+    {
+        let (vp, buttons) = (viewport.clone(), mode_buttons.clone());
+        commands.add(
+            w,
+            "section-next",
+            t("Next section display mode"),
+            section("Section"),
+            Some("<primary>m"),
+            None,
+            move || {
+                let next = vp.state.borrow().mode.next();
+                let i = SectionMode::ALL
+                    .iter()
+                    .position(|m| *m == next)
+                    .unwrap_or(0);
+                buttons[i].set_active(true);
+            },
+        );
+    }
+    for (unit, i) in Unit::ALL.iter().zip(0u32..) {
+        let d = unit_drop.clone();
+        commands.add(
+            w,
+            &format!("units-{}", unit.symbol()),
+            format!("{}: {}", t("Units"), t(unit_name(*unit))),
+            section("Units"),
+            None,
+            None,
+            move || d.set_selected(i),
+        );
+    }
+    for (name, tab) in [
+        ("tab-view", "view"),
+        ("tab-plane", "plane"),
+        ("tab-section", "section"),
+    ] {
+        let s = stack.clone();
+        let label = match tab {
+            "view" => t("View"),
+            "plane" => t("Plane"),
+            _ => t("Section"),
+        };
+        commands.add(
+            w,
+            name,
+            format!("{}: {label}", t("Ribbon tab")),
+            section("Window"),
+            None,
+            None,
+            move || s.set_visible_child_name(tab),
+        );
+    }
+    let cb = collapse_button.clone();
+    commands.add(
+        w,
+        "toggle-ribbon",
+        t("Collapse the ribbon"),
+        section("Window"),
+        Some("<primary>F1"),
+        None,
+        move || cb.set_active(!cb.is_active()),
+    );
+    {
+        let (split, narrow, win, tt, vp) = (
+            split.clone(),
+            narrow.clone(),
+            window.clone(),
+            tt.clone(),
+            viewport.clone(),
+        );
+        let sheet: Rc<RefCell<Option<Inspector>>> = Rc::default();
+        commands.add(
+            w,
+            "toggle-inspector",
+            t("Inspector"),
+            section("Window"),
+            Some("F9"),
+            None,
+            move || {
+                if narrow.get() {
+                    // Narrow windows: the inspector opens as a sheet (an AdwDialog becomes a bottom
+                    // sheet on narrow windows).
+                    let inspector = sheet
+                        .borrow_mut()
+                        .get_or_insert_with(|| {
+                            let i = Inspector::new(tt.clone(), comma);
+                            let (i2, vp2) = (i.clone(), vp.clone());
+                            vp.connect_changed(move || i2.update(&vp2.state.borrow()));
+                            i
+                        })
+                        .clone();
+                    inspector.update(&vp.state.borrow());
+                    let dialog = adw::Dialog::builder()
+                        .title(tt("Inspector"))
+                        .content_height(420)
+                        .build();
+                    if let Some(parent) = inspector.widget.parent() {
+                        if let Some(d) = parent.downcast_ref::<adw::ToolbarView>() {
+                            d.set_content(None::<&gtk::Widget>);
+                        }
+                    }
+                    let tv = adw::ToolbarView::new();
+                    tv.add_top_bar(&adw::HeaderBar::new());
+                    tv.set_content(Some(&inspector.widget));
+                    dialog.set_child(Some(&tv));
+                    dialog.present(Some(&win));
+                } else {
+                    split.set_show_sidebar(!split.shows_sidebar());
+                }
+            },
+        );
+    }
+    {
+        let win = window.clone();
+        inspector_button.connect_clicked(move |b| {
+            // The button mirrors the sidebar; the action decides between sidebar and sheet.
+            let _ = WidgetExt::activate_action(&win, "win.toggle-inspector", None);
+            let _ = b;
+        });
+    }
+    let open_prefs = {
+        let (win, settings, vp, tt, apply_settings, unit_drop, turntable) = (
+            window.clone(),
+            settings.clone(),
+            viewport.clone(),
+            tt.clone(),
+            apply_settings.clone(),
+            unit_drop.clone(),
+            turntable.clone(),
+        );
+        Rc::new(move |page: Option<&str>| {
+            let apply: Rc<dyn Fn(Settings)> = {
+                let (settings, vp, apply_settings, unit_drop, turntable) = (
+                    settings.clone(),
+                    vp.clone(),
+                    apply_settings.clone(),
+                    unit_drop.clone(),
+                    turntable.clone(),
+                );
+                Rc::new(move |s: Settings| {
+                    s.save();
+                    let unit_index = Unit::ALL.iter().position(|u| *u == s.unit).unwrap_or(0);
+                    let turn = s.orbit_mode == OrbitMode::Turntable;
+                    *settings.borrow_mut() = s;
+                    apply_settings();
+                    unit_drop.set_selected(unit_index as u32);
+                    turntable.set_active(turn);
+                    vp.refresh();
+                })
+            };
+            dialogs::preferences(&win, &settings.borrow(), &vp, tt.clone(), apply, page);
+        })
+    };
+    let p = open_prefs.clone();
+    commands.add(
+        w,
+        "preferences",
+        t("Preferences"),
+        section("Window"),
+        Some("<primary>comma"),
+        None,
+        move || p(None),
+    );
+    let p = open_prefs.clone();
+    commands.add(
+        w,
+        "diagnostics",
+        t("Diagnostics"),
+        section("Window"),
+        None,
+        None,
+        move || p(Some("diagnostics")),
+    );
+    {
+        let (win, tt) = (window.clone(), tt.clone());
+        commands.add(
+            w,
+            "welcome",
+            t("Welcome Tour"),
+            section("Window"),
+            None,
+            None,
+            move || dialogs::welcome(&win, &*tt),
+        );
+    }
+    {
+        let (win, cmds, title, placeholder) = (
+            window.clone(),
+            commands.clone(),
+            t("Command palette"),
+            t("Type a command, e.g. top view"),
+        );
+        commands.add(
+            w,
+            "command-palette",
+            t("Command palette"),
+            section("Window"),
+            Some("<primary>k"),
+            None,
+            move || cmds.palette(&win, &title, &placeholder),
+        );
+    }
+    commands.describe(
+        "win.show-help-overlay",
+        t("Keyboard Shortcuts"),
+        section("Window"),
+        Some("<primary>question"),
+    );
+    commands.describe("app.about", t("About SketchLinux"), section("Window"), None);
+    commands.describe("app.quit", t("Quit"), section("Window"), Some("<primary>q"));
+    window.set_help_overlay(Some(&commands.shortcuts_window(&t("SketchLinux"))));
 
     let about = gio::SimpleAction::new("about", None);
     let win = window.clone();
@@ -671,6 +1408,7 @@ fn build_window(app: &adw::Application, locale: &str) {
             .version(env!("CARGO_PKG_VERSION"))
             .comments(summary.as_str())
             .website("https://github.com/InzLukaszFuszara/SketchLinux")
+            .issue_url("https://github.com/InzLukaszFuszara/SketchLinux/issues")
             .license_type(gtk::License::Gpl30)
             .developers(vec!["SketchLinux contributors"])
             .build()
@@ -686,13 +1424,12 @@ fn build_window(app: &adw::Application, locale: &str) {
     });
     app.add_action(&quit);
     app.set_accels_for_action("app.quit", &["<primary>q"]);
+    app.set_accels_for_action("win.show-help-overlay", &["<primary>question"]);
 
     // Optional start-up state for screenshots and demos.
     let env = |k: &str| std::env::var(k).ok();
     if let Some(name) = env("SKETCHLINUX_SAMPLE") {
-        if let Some(i) = samples.iter().position(|s| *s == name) {
-            sample_drop.set_selected(i as u32);
-        }
+        load_sample(&name);
     }
     if let Some(mode) = env("SKETCHLINUX_SECTION_MODE") {
         if let Some(i) = SectionMode::ALL
@@ -711,20 +1448,30 @@ fn build_window(app: &adw::Application, locale: &str) {
             sync();
         }
     }
+    if let Some(view) = env("SKETCHLINUX_VIEW").and_then(|v| CubeView::parse(&v)) {
+        viewport.state.borrow_mut().camera.orientation = view.orientation();
+    }
     if let Some(tab) = env("SKETCHLINUX_TAB") {
         stack.set_visible_child_name(&tab);
     }
     window.present();
-    viewport.area.grab_focus();
-}
-
-fn unit_name(u: Unit) -> &'static str {
-    match u {
-        Unit::Millimetre => "millimetres",
-        Unit::Centimetre => "centimetres",
-        Unit::Metre => "metres",
-        Unit::Inch => "inches",
-        Unit::Foot => "feet and inches",
+    viewport.widget.grab_focus();
+    let first_run = !settings.borrow().welcome_shown;
+    if first_run && env("SKETCHLINUX_NO_WELCOME").is_none() {
+        settings.borrow_mut().welcome_shown = true;
+        settings.borrow().save();
+        dialogs::welcome(&window, &*tt);
+    }
+    if let Some(action) = env("SKETCHLINUX_ACTION") {
+        let _ = WidgetExt::activate_action(&window, &action, None);
+    }
+    if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {
+        // Give dialogs time to finish their opening animation, then report and quit.
+        let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
+        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
+            crate::a11y::write_report(&win, &path, &locale);
+            app.quit();
+        });
     }
 }
 

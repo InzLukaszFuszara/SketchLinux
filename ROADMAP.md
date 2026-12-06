@@ -5,7 +5,7 @@ changes are made by pull requests that edit this file.
 
 | | |
 |---|---|
-| **Status** | M0 (foundation) nearly done; first parts of M1 (3D viewport, quaternion trackball) and M3 (section display modes) running — see the checklists |
+| **Status** | M0 (foundation) nearly done; M1 (application shell and Vulkan viewport) implemented, waiting for the iGPU performance check and the first usability test; first parts of M3 (section display modes) running — see the checklists |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
@@ -400,8 +400,24 @@ Behaviour, as in common 3D programs:
   P  = c + right·x_n·h·W/H + up·y_n·h        (point under the pointer at the pivot's depth)
   c' = P + (c − P) / f,    d' = d / f        (f > 1 zooms in)                    [MATH-14.5]
   ```
+- **Orbit about the point under the cursor.** A press over the object picks the surface point
+  `P` (GPU picking, depth read back and unprojected); the drag rotates the view by
+  `R = q·q_press⁻¹` and moves the pivot so that `P` stays fixed on screen:
+
+  ```
+  c' = P + R(c_press − P)                                                     [MATH-14.7]
+  ```
+
+  Over the background the view orbits about the pivot as before.
 - **Navigation cube** in a corner: faces, edges and corners slerp to the 26 standard views;
-  dragging it orbits like the trackball.
+  dragging it orbits like the trackball. A view is a direction `d = (x, y, z)`, each in
+  `{−1, 0, 1}`, not all zero; the camera's back axis is `normalize(d)`, its up axis is world Z
+  projected onto the view plane, except straight down (`d = (0, 0, 1)`, up = +Y) and straight up
+  (`d = (0, 0, −1)`, up = −Y):
+
+  ```
+  back = d / |d|,  up = normalize(Z − (Z·back)·back),  right = up × back        [MATH-14.6]
+  ```
 - Keyboard orbit in 15° steps (quaternion products), useful for accessibility and tests.
 - Optional inertia after release (off by default).
 
@@ -761,7 +777,7 @@ before 1.0, with a migration tool from M2 onwards.
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
 | M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
-| M1 | 0.1 | Application shell with ribbon, 3D object rendering, quaternion trackball, zoom, units | `Camera` (quaternion, pivot, `zoom`, `set_view`), `View#screenshot`, `Units` | `viewport_navigation`, `units` |
+| M1 | 0.1 | Application shell with ribbon, 3D object rendering, quaternion trackball, zoom, units | `Camera` (quaternion, pivot, `zoom`, `set_view`, `cube_views`, `drag(about:)`), `View#screenshot`, `#pick`, `#select`, `#style`, `Units` | `viewport_navigation`, `units`, `accessibility` |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
 | M3 | 0.3 | Planes, POV, tool frame, slabs with section display modes, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs`, `section_rendering` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
@@ -815,9 +831,12 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
 
 - [x] **Ribbon** with UTF-8 symbols, captions and tooltips (tabs View, Plane, Section so far)
 - [x] Context bar with the Measurements box (typed plane vector; `height; depth` on Section)
-- [ ] Inspector sidebar; ribbon collapse and Alt+letter navigation; adaptive breakpoints (§5.4)
-- [ ] Command palette, keyboard shortcuts window, preferences dialog, about dialog, toasts,
-      empty state with sample files and a first-run welcome
+- [x] **Inspector sidebar** (selection, object, view, plane; F9) that becomes a sheet on narrow
+      windows; ribbon collapse (Ctrl+F1, double-click a tab) and Alt+letter tabs; adaptive
+      breakpoints at 1000 sp and 640 sp (§5.4)
+- [x] **Command palette** (Ctrl+K), keyboard shortcuts window (Ctrl+?), preferences dialog
+      (Ctrl+,), about dialog, toasts, empty state with sample files and a first-run welcome —
+      all built from one command registry
 - [x] **Units** mm, cm, m, in, ft (§3.16) with input in any unit, decimal comma in Polish, unit
       switching in the ribbon, unit-dependent grid; [ ] stored per document (M2)
 - [x] **Plane vector typed on the keyboard** (three fields and Measurements box) with tilt readout
@@ -825,22 +844,31 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
 
 - [x] Device selection, off-screen rendering (WGSL shaders compiled to SPIR-V by naga at build
       time), CPU-copy path into GTK; `--probe-vulkan`, `--render=out.png`
-- [ ] dma-buf sharing with GTK; diagnostics page
+- [x] **dma-buf sharing with GTK** (exported linear buffer, `GdkDmabufTexture`) with automatic
+      fallback to the CPU copy; **diagnostics page** in Preferences (device, driver, transfer
+      path, dma-buf error, frame time; copy to clipboard)
 - [x] **3D object rendering in the main window** (§3.15): headlight + hemisphere lighting,
       back-face colour, woven edges, 2× supersampling; sample objects vase, torus, cylinder
-- [ ] Silhouettes, selection/hover outline and tint, curves and planes
-- [x] Grid and RGB axes; [ ] axis letters, horizon, dark theme
+- [x] **Silhouettes**, selection/hover outline and tint (never colour alone), curves and planes
+- [x] Grid and RGB axes with **axis letters**, **horizon**, **dark theme** following the system style
 - [x] **Quaternion camera** `[MATH-14.1…14.4]` in `sketch-core` with oracle and differential tests
 - [x] **Trackball orbit** (free / turntable), level horizon, pan (Shift+drag), keyboard orbit in
       15° steps; **zoom in / out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon)
       `[MATH-14.5]`, zoom extents (Home), parallel projection toggle, view keys 1/3/7/0
-- [ ] Orbit about the point under the cursor
-- [x] Standard views with slerp transitions (reduced-motion aware); [ ] full navigation cube with 26 views
-- [ ] GPU picking (ID buffer) for points, curves, edges, faces
+- [x] **Orbit about the point under the cursor** `[MATH-14.7]`
+- [x] Standard views with slerp transitions (reduced-motion aware); **full navigation cube with 26
+      views** `[MATH-14.6]`
+- [x] **GPU picking** (ID buffer) for points, curves, edges, faces; click selection (Shift adds,
+      Ctrl toggles, Esc clears), hover highlight; section modes Cut and Slab are respected
 
 **Exit:** `viewport_navigation.feature` passes; 60 fps orbiting of 1 M segments on a mid-range
 iGPU; `@render` and `@a11y` scenarios work on lavapipe; first usability test of navigation
 (orbit, pan, zoom, standard views).
+
+Status of the exit criteria: `viewport_navigation.feature` passes (no `@pending` left);
+`@render` and `@a11y` (`accessibility.feature`, GTK's test AT context under Xvfb) run on lavapipe
+in CI. Still open: measuring 60 fps on a real mid-range iGPU (lavapipe cannot show it) and the
+first usability test with participants (§5.6).
 
 ### M2 — Document, undo, timeline and universal selection
 

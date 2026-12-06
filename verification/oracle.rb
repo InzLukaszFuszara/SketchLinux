@@ -322,6 +322,31 @@ module Oracle
   module Camera
     module_function
 
+    # [MATH-14.6] navigation cube: the eye in direction d = (x, y, z) ∈ {−1, 0, 1}³ \ {0};
+    # screen-up is Z, except straight from above (Y) and below (−Y).
+    def cube_view(x, y, z)
+      up = if [x, y] == [0, 0]
+             z.positive? ? [0, 1, 0] : [0, -1, 0]
+           else
+             [0, 0, 1]
+           end
+      back = Vec.normalize([x, y, z].map(&:to_r))
+      right = Vec.normalize(Vec.cross(up, back))
+      Quaternion.from_columns(right, Vec.cross(back, right), back)
+    end
+
+    # Rotates vector v by the unit quaternion q: q ⊗ (0, v) ⊗ q*.
+    def rotate(q, v) = Quaternion.mul(Quaternion.mul(q, [0, *v]), Quaternion.conj(q))[1..]
+
+    # [MATH-14.7] orbit about the point under the cursor: R = q ⊗ q_press⁻¹, c' = P + R (c_press − P)
+    def pivot_after_orbit(q_press, q, pivot_press, centre)
+      qp = Quaternion.normalize(q_press.map { Vec.big(_1) })
+      qn = Quaternion.normalize(q.map { Vec.big(_1) })
+      r = Quaternion.mul(qn, Quaternion.conj(qp))
+      p = centre.map { Vec.big(_1) }
+      Vec.add(p, rotate(r, Vec.sub(pivot_press.map { Vec.big(_1) }, p)))
+    end
+
     # [MATH-14.5] zoom towards the pointer: P = c + right·x_n·h·W/H + up·y_n·h; c' = P + (c − P)/f; d' = d/f
     def zoom_at(pivot, right, up, distance, fov_deg, factor, px, py, w, h)
       half = Vec.big(distance) * BigMath.tan(Vec.big(fov_deg) * BigMath.PI(DIGITS) / 360, DIGITS)

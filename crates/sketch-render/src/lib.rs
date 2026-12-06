@@ -4,14 +4,22 @@
 //! Vulkan renderer of SketchLinux.
 //!
 //! [`probe`] lists Vulkan devices (diagnostics, CI); [`OffscreenRenderer`] draws the 3D object
-//! with the section display modes of ROADMAP §3.15.
+//! with the section display modes of ROADMAP §3.15, picks elements through an ID buffer and
+//! shares frames with GTK as dma-bufs (CPU copy as the fallback).
 #![allow(unsafe_code)] // Vulkan calls are unsafe by nature; every block is documented.
 
+mod geometry;
 mod offscreen;
+mod scene;
 
 use std::ffi::CStr;
 
-pub use offscreen::{OffscreenRenderer, Region, RgbaImage, Scene, SectionMode, Style};
+pub use geometry::{grid_extent, horizon_line, world_per_pixel};
+pub use offscreen::{
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_MOD_LINEAR, Diagnostics, DmabufFrame, FrameOutput,
+    OffscreenRenderer, RgbaImage, SS, Transfer,
+};
+pub use scene::{Element, ElementKind, Pick, Region, Scene, SectionMode, Style, Theme};
 
 use ash::vk;
 

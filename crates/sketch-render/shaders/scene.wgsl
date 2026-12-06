@@ -3,15 +3,17 @@
 //
 // One shader for all passes. Section display modes (ROADMAP §3.15):
 // 0 Off, 1 Highlight, 2 X-ray, 3 Cut, 4 Slab.
-// Passes: 0 opaque surface, 1 translucent surface (X-ray outside), 2 depth-tested lines,
-// 3 see-through highlight lines (no depth test), 4 flat-coloured lines (grid, axes, outlines).
+// Pass kinds: 0 opaque surface, 1 translucent surface (X-ray outside), 2 depth-tested woven
+// edges, 3 see-through highlight lines (no depth test), 4 flat colour without clipping (grid,
+// axes, section outlines), 5 flat colour clipped by the section (silhouettes, curves, planes,
+// selection), 6 background with horizon (vertices already in clip space).
 
 struct PushConstants {
     mvp: mat4x4<f32>,
-    plane: vec4<f32>,   // slab normal m.xyz, m·o
+    plane: vec4<f32>,   // slab normal m.xyz, m·o  (pass 6: horizon line a, b, c, kind)
     slab: vec4<f32>,    // lower bound, upper bound, mode, pass_kind
     light: vec4<f32>,   // headlight direction xyz, has_slab
-    color: vec4<f32>,   // flat colour (pass_kind 4) or theme flag in .w
+    color: vec4<f32>,   // flat colour (pass 4, 5) or background rgb + dark flag (other passes)
 };
 var<immediate> pc: PushConstants;
 
@@ -24,7 +26,11 @@ struct VertexOut {
 @vertex
 fn vs_main(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>) -> VertexOut {
     var out: VertexOut;
-    out.position = pc.mvp * vec4<f32>(p, 1.0);
+    if (i32(pc.slab.w + 0.5) == 6) {
+        out.position = vec4<f32>(p.xy, 0.5, 1.0);
+    } else {
+        out.position = pc.mvp * vec4<f32>(p, 1.0);
+    }
     out.world = p;
     out.normal = n;
     return out;
@@ -33,7 +39,6 @@ fn vs_main(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>) -> VertexOut {
 const ACCENT: vec3<f32> = vec3<f32>(0.902, 0.380, 0.0);   // highlighted (orange)
 const BASE: vec3<f32> = vec3<f32>(0.62, 0.70, 0.80);      // object
 const INNER: vec3<f32> = vec3<f32>(0.93, 0.83, 0.62);     // back faces / cut interior
-const BG: vec3<f32> = vec3<f32>(0.965, 0.961, 0.957);     // Adwaita light background
 
 // 0 below, 1 inside, 2 above the slab.
 fn region(world: vec3<f32>) -> i32 {
@@ -50,13 +55,44 @@ fn region(world: vec3<f32>) -> i32 {
     return 1;
 }
 
+fn background(ndc: vec2<f32>) -> vec4<f32> {
+    let bg = pc.color.rgb;
+    let dark = pc.color.w > 0.5;
+    var f = dot(pc.plane.xy, ndc) + pc.plane.z;
+    if (pc.plane.w > 1.5 && pc.plane.w < 2.5) {
+        f = -1.0; // looking down: only ground
+    }
+    if (pc.plane.w > 2.5) {
+        f = 1.0; // looking up: only sky
+    }
+    var sky = vec3<f32>(0.86, 0.90, 0.96);
+    var ground = vec3<f32>(0.90, 0.89, 0.87);
+    var line = vec3<f32>(0.78, 0.79, 0.81);
+    if (dark) {
+        sky = vec3<f32>(0.10, 0.12, 0.16);
+        ground = vec3<f32>(0.11, 0.11, 0.11);
+        line = vec3<f32>(0.26, 0.27, 0.29);
+    }
+    if (pc.plane.w > 0.5 && pc.plane.w < 1.5 && abs(f) < 0.0025) {
+        return vec4<f32>(line, 1.0);
+    }
+    if (f >= 0.0) {
+        return vec4<f32>(mix(bg, sky, clamp(f * 0.9, 0.0, 1.0)), 1.0);
+    }
+    return vec4<f32>(mix(bg, ground, clamp(-f * 3.0, 0.0, 1.0)), 1.0);
+}
+
 @fragment
 fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let mode = i32(pc.slab.z + 0.5);
     let pass_kind = i32(pc.slab.w + 0.5);
+    if (pass_kind == 6) {
+        return background(in.world.xy);
+    }
     if (pass_kind == 4) {
         return pc.color;
     }
+    let bg = pc.color.rgb;
     let r = region(in.world);
     let highlighted = mode != 0 && r == 1;
     if (mode == 3 && r == 2) {
@@ -64,6 +100,12 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) ve
     }
     if (mode == 4 && r != 1) {
         discard;
+    }
+    if (pass_kind == 5) {
+        if ((mode == 1 || mode == 2) && r != 1) {
+            return vec4<f32>(pc.color.rgb, pc.color.a * 0.35);
+        }
+        return pc.color;
     }
     if (pass_kind == 3) {
         if (!highlighted) {
@@ -104,10 +146,10 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> @location(0) ve
     }
     var colour = base * (0.35 + 0.75 * shade);
     if (mode == 1 && !highlighted) {
-        colour = mix(colour, BG, 0.72);
+        colour = mix(colour, bg, 0.72);
     }
     if (pass_kind == 1) {
-        return vec4<f32>(mix(BASE, BG, 0.3), 0.16);
+        return vec4<f32>(mix(BASE, bg, 0.3), 0.16);
     }
     return vec4<f32>(colour, 1.0);
 }
