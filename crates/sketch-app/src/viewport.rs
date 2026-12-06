@@ -81,6 +81,8 @@ pub struct ViewState {
     pub slab_depth: f64,
     /// Active sketch plane vector (zero = floor plan).
     pub plane_pov: Pov,
+    /// Scale of 100 % of the active plane (mm).
+    pub plane_scale: f64,
     /// Display and input unit.
     pub unit: Unit,
     pub theme: Theme,
@@ -162,6 +164,7 @@ impl ViewState {
         }
         let st = self.doc.state();
         self.plane_pov = self.doc.active_plane().pov;
+        self.plane_scale = self.doc.active_plane().scale;
         self.unit = st.unit;
         self.mode = SectionMode::parse(&st.section.mode).unwrap_or(SectionMode::Off);
         self.slab_height = st.section.height;
@@ -199,6 +202,33 @@ impl ViewState {
         }
         let plane = self.doc.state().active_plane;
         self.edit(Operation::SetPlanePov { plane, pov }).map(|_| ())
+    }
+
+    /// Changes the scale of 100 % of the active plane (mm).
+    pub fn set_plane_scale(&mut self, scale: f64) -> Result<(), DocError> {
+        if scale == self.plane_scale {
+            return Ok(());
+        }
+        let plane = self.doc.state().active_plane;
+        self.edit(Operation::SetPlaneScale { plane, scale })
+            .map(|_| ())
+    }
+
+    /// Applies what was typed for the plane: a vector, a scale of 100 %, or both.
+    pub fn set_plane_entry(&mut self, entry: sketch_core::PovEntry) -> Result<(), DocError> {
+        if let Some(pov) = entry.pov {
+            pov.plane_normal()?;
+        }
+        if let Some(scale) = entry.scale {
+            sketch_core::check_scale(scale)?;
+        }
+        if let Some(pov) = entry.pov {
+            self.set_plane(pov)?;
+        }
+        if let Some(scale) = entry.scale {
+            self.set_plane_scale(scale)?;
+        }
+        Ok(())
     }
 
     /// Changes the section display; `merge` for continuous input.
@@ -370,6 +400,7 @@ impl Viewport {
             slab_height: 0.0,
             slab_depth: 16.0,
             plane_pov: Pov::FLOOR_PLAN,
+            plane_scale: sketch_core::default_scale(Unit::default()),
             unit: Unit::Millimetre,
             theme: Theme::Light,
             horizon: true,
