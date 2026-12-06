@@ -326,3 +326,6 @@ pub fn broken_message(e: &DocError) -> &'static str {
         other => other.message_id(),
     }
 }
+
+#[cfg(test)]
+mod checks;

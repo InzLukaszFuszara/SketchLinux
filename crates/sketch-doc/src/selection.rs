@@ -547,6 +547,9 @@ pub fn set_elements(st: &DocumentState, set: Id) -> Result<BTreeSet<ElementRef>,
 }
 
 #[cfg(test)]
+mod checks;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -45,3 +45,6 @@ pub fn document(name: &str) -> Option<Document> {
     doc.mark_saved();
     Some(doc)
 }
+
+#[cfg(test)]
+mod checks;

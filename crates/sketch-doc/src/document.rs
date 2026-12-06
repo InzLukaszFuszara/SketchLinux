@@ -453,6 +453,9 @@ pub fn state_hash(state: &DocumentState) -> String {
 }
 
 #[cfg(test)]
+mod checks;
+
+#[cfg(test)]
 mod tests {
     use std::sync::Arc;
 

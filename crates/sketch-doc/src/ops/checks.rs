@@ -1,0 +1,773 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Exact checks of every operation, its errors and the lineage it reports (ROADMAP §6.2: the
+//! nightly mutation run must find these functions covered).
+
+use super::*;
+use crate::construct::{Distance, Input};
+use crate::model::Kind;
+
+const BOX: Id = Id(200);
+
+fn with_box() -> DocumentState {
+    let mut st = DocumentState::default();
+    Operation::AddBody {
+        id: BOX,
+        name: "Box".into(),
+        mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0))),
+        parent: None,
+    }
+    .apply(&mut st)
+    .unwrap();
+    st
+}
+
+fn add_body(st: &mut DocumentState, id: Id, parent: Option<Id>) -> Result<Lineage, DocError> {
+    Operation::AddBody {
+        id,
+        name: format!("Body {}", id.0),
+        mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::ONE)),
+        parent,
+    }
+    .apply(st)
+}
+
+fn face(f: u32) -> ElementRef {
+    ElementRef::Face { body: BOX, f }
+}
+
+fn vertex(v: u32) -> ElementRef {
+    ElementRef::Vertex { body: BOX, v }
+}
+
+fn sorted(mut v: Vec<ElementRef>) -> Vec<ElementRef> {
+    v.sort();
+    v
+}
+
+#[test]
+fn script_names_of_operations_and_variants() {
+    let mv = Operation::Move {
+        elements: Vec::new(),
+        delta: DVec3::ZERO,
+    };
+    assert_eq!(mv.name(), "move");
+    let split = Operation::SplitEdge {
+        body: BOX,
+        a: 0,
+        b: 1,
+        t: 0.5,
+    };
+    assert_eq!(split.name(), "split_edge");
+    assert_eq!(
+        variant_name(Some(serde_json::Value::String("all".into()))),
+        "all"
+    );
+    assert_eq!(
+        variant_name(Some(serde_json::json!({ "grow": {} }))),
+        "grow"
+    );
+    assert_eq!(variant_name(Some(serde_json::json!({}))), "");
+    assert_eq!(variant_name(Some(serde_json::json!(3))), "");
+    assert_eq!(variant_name(None), "");
+}
+
+#[test]
+fn continuous_edits_merge_only_with_their_own_kind() {
+    let a = vec![ElementRef::Object(Id(1))];
+    let b = vec![ElementRef::Object(Id(2))];
+    let mv = |e: &Vec<ElementRef>, d: DVec3| Operation::Move {
+        elements: e.clone(),
+        delta: d,
+    };
+    assert_eq!(mv(&b, DVec3::Y).merge_after(&mv(&a, DVec3::X)), None);
+    let pov = |plane| Operation::SetPlanePov {
+        plane,
+        pov: Pov::FLOOR_PLAN,
+    };
+    assert_eq!(pov(Id(5)).merge_after(&pov(Id(5))), Some(pov(Id(5))));
+    assert_eq!(pov(Id(6)).merge_after(&pov(Id(5))), None);
+    let origin = |plane, x| Operation::SetPlaneOrigin {
+        plane,
+        origin: DVec3::X * x,
+    };
+    assert_eq!(
+        origin(Id(5), 2.0).merge_after(&origin(Id(5), 1.0)),
+        Some(origin(Id(5), 2.0))
+    );
+    assert_eq!(origin(Id(6), 2.0).merge_after(&origin(Id(5), 1.0)), None);
+    let scale = |plane, scale| Operation::SetPlaneScale { plane, scale };
+    assert_eq!(
+        scale(Id(5), 20.0).merge_after(&scale(Id(5), 10.0)),
+        Some(scale(Id(5), 20.0))
+    );
+    assert_eq!(scale(Id(6), 20.0).merge_after(&scale(Id(5), 10.0)), None);
+    let default = |scale| Operation::SetDefaultScale { scale };
+    assert_eq!(default(2.0).merge_after(&default(1.0)), Some(default(2.0)));
+    let section = |depth| Operation::SetSection {
+        section: Section {
+            depth,
+            ..Section::default()
+        },
+    };
+    assert_eq!(section(2.0).merge_after(&section(1.0)), Some(section(2.0)));
+    let rename = |element, name: &str| Operation::Rename {
+        element,
+        name: name.into(),
+    };
+    let t = ElementRef::Tag(Id(7));
+    assert_eq!(
+        rename(t, "b").merge_after(&rename(t, "a")),
+        Some(rename(t, "b"))
+    );
+    assert_eq!(
+        rename(ElementRef::Tag(Id(8)), "b").merge_after(&rename(t, "a")),
+        None
+    );
+    // Different kinds never merge.
+    assert_eq!(section(2.0).merge_after(&default(1.0)), None);
+    assert_eq!(default(1.0).merge_after(&section(2.0)), None);
+    assert_eq!(pov(Id(5)).merge_after(&origin(Id(5), 1.0)), None);
+}
+
+#[test]
+fn bodies_go_into_groups_and_definitions_only() {
+    let mut st = with_box();
+    let (group, def) = (Id(300), Id(301));
+    Operation::Group {
+        id: group,
+        name: "G".into(),
+        members: vec![BOX],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(
+        add_body(&mut st, Id(400), Some(group)),
+        Ok(Lineage::default())
+    );
+    assert_eq!(st.objects[&Id(400)].parent, Some(group));
+    st.definitions.insert(def, Definition { name: "D".into() });
+    assert!(add_body(&mut st, Id(401), Some(def)).is_ok());
+    assert_eq!(
+        add_body(&mut st, Id(402), Some(BOX)),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        add_body(&mut st, Id(403), Some(Id(999))),
+        Err(DocError::NoSuchElement)
+    );
+    assert!(!st.objects.contains_key(&Id(402)));
+    // Ids brought by operations are never handed out again.
+    assert_eq!(st.fresh_id(), Id(402));
+}
+
+#[test]
+fn deleting_a_group_reports_its_children() {
+    let mut st = with_box();
+    add_body(&mut st, Id(201), None).unwrap();
+    Operation::Group {
+        id: Id(300),
+        name: "G".into(),
+        members: vec![BOX, Id(201)],
+    }
+    .apply(&mut st)
+    .unwrap();
+    let l = Operation::Delete {
+        elements: vec![ElementRef::Object(Id(300))],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(
+        sorted(l.removed),
+        sorted(vec![
+            ElementRef::Object(BOX),
+            ElementRef::Object(Id(201)),
+            ElementRef::Object(Id(300))
+        ])
+    );
+    assert!(st.objects.is_empty());
+}
+
+#[test]
+fn deleting_mesh_elements_deletes_the_faces_using_them() {
+    // An edge: its two faces.
+    let mut st = with_box();
+    let l = Operation::Delete {
+        elements: vec![ElementRef::edge(BOX, 0, 1)],
+    }
+    .apply(&mut st)
+    .unwrap();
+    let m = st.mesh(BOX).unwrap();
+    assert_eq!(m.faces.len(), 4);
+    assert!(m.face(0).is_none() && m.face(2).is_none());
+    assert!(l.removed.contains(&face(0)) && l.removed.contains(&face(2)));
+    assert!(l.removed.contains(&ElementRef::edge(BOX, 0, 1)));
+    assert_eq!(l.removed.len(), 2 + 1);
+    // A vertex: its three faces, the vertex and its three edges.
+    let mut st = with_box();
+    let l = Operation::Delete {
+        elements: vec![vertex(0)],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.mesh(BOX).unwrap().faces.len(), 3);
+    assert_eq!(
+        sorted(l.removed),
+        sorted(vec![
+            face(0),
+            face(2),
+            face(4),
+            vertex(0),
+            ElementRef::edge(BOX, 0, 1),
+            ElementRef::edge(BOX, 0, 3),
+            ElementRef::edge(BOX, 0, 4),
+        ])
+    );
+    // A face: only that face.
+    let mut st = with_box();
+    let l = Operation::Delete {
+        elements: vec![face(1)],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(l.removed, vec![face(1)]);
+    assert_eq!(st.mesh(BOX).unwrap().faces.len(), 5);
+    // Missing elements and other kinds.
+    let mut st = with_box();
+    let delete = |e| Operation::Delete { elements: vec![e] };
+    assert_eq!(delete(face(9)).apply(&mut st), Err(DocError::NoSuchElement));
+    assert_eq!(
+        delete(ElementRef::Face {
+            body: Id(999),
+            f: 0
+        })
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        delete(ElementRef::Tag(Id(500))).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        delete(ElementRef::Set(Id(500))).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+}
+
+#[test]
+fn deleting_planes() {
+    let mut st = with_box();
+    Operation::AddPlane {
+        id: Id(10),
+        name: "Wall".into(),
+        origin: DVec3::ZERO,
+        pov: Pov::FLOOR_PLAN,
+        scale: 100.0,
+    }
+    .apply(&mut st)
+    .unwrap();
+    Operation::SetActivePlane { plane: Id(10) }
+        .apply(&mut st)
+        .unwrap();
+    let delete = |id| Operation::Delete {
+        elements: vec![ElementRef::Plane(id)],
+    };
+    assert_eq!(delete(FLOOR_PLAN).apply(&mut st), Err(DocError::FloorPlan));
+    assert_eq!(delete(Id(11)).apply(&mut st), Err(DocError::NoSuchElement));
+    let l = delete(Id(10)).apply(&mut st).unwrap();
+    assert_eq!(l.removed, vec![ElementRef::Plane(Id(10))]);
+    assert_eq!(st.active_plane, FLOOR_PLAN);
+    assert!(!st.planes.contains_key(&Id(10)));
+}
+
+#[test]
+fn moving_objects_and_elements_in_world_coordinates() {
+    let mut st = with_box();
+    // The box in a group turned by 90° about Z: a world move along X is a local move along -Y.
+    Operation::Group {
+        id: Id(300),
+        name: "G".into(),
+        members: vec![BOX],
+    }
+    .apply(&mut st)
+    .unwrap();
+    st.objects.get_mut(&Id(300)).unwrap().transform =
+        DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
+    Operation::Move {
+        elements: vec![ElementRef::Object(BOX)],
+        delta: DVec3::X * 5.0,
+    }
+    .apply(&mut st)
+    .unwrap();
+    let t = st.objects[&BOX].transform.translation;
+    assert!((t - DVec3::new(0.0, -5.0, 0.0)).length() < 1e-9, "{t}");
+    let world = st.world_transform(BOX).transform_point3(DVec3::ZERO);
+    assert!((world - DVec3::X * 5.0).length() < 1e-9, "{world}");
+    // Vertices and edges move in the same world frame.
+    Operation::Move {
+        elements: vec![vertex(0), ElementRef::edge(BOX, 6, 7)],
+        delta: DVec3::Z * 2.0,
+    }
+    .apply(&mut st)
+    .unwrap();
+    let m = st.mesh(BOX).unwrap();
+    assert_eq!(m.position(0), Some(DVec3::new(0.0, 0.0, 2.0)));
+    assert_eq!(m.position(6), Some(DVec3::new(10.0, 10.0, 12.0)));
+    assert_eq!(m.position(7), Some(DVec3::new(0.0, 10.0, 12.0)));
+    assert_eq!(m.position(5), Some(DVec3::new(10.0, 0.0, 10.0)));
+    assert_eq!(
+        Operation::Move {
+            elements: vec![ElementRef::Tag(Id(1))],
+            delta: DVec3::X
+        }
+        .apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        Operation::Move {
+            elements: vec![face(99)],
+            delta: DVec3::X
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+}
+
+#[test]
+fn locked_and_missing_elements_cannot_be_edited() {
+    let mut st = with_box();
+    assert_eq!(check_editable(&st, &face(0)), Ok(()));
+    assert_eq!(check_editable(&st, &ElementRef::Object(BOX)), Ok(()));
+    assert_eq!(check_editable(&st, &face(99)), Err(DocError::NoSuchElement));
+    assert_eq!(
+        check_editable(&st, &ElementRef::Object(Id(999))),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        check_editable(
+            &st,
+            &ElementRef::Vertex {
+                body: Id(999),
+                v: 0
+            }
+        ),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        check_editable(&st, &ElementRef::Plane(FLOOR_PLAN)),
+        Err(DocError::WrongKind)
+    );
+    st.tags.insert(
+        Id(500),
+        Tag {
+            name: "Lock".into(),
+            visible: true,
+            locked: true,
+        },
+    );
+    st.objects.get_mut(&BOX).unwrap().tags.insert(Id(500));
+    assert_eq!(check_editable(&st, &face(0)), Err(DocError::Locked));
+    assert_eq!(
+        Operation::SplitEdge {
+            body: BOX,
+            a: 0,
+            b: 1,
+            t: 0.5
+        }
+        .apply(&mut st),
+        Err(DocError::Locked)
+    );
+}
+
+#[test]
+fn split_edges_must_exist() {
+    let mut st = with_box();
+    let split = |a, b, t| Operation::SplitEdge { body: BOX, a, b, t };
+    assert_eq!(
+        split(0, 6, 0.5).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    split(1, 0, 2.0).apply(&mut st).unwrap();
+    // Clamped to the end: the new vertex sits on vertex 0.
+    assert_eq!(st.mesh(BOX).unwrap().position(8), Some(DVec3::ZERO));
+}
+
+#[test]
+fn merging_vertices_reports_what_became_of_the_edges() {
+    let mut st = with_box();
+    let merge = |keep, remove| Operation::MergeVertices {
+        body: BOX,
+        keep,
+        remove,
+    };
+    assert_eq!(merge(0, 99).apply(&mut st), Err(DocError::NoSuchElement));
+    assert_eq!(merge(99, 0).apply(&mut st), Err(DocError::NoSuchElement));
+    // Merge 1 into 0: edge 0–1 collapses; 1–2 becomes 0–2 (new), 1–5 becomes 0–5 (new).
+    let l = merge(0, 1).apply(&mut st).unwrap();
+    assert_eq!(l.merged[0], (vec![vertex(0), vertex(1)], vertex(0)));
+    let mut merged: Vec<_> = l.merged[1..].to_vec();
+    merged.sort_by_key(|(old, _)| old[0]);
+    assert_eq!(
+        merged,
+        vec![
+            (
+                vec![ElementRef::edge(BOX, 1, 2)],
+                ElementRef::edge(BOX, 0, 2)
+            ),
+            (
+                vec![ElementRef::edge(BOX, 1, 5)],
+                ElementRef::edge(BOX, 0, 5)
+            ),
+        ]
+    );
+    assert!(l.removed.contains(&ElementRef::edge(BOX, 0, 1)));
+    assert!(st.mesh(BOX).unwrap().position(1).is_none());
+}
+
+#[test]
+fn groups_need_one_parent_and_dissolve_into_it() {
+    let mut st = with_box();
+    add_body(&mut st, Id(201), None).unwrap();
+    add_body(&mut st, Id(202), None).unwrap();
+    let group = |id, members: Vec<Id>| Operation::Group {
+        id,
+        name: "G".into(),
+        members,
+    };
+    group(Id(300), vec![BOX, Id(201)]).apply(&mut st).unwrap();
+    // Members inside a group: the new group goes into it.
+    group(Id(301), vec![Id(201)]).apply(&mut st).unwrap();
+    assert_eq!(st.objects[&Id(301)].parent, Some(Id(300)));
+    assert_eq!(
+        group(Id(302), vec![BOX, Id(202)]).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        group(Id(302), vec![]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        group(Id(302), vec![Id(999)]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        group(Id(302), vec![BOX, Id(999)]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    // Ungrouping keeps world placements.
+    st.objects.get_mut(&Id(300)).unwrap().transform = DAffine3::from_translation(DVec3::X * 7.0);
+    let l = Operation::Ungroup { group: Id(300) }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(l.removed, vec![ElementRef::Object(Id(300))]);
+    assert_eq!(st.objects[&BOX].parent, None);
+    assert_eq!(st.objects[&BOX].transform.translation, DVec3::X * 7.0);
+    assert_eq!(
+        Operation::Ungroup { group: BOX }.apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        Operation::Ungroup { group: Id(300) }.apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+}
+
+#[test]
+fn components_and_their_errors() {
+    let mut st = with_box();
+    assert_eq!(
+        Operation::PlaceInstance {
+            id: Id(301),
+            definition: Id(300),
+            transform: DAffine3::IDENTITY
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        Operation::MakeUnique {
+            instance: BOX,
+            definition: Id(400),
+            copies: vec![]
+        }
+        .apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        Operation::MakeUnique {
+            instance: Id(999),
+            definition: Id(400),
+            copies: vec![]
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    Operation::MakeComponent {
+        definition: Id(300),
+        instance: Id(301),
+        name: "Part".into(),
+        members: vec![BOX],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.objects[&BOX].parent, Some(Id(300)));
+    assert_eq!(st.objects[&Id(301)].name, "Part");
+    // Copies beyond the ids given get fresh ids.
+    Operation::MakeUnique {
+        instance: Id(301),
+        definition: Id(400),
+        copies: vec![],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.children(Some(Id(400))).len(), 1);
+    assert_eq!(st.definitions[&Id(400)].name, "Part");
+}
+
+#[test]
+fn renaming_every_kind() {
+    let mut st = with_box();
+    Operation::CreateTag {
+        id: Id(500),
+        name: "T".into(),
+    }
+    .apply(&mut st)
+    .unwrap();
+    Operation::CreateSet {
+        id: Id(600),
+        name: "S".into(),
+        recipe: SetRecipe::Static { elements: vec![] },
+    }
+    .apply(&mut st)
+    .unwrap();
+    let rename = |element| Operation::Rename {
+        element,
+        name: "New".into(),
+    };
+    for e in [
+        ElementRef::Object(BOX),
+        ElementRef::Tag(Id(500)),
+        ElementRef::Set(Id(600)),
+        ElementRef::Plane(FLOOR_PLAN),
+    ] {
+        rename(e).apply(&mut st).unwrap();
+    }
+    assert_eq!(st.objects[&BOX].name, "New");
+    assert_eq!(st.tags[&Id(500)].name, "New");
+    assert_eq!(st.sets[&Id(600)].name, "New");
+    assert_eq!(st.planes[&FLOOR_PLAN].name, "New");
+    for e in [
+        ElementRef::Object(Id(9)),
+        ElementRef::Tag(Id(9)),
+        ElementRef::Set(Id(9)),
+        ElementRef::Plane(Id(9)),
+    ] {
+        assert_eq!(rename(e).apply(&mut st), Err(DocError::NoSuchElement));
+    }
+    assert_eq!(rename(face(0)).apply(&mut st), Err(DocError::WrongKind));
+    // Tags: assignment, visibility, locking.
+    assert_eq!(
+        Operation::SetTags {
+            objects: vec![BOX],
+            tags: vec![Id(9)]
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        Operation::SetTags {
+            objects: vec![Id(9)],
+            tags: vec![Id(500)]
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    Operation::SetTagVisible {
+        tag: Id(500),
+        visible: false,
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert!(!st.tags[&Id(500)].visible);
+    assert_eq!(
+        Operation::SetTagVisible {
+            tag: Id(9),
+            visible: false
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    let l = Operation::DeleteSet { set: Id(600) }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(l.removed, vec![ElementRef::Set(Id(600))]);
+    assert_eq!(
+        Operation::DeleteSet { set: Id(600) }.apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+}
+
+#[test]
+fn planes_check_their_inputs() {
+    let mut st = with_box();
+    let add = |origin, pov, scale| Operation::AddPlane {
+        id: Id(10),
+        name: "P".into(),
+        origin,
+        pov,
+        scale,
+    };
+    let zero = Pov::new(-100.0, 0.0, 0.0);
+    assert!(matches!(
+        add(DVec3::ZERO, zero, 100.0).apply(&mut st),
+        Err(DocError::Pov(_))
+    ));
+    assert!(matches!(
+        add(DVec3::ZERO, Pov::FLOOR_PLAN, 0.0).apply(&mut st),
+        Err(DocError::Pov(PovError::Scale))
+    ));
+    assert_eq!(
+        add(DVec3::new(f64::NAN, 0.0, 0.0), Pov::FLOOR_PLAN, 100.0).apply(&mut st),
+        Err(DocError::NotFinite)
+    );
+    add(DVec3::X, Pov::FLOOR_PLAN, 100.0)
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(
+        Operation::SetPlaneOrigin {
+            plane: Id(10),
+            origin: DVec3::splat(f64::INFINITY)
+        }
+        .apply(&mut st),
+        Err(DocError::NotFinite)
+    );
+    assert_eq!(
+        Operation::SetPlaneOrigin {
+            plane: Id(11),
+            origin: DVec3::ZERO
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        Operation::SetActivePlane { plane: Id(11) }.apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert!(matches!(
+        Operation::SetPlaneScale {
+            plane: Id(10),
+            scale: -1.0
+        }
+        .apply(&mut st),
+        Err(DocError::Pov(PovError::Scale))
+    ));
+    Operation::SetPlaneScale {
+        plane: Id(10),
+        scale: 250.0,
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.planes[&Id(10)].scale, 250.0);
+    Operation::SetDefaultScale { scale: 40.0 }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.pov_scale, 40.0);
+    // Construction planes follow their inputs until moved by hand.
+    Operation::AddConstructionPlane {
+        id: Id(12),
+        name: "Above".into(),
+        construction: Construction::Offset {
+            base: Input::Plane(Id(10)),
+            distance: Distance::Mm(5.0),
+        },
+        scale: 100.0,
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.planes[&Id(12)].origin, DVec3::new(1.0, 0.0, 5.0));
+    Operation::SetPlaneOrigin {
+        plane: Id(10),
+        origin: DVec3::Z,
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.planes[&Id(12)].origin, DVec3::new(0.0, 0.0, 6.0));
+    Operation::SetConstruction {
+        plane: Id(12),
+        construction: Construction::Offset {
+            base: Input::Plane(Id(10)),
+            distance: Distance::Mm(2.0),
+        },
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.planes[&Id(12)].origin, DVec3::new(0.0, 0.0, 3.0));
+    assert_eq!(
+        Operation::SetConstruction {
+            plane: Id(10),
+            construction: Construction::Offset {
+                base: Input::Plane(FLOOR_PLAN),
+                distance: Distance::Mm(2.0),
+            },
+        }
+        .apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    Operation::SetPlanePov {
+        plane: Id(12),
+        pov: Pov::FLOOR_PLAN,
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert!(st.planes[&Id(12)].construction.is_none());
+}
+
+#[test]
+fn section_settings_are_checked() {
+    let mut st = with_box();
+    let set = |section: Section| Operation::SetSection { section }.apply(&mut st.clone());
+    let ok = Section {
+        mode: "cut".into(),
+        ..Section::default()
+    };
+    assert!(set(ok.clone()).is_ok());
+    assert!(
+        set(Section {
+            depth: 0.0,
+            ..ok.clone()
+        })
+        .is_ok()
+    );
+    for bad in [
+        Section {
+            mode: "sideways".into(),
+            ..ok.clone()
+        },
+        Section {
+            height: f64::NAN,
+            ..ok.clone()
+        },
+        Section {
+            depth: f64::INFINITY,
+            ..ok.clone()
+        },
+        Section {
+            depth: -1.0,
+            ..ok.clone()
+        },
+        Section {
+            origin: DVec3::new(0.0, f64::NAN, 0.0),
+            ..ok.clone()
+        },
+    ] {
+        assert_eq!(set(bad.clone()), Err(DocError::WrongKind), "{bad:?}");
+    }
+    Operation::SetSection {
+        section: ok.clone(),
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.section, ok);
+    let _ = Kind::Body;
+}

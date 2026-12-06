@@ -597,6 +597,9 @@ pub fn select(
 }
 
 #[cfg(test)]
+mod checks;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

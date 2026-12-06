@@ -142,10 +142,6 @@ pub mod mesh_ref {
     }
 }
 
-fn ron_options() -> ron::Options {
-    ron::Options::default()
-}
-
 /// Writes a document to `.skl` bytes.
 pub fn to_bytes(doc: &Document, thumbnail: Option<&[u8]>) -> Result<Vec<u8>, FileError> {
     let file = DocumentFile {
@@ -156,12 +152,12 @@ pub fn to_bytes(doc: &Document, thumbnail: Option<&[u8]>) -> Result<Vec<u8>, Fil
     };
     OUT_MESHES.with(|m| *m.borrow_mut() = Some(BTreeMap::new()));
     let pretty = ron::ser::PrettyConfig::default().struct_names(true);
-    let body = ron_options().to_string_pretty(&file, pretty.clone());
+    let body = ron::Options::default().to_string_pretty(&file, pretty.clone());
     let meshes = OUT_MESHES
         .with(|m| m.borrow_mut().take())
         .unwrap_or_default();
     let body = body.map_err(|e| FileError::Damaged(e.to_string()))?;
-    let manifest = ron_options()
+    let manifest = ron::Options::default()
         .to_string_pretty(
             &Manifest {
                 format_version: FORMAT_VERSION,
@@ -198,15 +194,24 @@ fn read_entry<R: Read + std::io::Seek>(
     zip: &mut zip::ZipArchive<R>,
     name: &str,
 ) -> Result<Vec<u8>, FileError> {
+    read_entry_up_to(zip, name, MAX_ENTRY)
+}
+
+/// Reads an entry of at most `max` uncompressed bytes.
+fn read_entry_up_to<R: Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    name: &str,
+    max: u64,
+) -> Result<Vec<u8>, FileError> {
     let entry = zip
         .by_name(name)
         .map_err(|_| FileError::Damaged(format!("missing {name}")))?;
-    if entry.size() > MAX_ENTRY {
+    if entry.size() > max {
         return Err(FileError::Damaged(format!("{name} is too large")));
     }
     let mut out = Vec::new();
     entry
-        .take(MAX_ENTRY)
+        .take(max)
         .read_to_end(&mut out)
         .map_err(|e| FileError::Damaged(e.to_string()))?;
     Ok(out)
@@ -293,7 +298,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, FileError> {
     let raw = read_entry(&mut zip, "document.ron")?;
     let text = String::from_utf8(raw).map_err(|e| FileError::Damaged(e.to_string()))?;
     IN_MESHES.with(|m| *m.borrow_mut() = Some(meshes));
-    let file = ron_options().from_str::<DocumentFile>(&text);
+    let file = ron::Options::default().from_str::<DocumentFile>(&text);
     IN_MESHES.with(|m| *m.borrow_mut() = None);
     let mut file = file.map_err(|e| FileError::Damaged(e.to_string()))?;
     for step in &MIGRATIONS[manifest.format_version as usize..] {
@@ -365,10 +370,19 @@ pub fn migrate(input: &Path, output: &Path) -> Result<u32, FileError> {
 /// Directory of autosaves: `$XDG_STATE_HOME/sketchlinux/autosave` (inside Flatpak the
 /// sandbox sets `XDG_STATE_HOME` to the app's own state directory).
 pub fn autosave_dir() -> PathBuf {
-    let state = std::env::var_os("XDG_STATE_HOME")
+    autosave_dir_in(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"))
+}
+
+/// The autosave directory for the given `XDG_STATE_HOME` and `HOME` (an empty
+/// `XDG_STATE_HOME` counts as unset); without either, the temporary directory.
+fn autosave_dir_in(
+    xdg_state_home: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> PathBuf {
+    let state = xdg_state_home
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
+        .or_else(|| home.map(|h| PathBuf::from(h).join(".local/state")))
         .unwrap_or_else(std::env::temp_dir);
     state.join("sketchlinux").join("autosave")
 }
@@ -436,6 +450,9 @@ pub fn autosaves_in(dir: &Path) -> Vec<Autosave> {
     out.sort_by_key(|a| std::cmp::Reverse(a.modified));
     out
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

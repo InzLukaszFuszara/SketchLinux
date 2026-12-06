@@ -939,6 +939,9 @@ pub(crate) fn variant_name(v: Option<serde_json::Value>) -> String {
 }
 
 #[cfg(test)]
+mod checks;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

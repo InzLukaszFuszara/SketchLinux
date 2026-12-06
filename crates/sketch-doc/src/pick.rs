@@ -23,11 +23,8 @@ pub fn addressable_bodies(st: &DocumentState) -> Vec<Id> {
             matches!(o.kind, ObjectKind::Body(_))
                 && !st
                     .ancestors(**id)
-                    .last()
-                    .and_then(|top| st.objects.get(top))
-                    .or(Some(o))
-                    .and_then(|top| top.parent)
-                    .is_some_and(|p| st.definitions.contains_key(&p))
+                    .iter()
+                    .any(|p| st.definitions.contains_key(p))
         })
         .map(|(id, _)| *id)
         .collect()
@@ -553,15 +550,19 @@ struct Shape {
 
 impl Shape {
     fn segments(&self) -> Vec<(P2, P2)> {
-        let n = self.points.len();
-        match n {
+        match self.points.len() {
             0 | 1 => Vec::new(),
             2 => vec![(self.points[0], self.points[1])],
-            _ => (0..if self.closed { n } else { n - 1 })
-                .map(|k| (self.points[k], self.points[(k + 1) % n]))
-                .collect(),
+            _ if self.closed => ring(&self.points).collect(),
+            _ => self.points.windows(2).map(|w| (w[0], w[1])).collect(),
         }
     }
+}
+
+/// The sides of a closed polygon, the last one back to the first point.
+fn ring(points: &[P2]) -> impl Iterator<Item = (P2, P2)> + '_ {
+    let n = points.len();
+    (0..n).map(move |k| (points[k], points[(k + 1) % n]))
 }
 
 /// Window: every point inside. Crossing: a point inside, an outline crossing the region's
@@ -607,12 +608,11 @@ fn crossing(shapes: &[Shape], poly: &[P2]) -> bool {
     if poly.len() < 3 {
         return false;
     }
-    let n = poly.len();
     shapes.iter().any(|s| {
         s.points.iter().any(|p| point_in_polygon(*p, poly))
-            || s.segments().iter().any(|(a, b)| {
-                (0..n).any(|k| segments_intersect(*a, *b, poly[k], poly[(k + 1) % n]))
-            })
+            || s.segments()
+                .iter()
+                .any(|(a, b)| ring(poly).any(|(c, d)| segments_intersect(*a, *b, c, d)))
             || (s.closed && point_in_polygon(poly[0], &s.points))
     })
 }
@@ -703,6 +703,12 @@ impl Prefilter {
     }
 }
 
+/// Whether a mesh's vertex ids are dense enough for a lookup table indexed by id (at most
+/// four times as many ids as vertices, plus some slack for small meshes); otherwise a map.
+fn dense_ids(m: &PolyMesh) -> bool {
+    (m.next_vertex as usize) <= 4 * m.vertices.len() + 64
+}
+
 /// Elements of the allowed kinds hit by a screen region (hidden and locked objects excluded;
 /// occluded elements count, as in other modellers).
 pub fn region_pick(
@@ -737,7 +743,7 @@ pub fn region_pick(
             let t = st.world_transform(body);
             // Screen positions by vertex id: a table when ids are dense (the usual case),
             // a map otherwise.
-            let dense = (m.next_vertex as usize) <= 4 * m.vertices.len() + 64;
+            let dense = dense_ids(m);
             let mut table: Vec<Option<P2>> = Vec::new();
             let mut map: HashMap<u32, Option<P2>> = HashMap::new();
             if dense {
@@ -897,7 +903,7 @@ pub fn slab_pick(
             let Some(m) = st.mesh(body) else { continue };
             let t = st.world_transform(body);
             // Inside flags by vertex id (dense ids: a table; otherwise a map).
-            let dense = (m.next_vertex as usize) <= 4 * m.vertices.len() + 64;
+            let dense = dense_ids(m);
             let mut table: Vec<Option<bool>> = Vec::new();
             let mut map: HashMap<u32, bool> = HashMap::new();
             if dense {
@@ -958,6 +964,9 @@ pub fn slab_pick(
     }
     out
 }
+
+#[cfg(test)]
+mod checks;
 
 #[cfg(test)]
 mod tests {

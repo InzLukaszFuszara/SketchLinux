@@ -533,3 +533,6 @@ impl DocumentState {
             .sum()
     }
 }
+
+#[cfg(test)]
+mod checks;

@@ -165,3 +165,6 @@ mod tests {
         assert_eq!(scene.triangle_faces[0], scene.triangle_faces[12]);
     }
 }
+
+#[cfg(test)]
+mod checks;

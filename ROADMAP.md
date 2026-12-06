@@ -937,7 +937,9 @@ The Nightly workflow (`.github/workflows/nightly.yml`) runs every night, by hand
 of every release. The release workflow publishes nothing unless both CI and the full Nightly
 suite pass on the same commit. It contains:
 
-- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`);
+- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`),
+  split into shards of a few files that run in parallel (the last shard of a crate takes every
+  file the others do not name, so new files are always mutated);
 - `cargo-fuzz` on every target in `fuzz/fuzz_targets/` (a target missing from the workflow fails
   the job);
 - property tests (`PROPTEST_CASES=4096`) and mathematical verification with fresh seeds;
