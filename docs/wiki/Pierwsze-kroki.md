@@ -1,0 +1,90 @@
+# Pierwsze kroki
+
+*Krótki przewodnik po polsku, dla wersji 0.2. Pełny podręcznik jest po angielsku: [[Home]].*
+
+SketchLinux to wolny program do szkicowania w 3D dla Linuksa, oparty na krzywych Béziera.
+Program jest we wczesnej fazie rozwoju. W wersji 0.2 można oglądać modele, otwierać i zapisywać
+dokumenty, cofać każdą zmianę i zaznaczać elementy na wiele sposobów. **Narzędzi do rysowania
+jeszcze nie ma**: krzywe pojawią się w wersji 0.4.
+
+![Okno SketchLinux po polsku, z kartą Zaznaczanie, historią zaznaczenia i zapytaniem](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-select-history-query-pl.png)
+
+## Instalacja
+
+Pobierz plik ze [strony wydań](https://github.com/InzLukaszFuszara/SketchLinux/releases):
+
+```bash
+chmod +x SketchLinux-0.2.0-x86_64.AppImage && ./SketchLinux-0.2.0-x86_64.AppImage
+# albo Flatpak:
+flatpak install --user SketchLinux-0.2.0-x86_64.flatpak
+flatpak run io.github.inzlukaszfuszara.SketchLinux
+```
+
+Program mówi po polsku, jeśli pulpit jest po polsku. Aby wymusić język, uruchom go z
+`LANGUAGE=pl` (albo `LANGUAGE=en`) przed poleceniem. Potrzebny jest sterownik grafiki z
+obsługą Vulkan 1.2.
+
+## Okno
+
+- **Pasek nagłówka** u góry: przyciski cofania i ponawiania, nazwa dokumentu (• oznacza
+  niezapisane zmiany) i **Menu główne** ☰.
+- **Wstążka** z kartami **Widok**, **Płaszczyzna**, **Przekrój** i **Zaznaczanie**. Kartę
+  otwiera Alt i podkreślona litera: Alt+W, Alt+P, Alt+R, Alt+Z. Ctrl+F1 zwija wstążkę.
+- Pole **Wymiary** pod wstążką służy do wpisywania wartości.
+- **Widok 3D** z **kostką nawigacyjną** w prawym górnym rogu.
+- **Panel boczny** (F9) ze stronami **Właściwości**, **Struktura** i **Historia**.
+
+Przy pierwszym uruchomieniu pojawia się **Przewodnik powitalny**. Pusty dokument proponuje
+przykłady: **Wazon**, **Torus**, **Walec** i **Prostopadłościan**. Później są dostępne w ☰ →
+**Otwórz przykład**.
+
+## Oglądanie modelu
+
+| Czynność | Mysz | Klawiatura |
+|---|---|---|
+| Obrót | Przeciągnij lewym przyciskiem | Strzałki (o 15°) |
+| Przesunięcie | Przeciągnij prawym przyciskiem albo Shift + przeciągnij | |
+| Przybliżenie | Kółko myszy (w stronę wskaźnika) | + i − |
+| Pokaż całość | | Home |
+| Widok z przodu, z prawej, z góry, izometryczny | Kostka nawigacyjna | 1, 3, 7, 0 |
+
+Kliknij ścianę, krawędź albo narożnik kostki, aby spojrzeć z tej strony (26 widoków).
+Jednostkę (mm, cm, m, cale, stopy) wybierzesz na karcie **Widok**. Długości można wpisywać z
+przecinkiem dziesiętnym, np. `2,5 cm`.
+
+## Zaznaczanie
+
+- **Kliknięcie** zaznacza element. **Shift** dodaje, **Ctrl** przełącza, **Ctrl+Shift**
+  odejmuje, **Alt** zostawia część wspólną. **Esc** czyści zaznaczenie.
+- Na karcie **Zaznaczanie** przyciski **Wierzchołki**, **Krawędzie**, **Ściany** i
+  **Obiekty** decydują, co da się kliknąć.
+- **Wszystko** (Ctrl+A), **Odwróć** (Ctrl+I), powiększanie i zmniejszanie zaznaczenia
+  (Ctrl+] i Ctrl+[).
+- **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
+  do lewej wszystko, czego ramka dotyka.
+- **Zapytanie** (Ctrl+F), np. `face.area < 1 mm²` albo `face.normal.z > 0.9`. Nazwy w
+  zapytaniach są po angielsku; opis języka: [[Selection]].
+- Strona **Historia** w panelu bocznym pokazuje każdy krok zaznaczania. Krok można wyłączyć,
+  a zaznaczenie przelicza się od nowa. Kroki zaznaczania cofa Ctrl+Alt+Z, niezależnie od
+  cofania zmian w modelu.
+
+## Dokumenty, cofanie i oś czasu
+
+- Dokumenty to pliki `.skl`: **Otwórz** (Ctrl+O), **Zapisz** (Ctrl+S), **Zapisz jako…**
+  (Ctrl+Shift+S), ☰ → **Otwórz ostatnie**. Plik można też upuścić na okno.
+- **Cofnij** (Ctrl+Z) i **Ponów** (Ctrl+Shift+Z) działają dla każdej zmiany w modelu.
+- Program co dwie minuty zapisuje w tle kopię pracy. Po awarii przy następnym uruchomieniu
+  pyta **Odzyskać niezapisaną pracę?** — wybierz **Odzyskaj** i zapisz dokument.
+- ☰ → **Parametryczna oś czasu** pokazuje u dołu okna wszystkie operacje. Kliknij operację, aby
+  wycofać model do miejsca po niej, wyłączyć ją albo usunąć.
+- Strona **Struktura** pokazuje grupy, komponenty, bryły, tagi i zestawy zaznaczenia. F2
+  zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa.
+
+## Gdzie szukać dalej
+
+- **Paleta poleceń** (Ctrl+K): wpisz, co chcesz zrobić.
+- **Skróty klawiszowe** (Ctrl+?): wszystkie skróty.
+- Pełny podręcznik (po angielsku): [[Window and navigation]], [[Documents and files]],
+  [[Undo and timeline]], [[Selection]], [[Groups, components and tags]],
+  [[Keyboard shortcuts]], [[Troubleshooting]].
+- Problemy zgłaszaj w [Issues](https://github.com/InzLukaszFuszara/SketchLinux/issues).

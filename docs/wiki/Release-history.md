@@ -1,0 +1,25 @@
+# Release history
+
+SketchLinux is in early development. Versions before 1.0 follow the milestones of the
+[roadmap](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/ROADMAP.md#7-milestones).
+Downloads are on the [releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases).
+
+| Version | Milestone | Highlights | Notes |
+|---|---|---|---|
+| 0.2.0 | M2: document, undo, timeline and universal selection | `.skl` documents with autosave and crash recovery, undo of every change, the parametric timeline, the Select tab with operators, box select and queries, the selection history, groups, components, tags and the outliner | [0.2.0](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.2.0.md) |
+| 0.1.0 | M1: application shell and Vulkan viewport | The ribbon, the navigation cube with 26 views, orbiting about the point under the pointer, click selection, the inspector, the command palette, preferences, the dark theme | [0.1.0](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.1.0.md) |
+| 0.0.1 | M0: foundation | The first window, test harness and packages | [0.0.1](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.0.1.md) |
+
+## What comes next
+
+| Version | What it brings |
+|---|---|
+| 0.3 | Planes and section slabs as selection, soft falloff, transforms |
+| 0.4 | Bézier curve tools, the first drawing tools |
+| 0.5 | Advanced editing of curves, inspired by Inkscape |
+| 0.6 | Constraints and user parameters |
+| 0.7 | Weaving curves into a 3D mesh |
+| 0.8 – 0.10 | Densification, sculpting, solid modelling |
+| 0.11 | Ruby extensions inside the window |
+| 0.12 – 0.13 | Import, export, 3D printing |
+| 1.0 | The first stable release |

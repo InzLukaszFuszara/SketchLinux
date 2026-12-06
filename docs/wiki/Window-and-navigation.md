@@ -1,0 +1,119 @@
+# Window and navigation
+
+![The window with the ribbon, the navigation cube and the inspector](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m1-shell-en.png)
+
+## The window
+
+| Part | What it does |
+|---|---|
+| Header bar | Undo and redo buttons, the document name (• marks unsaved changes), the main menu ☰ |
+| Ribbon | Tabs **View**, **Plane**, **Section** and **Select** with the buttons of each task |
+| Context bar | The **Measurements** box for typed values |
+| 3D view | The model, with the grid, the X, Y and Z axes, the horizon and the navigation cube |
+| Side panel | **Properties** (the inspector), **Outliner** and **History** |
+| Status bar | A summary of the selection |
+| Timeline | Along the bottom, when ☰ → **Parametric timeline** is on (see [[Undo and timeline]]) |
+
+### The ribbon
+
+- Open a tab with **Alt + its underlined letter**: Alt+V (View), Alt+P (Plane), Alt+S
+  (Section), Alt+L (Select).
+- Collapse the ribbon to its tabs with **Ctrl+F1** or by double-clicking a tab. Do the same
+  again to expand it.
+- Hover over a button to see a tooltip with its shortcut.
+
+### The side panel
+
+Press **F9** to show or hide it. It has three pages:
+
+- **Properties**: the selection (lengths, areas, normals), the object, the camera and the
+  active plane.
+- **Outliner**: everything in the document (see [[Groups, components and tags]]).
+- **History**: the selection history (see [[Selection]]).
+
+On a narrow window (below about 640 px) the side panel opens as a separate sheet, and the
+ribbon shows fewer captions. SketchLinux works down to a width of 360 px.
+
+### Command palette
+
+Press **Ctrl+K** and type a few letters of a command, for example *zoom* or *front view*. Every
+command of the window is in the palette, together with its shortcut.
+
+## Moving around the 3D view
+
+| To | Mouse | Keyboard |
+|---|---|---|
+| Orbit | Drag with the left (or middle) button | Arrow keys turn the view by 15° |
+| Pan | Drag with the right button, or Shift + drag | |
+| Zoom in or out | Mouse wheel (towards the pointer) | + and − (towards the centre of the view) |
+| Show the whole model | | Home, or **View → Zoom extents** |
+| Front, Right, Top, isometric view | Navigation cube | 1, 3, 7, 0 |
+| Perspective or parallel projection | **View → Parallel** | 5 |
+
+- **Orbit about the point under the pointer.** When you start to orbit over the model, the
+  point you grabbed stays where it is on the screen. Over empty space, the view orbits about
+  its centre. You can turn this off in **Preferences → Navigation**.
+- **Turntable.** With **View → Turntable** on, orbiting keeps the Z axis pointing up, like a
+  model on a turntable. Without it, the view turns freely like a trackball.
+- Views change with a short animation. If your desktop asks for reduced motion, they change at
+  once.
+
+### The navigation cube
+
+The cube in the top-right corner of the view shows how the model is turned. Click one of its
+26 parts to look from there:
+
+- a **face** for Front, Back, Left, Right, Top or Bottom;
+- an **edge** for a view between two faces, for example Top Front;
+- a **corner** for an isometric view, for example Top Front Right.
+
+Drag the cube to orbit the view.
+
+## Units
+
+Choose the unit on **View → Units**: millimetres, centimetres, metres, inches or feet. Since
+version 0.2 the unit is stored in the document. You can type a length in any unit, whatever
+unit the document uses, for example `25 mm`, `2,5 cm`, `3' 6"` or `1 1/2 in`. In
+Polish, numbers use a decimal comma.
+
+## Sketch planes
+
+The **Plane** tab sets the *active plane*, the plane you will draw on (drawing arrives in
+version 0.4). The default is the **Floor plan**. The presets are **Floor plan**, **Front**,
+**Right** and **45° slope**.
+
+You can also type a plane as three percentages, the *plane vector*, either in the X, Y and Z
+fields of the tab or in the Measurements box, for example `0; 0; 100` (a 45° slope). Press
+Enter or click **Apply**. The tab shows how much the plane is tilted.
+
+## Section views
+
+The **Section** tab cuts the model with a horizontal slab so that you can look inside:
+
+| Mode | What you see |
+|---|---|
+| **Off** | The whole model |
+| **Highlight** | The slab is highlighted, the rest is dimmed |
+| **X-ray** | The model is see-through; the slab stays solid |
+| **Cut** | Everything above the slab is removed |
+| **Slab** | Only the slab is shown |
+
+**Ctrl+M** switches to the next mode. Set the **Slab height** and **Slab depth** in the
+tab or type them in the Measurements box as `height; depth`, for example `50 mm; 4 mm`.
+Parts that a section hides cannot be selected.
+
+![The section modes Off, Highlight, X-ray, Cut and Slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
+
+## Appearance and preferences
+
+Open ☰ → **Preferences** (Ctrl+,).
+
+- **General**: the default unit, the orbit style (free trackball or turntable), orbiting about
+  the point under the pointer, and whether to show the welcome tour on the next start.
+- **Appearance**: the colour scheme. By default SketchLinux follows the light or dark style of
+  your desktop.
+- **Diagnostics**: the graphics card, the driver and how frames reach the screen. Use **Copy
+  to clipboard** and paste the result into a bug report.
+
+Selected elements are shown with an outline **and** a tint, so you can tell them apart without
+relying on colour.

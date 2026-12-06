@@ -55,8 +55,9 @@ Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 1. Set the version in `Cargo.toml` (`[workspace.package]`) and `ruby/sketchlinux/lib/sketchlinux/version.rb`.
 2. Write the notes in `docs/releases/<version>.md`.
-   Update the [user manual in the Wiki](https://github.com/InzLukaszFuszara/SketchLinux/wiki)
-   so that it covers everything the release adds (ROADMAP §5.8).
+   Update the [user manual](https://github.com/InzLukaszFuszara/SketchLinux/wiki) in
+   `docs/wiki/` so that it covers everything the release adds (ROADMAP §5.8). The Wiki is
+   published from there after the merge to `main`; do not edit it directly.
 3. Actions → **Release** → *Run workflow* with the version (or push a tag `v<version>`). The
    workflow runs the full CI **and the full Nightly suite** (mutation tests, fuzzing, property
    tests and verification with fresh seeds, scenarios in random order, strict benchmarks,

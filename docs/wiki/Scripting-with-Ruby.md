@@ -1,0 +1,88 @@
+# Scripting with Ruby
+
+SketchLinux can be driven from Ruby with the **`sketchlinux` gem**. Every feature of the program
+is also available to scripts. In fact, the program's own tests use the same gem.
+
+> In version 0.2 a script starts its own SketchLinux **without a window** and works on its
+> own document. Save the result and open it in the window. Scripts that add menu items and run
+> inside the open window (extensions) arrive in version 0.11.
+
+## Install
+
+You need Ruby 3.3 or newer. Download the gem for your computer from the
+[releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases) and install it:
+
+```bash
+gem install sketchlinux-0.2.0-x86_64-linux.gem      # or …-aarch64-linux.gem
+```
+
+The gem starts the program named `sketchlinux`. If you use the AppImage or the Flatpak, tell it
+where the program is:
+
+```bash
+export SKETCHLINUX_BIN=/path/to/SketchLinux-0.2.0-x86_64.AppImage
+```
+
+## A first script
+
+```ruby
+require "sketchlinux"
+
+SketchLinux.connect
+doc = SketchLinux.active_document
+doc.units = "cm"
+
+top = doc.add_box(size: [120, 80, 3], min: [0, 0, 72], name: "Top")
+leg = doc.add_box(size: [5, 5, 72], name: "Leg")
+leg_component = doc.make_component([leg], name: "Leg")
+[[115, 0], [0, 75], [115, 75]].each { |x, y| leg_component.place(translation: [x, y, 0]) }
+
+furniture = doc.create_tag("Furniture")
+top.tags = [furniture]
+
+doc.save("table.skl")
+```
+
+Open `table.skl` in SketchLinux to see the result. Every step is on its timeline (turn on
+☰ → **Parametric timeline**).
+
+## Selecting from a script
+
+```ruby
+sel = doc.selection
+sel.query("face.normal.z > 0.9")                     # faces that point up
+sel.query("edge.length < 25 mm", operator: :add)     # add short edges
+sel.count                                            # how many elements are selected
+sel.history.size                                     # => 2
+sel.disable_step(0)                                  # recompute without the first step
+sel.undo_step                                        # selection undo, apart from model undo
+
+SketchLinux::SelectionSet.create("Small edges", query: "edge.length < 25 mm")  # a live set
+```
+
+Scripts can also use regions (`sel.region(rect: …)`, `lasso:`, `touch:`, `paint:`), edge
+loops and rings, faces within an angle and similar elements.
+
+## Documents, undo and the timeline
+
+```ruby
+doc = SketchLinux.open("table.skl")
+doc.timeline.features.map(&:label)    # => ["Change units", "Add body", "Add body", "Make component", …]
+doc.add_box(size: [10, 10, 10])
+doc.undo                              # undoes the new box
+doc.redo
+doc.timeline.rollback_to(2)           # like the timeline marker in the window
+SketchLinux.migrate("old.skl", "new.skl")
+SketchLinux.autosaves                 # autosaves left by a crash
+```
+
+## Reference
+
+- The query language: [docs/selection-queries.md](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/selection-queries.md)
+- The classes of the gem are documented in its source:
+  [`ruby/sketchlinux/lib`](https://github.com/InzLukaszFuszara/SketchLinux/tree/main/ruby/sketchlinux/lib).
+- Many examples: the scenarios in
+  [`features/`](https://github.com/InzLukaszFuszara/SketchLinux/tree/main/features) use only the
+  public gem.
+
+Errors raised by the program arrive as Ruby exceptions with a translated message.

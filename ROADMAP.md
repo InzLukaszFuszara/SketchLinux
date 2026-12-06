@@ -686,6 +686,11 @@ It is written for people who use the program, not for contributors: what a tool 
 do a task step by step, what the program shows and what to do when something goes wrong.
 Developer documentation stays in `docs/` and the Ruby API reference in the gem.
 
+- **Sources in the repository.** The pages live in `docs/wiki/` and are changed in pull
+  requests together with the code they describe, so they are reviewed like code. After a merge
+  to `main`, `.github/workflows/wiki.yml` publishes them to the Wiki. The Wiki itself is only a
+  copy: an edit made there directly is overwritten.
+
 - **Written with every milestone.** A milestone is not done until the manual describes every
   feature it added or changed. The pages are written while the milestone is built, not after
   the release.
@@ -954,9 +959,10 @@ first usability test with participants (§5.6).
 - [x] Nightly suite extended to M2 (§6.4): `cargo-mutants` on `sketch-doc`, fuzz targets for the
       `.skl` loader and the query parser, property tests of ids and selection lineage, the
       rubber-band benchmark target; [ ] full Nightly run green on the 0.2.0 release commit
-- [ ] User manual in the Wiki (§5.8): *Home*, *Getting started*, *Window and navigation* (M1),
-      *Documents and files*, *Undo and timeline*, *Selection* (with queries), *Groups,
-      components and tags*, *Keyboard shortcuts*, *Pierwsze kroki*
+- [x] User manual in the Wiki (§5.8), sources in `docs/wiki/`, published by `wiki.yml`:
+      *Home*, *Getting started*, *Window and navigation* (M1), *Documents and files*, *Undo and
+      timeline*, *Selection* (with queries), *Groups, components and tags*, *Keyboard
+      shortcuts*, *Scripting with Ruby*, *Troubleshooting*, *Release history*, *Pierwsze kroki*
 
 **Exit:** `selection_rules.feature` passes; every edit is undoable and recorded on the timeline.
 
