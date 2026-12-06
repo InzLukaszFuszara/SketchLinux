@@ -116,6 +116,8 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
       - run: packaging/appimage/build.sh
+      # The plane steps compare the Ruby API with the gem's native extension.
+      - run: bundle exec rake native
       - name: Window opens in Polish and English (M0 exit criterion)
         run: |
           packaging/smoke-test.sh pl smoke-appimage-pl.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
@@ -171,6 +173,10 @@ jobs:
           flatpak install -y --noninteractive --user --bundle SketchLinux.flatpak
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
+      # The plane steps compare the Ruby API with the gem's native extension.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: bundle exec rake native
       - name: Window opens in Polish and English (M0 exit criterion)
         run: |
           packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
