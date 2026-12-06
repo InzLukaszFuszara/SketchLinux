@@ -232,12 +232,12 @@ pub fn picked_frame(st: &DocumentState, inputs: &[Input]) -> Result<PickedFrame,
             // An edge has no preferred sense: it points up, else to the front, else right,
             // so that its POV matches the presets.
             let d = unit(q - p)?;
-            let flip = if d.z.abs() > 1e-12 {
-                d.z < 0.0
-            } else if d.y.abs() > 1e-12 {
-                d.y > 0.0
+            let flip = if d.z != 0.0 {
+                d.z.is_sign_negative()
+            } else if d.y != 0.0 {
+                d.y.is_sign_positive()
             } else {
-                d.x < 0.0
+                d.x.is_sign_negative()
             };
             PickedFrame {
                 origin: p,

@@ -74,7 +74,7 @@ impl Scene {
                 }
                 let (tris, faces) = mesh.triangulate();
                 // A mirrored placement turns the faces inside out: keep them facing outwards.
-                let mirrored = world.matrix3.determinant() < 0.0;
+                let mirrored = world.matrix3.determinant().is_sign_negative();
                 for (t, f) in tris.into_iter().zip(faces) {
                     let t = if mirrored { [t[0], t[2], t[1]] } else { t };
                     self.mesh.triangles.push(t.map(|i| base + i));

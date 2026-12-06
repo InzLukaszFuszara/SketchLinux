@@ -1566,3 +1566,82 @@ fn typed_transform_values() {
     }
     assert_eq!(p("pen", "1"), Err("Choose a tool"));
 }
+
+#[test]
+fn frames_from_a_source_or_a_direction() {
+    use crate::model::{FrameSource, ToolFrame};
+    let mut st = with_box();
+    st.pov_scale = 250.0;
+    let typed = ToolFrame {
+        source: FrameSource::Typed,
+        origin: DVec3::splat(5.0),
+        pov: Pov::new(0.0, 0.0, 100.0),
+        scale: 40.0,
+        locked: true,
+    };
+    let plane = typed.with_source(&st, FrameSource::Plane);
+    let active = &st.planes[&st.active_plane];
+    assert_eq!(plane.source, FrameSource::Plane);
+    assert_eq!(
+        (plane.origin, plane.pov, plane.scale, plane.locked),
+        (active.origin, active.pov, active.scale, true)
+    );
+    let world = typed.with_source(&st, FrameSource::World);
+    assert_eq!(world.source, FrameSource::World);
+    assert_eq!(
+        (world.origin, world.pov, world.scale),
+        (DVec3::ZERO, Pov::FLOOR_PLAN, 250.0)
+    );
+    let view = typed.with_source(&st, FrameSource::View);
+    assert_eq!(
+        view,
+        ToolFrame {
+            source: FrameSource::View,
+            ..typed
+        }
+    );
+    // Facing the front: the canonical POV of −Y, origin and scale kept.
+    let front = typed.facing(FrameSource::View, -DVec3::Y).unwrap();
+    assert_eq!(front.source, FrameSource::View);
+    assert_eq!(front.pov, Pov::canonical_from_normal(-DVec3::Y).unwrap());
+    assert_eq!((front.origin, front.scale), (typed.origin, typed.scale));
+    assert!(typed.facing(FrameSource::View, DVec3::ZERO).is_err());
+}
+
+#[test]
+fn circular_arrays_and_edges_in_place() {
+    let f = world_frame().frame().unwrap();
+    let circ = TransformKind::CircularArray {
+        count: 4,
+        angle: 360.0,
+    };
+    assert_eq!(circ.transforms(&f).unwrap().len(), 3);
+    let nan = TransformKind::CircularArray {
+        count: 4,
+        angle: f64::NAN,
+    };
+    assert_eq!(nan.transforms(&f), Err(TransformError::NotFinite));
+    let nan = TransformKind::LinearArray {
+        axis: Axis::U,
+        count: 4,
+        spacing: f64::NAN,
+    };
+    assert_eq!(nan.transforms(&f), Err(TransformError::NotFinite));
+    // An edge moves both of its ends and nothing else.
+    let mut st = with_box();
+    let m = st.mesh(BOX).unwrap();
+    let id = |p: DVec3| m.vertices.iter().find(|v| v.pos == p).unwrap().id;
+    let (a, b, c) = (id(DVec3::ZERO), id(DVec3::Z * 10.0), id(DVec3::X * 10.0));
+    transform(
+        vec![ElementRef::edge(BOX, a, b)],
+        TransformKind::Move { by: DVec3::Y },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    let m = st.mesh(BOX).unwrap();
+    assert_eq!(m.position(a), Some(DVec3::Y));
+    assert_eq!(m.position(b), Some(DVec3::new(0.0, 1.0, 10.0)));
+    assert_eq!(m.position(c), Some(DVec3::X * 10.0));
+}

@@ -223,3 +223,22 @@ fn angles_numbers_and_axis_prefixes() {
     assert_eq!(split_axis("x 45"), (None, "x 45"));
     assert_eq!(split_axis("45"), (None, "45"));
 }
+
+#[test]
+fn the_smallest_arrays_have_one_copy() {
+    let f = tilted();
+    assert_eq!(linear_array(&f, Axis::U, 2, 5.0).unwrap().len(), 1);
+    let half = circular_array(&f, 2, 360.0).unwrap();
+    assert_eq!(half.len(), 1);
+    // Two items in a full turn: the copy is opposite, 180° about N.
+    close(
+        half[0].transform_point3(f.origin + f.u * 10.0),
+        f.origin - f.u * 10.0,
+    );
+    // Two items over 90°: the copy is at the end of the arc.
+    let arc = circular_array(&f, 2, 90.0).unwrap();
+    close(
+        arc[0].transform_point3(f.origin + f.u * 10.0),
+        f.origin + f.w * 10.0,
+    );
+}

@@ -211,7 +211,7 @@ pub fn circular_array(
     if count < 2 {
         return Err(TransformError::TooFew);
     }
-    let full = (angle.abs() - 360.0).abs() < 1e-9;
+    let full = angle.abs() == 360.0;
     let step = angle / if full { count } else { count - 1 } as f64;
     (1..count)
         .map(|k| frame_rotate(frame, Axis::N, step * k as f64))
