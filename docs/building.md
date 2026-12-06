@@ -56,8 +56,14 @@ selection elements that vanished.
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,
   `set.apply`, `set.delete`
-- **Planes and units**: `plane.active`, `plane.set_pov`, `plane.set_pov_text`; `units.parse`,
-  `units.format`
+- **Planes and units**: `plane.list`, `plane.get`, `plane.active`, `plane.add` (`name`,
+  `pov` or `text`, `origin`, `scale`), `plane.set_active`, `plane.set_origin` (`at_ms` merges a
+  drag), `plane.set_pov` and `plane.set_pov_text` (text may add the scale: `0; 0; 100; 2 m`,
+  or give only it: `100 % = 2 m`), `plane.set_scale`, `plane.scale_presets`; every plane
+  method takes an optional `plane` id (default: the active plane) and returns the plane with
+  `scale`, `vector` and `vector_length`; renaming and deleting go through `document.rename` and
+  `document.delete` with `{"plane": id}`; `document.set_pov_scale`; `pov.parse`;
+  `units.parse` (`50 %` is a percent length of the active plane's scale), `units.format`
 - **Camera**: `camera.state`, `camera.set_view` (any of the 26 navigation-cube views, e.g.
   `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns

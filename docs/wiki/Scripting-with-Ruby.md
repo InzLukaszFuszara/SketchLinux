@@ -63,6 +63,19 @@ SketchLinux::SelectionSet.create("Small edges", query: "edge.length < 25 mm")  #
 Scripts can also use regions (`sel.region(rect: …)`, `lasso:`, `touch:`, `paint:`), edge
 loops and rings, faces within an angle and similar elements.
 
+## Planes
+
+```ruby
+doc = SketchLinux.active_document
+doc.active_plane.pov_text = "0; 0; 100; 2 m"   # 45° slope, 100 % = 2 m
+doc.active_plane.vector                         # => [-2000.0, 0.0, 2000.0]
+SketchLinux::Units.parse("50 %")                # => 1000.0 (half the active plane's scale)
+wall = doc.planes.add(name: "Wall", pov: [-100, -100, 0])
+doc.planes.active = wall                        # new planes get the default scale, 100 mm
+```
+
+See [[Sketch planes]] for the plane vector and the scale of 100 %.
+
 ## Documents, undo and the timeline
 
 ```ruby
