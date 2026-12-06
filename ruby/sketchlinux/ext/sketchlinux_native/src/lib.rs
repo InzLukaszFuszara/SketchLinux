@@ -46,6 +46,35 @@ fn pov_canonical(ruby: &Ruby, m: Vec<f64>) -> Result<Vec<f64>, Error> {
     Ok(vec![p.x, p.y, p.z])
 }
 
+/// `Pov.vector([px, py, pz], s) → [x, y, z]` — `[MATH-1.3]`.
+fn pov_vector(ruby: &Ruby, p: Vec<f64>, s: f64) -> Result<Vec<f64>, Error> {
+    let v = pov(ruby, p)?
+        .vector(s)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    Ok(v.to_array().to_vec())
+}
+
+/// `Pov.percent_length(q, s)` — `[MATH-1.4]`.
+fn pov_percent_length(ruby: &Ruby, q: f64, s: f64) -> Result<f64, Error> {
+    sketch_core::percent_length(q, s).map_err(|e| arg_error(ruby, e.to_string()))
+}
+
+/// `Plane.percent_point(origin, pov, [a, b, c], s) → [x, y, z]` — `[MATH-1.4]` in the frame.
+fn plane_percent_point(
+    ruby: &Ruby,
+    origin: Vec<f64>,
+    p: Vec<f64>,
+    abc: Vec<f64>,
+    s: f64,
+) -> Result<Vec<f64>, Error> {
+    let frame = Frame::new(vec3(ruby, origin)?, pov(ruby, p)?)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let x = frame
+        .percent_point(vec3(ruby, abc)?, s)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    Ok(x.to_array().to_vec())
+}
+
 /// `Slab.contains?(origin, pov, depth, centred, point)` — `[MATH-4.1]`.
 fn slab_contains(
     ruby: &Ruby,
@@ -354,6 +383,9 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     plane.define_singleton_method("frame", function!(plane_frame, 1))?;
     let pov_mod = native.define_module("Pov")?;
     pov_mod.define_singleton_method("canonical", function!(pov_canonical, 1))?;
+    pov_mod.define_singleton_method("vector", function!(pov_vector, 2))?;
+    pov_mod.define_singleton_method("percent_length", function!(pov_percent_length, 2))?;
+    plane.define_singleton_method("percent_point", function!(plane_percent_point, 4))?;
     let slab = native.define_module("Slab")?;
     slab.define_singleton_method("contains?", function!(slab_contains, 5))?;
     let falloff = native.define_module("Falloff")?;

@@ -98,3 +98,90 @@ Feature: Sketch planes from percent-offset vectors
     Then the parsed vector should be 0 % X, 0 % Y, 100 % Z
     And the parsed vector should tilt the plane by 45° rising towards +X
     And the sketch plane should be unchanged
+
+  # Scale of 100 % (ROADMAP §3.1, [MATH-1.3], [MATH-1.4])
+
+  Scenario: A new document uses 100 of its unit as the scale of 100 %
+    Given a new empty document
+    Then the scale of 100 % of the active plane should be 100 mm
+    And the POV vector should be (0, 0, 100) with length 100 mm
+
+  @undoable @persist
+  Scenario Outline: Setting the scale of 100 % in any unit
+    Given a new empty document
+    And the sketch plane vector is 0 % X, 0 % Y, 100 % Z
+    When I set the scale of 100 % to "<text>"
+    Then the scale of 100 % of the active plane should be <mm> mm
+    And the sketch plane normal should be approximately (-0.7071, 0.0, 0.7071)
+    And the POV vector should have length <length> mm
+
+    Examples:
+      | text        | mm     | length    |
+      | 250         | 250    | 353.5534  |
+      | 2 m         | 2000   | 2828.4271 |
+      | 3 ft 6 in   | 1066.8 | 1508.6830 |
+      | 100 % = 1 m | 1000   | 1414.2136 |
+
+  @undoable
+  Scenario Outline: Metre presets
+    Given a new empty document
+    When I choose the metre preset "<preset>"
+    Then the scale of 100 % of the active plane should be <mm> mm
+
+    Examples:
+      | preset | mm     |
+      | 0.1 m  | 100    |
+      | 1 m    | 1000   |
+      | 10 m   | 10000  |
+      | 100 m  | 100000 |
+
+  @undoable
+  Scenario: Typing the vector and the scale together
+    Given a new empty document
+    When I type "0; 0; 100; 2 m" as the plane vector
+    Then the scale of 100 % of the active plane should be 2000 mm
+    And the POV vector should be (-2000, 0, 2000) with length 2828.4271 mm
+
+  @i18n
+  Scenario Outline: A scale that is not a positive length is refused
+    Given a new empty document
+    When I type "<text>" as the plane vector
+    Then the sketch plane should be unchanged
+    And I should see the message "The scale of 100 % must be a positive length, e.g. 100 mm"
+
+    Examples:
+      | text            |
+      | 0; 0; 100; 0 m  |
+      | 100 % = -2 m    |
+      | scale two m     |
+
+  @i18n @undoable
+  Scenario: A decimal comma in the scale
+    Given a new empty document
+    When I type "12,5; 0; 0; 2,5 m" as the plane vector
+    Then the scale of 100 % of the active plane should be 2500 mm
+    And the active sketch plane vector should be 12.5 % X, 0 % Y, 0 % Z
+    And the metre presets should be labelled in the UI language
+
+  @undoable
+  Scenario: A percent length in a length field
+    Given a new empty document
+    When I set the scale of 100 % to "2 m"
+    And I enter the length "50 %" in a length field
+    Then the length should be 1000 mm
+
+  @undoable @persist
+  Scenario: Changing the document's unit keeps the scale
+    Given a new empty document
+    And the scale of 100 % of the active plane is "2 m"
+    When I set the document units to "m"
+    Then the scale of 100 % of the active plane should be 2000 mm
+    And the default scale of 100 % should be 100 mm
+
+  @undoable @persist
+  Scenario: New planes take the document's default scale
+    Given a new empty document
+    When I set the default scale of 100 % to "1 m"
+    And I add a plane "Roof" with vector 0 % X, 0 % Y, 100 % Z at (0, 0, 3000)
+    And I make the plane "Roof" active
+    Then the scale of 100 % of the active plane should be 1000 mm

@@ -132,6 +132,23 @@ pub fn parse_length(text: &str, default: Unit) -> Result<f64, UnitError> {
     Ok(sign * total)
 }
 
+/// Like [`parse_length`], but `50 %` is a percent length of the scale of 100 % `scale` (mm)
+/// — `[MATH-1.4]`.
+pub fn parse_length_or_percent(text: &str, default: Unit, scale: f64) -> Result<f64, UnitError> {
+    let Some(number) = text.trim().strip_suffix('%') else {
+        return parse_length(text, default);
+    };
+    let q: f64 = number
+        .trim()
+        .replace(',', ".")
+        .parse()
+        .map_err(|_| UnitError::NotALength)?;
+    if !q.is_finite() {
+        return Err(UnitError::NotALength);
+    }
+    crate::pov::percent_length(q, scale).map_err(|_| UnitError::NotALength)
+}
+
 enum Token {
     Number(f64),
     Unit(Unit),
@@ -234,6 +251,24 @@ pub fn format_length(mm: f64, unit: Unit, decimals: usize, decimal_comma: bool) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn percent_lengths_use_the_scale() {
+        assert_eq!(
+            parse_length_or_percent("50 %", Unit::Metre, 2000.0),
+            Ok(1000.0)
+        );
+        assert_eq!(
+            parse_length_or_percent("12,5%", Unit::Metre, 2000.0),
+            Ok(250.0)
+        );
+        assert_eq!(
+            parse_length_or_percent("2 m", Unit::Millimetre, 1.0),
+            Ok(2000.0)
+        );
+        assert!(parse_length_or_percent("x %", Unit::Metre, 2000.0).is_err());
+        assert!(parse_length_or_percent("50 %", Unit::Metre, 0.0).is_err());
+    }
 
     #[test]
     fn parses_metric_and_us() {

@@ -2,25 +2,45 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Writes the `.skl` reference files of features/reference/files/ with the program built from
-# this checkout. Run once per new format version (the files of older versions never change):
+# this checkout. Run once per new format version; files that exist are never rewritten (a
+# reference file of an older version must stay exactly as that version wrote it):
 #   cargo build -p sketch-app && ruby -Iruby/sketchlinux/lib scripts/make-reference-files.rb
 require "sketchlinux"
 
 out = File.expand_path("../features/reference/files", __dir__)
 SketchLinux.connect(command: [File.expand_path("../target/debug/sketchlinux", __dir__)])
-SketchLinux.reset!
-doc = SketchLinux.active_document
 version = SketchLinux.version["version"]
 
-# A table: four instances of one leg component and a top, tagged, with a live set.
-leg = doc.add_box(size: [4, 4, 40], name: "Leg")
-first = doc.make_component([leg], name: "Leg")
-[[60, 0, 0], [0, 40, 0], [60, 40, 0]].each { |t| first.place(translation: t) }
-top = doc.add_box(min: [-5, -5, 40], size: [74, 54, 4], name: "Top")
-tag = doc.create_tag("Furniture")
-top.tags = [tag]
-doc.create_selection_set("Upward faces", query: "face.normal.z > 0.9")
-doc.units = "cm"
-doc.save(File.join(out, "v0-table.skl"))
-puts "v0-table.skl written by SketchLinux #{version}"
+REFERENCE_FILES = {
+  # Format 0: a table, four instances of one leg component and a top, tagged, with a live set.
+  "v0-table.skl" => lambda do |doc|
+    leg = doc.add_box(size: [4, 4, 40], name: "Leg")
+    first = doc.make_component([leg], name: "Leg")
+    [[60, 0, 0], [0, 40, 0], [60, 40, 0]].each { |t| first.place(translation: t) }
+    top = doc.add_box(min: [-5, -5, 40], size: [74, 54, 4], name: "Top")
+    tag = doc.create_tag("Furniture")
+    top.tags = [tag]
+    doc.create_selection_set("Upward faces", query: "face.normal.z > 0.9")
+    doc.units = "cm"
+  end,
+  # Format 1 adds the scale of 100 %: a document default of 1 m and a roof plane of 2 m.
+  "v1-roof.skl" => lambda do |doc|
+    doc.units = "cm"
+    doc.pov_scale = "1 m"
+    doc.add_box(size: [4000, 3000, 2500], name: "House")
+    roof = doc.planes.add(name: "Roof", pov: SketchLinux::Pov.new(0, 0, 100, scale: 2000), origin: [0, 0, 3000])
+    roof.activate
+  end
+}.freeze
+
+REFERENCE_FILES.each do |name, build|
+  path = File.join(out, name)
+  next puts("#{name} exists, kept") if File.exist?(path)
+
+  SketchLinux.reset!
+  doc = SketchLinux.active_document
+  build.call(doc)
+  doc.save(path)
+  puts "#{name} written by SketchLinux #{version}"
+end
 SketchLinux.disconnect

@@ -50,3 +50,7 @@ Then("the migrated file should open with the same state hash") do
   SketchLinux.open(@migrated)
   expect(doc.state_hash).to eq(@hash_before)
 end
+
+Then("the migrated file should be at format version {int}") do |version|
+  expect(@migration["to"]).to eq(version)
+end

@@ -494,6 +494,7 @@ mod tests {
             name: "Roof".into(),
             origin: DVec3::new(0.0, 0.0, 3000.0),
             pov: Pov::new(0.0, 0.0, 100.0),
+            scale: 100.0,
         })
         .unwrap();
         doc.apply(Operation::SetActivePlane { plane: id }).unwrap();
@@ -539,6 +540,7 @@ mod tests {
                     name: "Bad".into(),
                     origin: DVec3::new(f64::NAN, 0.0, 0.0),
                     pov: Pov::FLOOR_PLAN,
+                    scale: 100.0,
                 }
             ),
             "The coordinates must be finite numbers"
@@ -551,6 +553,7 @@ mod tests {
                     name: "Bad".into(),
                     origin: DVec3::ZERO,
                     pov: Pov::new(-100.0, 0.0, 0.0),
+                    scale: 100.0,
                 }
             ),
             "The vector has zero length"

@@ -1170,3 +1170,12 @@ msgstr[2] "grup"
 
 msgid "Box select"
 msgstr "Ramka"
+
+msgid "Change plane scale"
+msgstr "Zmiana skali płaszczyzny"
+
+msgid "Change default scale"
+msgstr "Zmiana domyślnej skali"
+
+msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
+msgstr "Skala 100 % musi być dodatnią długością, np. 100 mm"

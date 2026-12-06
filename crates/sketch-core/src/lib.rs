@@ -22,7 +22,10 @@ pub use camera::{Camera, CubeView, OrbitMode, StandardView};
 pub use falloff::Falloff;
 pub use frame::Frame;
 pub use mesh::TriMesh;
-pub use pov::{Pov, PovError, PovParseError, Tilt};
+pub use pov::{
+    METRE_PRESETS, Pov, PovEntry, PovError, PovParseError, Tilt, check_scale, default_scale,
+    percent_length,
+};
 pub use slab::{Slab, SlabMode};
 pub use units::{Unit, UnitError};
 

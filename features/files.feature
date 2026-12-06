@@ -35,3 +35,19 @@ Feature: Documents are saved as .skl files
     When I migrate the reference file "v0-table.skl" to a new file
     Then the migrated file should be at the current format version
     And the migrated file should open with the same state hash
+
+  Scenario: A format version 0 file gets the default scale of 100 % of its unit
+    When I open the reference file "v0-table.skl"
+    Then the document units should be "cm"
+    And the default scale of 100 % should be 1000 mm
+    And the scale of 100 % of the active plane should be 1000 mm
+    When I migrate the reference file "v0-table.skl" to a new file
+    Then the migrated file should be at format version 1
+    And the migrated file should open with the same state hash
+
+  Scenario: The format version 1 reference file keeps its scales
+    When I open the reference file "v1-roof.skl"
+    Then the active sketch plane should be "Roof" with its origin at (0, 0, 3000)
+    And the scale of 100 % of the active plane should be 2000 mm
+    And the default scale of 100 % should be 1000 mm
+    And the POV vector should be (-2000, 0, 2000) with length 2828.4271 mm
