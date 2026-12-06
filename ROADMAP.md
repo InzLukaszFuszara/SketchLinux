@@ -1048,6 +1048,8 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [ ] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
 - [ ] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
+- [ ] **Open groups and component instances** to edit them in place (carried over from M2):
+      outside dimmed, picking inside an instance, edits change every instance, breadcrumbs
 
 **Exit:** `planes.feature`, `selection_slabs.feature` and `section_rendering.feature` pass; 60 fps
 in every section mode on 1 M triangles.
