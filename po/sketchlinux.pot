@@ -51,6 +51,21 @@ msgstr ""
 msgid "Change plane vector"
 msgstr ""
 
+msgid "Add plane"
+msgstr ""
+
+msgid "Move plane origin"
+msgstr ""
+
+msgid "Activate plane"
+msgstr ""
+
+msgid "The floor plan cannot be deleted"
+msgstr ""
+
+msgid "The coordinates must be finite numbers"
+msgstr ""
+
 msgid "Drag to orbit, Shift+drag to pan, scroll to zoom"
 msgstr ""
 

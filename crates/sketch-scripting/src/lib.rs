@@ -93,8 +93,14 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "set.apply",
     "set.delete",
     "plane.active",
+    "plane.list",
+    "plane.get",
+    "plane.add",
+    "plane.set_active",
+    "plane.set_origin",
     "plane.set_pov",
     "plane.set_pov_text",
+    "pov.parse",
     "units.parse",
     "units.format",
     "i18n.translate",
@@ -174,6 +180,11 @@ fn operator_param(p: &Value) -> Result<Option<Operator>, Value> {
             invalid_params("operator must be replace, add, subtract, toggle or intersect")
         }),
     }
+}
+
+fn vec3_param(params: &Value, key: &str) -> Option<DVec3> {
+    let v = vec(params.get(key)?)?;
+    (v.len() == 3).then(|| DVec3::new(v[0], v[1], v[2]))
 }
 
 fn parse_pov(params: &Value) -> Option<Pov> {
@@ -407,11 +418,19 @@ impl Host {
     }
 
     fn active_plane_json(&self) -> Value {
-        let plane = self.document.active_plane();
+        self.plane_json(self.st().active_plane)
+    }
+
+    fn plane_json(&self, id: Id) -> Value {
+        let Some(plane) = self.st().planes.get(&id) else {
+            return Value::Null;
+        };
         let frame = plane.frame();
         let tilt = plane.pov.tilt().expect("valid plane");
         json!({
+            "id": id,
             "name": plane.name,
+            "active": self.st().active_plane == id,
             "origin": plane.origin.to_array(),
             "pov": [plane.pov.x, plane.pov.y, plane.pov.z],
             "normal": frame.n.to_array(),
@@ -422,6 +441,27 @@ impl Host {
                 "rising_towards": tilt.rising_towards.map(|d| d.to_array()),
             },
         })
+    }
+
+    /// The `plane` parameter, or the active plane when it is missing.
+    fn plane_param(&self, p: &Value) -> Result<Id, Value> {
+        let id = opt_param(p, "plane")?.unwrap_or(self.st().active_plane);
+        if self.st().planes.contains_key(&id) {
+            Ok(id)
+        } else {
+            Err(self.domain(&DocError::NoSuchElement))
+        }
+    }
+
+    /// A POV given as `pov: [x, y, z]` or `text: "0; 0; 100"`; `default` when both are missing.
+    fn pov_input(&self, p: &Value, default: Option<Pov>) -> Result<Pov, Value> {
+        if let Some(text) = p.get("text").and_then(Value::as_str) {
+            return Pov::parse(text).map_err(|e| self.message_error(&e.to_string()));
+        }
+        match (p.get("pov"), default) {
+            (None | Some(Value::Null), Some(d)) => Ok(d),
+            _ => parse_pov(p).ok_or_else(|| invalid_params("expected {\"pov\": [x, y, z]}")),
+        }
     }
 
     fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
@@ -452,16 +492,59 @@ impl Host {
                 Ok(json!({"locale": self.locale}))
             }
             "plane.active" => Ok(self.active_plane_json()),
-            "plane.set_pov" | "plane.set_pov_text" => {
-                let pov = if method == "plane.set_pov" {
-                    parse_pov(p).ok_or_else(|| invalid_params("expected {\"pov\": [x, y, z]}"))?
-                } else {
-                    let text = p.get("text").and_then(Value::as_str).unwrap_or_default();
-                    Pov::parse(text).map_err(|e| self.message_error(&e.to_string()))?
+            "plane.list" => Ok(json!(
+                self.st()
+                    .planes
+                    .keys()
+                    .map(|&id| self.plane_json(id))
+                    .collect::<Vec<_>>()
+            )),
+            "plane.get" => Ok(self.plane_json(self.plane_param(p)?)),
+            "plane.add" => {
+                let pov = self.pov_input(p, Some(Pov::FLOOR_PLAN))?;
+                let origin = match p.get("origin") {
+                    None | Some(Value::Null) => DVec3::ZERO,
+                    Some(_) => vec3_param(p, "origin")
+                        .ok_or_else(|| invalid_params("expected {\"origin\": [x, y, z]}"))?,
                 };
-                let plane = self.st().active_plane;
+                let name = p
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Plane")
+                    .to_owned();
+                let id = self.document.fresh_id();
+                self.edit(
+                    Operation::AddPlane {
+                        id,
+                        name,
+                        origin,
+                        pov,
+                    },
+                    p,
+                )?;
+                Ok(self.plane_json(id))
+            }
+            "plane.set_active" => {
+                let plane: Id = param(p, "plane")?;
+                self.edit(Operation::SetActivePlane { plane }, p)?;
+                Ok(self.plane_json(plane))
+            }
+            "plane.set_origin" => {
+                let plane = self.plane_param(p)?;
+                let origin = vec3_param(p, "origin")
+                    .ok_or_else(|| invalid_params("expected {\"origin\": [x, y, z]}"))?;
+                self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                Ok(self.plane_json(plane))
+            }
+            "plane.set_pov" | "plane.set_pov_text" => {
+                let plane = self.plane_param(p)?;
+                let pov = self.pov_input(p, None)?;
                 self.edit(Operation::SetPlanePov { plane, pov }, p)?;
-                Ok(self.active_plane_json())
+                Ok(self.plane_json(plane))
+            }
+            "pov.parse" => {
+                let pov = self.pov_input(p, None)?;
+                Ok(json!({"pov": [pov.x, pov.y, pov.z]}))
             }
             "units.parse" => {
                 let text = p.get("text").and_then(Value::as_str).unwrap_or_default();
@@ -1124,6 +1207,54 @@ mod tests {
         assert!((n[0].as_f64().unwrap() + std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-12);
         let r = call(&mut h, "document.undo", json!({}));
         assert_eq!(r["result"]["label"], json!("Change plane vector"));
+    }
+
+    #[test]
+    fn named_planes_over_rpc() {
+        let mut h = host();
+        let r = call(
+            &mut h,
+            "plane.add",
+            json!({"name": "Roof", "text": "0; 0; 100", "origin": [0, 0, 3000]}),
+        );
+        let id = r["result"]["id"].clone();
+        assert_eq!(r["result"]["active"], json!(false));
+        assert_eq!(r["result"]["pov"], json!([0.0, 0.0, 100.0]));
+        let r = call(&mut h, "plane.set_active", json!({"plane": id}));
+        assert_eq!(r["result"]["active"], json!(true));
+        let r = call(&mut h, "plane.set_origin", json!({"origin": [1, 2, 3]}));
+        assert_eq!(r["result"]["origin"], json!([1.0, 2.0, 3.0]));
+        assert_eq!(
+            call(&mut h, "plane.list", json!({}))["result"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        let r = call(
+            &mut h,
+            "document.delete",
+            json!({"elements": [{"plane": 1}]}),
+        );
+        assert_eq!(
+            r["error"]["message"],
+            json!("The floor plan cannot be deleted")
+        );
+        call(
+            &mut h,
+            "document.delete",
+            json!({"elements": [{"plane": id}]}),
+        );
+        assert_eq!(
+            call(&mut h, "plane.active", json!({}))["result"]["id"],
+            json!(1)
+        );
+        let r = call(&mut h, "plane.get", json!({"plane": 999}));
+        assert!(r["error"].is_object());
+        let r = call(&mut h, "plane.add", json!({"origin": "up"}));
+        assert_eq!(r["error"]["code"], json!(-32602));
+        let r = call(&mut h, "pov.parse", json!({"text": "12,5; 0; 0"}));
+        assert_eq!(r["result"]["pov"], json!([12.5, 0.0, 0.0]));
     }
 
     #[test]
