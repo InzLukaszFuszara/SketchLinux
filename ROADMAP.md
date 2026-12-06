@@ -5,7 +5,7 @@ changes are made by pull requests that edit this file.
 
 | | |
 |---|---|
-| **Status** | M0 (foundation) nearly done; M1 (application shell and Vulkan viewport) implemented, waiting for the iGPU performance check and the first usability test; first parts of M3 (section display modes) running — see the checklists |
+| **Status** | M0 (foundation) nearly done; M1 (application shell and Vulkan viewport) implemented and released as 0.1.0 (pre-release), waiting for the iGPU performance check and the first usability test; first parts of M3 (section display modes) running — see the checklists |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |

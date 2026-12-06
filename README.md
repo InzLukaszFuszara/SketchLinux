@@ -13,6 +13,8 @@ with Vulkan and scriptable in Ruby.
 > window with a ribbon, an inspector, a command palette, a navigation cube with 26 views, GPU
 > picking and selection, orbit about the point under the cursor, light and dark themes and the
 > five section display modes, in English or Polish.
+> Latest pre-release: **[0.1.0](https://github.com/InzLukaszFuszara/SketchLinux/releases)**
+> ([notes](docs/releases/0.1.0.md)).
 > The headless JSON-RPC mode drives everything from Ruby, and the BDD, Rust and mathematical
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
@@ -84,10 +86,10 @@ UI and UX rules: [ROADMAP § 5](ROADMAP.md#5-user-interface-and-experience).
 ```bash
 # run a release from https://github.com/InzLukaszFuszara/SketchLinux/releases
 # (LANGUAGE=pl or LANGUAGE=en forces the UI language)
-chmod +x SketchLinux-0.0.1-x86_64.AppImage && ./SketchLinux-0.0.1-x86_64.AppImage   # AppImage
-flatpak install --user SketchLinux-0.0.1-x86_64.flatpak                            # or Flatpak bundle
+chmod +x SketchLinux-0.1.0-x86_64.AppImage && ./SketchLinux-0.1.0-x86_64.AppImage   # AppImage
+flatpak install --user SketchLinux-0.1.0-x86_64.flatpak                            # or Flatpak bundle
 flatpak run io.github.inzlukaszfuszara.SketchLinux
-gem install sketchlinux-0.0.1-x86_64-linux.gem                     # Ruby scripting gem
+gem install sketchlinux-0.1.0-x86_64-linux.gem                     # Ruby scripting gem
 
 # build (Fedora package names; Debian/Ubuntu in docs/building.md)
 sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \

@@ -27,6 +27,19 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.1.0" date="2026-12-06" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.1.0</url>
+      <description>
+        <p>Application shell and Vulkan viewport (milestone M1):</p>
+        <ul>
+          <li>Navigation cube with 26 views and orbit about the point under the cursor</li>
+          <li>Selection by clicking, with outline and tint, and an inspector sidebar</li>
+          <li>Command palette, keyboard shortcuts window, preferences with diagnostics</li>
+          <li>Dark theme, horizon, silhouettes and axis letters</li>
+          <li>Layout that adapts to narrow windows; every control works with the keyboard and screen readers</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.0.1" date="2026-12-05" type="development">
       <description><p>Project foundation: empty main window, headless JSON-RPC, test harness.</p></description>
     </release>
