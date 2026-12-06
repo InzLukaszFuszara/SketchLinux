@@ -1,0 +1,578 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The document: state, timeline (ROADMAP §3.9), undo (§5.2) and the selection (§3.4).
+//!
+//! Model undo restores snapshots of the state *and* the timeline, so undoing a timeline edit
+//! restores the previous timeline. Snapshots share meshes through `Arc`, so a snapshot of an
+//! edit costs roughly the size of what the edit changed. The undo history is limited by
+//! memory, not by count. The selection has its own undo (Ctrl+Alt+Z).
+
+use std::collections::BTreeSet;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
+use serde::{Deserialize, Serialize};
+
+use crate::model::{DocumentState, ElementRef, Id, Plane};
+use crate::ops::{DocError, Lineage, Operation};
+use crate::selection::Selection;
+
+/// Continuous edits closer together than this merge into one undo step (ROADMAP §5.2).
+pub const MERGE_WINDOW_MS: u64 = 500;
+
+/// Default memory budget of the undo history (bytes).
+pub const DEFAULT_UNDO_BUDGET: usize = 256 * 1024 * 1024;
+
+/// One operation on the timeline.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Feature {
+    /// Stable id of the feature.
+    pub id: Id,
+    /// The recorded operation with its parameters.
+    pub op: Operation,
+    /// Skipped when the timeline is recomputed.
+    #[serde(default)]
+    pub suppressed: bool,
+    /// Why the feature failed in the last recompute (message id); later features still run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// The history of operations that produces the document (ROADMAP §3.9).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Timeline {
+    /// Features in order.
+    pub features: Vec<Feature>,
+    /// Roll-back marker: features before it are active; new features are inserted here.
+    pub marker: usize,
+}
+
+#[derive(Debug, Clone)]
+struct Snapshot {
+    label: &'static str,
+    state: DocumentState,
+    timeline: Timeline,
+    bytes: usize,
+}
+
+/// The result of an edit: what vanished from the selection.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct EditReport {
+    /// Selected elements that no longer exist (reported, never silently dropped).
+    pub vanished: Vec<ElementRef>,
+}
+
+/// A document with its timeline, model undo and selection.
+#[derive(Debug, Clone)]
+pub struct Document {
+    base: DocumentState,
+    state: DocumentState,
+    timeline: Timeline,
+    undo: Vec<Snapshot>,
+    redo: Vec<Snapshot>,
+    undo_bytes: usize,
+    /// Memory budget of the undo history (bytes).
+    pub undo_budget: usize,
+    last_edit_ms: Option<u64>,
+    next_feature: u64,
+    revision: u64,
+    saved_revision: u64,
+    /// Parametric mode shows the timeline; direct modelling (the default) records it hidden.
+    pub parametric: bool,
+    /// The selection.
+    pub selection: Selection,
+}
+
+impl Default for Document {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Document {
+    /// A new empty document whose active plane is the floor plan.
+    pub fn new() -> Self {
+        Self::from_parts(DocumentState::default(), Timeline::default())
+    }
+
+    /// A document from a base state and a timeline (as loaded from a file); the timeline is
+    /// replayed up to its marker.
+    pub fn from_parts(base: DocumentState, timeline: Timeline) -> Self {
+        let next_feature = timeline.features.iter().map(|f| f.id.0).max().unwrap_or(0);
+        let mut doc = Self {
+            state: base.clone(),
+            base,
+            timeline,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            undo_bytes: 0,
+            undo_budget: DEFAULT_UNDO_BUDGET,
+            last_edit_ms: None,
+            next_feature,
+            revision: 0,
+            saved_revision: 0,
+            parametric: false,
+            selection: Selection::default(),
+        };
+        doc.replay();
+        doc
+    }
+
+    /// The state the timeline starts from.
+    pub fn base(&self) -> &DocumentState {
+        &self.base
+    }
+
+    /// Current state.
+    pub fn state(&self) -> &DocumentState {
+        &self.state
+    }
+
+    /// The timeline.
+    pub fn timeline(&self) -> &Timeline {
+        &self.timeline
+    }
+
+    /// The active sketch plane.
+    pub fn active_plane(&self) -> &Plane {
+        &self.state.planes[&self.state.active_plane]
+    }
+
+    /// Increases with every change of the state, timeline or selection.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Whether there are changes since the last save.
+    pub fn is_dirty(&self) -> bool {
+        self.revision != self.saved_revision
+    }
+
+    /// Marks the current revision as saved.
+    pub fn mark_saved(&mut self) {
+        self.saved_revision = self.revision;
+    }
+
+    /// Labels of the undo steps, oldest first.
+    pub fn undo_labels(&self) -> Vec<&'static str> {
+        self.undo.iter().map(|s| s.label).collect()
+    }
+
+    /// Labels of the redo steps, next first.
+    pub fn redo_labels(&self) -> Vec<&'static str> {
+        self.redo.iter().rev().map(|s| s.label).collect()
+    }
+
+    /// Memory used by the undo history (estimate, bytes).
+    pub fn undo_bytes(&self) -> usize {
+        self.undo_bytes
+    }
+
+    /// Hands out an id for an object created by the next operation.
+    pub fn fresh_id(&mut self) -> Id {
+        self.state.fresh_id()
+    }
+
+    fn bump(&mut self) {
+        self.revision += 1;
+    }
+
+    fn snapshot(&self, label: &'static str) -> Snapshot {
+        Snapshot {
+            label,
+            bytes: self.state.bytes() + self.timeline.features.len() * 256,
+            state: self.state.clone(),
+            timeline: self.timeline.clone(),
+        }
+    }
+
+    fn push_undo(&mut self, snap: Snapshot) {
+        self.undo_bytes += snap.bytes;
+        self.undo.push(snap);
+        self.redo.clear();
+        while self.undo_bytes > self.undo_budget && self.undo.len() > 1 {
+            let old = self.undo.remove(0);
+            self.undo_bytes -= old.bytes;
+        }
+    }
+
+    /// Applies an operation as a new undo step and a new feature at the roll-back marker.
+    /// A failed operation changes nothing.
+    pub fn apply(&mut self, op: Operation) -> Result<EditReport, DocError> {
+        self.apply_at(op, None)
+    }
+
+    /// Like [`Document::apply`], but an edit that continues the previous one within
+    /// [`MERGE_WINDOW_MS`] (a drag, a slider, repeated typing) merges into the same undo step
+    /// and feature. `now_ms` is a monotonic clock in milliseconds.
+    pub fn apply_merging(&mut self, op: Operation, now_ms: u64) -> Result<EditReport, DocError> {
+        self.apply_at(op, Some(now_ms))
+    }
+
+    /// Ends a continuous edit (mouse release): the next edit starts a new undo step.
+    pub fn end_merge(&mut self) {
+        self.last_edit_ms = None;
+    }
+
+    fn apply_at(&mut self, op: Operation, now_ms: Option<u64>) -> Result<EditReport, DocError> {
+        let merging = match (now_ms, self.last_edit_ms) {
+            (Some(now), Some(last)) => now.saturating_sub(last) <= MERGE_WINDOW_MS,
+            _ => false,
+        };
+        let marker = self.timeline.marker;
+        if merging && marker > 0 && !self.undo.is_empty() {
+            let previous = &self.timeline.features[marker - 1];
+            if let Some(merged) = op.merge_after(&previous.op) {
+                // Recompute from the state before the merged step.
+                let mut state = self
+                    .undo
+                    .last()
+                    .map(|s| s.state.clone())
+                    .unwrap_or_default();
+                merged.apply(&mut state)?;
+                // The selection follows the increment only.
+                let lineage = op.apply(&mut self.state.clone())?;
+                self.state = state;
+                self.timeline.features[marker - 1].op = merged;
+                self.redo.clear();
+                self.last_edit_ms = now_ms;
+                return Ok(self.after_edit(&lineage));
+            }
+        }
+        let mut state = self.state.clone();
+        let lineage = op.apply(&mut state)?;
+        let snap = self.snapshot(op.label());
+        self.push_undo(snap);
+        self.state = state;
+        self.next_feature += 1;
+        self.timeline.features.insert(
+            marker,
+            Feature {
+                id: Id(self.next_feature),
+                op,
+                suppressed: false,
+                error: None,
+            },
+        );
+        self.timeline.marker += 1;
+        self.last_edit_ms = now_ms;
+        Ok(self.after_edit(&lineage))
+    }
+
+    fn after_edit(&mut self, lineage: &Lineage) -> EditReport {
+        self.bump();
+        let mut vanished = self.selection.apply_lineage(lineage);
+        for e in self.selection.prune(&self.state) {
+            if !vanished.contains(&e) {
+                vanished.push(e);
+            }
+        }
+        EditReport { vanished }
+    }
+
+    /// Undoes the last model step (the selection's own history is kept).
+    pub fn undo(&mut self) -> Result<EditReport, DocError> {
+        let snap = self.undo.pop().ok_or(DocError::NothingToUndo)?;
+        self.undo_bytes -= snap.bytes;
+        let current = self.snapshot(snap.label);
+        self.redo.push(current);
+        self.state = snap.state;
+        self.timeline = snap.timeline;
+        self.last_edit_ms = None;
+        Ok(self.after_edit(&Lineage::default()))
+    }
+
+    /// Redoes the last undone model step.
+    pub fn redo(&mut self) -> Result<EditReport, DocError> {
+        let snap = self.redo.pop().ok_or(DocError::NothingToUndo)?;
+        let current = self.snapshot(snap.label);
+        self.undo_bytes += current.bytes;
+        self.undo.push(current);
+        self.state = snap.state;
+        self.timeline = snap.timeline;
+        self.last_edit_ms = None;
+        Ok(self.after_edit(&Lineage::default()))
+    }
+
+    /// Recomputes the state from the base and the active, unsuppressed features. Features
+    /// that fail are flagged with an error; the rest still run.
+    fn replay(&mut self) {
+        let mut state = self.base.clone();
+        let marker = self.timeline.marker.min(self.timeline.features.len());
+        self.timeline.marker = marker;
+        for f in &mut self.timeline.features[..marker] {
+            f.error = None;
+            if f.suppressed {
+                continue;
+            }
+            if let Err(e) = f.op.apply(&mut state) {
+                f.error = Some(e.message_id().to_owned());
+            }
+        }
+        // Ids handed out before a roll-back stay used.
+        state.next_id = state.next_id.max(self.state.next_id);
+        self.state = state;
+    }
+
+    fn timeline_edit(
+        &mut self,
+        label: &'static str,
+        edit: impl FnOnce(&mut Timeline) -> Result<(), DocError>,
+    ) -> Result<EditReport, DocError> {
+        let snap = self.snapshot(label);
+        let mut timeline = self.timeline.clone();
+        edit(&mut timeline)?;
+        self.push_undo(snap);
+        self.timeline = timeline;
+        self.replay();
+        self.last_edit_ms = None;
+        let recomputed = self.selection.recompute(&self.state);
+        let mut report = self.after_edit(&Lineage::default());
+        report.vanished.extend(recomputed);
+        Ok(report)
+    }
+
+    fn feature_index(&self, feature: Id) -> Result<usize, DocError> {
+        self.timeline
+            .features
+            .iter()
+            .position(|f| f.id == feature)
+            .ok_or(DocError::NoSuchElement)
+    }
+
+    /// Moves the roll-back marker so that `count` features are active.
+    pub fn rollback_to(&mut self, count: usize) -> Result<EditReport, DocError> {
+        if count > self.timeline.features.len() {
+            return Err(DocError::NoSuchElement);
+        }
+        self.timeline_edit("Move timeline marker", |t| {
+            t.marker = count;
+            Ok(())
+        })
+    }
+
+    /// Suppresses or restores a feature.
+    pub fn suppress(&mut self, feature: Id, suppressed: bool) -> Result<EditReport, DocError> {
+        let i = self.feature_index(feature)?;
+        self.timeline_edit("Suppress feature", |t| {
+            t.features[i].suppressed = suppressed;
+            Ok(())
+        })
+    }
+
+    /// Replaces the parameters of a feature; later features are recomputed.
+    pub fn edit_feature(&mut self, feature: Id, op: Operation) -> Result<EditReport, DocError> {
+        let i = self.feature_index(feature)?;
+        if self.timeline.features[i].op.name() != op.name() {
+            return Err(DocError::WrongKind);
+        }
+        self.timeline_edit("Edit feature", |t| {
+            t.features[i].op = op;
+            Ok(())
+        })
+    }
+
+    /// Deletes a feature from the timeline; later features are recomputed.
+    pub fn delete_feature(&mut self, feature: Id) -> Result<EditReport, DocError> {
+        let i = self.feature_index(feature)?;
+        self.timeline_edit("Delete feature", |t| {
+            t.features.remove(i);
+            if i < t.marker {
+                t.marker -= 1;
+            }
+            Ok(())
+        })
+    }
+
+    /// Deterministic hash of the state, used by `@undoable` scenarios.
+    pub fn state_hash(&self) -> String {
+        state_hash(&self.state)
+    }
+
+    /// Notes a selection change (the selection is not part of model undo).
+    pub fn selection_changed(&mut self) {
+        self.bump();
+    }
+
+    /// Ids of all objects (bodies, groups and instances).
+    pub fn object_ids(&self) -> BTreeSet<Id> {
+        self.state.objects.keys().copied().collect()
+    }
+}
+
+/// Deterministic hash of a state.
+pub fn state_hash(state: &DocumentState) -> String {
+    let json = serde_json::to_string(state).expect("state serialises");
+    let mut hasher = DefaultHasher::new();
+    json.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use glam::DVec3;
+    use sketch_core::Pov;
+
+    use super::*;
+    use crate::polymesh::PolyMesh;
+
+    fn add_box(doc: &mut Document) -> Id {
+        let id = doc.fresh_id();
+        doc.apply(Operation::AddBody {
+            id,
+            name: "Box".into(),
+            mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0))),
+            parent: None,
+        })
+        .unwrap();
+        id
+    }
+
+    #[test]
+    fn new_document_opens_on_the_floor_plan() {
+        assert_eq!(Document::new().active_plane().pov, Pov::FLOOR_PLAN);
+    }
+
+    #[test]
+    fn undo_restores_state_and_timeline() {
+        let mut doc = Document::new();
+        let before = doc.state_hash();
+        doc.apply(Operation::SetPlanePov {
+            plane: crate::model::FLOOR_PLAN,
+            pov: Pov::new(0.0, 0.0, 100.0),
+        })
+        .unwrap();
+        assert_ne!(doc.state_hash(), before);
+        assert_eq!(doc.timeline().features.len(), 1);
+        doc.undo().unwrap();
+        assert_eq!(doc.state_hash(), before);
+        assert!(doc.timeline().features.is_empty());
+        doc.redo().unwrap();
+        assert_eq!(doc.active_plane().pov, Pov::new(0.0, 0.0, 100.0));
+    }
+
+    #[test]
+    fn failed_operation_changes_nothing() {
+        let mut doc = Document::new();
+        let err = doc.apply(Operation::SetPlanePov {
+            plane: crate::model::FLOOR_PLAN,
+            pov: Pov::new(-100.0, 0.0, 0.0),
+        });
+        assert_eq!(err.unwrap_err().message_id(), "The vector has zero length");
+        assert!(doc.undo().is_err());
+        assert!(doc.timeline().features.is_empty());
+    }
+
+    #[test]
+    fn a_hundred_drag_updates_make_one_undo_step() {
+        let mut doc = Document::new();
+        let body = add_box(&mut doc);
+        let before = doc.state_hash();
+        for i in 0..100 {
+            doc.apply_merging(
+                Operation::Move {
+                    elements: vec![ElementRef::Object(body)],
+                    delta: DVec3::X,
+                },
+                1000 + i * 16,
+            )
+            .unwrap();
+        }
+        doc.end_merge();
+        assert_eq!(doc.undo_labels(), vec!["Add body", "Move"]);
+        assert_eq!(doc.timeline().features.len(), 2);
+        assert_eq!(
+            doc.state().objects[&body].transform.translation,
+            DVec3::new(100.0, 0.0, 0.0)
+        );
+        doc.undo().unwrap();
+        assert_eq!(doc.state_hash(), before);
+    }
+
+    #[test]
+    fn a_pause_starts_a_new_step() {
+        let mut doc = Document::new();
+        let body = add_box(&mut doc);
+        let mv = Operation::Move {
+            elements: vec![ElementRef::Object(body)],
+            delta: DVec3::X,
+        };
+        doc.apply_merging(mv.clone(), 0).unwrap();
+        doc.apply_merging(mv.clone(), 400).unwrap();
+        doc.apply_merging(mv, 1000).unwrap();
+        assert_eq!(doc.undo_labels().len(), 3);
+    }
+
+    #[test]
+    fn replay_is_deterministic_and_suppress_and_rollback_work() {
+        let mut doc = Document::new();
+        let body = add_box(&mut doc);
+        doc.apply(Operation::Move {
+            elements: vec![ElementRef::Object(body)],
+            delta: DVec3::X * 5.0,
+        })
+        .unwrap();
+        let hash = doc.state_hash();
+        let again = Document::from_parts(doc.base().clone(), doc.timeline().clone());
+        assert_eq!(again.state_hash(), hash);
+
+        let mv = doc.timeline().features[1].id;
+        doc.suppress(mv, true).unwrap();
+        assert_eq!(
+            doc.state().objects[&body].transform.translation,
+            DVec3::ZERO
+        );
+        doc.undo().unwrap();
+        assert_eq!(doc.state_hash(), hash);
+
+        doc.rollback_to(1).unwrap();
+        assert_eq!(
+            doc.state().objects[&body].transform.translation,
+            DVec3::ZERO
+        );
+        // A new feature goes in at the marker.
+        doc.apply(Operation::Rename {
+            element: ElementRef::Object(body),
+            name: "Crate".into(),
+        })
+        .unwrap();
+        assert_eq!(doc.timeline().features[1].op.label(), "Rename");
+        doc.rollback_to(3).unwrap();
+        assert_eq!(doc.state().objects[&body].name, "Crate");
+        assert_eq!(
+            doc.state().objects[&body].transform.translation,
+            DVec3::X * 5.0
+        );
+
+        doc.edit_feature(
+            mv,
+            Operation::Move {
+                elements: vec![ElementRef::Object(body)],
+                delta: DVec3::Y,
+            },
+        )
+        .unwrap();
+        assert_eq!(doc.state().objects[&body].transform.translation, DVec3::Y);
+    }
+
+    #[test]
+    fn failing_features_are_flagged_not_dropped() {
+        let mut doc = Document::new();
+        let body = add_box(&mut doc);
+        doc.apply(Operation::Move {
+            elements: vec![ElementRef::Object(body)],
+            delta: DVec3::X,
+        })
+        .unwrap();
+        let add = doc.timeline().features[0].id;
+        doc.suppress(add, true).unwrap();
+        assert_eq!(doc.timeline().features.len(), 2);
+        assert_eq!(
+            doc.timeline().features[1].error.as_deref(),
+            Some("The element no longer exists")
+        );
+    }
+}
