@@ -737,8 +737,9 @@ BDD proves behaviour; this proves the **geometry**. It runs without GTK, Vulkan 
   nightly, failures saved as fixtures · **metamorphic** tests (rotation/translation equivariance,
   scaling `k, k², k³`, curve-order independence, bit-identical re-weave) · Hausdorff distance to
   analytic surfaces · exact robust predicates on near-degenerate input · `cargo-mutants`
-  (known survivors listed with a reason in `.cargo/mutants-baseline.txt`; the nightly job fails
-  on any other survivor and the list may only shrink) · `cargo-fuzz` (no panics, NaNs, endless
+  (known survivors listed with a reason in `.cargo/mutants-baseline.txt` for `sketch-core` and
+  `.cargo/mutants-baseline-sketch-doc.txt` for `sketch-doc`; the nightly job fails on any other
+  survivor and the lists may only shrink) · `cargo-fuzz` (no panics, NaNs, endless
   loops).
 
 ```ruby
@@ -817,6 +818,12 @@ before 1.0, with a migration tool from M2 onwards.
       21 equivalent survivors reviewed with a reason in `.cargo/mutants-baseline.txt`, which may
       only shrink; any new survivor fails `scripts/check-mutants.rb`), `cargo-fuzz` (4 targets × 10 min),
       verification with fresh seeds, benchmarks with targets
+- [x] Nightly suite completed (M2): `cargo-mutants` also on `sketch-doc` (529 mutants: 411 caught,
+      41 unviable, 77 survivors recorded as known test gaps in
+      `.cargo/mutants-baseline-sketch-doc.txt`), all 6 fuzz targets (a new target missing from
+      the workflow fails the job), property tests with 4096 fresh cases, scenarios in random
+      order (en and pl), strict criterion targets (`scripts/check-criterion.rb`), `cargo audit`;
+      **every release runs the whole Nightly suite first** and publishes nothing if it fails
 - [x] Translations `en`/`pl` embedded at build time, completeness check (`rake i18n:check`)
 - [x] GitHub Actions (build, lint, tests, BDD, verification, licences, AppImage, Flatpak); CONTRIBUTING, templates
 - [x] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the

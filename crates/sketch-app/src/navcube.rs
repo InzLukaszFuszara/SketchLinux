@@ -139,10 +139,10 @@ impl Geometry {
                     0
                 }
             };
-            if let Some(v) = cube_view(&f, idx(a), idx(b)) {
-                if best.is_none_or(|(d, _)| depth > d) {
-                    best = Some((depth, v));
-                }
+            if let Some(v) = cube_view(&f, idx(a), idx(b))
+                && best.is_none_or(|(d, _)| depth > d)
+            {
+                best = Some((depth, v));
             }
         }
         best.map(|(_, v)| v)

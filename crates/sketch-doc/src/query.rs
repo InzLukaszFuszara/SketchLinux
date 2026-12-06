@@ -315,20 +315,18 @@ fn kinds_in(e: &Expr, out: &mut BTreeSet<Kind>) {
         Expr::Not(a) => kinds_in(a, out),
         Expr::Cmp(l, op, r) => {
             for o in [l, r] {
-                if let Operand::Prop(p) = o {
-                    if let Some(k) = p.split('.').next().and_then(Kind::parse) {
-                        if p.contains('.') {
-                            out.insert(k);
-                        }
-                    }
+                if let Operand::Prop(p) = o
+                    && let Some(k) = p.split('.').next().and_then(Kind::parse)
+                    && p.contains('.')
+                {
+                    out.insert(k);
                 }
             }
-            if *op == "==" {
-                if let (Operand::Prop(p), Operand::Str(s)) = (l, r) {
-                    if p == "kind" {
-                        out.extend(Kind::parse(s));
-                    }
-                }
+            if *op == "=="
+                && let (Operand::Prop(p), Operand::Str(s)) = (l, r)
+                && p == "kind"
+            {
+                out.extend(Kind::parse(s));
             }
         }
         Expr::Truthy(_) => {}
@@ -401,13 +399,13 @@ impl Ctx<'_> {
         let st = self.st;
         let kind = st.kind_of(e)?;
         let mut parts: Vec<&str> = path.split('.').collect();
-        if parts.len() > 1 {
-            if let Some(k) = Kind::parse(parts[0]) {
-                if k != kind {
-                    return None;
-                }
-                parts.remove(0);
+        if parts.len() > 1
+            && let Some(k) = Kind::parse(parts[0])
+        {
+            if k != kind {
+                return None;
             }
+            parts.remove(0);
         }
         let centre = || {
             let pts = self.points(e);

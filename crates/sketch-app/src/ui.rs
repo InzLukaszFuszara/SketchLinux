@@ -912,10 +912,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let st = vp.state.borrow();
             // Controls follow the document (undo, open, timeline edits) without re-applying.
             syncing.set(true);
-            if let Some(i) = SectionMode::ALL.iter().position(|m| *m == st.mode) {
-                if !mode_buttons[i].is_active() {
-                    mode_buttons[i].set_active(true);
-                }
+            if let Some(i) = SectionMode::ALL.iter().position(|m| *m == st.mode)
+                && !mode_buttons[i].is_active()
+            {
+                mode_buttons[i].set_active(true);
             }
             let unit_index = Unit::ALL.iter().position(|u| *u == st.unit).unwrap_or(0) as u32;
             if unit_drop.selected() != unit_index {
@@ -1698,10 +1698,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                         .title(tt("Inspector"))
                         .content_height(420)
                         .build();
-                    if let Some(parent) = inspector.widget.parent() {
-                        if let Some(d) = parent.downcast_ref::<adw::ToolbarView>() {
-                            d.set_content(None::<&gtk::Widget>);
-                        }
+                    if let Some(parent) = inspector.widget.parent()
+                        && let Some(d) = parent.downcast_ref::<adw::ToolbarView>()
+                    {
+                        d.set_content(None::<&gtk::Widget>);
                     }
                     let tv = adw::ToolbarView::new();
                     tv.add_top_bar(&adw::HeaderBar::new());
@@ -1847,22 +1847,21 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(name) = env("SKETCHLINUX_SAMPLE") {
         load_sample(&name);
     }
-    if let Some(mode) = env("SKETCHLINUX_SECTION_MODE") {
-        if let Some(i) = SectionMode::ALL
+    if let Some(mode) = env("SKETCHLINUX_SECTION_MODE")
+        && let Some(i) = SectionMode::ALL
             .iter()
             .position(|m| m.name().eq_ignore_ascii_case(&mode))
-        {
-            mode_buttons[i].set_active(true);
-        }
+    {
+        mode_buttons[i].set_active(true);
     }
     if let Some(u) = env("SKETCHLINUX_UNIT").and_then(|u| Unit::from_symbol(&u)) {
         unit_drop.set_selected(Unit::ALL.iter().position(|x| *x == u).unwrap_or(0) as u32);
     }
-    if let Some(text) = env("SKETCHLINUX_PLANE") {
-        if let Ok(p) = Pov::parse(&text) {
-            let _ = viewport.state.borrow_mut().set_plane(p);
-            sync();
-        }
+    if let Some(text) = env("SKETCHLINUX_PLANE")
+        && let Ok(p) = Pov::parse(&text)
+    {
+        let _ = viewport.state.borrow_mut().set_plane(p);
+        sync();
     }
     if let Some(view) = env("SKETCHLINUX_VIEW").and_then(|v| CubeView::parse(&v)) {
         viewport.state.borrow_mut().camera.orientation = view.orientation();

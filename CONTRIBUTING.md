@@ -56,5 +56,8 @@ Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 1. Set the version in `Cargo.toml` (`[workspace.package]`) and `ruby/sketchlinux/lib/sketchlinux/version.rb`.
 2. Write the notes in `docs/releases/<version>.md`.
 3. Actions → **Release** → *Run workflow* with the version (or push a tag `v<version>`). The
-   workflow runs the full CI on that commit and attaches exactly the packages it tested
-   (AppImage, Flatpak bundle, precompiled and source gems, `SHA256SUMS`).
+   workflow runs the full CI **and the full Nightly suite** (mutation tests, fuzzing, property
+   tests and verification with fresh seeds, scenarios in random order, strict benchmarks,
+   dependency audit) on that commit. Only when both pass does it attach exactly the packages
+   it tested (AppImage, Flatpak bundle, precompiled and source gems, `SHA256SUMS`). The
+   Nightly part takes a few hours, mostly for `cargo-mutants`.

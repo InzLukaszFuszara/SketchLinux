@@ -6,7 +6,8 @@ description = "SketchLinux — 3D sketching with Bézier curves for GNOME"
 license = "GPL-3.0-or-later"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# zip ≥ 9.9 (RUSTSEC-2026-0367…0548 fixed) needs Rust 1.89; sketch-core and the gem stay at the workspace MSRV.
+rust-version = "1.89"
 repository.workspace = true
 authors.workspace = true
 

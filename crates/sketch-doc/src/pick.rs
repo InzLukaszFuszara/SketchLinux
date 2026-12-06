@@ -823,10 +823,10 @@ pub fn region_pick(
                 })
             })
             .collect();
-        if let Some(shapes) = shapes.filter(|s| !s.is_empty()) {
-            if region_hits(&shapes, region) {
-                out.push(ElementRef::Object(id));
-            }
+        if let Some(shapes) = shapes.filter(|s| !s.is_empty())
+            && region_hits(&shapes, region)
+        {
+            out.push(ElementRef::Object(id));
         }
     }
     out

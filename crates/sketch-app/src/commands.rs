@@ -190,10 +190,10 @@ impl Commands {
             search.connect_search_changed(move |s| {
                 list.invalidate_filter();
                 let text = s.text();
-                if let Some(i) = commands.iter().position(|c| matches(&text, c)) {
-                    if let Some(row) = list.row_at_index(i as i32) {
-                        list.select_row(Some(&row));
-                    }
+                if let Some(i) = commands.iter().position(|c| matches(&text, c))
+                    && let Some(row) = list.row_at_index(i as i32)
+                {
+                    list.select_row(Some(&row));
                 }
             });
         }

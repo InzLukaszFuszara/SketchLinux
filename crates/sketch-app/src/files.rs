@@ -136,10 +136,10 @@ impl Files {
         let path = self.vp.state.borrow().path.clone();
         match path {
             Some(path) => {
-                if self.write(&path) {
-                    if let Some(then) = then {
-                        then();
-                    }
+                if self.write(&path)
+                    && let Some(then) = then
+                {
+                    then();
                 }
             }
             None => self.save_as(then),

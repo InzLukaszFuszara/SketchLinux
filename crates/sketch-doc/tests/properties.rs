@@ -18,6 +18,14 @@ use sketch_core::Unit;
 use sketch_doc::file;
 use sketch_doc::{Document, ElementRef, Id, ObjectKind, Operation, Operator, PickMethod, PolyMesh};
 
+/// Cases per property: the default here, or `PROPTEST_CASES` (nightly runs many more).
+fn cases(default: u32) -> u32 {
+    std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
 /// One random edit; indices are taken modulo what exists when it is applied.
 #[derive(Debug, Clone)]
 enum Edit {
@@ -126,8 +134,10 @@ fn apply(doc: &mut Document, e: &Edit) -> bool {
                 .edges()
                 .into_iter()
                 .collect();
-            let (a, b) = edges[*j % edges.len()];
-            let _ = doc.apply(Operation::SplitEdge { body, a, b, t: *t });
+            // Merges can collapse a body until it has no edges left.
+            if let Some(&(a, b)) = edges.get(*j % edges.len().max(1)) {
+                let _ = doc.apply(Operation::SplitEdge { body, a, b, t: *t });
+            }
             true
         }
         Edit::Merge(i, j, k) => {
@@ -150,7 +160,7 @@ fn apply(doc: &mut Document, e: &Edit) -> bool {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(64))]
+    #![proptest_config(ProptestConfig::with_cases(cases(64)))]
 
     /// M2.1 and M2.3: ids survive unrelated edits, undo/redo and save/load; ids are never
     /// reused after undo; a saved and reloaded document has the same state hash.
@@ -250,7 +260,7 @@ fn vertices_and_edges(doc: &Document) -> BTreeSet<ElementRef> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(128))]
+    #![proptest_config(ProptestConfig::with_cases(cases(128)))]
 
     /// M2.13: random split and merge sequences on a selected cuboid; the selection equals the
     /// oracle's lineage closure.

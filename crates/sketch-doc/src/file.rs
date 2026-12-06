@@ -237,11 +237,14 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, FileError> {
     }
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| FileError::NotADocument)?;
     let mut meshes = BTreeMap::new();
-    let names: Vec<String> = zip
-        .file_names()
-        .filter(|n| n.starts_with("meshes/") && n.ends_with(".cbor"))
-        .map(str::to_owned)
-        .collect();
+    let mut names: Vec<String> = Vec::new();
+    for n in zip.file_names() {
+        // An entry name that cannot be decoded makes the file damaged.
+        let n = n.map_err(|e| FileError::Damaged(e.to_string()))?;
+        if n.starts_with("meshes/") && n.ends_with(".cbor") {
+            names.push(n.into_owned());
+        }
+    }
     for name in names {
         let raw = read_entry(&mut zip, &name)?;
         let mesh: PolyMesh =
@@ -464,7 +467,7 @@ mod tests {
         let zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
         let meshes = zip
             .file_names()
-            .filter(|n| n.starts_with("meshes/"))
+            .filter(|n| n.as_ref().is_ok_and(|n| n.starts_with("meshes/")))
             .count();
         assert_eq!(meshes, 1);
         // Saving again gives the same bytes (stable output for version control).
