@@ -186,6 +186,22 @@ eye = c_v + d · m,   back = m,   right = u,   up = w      camera of the plane v
 - The toggle is stored per document. A new document opens on the floor plan in the usual 3D
   view: the camera turns and the clip starts only when the user switches the plane.
 
+**Construction planes** are built from other elements and keep references to them; they are
+recomputed after every edit, so they follow their inputs, and their timeline feature is
+flagged when an input disappears. Each gives an origin `o` and a unit normal `m`, which the
+canonical POV `[MATH-13.1]` turns into an ordinary plane (editable like any other: moving or
+tilting one by hand frees it from its inputs):
+
+```
+three points a, b, c:      o = a,   m = normalize((b − a) × (c − a))                       [MATH-2.4]
+tangent to a face at p:    o = p,   m = n_face                                             [MATH-2.5]
+angle θ to an edge a → b:  e = normalize(b − a),  m₀ = normal of the edge's first face,
+                           m = m₀ cos θ + (e × m₀) sin θ + e (e·m₀)(1 − cos θ),  o = a     [MATH-2.6]
+mid-plane, two points:     o = (a + b)/2,   m = normalize(b − a)
+mid-plane, two faces:      m = n₁,   o = p₁ + ((p₂ − p₁)·m / 2) m    (|n₁·n₂| ≥ 1 − 10⁻⁹)   [MATH-2.7]
+offset d from a plane/face: o' = o + d m   (d a length or a percent length [MATH-1.4])    [MATH-2.8]
+```
+
 ### 3.3 POV frame — one frame for every tool `[MATH-3]`
 
 The plane basis of §3.2 is also **the** rotated coordinate frame of the program:
@@ -195,6 +211,21 @@ F(p) = [ u  w  m ]          right-handed orthonormal (u × w = m)               
 axes:  U = u,  W = w,  N = m
 local → world:  x = o + F(p) · (a, b, c)
 ```
+
+**Plane gizmo.** At the plane's origin a gizmo shows `U`, `W` and `N` as arrows with a ring
+about `U` and one about `W`. Dragging an arrow moves the origin along its axis; dragging a ring
+tilts the plane and updates the percentages live (canonical POV `[MATH-13.1]`). One drag is one
+undo step. The pointer ray `r(s) = p + s·d` drives both:
+
+```
+arrow along unit a through o:  t = ((p − o)·a − ((p − o)·d)(a·d)/(d·d)) / (1 − (a·d)²/(d·d))
+                               o' = o + (t_now − t_press) a                                  [MATH-3.2]
+ring about unit a through o:   xᵢ = rᵢ ∩ {(x − o)·a = 0},  vᵢ = xᵢ − o
+                               θ = atan2(a·(v₀ × v₁), v₀·v₁),   m' = rot(a, θ) m             [MATH-3.3]
+```
+
+From the keyboard, `Shift+←/→` and `Shift+↑/↓` move the origin along `U` and `W`, and
+`Shift+Page Up/Down` along `N`, by 10 % of the scale of 100 %; the percentages can be typed.
 
 "Along X / Y / Z in the rotated space" means along `U` / `W` / `N`. The zero POV gives the world
 axes (`U = x̂`, `W = ŷ`, `N = ẑ`), so world-aligned work needs no special case. Sketch planes,
@@ -457,6 +488,14 @@ of the window behind the side panels `[MATH-14.8]`:
 c_v = centre of AABB(visible geometry)               (world origin when the document is empty)
 d   = max(d_now, r / sin(fov/2))   r = bounding-sphere radius     (zoom out only if it does not fit)  [MATH-14.8]
 viewport centre = centre of the 3D view widget, excluding the ribbon, side panel and context bar
+```
+
+**Look at plane** turns the camera straight onto a plane: its axes become the plane's frame, so
+the camera looks along `−m`, `U` points right and `W` up, and the pivot moves to the plane's
+origin (shortcut `Shift+V`, command palette, Plane tab, Ruby `Camera#look_at_plane`):
+
+```
+q = quat([ u  w  m ])      columns: right = u, up = w, back = m                      [MATH-14.9]
 ```
 
 The camera's orientation is set by the button (or kept); only the pivot and, when needed, the
@@ -1076,7 +1115,11 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       per-frame values come with the tool frame below)
 - [ ] Plane panel: three percentage fields (expressions later in M6), live tilt readout, presets;
       **new documents open on the floor plan**
-- [ ] Plane origin by click or typed; on-canvas gizmo; plane-aligned grid; *look at plane*; named planes
+- [x] Plane origin by click (snapping to vertices and faces) or typed (`origin x; y; z`);
+      on-canvas gizmo `[MATH-3.2]` `[MATH-3.3]` with keyboard nudges and accessible names;
+      plane-aligned grid (can be switched off); *look at plane* `[MATH-14.9]`; named planes
+      (save the active plane, list them on the Plane tab and in the outliner, activate);
+      scenarios in `plane_tools.feature`
 - [ ] **Plane view** (§3.2) `[MATH-2.3]`: activating a plane turns the camera to look at it from
       its front side (back = `m`, `u` right, animated), elements behind the plane are shown and
       everything in front of it is clipped (clip distance with the slab clips, section outline
@@ -1088,8 +1131,11 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       centred in the 3D view (not the window behind the side panels), zooming out only when it
       does not fit; one animated transition; oracle spec and scenarios in
       `viewport_navigation.feature`
-- [ ] **Construction planes**: three points, tangent, angle to edge, mid-plane, offset — each
-      convertible to a POV
+- [x] **Construction planes** `[MATH-2.4]`–`[MATH-2.8]`: three points, tangent, angle to edge,
+      mid-plane, offset (length or percent) — each converted to a POV `[MATH-13.1]`, editable
+      like any plane; timeline features that reference their inputs, follow them and are
+      flagged when an input disappears; oracle spec with the canonical POV round trip;
+      `construction_planes.feature`
 - [ ] **Section slabs** `[MATH-4]`: depth, modes, isolate, follow view, slice-through, band on sketches
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)

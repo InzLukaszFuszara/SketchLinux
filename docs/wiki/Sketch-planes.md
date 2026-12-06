@@ -51,11 +51,36 @@ the document's unit. For `0; 0; 100` and 100 % = 2 m, `|V|` is about 2.83 m.
 Every plane has its own scale. New planes get the document's default scale, which scripts
 set with `doc.pov_scale = "1 m"`.
 
+## The origin and the gizmo
+
+![The Plane tab with the gizmo, the plane list and the outliner](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-plane-gizmo-en.png)
+
+Every plane passes through its **origin**. To move it:
+
+- type it in the **Origin** field of the Plane tab, e.g. `0; 0; 3 m`, and press Enter, or type
+  `origin 0; 0; 3 m` in the Measurements box;
+- click **Pick origin** and then click a point in the 3D view. A corner of the model snaps to
+  the vertex, a face gives the point on the face, and empty space gives the point on the
+  plane;
+- drag the **gizmo**. While the Plane tab is open, the gizmo shows the plane's axes at the
+  origin: red U, green W and blue N. Drag an arrow to move the origin along it. Drag a ring to
+  tilt the plane; the percentages change as you drag. Each drag is one step of undo;
+- use the keyboard: in the 3D view, `Shift+←/→` and `Shift+↑/↓` move the origin along U and W,
+  and `Shift+Page Up/Page Down` along N, by 10 % of the scale of 100 %. A screen reader
+  announces where the plane is.
+
+The grid of the active plane is drawn at its origin. **Plane grid** on the Plane tab hides it.
+**Look at plane** (`Shift+V`, also in the command palette) turns the camera straight onto
+the plane, with U to the right, and centres the origin.
+
 ## Named planes
 
-Scripts can add, rename, move, activate and delete planes; the window gets a plane list in a
-later version. Every change is one step of undo and is saved with the document. The floor
-plan cannot be deleted. When you delete the active plane, the floor plan becomes active.
+**Save plane** on the Plane tab keeps the active plane under the name typed next to it. The
+drop-down on the Plane tab lists every plane; choosing one makes it active. The outliner lists
+the planes too: press Enter on a plane, or double-click it, to make it active. Scripts can
+add, rename, move, activate and delete planes. Every change is one step of undo and is saved
+with the document. The floor plan cannot be deleted. When you delete the active plane, the
+floor plan becomes active.
 
 ```ruby
 doc = SketchLinux.active_document
@@ -73,6 +98,41 @@ roof.delete                             # the floor plan is active again
 `[-2000, 0, 2000]` (mm), `#length(50)` is half the scale, and `#normal`, `#frame` and `#tilt`
 describe the plane. `Pov.parse("0; 0; 100; 2 m")` reads typed text with the program's own
 rules.
+
+Scripts place, view and save planes like this:
+
+```ruby
+plane = doc.active_plane
+plane.origin_text = "0; 0; 3 m"
+plane.nudge(:u)                       # 10 % of the scale along U
+doc.camera.look_at_plane              # back axis = normal, U to the right
+plane.save_as("Roof")                 # a named copy, now active
+```
+
+## Construction planes
+
+A construction plane is built from parts of the model and follows them: when the model
+changes, the plane moves with it. Scripts build them with `doc.planes.construct`:
+
+| Construction | Arguments | The plane |
+|---|---|---|
+| `:three_points` | `points: [p, q, r]` | through three points or vertices |
+| `:tangent` | `face:`, `point:` | touches a face at a point |
+| `:angle_to_edge` | `edge:`, `angle:` | turned about an edge by an angle from the edge's face |
+| `:mid_plane` | `a:`, `b:` | halfway between two points or two parallel faces |
+| `:offset` | `base:`, `distance:` | parallel to a plane or face, `distance` in mm, `"2 m"` or `"50 %"` |
+
+```ruby
+box = doc.add_box(size: [1000, 1000, 1000])
+top = SketchLinux::Ref.face(box.id, 1)
+shelf = doc.planes.construct(:offset, name: "Shelf", base: top, distance: "50 %")
+shelf.construction["kind"]             # => "offset"
+box.move([0, 0, 500])                  # the shelf moves up with the box
+```
+
+Each construction plane is a step on the timeline. If one of its inputs is deleted, the plane
+stays where it was and its timeline step is marked "An input of the construction plane is
+missing". Moving or tilting a construction plane by hand turns it into an ordinary plane.
 
 ## Files
 

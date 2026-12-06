@@ -219,6 +219,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let comma = tr("pl", "Floor plan") == t("Floor plan"); // Polish UI uses the decimal comma
     let settings = Rc::new(RefCell::new(Settings::load()));
     let viewport = Viewport::new();
+    viewport.state.borrow_mut().locale = locale_owned.clone();
     let toasts = adw::ToastOverlay::new();
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
@@ -467,10 +468,89 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let mut vector_widgets: Vec<&gtk::Widget> = fields_box.iter().collect();
     vector_widgets.push(scale_box.upcast_ref());
     vector_widgets.push(apply_pov.upcast_ref());
+    // Origin, view and named planes (ROADMAP §7 M3.3).
+    let origin_entry = gtk::Entry::builder()
+        .width_chars(16)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(t(
+            "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)",
+        ))
+        .build();
+    origin_entry.update_property(&[gtk::accessible::Property::Label(&t("Plane origin"))]);
+    let pick_origin = ribbon_toggle(
+        "⌖",
+        &t("Pick origin"),
+        &t("Click a point in the 3D view to place the origin (snaps to vertices and faces)"),
+    );
+    let look_button = ribbon_button(
+        "⊡",
+        &t("Look at plane"),
+        &format!(
+            "{} (Shift+V)",
+            t("Look straight at the plane, U to the right")
+        ),
+    );
+    look_button.set_action_name(Some("win.look-at-plane"));
+    let grid_toggle = ribbon_toggle(
+        "#",
+        &t("Plane grid"),
+        &t("Show the grid of the active plane"),
+    );
+    grid_toggle.set_active(true);
+    let gizmo_toggle = ribbon_toggle(
+        "✥",
+        &t("Gizmo"),
+        &t(
+            "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard",
+        ),
+    );
+    gizmo_toggle.set_active(true);
+    let planes_model = gtk::StringList::new(&[]);
+    let planes_drop = gtk::DropDown::builder()
+        .model(&planes_model)
+        .tooltip_text(t("Named planes: choose one to make it active"))
+        .valign(gtk::Align::End)
+        .build();
+    planes_drop.update_property(&[gtk::accessible::Property::Label(&t("Named planes"))]);
+    let plane_ids: Rc<RefCell<Vec<sketch_doc::Id>>> = Rc::default();
+    let plane_name_entry = gtk::Entry::builder()
+        .width_chars(8)
+        .css_classes(["ribbon-field"])
+        .placeholder_text(t("Name"))
+        .tooltip_text(t("Name of the plane to save"))
+        .build();
+    plane_name_entry.update_property(&[gtk::accessible::Property::Label(&t(
+        "Name of the plane to save",
+    ))]);
+    let save_plane = ribbon_button(
+        "＋",
+        &t("Save plane"),
+        &t("Save the active plane under the name"),
+    );
+    let origin_box = labelled_entry(&t("Origin"), &origin_entry);
+    let planes_box = gtk::Box::builder().spacing(2).build();
+    planes_box.append(&planes_drop);
+    planes_box.append(&labelled_entry(&t("Name"), &plane_name_entry));
     let plane_page = page(&[
         group(
             &t("Plane vector (percent offsets from the X axis)"),
             &vector_widgets,
+        ),
+        group(
+            &t("Origin"),
+            &[
+                origin_box.upcast_ref(),
+                pick_origin.upcast_ref(),
+                gizmo_toggle.upcast_ref(),
+            ],
+        ),
+        group(
+            &t("View"),
+            &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
+        ),
+        group(
+            &t("Named planes"),
+            &[planes_box.upcast_ref(), save_plane.upcast_ref()],
         ),
         group(
             &t("Presets"),
@@ -935,6 +1015,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             section_label.clone(),
         );
         let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
+        let (origin_entry, planes_model, planes_drop, plane_ids) = (
+            origin_entry.clone(),
+            planes_model.clone(),
+            planes_drop.clone(),
+            plane_ids.clone(),
+        );
         let (mode_buttons, unit_drop, syncing) =
             (mode_buttons.clone(), unit_drop.clone(), syncing.clone());
         let tt = tt.clone();
@@ -951,7 +1037,41 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             if unit_drop.selected() != unit_index {
                 unit_drop.set_selected(unit_index);
             }
+            // Named planes, in id order (the floor plan first).
+            let planes: Vec<(sketch_doc::Id, String)> = st
+                .doc
+                .state()
+                .planes
+                .iter()
+                .map(|(id, p)| (*id, tt(&p.name)))
+                .collect();
+            if *plane_ids.borrow() != planes.iter().map(|p| p.0).collect::<Vec<_>>()
+                || (0..planes_model.n_items())
+                    .filter_map(|i| planes_model.string(i))
+                    .map(|s| s.to_string())
+                    .ne(planes.iter().map(|p| p.1.clone()))
+            {
+                let names: Vec<&str> = planes.iter().map(|p| p.1.as_str()).collect();
+                planes_model.splice(0, planes_model.n_items(), &names);
+                *plane_ids.borrow_mut() = planes.iter().map(|p| p.0).collect();
+            }
+            let active = st.doc.state().active_plane;
+            if let Some(i) = plane_ids.borrow().iter().position(|id| *id == active)
+                && planes_drop.selected() != i as u32
+            {
+                planes_drop.set_selected(i as u32);
+            }
             syncing.set(false);
+            let o = st.plane_origin;
+            if !origin_entry.has_focus() {
+                origin_entry.set_text(&format!(
+                    "{}; {}; {}",
+                    format_length(o.x, st.unit, 2, comma),
+                    format_length(o.y, st.unit, 2, comma),
+                    format_length(o.z, st.unit, 2, comma)
+                ));
+            }
+            origin_entry.remove_css_class("error");
             let p = st.plane_pov;
             for (e, v) in fields.iter().zip([p.x, p.y, p.z]) {
                 e.set_text(&format_number(v, 3, comma));
@@ -977,11 +1097,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 None => String::new(),
             };
             tilt_label.set_label(&tilt_text);
-            let name = if p == Pov::FLOOR_PLAN {
-                tt("Floor plan")
-            } else {
-                tt("Custom plane")
-            };
+            let name = tt(&st.doc.active_plane().name);
             plane_label.set_label(&format!(
                 "{}: {name} ({}; {}; {})",
                 tt("Plane"),
@@ -1077,6 +1193,137 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     let f = apply_fields.clone();
     apply_pov.connect_clicked(move |_| f());
+
+    // Plane origin: "x; y; z" in any unit (also "origin …").
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        origin_entry.connect_activate(move |e| {
+            let unit = vp.state.borrow().unit;
+            let text = e.text().to_string();
+            let origin = sketch_core::pov::parse_point(&text, unit).or_else(|| {
+                PovEntry::parse(&text, unit)
+                    .ok()
+                    .and_then(|entry| entry.origin)
+            });
+            match origin.map(|o| vp.state.borrow_mut().set_plane_origin(o, false)) {
+                Some(Ok(())) => {
+                    sync();
+                    vp.refresh();
+                    vp.notify_document();
+                    vp.announce_plane();
+                }
+                Some(Err(err)) => {
+                    e.add_css_class("error");
+                    show_error(tt(err.message_id()));
+                }
+                None => {
+                    e.add_css_class("error");
+                    show_error(tt(&sketch_core::PovParseError::Origin.to_string()));
+                }
+            }
+        });
+    }
+    {
+        let vp = viewport.clone();
+        pick_origin.connect_toggled(move |b| {
+            vp.state.borrow_mut().pick_origin = b.is_active();
+            if b.is_active() {
+                vp.widget.grab_focus();
+            }
+        });
+        // The toggle follows the viewport: the click that places the origin ends picking.
+        let (vp, b) = (viewport.clone(), pick_origin.clone());
+        viewport.connect_document(move || {
+            let picking = vp.state.borrow().pick_origin;
+            if b.is_active() != picking {
+                b.set_active(picking);
+            }
+        });
+    }
+    {
+        let vp = viewport.clone();
+        grid_toggle.connect_toggled(move |b| {
+            vp.state.borrow_mut().plane_grid = b.is_active();
+            vp.refresh();
+        });
+    }
+    // The gizmo shows while the Plane tab is open.
+    let update_gizmo: Rc<dyn Fn()> = {
+        let (vp, stack, toggle) = (viewport.clone(), stack.clone(), gizmo_toggle.clone());
+        Rc::new(move || {
+            let show = toggle.is_active() && stack.visible_child_name().as_deref() == Some("plane");
+            if vp.state.borrow().gizmo != show {
+                vp.state.borrow_mut().gizmo = show;
+                vp.refresh();
+                vp.announce_plane();
+            }
+        })
+    };
+    {
+        let f = update_gizmo.clone();
+        gizmo_toggle.connect_toggled(move |_| f());
+        let f = update_gizmo.clone();
+        stack.connect_visible_child_notify(move |_| f());
+        update_gizmo();
+    }
+    {
+        let (vp, ids, syncing, sync) = (
+            viewport.clone(),
+            plane_ids.clone(),
+            syncing.clone(),
+            sync.clone(),
+        );
+        planes_drop.connect_selected_notify(move |d| {
+            if syncing.get() {
+                return;
+            }
+            let id = ids.borrow().get(d.selected() as usize).copied();
+            if let Some(id) = id {
+                let r = vp.state.borrow_mut().activate_plane(id);
+                if let Err(e) = r {
+                    eprintln!("{}", e.message_id());
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_plane();
+            }
+        });
+    }
+    let save_active_plane: Rc<dyn Fn()> = {
+        let (vp, sync, entry, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            plane_name_entry.clone(),
+            tt.clone(),
+        );
+        Rc::new(move || {
+            let mut name = entry.text().trim().to_owned();
+            if name.is_empty() {
+                let n = vp.state.borrow().doc.state().planes.len();
+                name = format!("{} {n}", tt("Plane"));
+            }
+            let r = vp.state.borrow_mut().save_plane_as(&name);
+            match r {
+                Ok(_) => entry.set_text(""),
+                Err(e) => eprintln!("{}", e.message_id()),
+            }
+            sync();
+            vp.refresh();
+            vp.notify_document();
+        })
+    };
+    {
+        let f = save_active_plane.clone();
+        save_plane.connect_clicked(move |_| f());
+        let f = save_active_plane.clone();
+        plane_name_entry.connect_activate(move |_| f());
+    }
 
     // Scale of 100 %: "2 m", "3' 6\"", "100 % = 2 m" or "scale 2 m".
     {
@@ -1668,6 +1915,48 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             },
         );
     }
+    {
+        let vp = viewport.clone();
+        commands.add(
+            w,
+            "look-at-plane",
+            t("Look at plane"),
+            section("Plane"),
+            Some("<shift>v"),
+            None,
+            move || vp.look_at_plane(),
+        );
+        let b = pick_origin.clone();
+        commands.add(
+            w,
+            "pick-plane-origin",
+            t("Pick the origin of the plane"),
+            section("Plane"),
+            None,
+            None,
+            move || b.set_active(true),
+        );
+        let b = grid_toggle.clone();
+        commands.add(
+            w,
+            "plane-grid",
+            t("Show or hide the plane grid"),
+            section("Plane"),
+            None,
+            None,
+            move || b.set_active(!b.is_active()),
+        );
+        let f = save_active_plane.clone();
+        commands.add(
+            w,
+            "save-plane",
+            t("Save the active plane under the name"),
+            section("Plane"),
+            None,
+            None,
+            move || f(),
+        );
+    }
     for (i, &mm) in METRE_PRESETS.iter().enumerate() {
         let (vp, sync) = (viewport.clone(), sync.clone());
         commands.add(
@@ -1999,8 +2288,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {
         // Give dialogs time to finish their opening animation, then report and quit.
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
+        let vp = viewport.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-            crate::a11y::write_report(&win, &path, &locale);
+            let view = vp.state.borrow().description.clone();
+            crate::a11y::write_report(&win, &path, &locale, &view);
             app.quit();
         });
     }

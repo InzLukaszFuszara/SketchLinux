@@ -1191,3 +1191,135 @@ msgstr "Gotowe skale 100 % w metrach"
 
 msgid "Vector length |V|"
 msgstr "Długość wektora |V|"
+
+msgid "The three points lie on one line"
+msgstr "Trzy punkty leżą na jednej prostej"
+
+msgid "The two points coincide"
+msgstr "Dwa punkty się pokrywają"
+
+msgid "The faces are not parallel"
+msgstr "Ściany nie są równoległe"
+
+msgid "The element has no direction"
+msgstr "Element nie ma kierunku"
+
+msgid "Enter the origin as three lengths, e.g. origin 0; 0; 3 m"
+msgstr "Wpisz początek jako trzy długości, np. początek 0; 0; 3 m"
+
+msgid "An input of the construction plane is missing"
+msgstr "Brakuje elementu wejściowego płaszczyzny konstrukcyjnej"
+
+msgid "Add construction plane"
+msgstr "Dodaj płaszczyznę konstrukcyjną"
+
+msgid "Edit construction plane"
+msgstr "Zmień płaszczyznę konstrukcyjną"
+
+msgid "Three points"
+msgstr "Trzy punkty"
+
+msgid "Tangent to face"
+msgstr "Styczna do ściany"
+
+msgid "Angle to edge"
+msgstr "Pod kątem do krawędzi"
+
+msgid "Mid-plane"
+msgstr "Płaszczyzna środkowa"
+
+msgid "Offset"
+msgstr "Odsunięcie"
+
+msgid "Enter a name for the plane"
+msgstr "Wpisz nazwę płaszczyzny"
+
+msgid "Click a point in the model or on the plane"
+msgstr "Kliknij punkt modelu lub płaszczyzny"
+
+msgid "Move origin along U"
+msgstr "Przesuń początek wzdłuż U"
+
+msgid "Move origin along W"
+msgstr "Przesuń początek wzdłuż W"
+
+msgid "Move origin along the normal"
+msgstr "Przesuń początek wzdłuż normalnej"
+
+msgid "Tilt about U"
+msgstr "Pochyl wokół U"
+
+msgid "Tilt about W"
+msgstr "Pochyl wokół W"
+
+msgid "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
+msgstr "Uchwyt płaszczyzny: Shift+strzałki przesuwają początek wzdłuż U i W, Shift+Page Up i Page Down wzdłuż normalnej"
+
+msgid "Sketch plane"
+msgstr "Płaszczyzna szkicu"
+
+msgid "origin"
+msgstr "początek"
+
+msgid "vector"
+msgstr "wektor"
+
+msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
+msgstr "Początek płaszczyzny: x; y; z w dowolnej jednostce, np. 0; 0; 3 m (Enter)"
+
+msgid "Plane origin"
+msgstr "Początek płaszczyzny"
+
+msgid "Pick origin"
+msgstr "Wskaż początek"
+
+msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
+msgstr "Kliknij punkt w widoku 3D, aby ustawić początek (przyciąga do wierzchołków i ścian)"
+
+msgid "Look at plane"
+msgstr "Patrz na płaszczyznę"
+
+msgid "Look straight at the plane, U to the right"
+msgstr "Spójrz prosto na płaszczyznę, U w prawo"
+
+msgid "Plane grid"
+msgstr "Siatka płaszczyzny"
+
+msgid "Show the grid of the active plane"
+msgstr "Pokaż siatkę aktywnej płaszczyzny"
+
+msgid "Gizmo"
+msgstr "Uchwyt"
+
+msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
+msgstr "Pokaż uchwyt płaszczyzny: przeciągnij strzałki, aby przesunąć początek, pierścienie, aby pochylić; z klawiatury Shift+strzałki"
+
+msgid "Named planes: choose one to make it active"
+msgstr "Nazwane płaszczyzny: wybierz jedną, aby była aktywna"
+
+msgid "Named planes"
+msgstr "Nazwane płaszczyzny"
+
+msgid "Name of the plane to save"
+msgstr "Nazwa zapisywanej płaszczyzny"
+
+msgid "Save plane"
+msgstr "Zapisz płaszczyznę"
+
+msgid "Save the active plane under the name"
+msgstr "Zapisz aktywną płaszczyznę pod nazwą"
+
+msgid "Origin"
+msgstr "Początek"
+
+msgid "Pick the origin of the plane"
+msgstr "Wskaż początek płaszczyzny"
+
+msgid "Show or hide the plane grid"
+msgstr "Pokaż lub ukryj siatkę płaszczyzny"
+
+msgid "Construction plane"
+msgstr "Płaszczyzna konstrukcyjna"
+
+msgid "active"
+msgstr "aktywna"

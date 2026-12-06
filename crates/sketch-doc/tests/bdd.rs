@@ -115,6 +115,7 @@ fn set_scale(w: &mut CoreWorld, text: &str) {
         PovEntry {
             pov: None,
             scale: Some(parse_length(text, w.doc.state().unit).expect("a length")),
+            origin: None,
         }
     };
     w.doc

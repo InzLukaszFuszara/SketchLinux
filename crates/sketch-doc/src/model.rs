@@ -223,6 +223,12 @@ pub struct Plane {
     /// read, before its migration.
     #[serde(default = "unset_scale")]
     pub scale: f64,
+    /// How a construction plane is built from other elements; `None` for a free plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub construction: Option<crate::construct::Construction>,
+    /// Why a construction plane could not be recomputed (message id); it keeps its last place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broken: Option<String>,
 }
 
 /// Placeholder for scales missing from version 0 files (filled in by the migration).
@@ -231,6 +237,12 @@ pub(crate) fn unset_scale() -> f64 {
 }
 
 impl Plane {
+    /// Frees a construction plane from its inputs (after it is moved or tilted by hand).
+    pub fn free(&mut self) {
+        self.construction = None;
+        self.broken = None;
+    }
+
     /// The floor plan, the default plane of every new document.
     pub fn floor_plan() -> Self {
         Self {
@@ -238,6 +250,8 @@ impl Plane {
             origin: DVec3::ZERO,
             pov: Pov::FLOOR_PLAN,
             scale: default_scale(Unit::default()),
+            construction: None,
+            broken: None,
         }
     }
 

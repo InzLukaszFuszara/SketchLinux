@@ -178,6 +178,55 @@ module SketchLinux
       set_origin(xyz)
     end
 
+    # Types the origin as text, e.g. "0; 0; 3 m" (bare numbers in the document's unit).
+    def origin_text=(text)
+      @client.call("plane.set_pov_text", target.merge(text: "origin #{text}"))
+    end
+
+    # Puts the origin where a click at pixel `at` lands: a vertex under the pointer snaps to its
+    # position, a face gives the surface point, empty space the point on the plane. Returns what
+    # it snapped to (:vertex, :face or :plane).
+    def pick_origin(at, viewport: [800, 600])
+      r = @client.call("plane.pick_origin", target.merge(at: at, viewport: viewport))
+      r["snapped"].to_sym
+    end
+
+    # Drags a gizmo handle (:u, :w, :n move the origin along an axis — [MATH-3.2]; :tilt_u and
+    # :tilt_w turn the plane about an axis — [MATH-3.3]) along pixel points `[[x, y], …]`. One
+    # drag is one undo step.
+    def drag_gizmo(handle, path, viewport: [800, 600])
+      @client.call("plane.drag_gizmo", target.merge(handle: handle.to_s, path: path, viewport: viewport))
+    end
+
+    # Moves the origin one step (10 % of the scale of 100 %, or `step`: mm or text such as
+    # "5 %") along :u, :"-u", :w, :"-w", :n or :"-n", as the arrow keys on the gizmo do.
+    def nudge(direction, step: nil)
+      @client.call("plane.nudge", target.merge({ direction: direction.to_s, step: step }.compact))
+    end
+
+    # Saves the plane under a new name (a named plane with the same origin, vector and scale)
+    # and makes the copy active unless `activate: false`.
+    def save_as(name, activate: true)
+      raise ArgumentError, "only the active plane can be saved" unless active?
+
+      Plane.new(@client, @client.call("plane.save_as", { name: name, activate: activate })["id"])
+    end
+
+    # How a construction plane is built ({"kind" => "offset", "label" => …, "params" => …}), or
+    # nil for a free plane.
+    def construction = data["construction"]
+    def construction? = !construction.nil?
+    # Why a construction plane cannot follow its inputs (translated), or nil.
+    def broken = data["broken"]
+    def broken? = !broken.nil?
+
+    # Changes the construction of a construction plane (e.g. a new angle or distance); see
+    # Planes#construct for the arguments.
+    def construction=(spec)
+      kind, params = spec.first
+      @client.call("plane.set_construction", target.merge(construction: Planes.spec(kind, params)))
+    end
+
     def name=(text)
       @client.call("document.rename", { element: { plane: id }, name: text })
     end
@@ -241,6 +290,35 @@ module SketchLinux
         params[:pov] = pov.to_a.map(&:to_f)
       end
       Plane.new(@client, @client.call("plane.add", params)["id"])
+    end
+
+    # Adds a construction plane that follows its inputs (ROADMAP §7 M3.4). Inputs are points
+    # (`[x, y, z]` or "0; 0; 3 m"), mesh elements (`{ vertex: { body: 101, v: 3 } }`, `{ face: …
+    # }`, `{ edge: { body:, a:, b: } }`) or planes. Kinds:
+    #
+    # - `:three_points, points: [p, q, r]` — [MATH-2.4]
+    # - `:tangent, face:, point:` — [MATH-2.5]
+    # - `:angle_to_edge, edge:, angle:` (degrees from the edge's first face) — [MATH-2.6]
+    # - `:mid_plane, a:, b:` (two points or two parallel faces) — [MATH-2.7]
+    # - `:offset, base:, distance:` (a plane or face; mm, "2 m" or "50 %") — [MATH-2.8]
+    def construct(kind, name: nil, activate: false, **params)
+      call = { construction: Planes.spec(kind, params), activate: activate }
+      call[:name] = name if name
+      Plane.new(@client, @client.call("plane.construct", call)["id"])
+    end
+
+    # @api private
+    def self.spec(kind, params)
+      conv = lambda do |v|
+        case v
+        when Plane then { plane: v.id }
+        when Array then v.map(&:to_f)
+        else v
+        end
+      end
+      out = { kind: kind.to_s }
+      params.each { |k, v| out[k] = k.to_s == "points" ? v.map(&conv) : conv.call(v) }
+      out
     end
   end
 

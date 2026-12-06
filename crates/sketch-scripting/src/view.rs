@@ -26,6 +26,10 @@ pub(crate) struct View {
     revision: u64,
     section: Section,
     selected: Vec<Element>,
+    /// The active sketch plane, drawn with its own grid.
+    plane: Option<sketch_core::Frame>,
+    plane_grid: bool,
+    gizmo: bool,
     pub(crate) renderer: Option<OffscreenRenderer>,
 }
 
@@ -41,6 +45,9 @@ impl Default for View {
             revision: 0,
             section: Section::default(),
             selected: Vec::new(),
+            plane: None,
+            plane_grid: true,
+            gizmo: false,
             renderer: None,
         }
     }
@@ -77,6 +84,7 @@ impl View {
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         self.section = doc.state().section.clone();
+        self.plane = Some(doc.active_plane().frame());
         let (tri, ver, edg) = self.scene.highlight(doc.selection.items());
         self.selected = tri
             .into_iter()
@@ -123,6 +131,9 @@ impl View {
         scene.horizon = self.horizon;
         scene.selected = &self.selected;
         scene.revision = self.revision;
+        scene.plane = self.plane;
+        scene.plane_grid = self.plane_grid;
+        scene.gizmo = self.gizmo;
         scene
     }
 
@@ -185,6 +196,16 @@ impl View {
             "right": right.to_array(), "up": up.to_array(), "back": back.to_array(),
             "fov_y_deg": self.camera.fov_y_deg, "orthographic": self.camera.orthographic,
         })
+    }
+
+    /// Turns the camera towards `orientation` (at `progress` of the animation) and centres
+    /// `pivot`; returns the state with the transition time.
+    pub(crate) fn look_at(&mut self, orientation: DQuat, pivot: DVec3, progress: f64) -> Value {
+        self.camera.orientation = slerp(self.camera.orientation, orientation, progress);
+        self.camera.pivot = self.camera.pivot.lerp(pivot, progress);
+        let mut state = self.state();
+        state["transition_ms"] = json!(view_transition_ms(self.reduced_motion));
+        state
     }
 
     pub(crate) fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
@@ -302,10 +323,18 @@ impl View {
                 if let Some(r) = p.get("reduced_motion").and_then(Value::as_bool) {
                     self.reduced_motion = r;
                 }
+                if let Some(g) = p.get("plane_grid").and_then(Value::as_bool) {
+                    self.plane_grid = g;
+                }
+                if let Some(g) = p.get("gizmo").and_then(Value::as_bool) {
+                    self.gizmo = g;
+                }
                 Ok(json!({
                     "theme": if self.theme == Theme::Dark { "dark" } else { "light" },
                     "horizon": self.horizon,
                     "reduced_motion": self.reduced_motion,
+                    "plane_grid": self.plane_grid,
+                    "gizmo": self.gizmo,
                     "background": self.theme.background_rgb8(),
                 }))
             }

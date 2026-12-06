@@ -289,6 +289,7 @@ impl Document {
     }
 
     fn after_edit(&mut self, lineage: &Lineage) -> EditReport {
+        self.flag_constructions();
         self.bump();
         self.model_revision += 1;
         let mut vanished = self.selection.apply_lineage(lineage);
@@ -322,6 +323,19 @@ impl Document {
         self.timeline = snap.timeline;
         self.last_edit_ms = None;
         Ok(self.after_edit(&Lineage::default()))
+    }
+
+    /// Flags the timeline feature of every construction plane that could not follow its inputs
+    /// (ROADMAP §7 M3.4), and clears the flag once it can again.
+    fn flag_constructions(&mut self) {
+        let marker = self.timeline.marker.min(self.timeline.features.len());
+        for f in &mut self.timeline.features[..marker] {
+            if let Operation::AddConstructionPlane { id, .. } = &f.op
+                && let Some(p) = self.state.planes.get(id)
+            {
+                f.error = p.broken.clone();
+            }
+        }
     }
 
     /// Recomputes the state from the base and the active, unsuppressed features. Features

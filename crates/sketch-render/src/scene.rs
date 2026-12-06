@@ -229,6 +229,10 @@ pub struct Scene<'a> {
     pub grid_spacing: f64,
     /// Active sketch plane, drawn as its own grid unless it is the floor plan.
     pub plane: Option<Frame>,
+    /// Draw the active plane's grid (it follows the plane; off hides it).
+    pub plane_grid: bool,
+    /// Draw the plane gizmo (U, W, N arrows and tilt rings) at the plane's origin.
+    pub gizmo: bool,
     /// Curves as world-space polylines.
     pub curves: &'a [Vec<DVec3>],
     /// Selected elements (outline + tint).
@@ -257,6 +261,8 @@ impl<'a> Scene<'a> {
             grid: true,
             grid_spacing: 10.0,
             plane: None,
+            plane_grid: true,
+            gizmo: false,
             curves: &[],
             selected: &[],
             hovered: None,

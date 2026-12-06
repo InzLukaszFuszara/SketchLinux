@@ -1184,3 +1184,135 @@ msgstr "Metre presets of the scale of 100 %"
 
 msgid "Vector length |V|"
 msgstr "Vector length |V|"
+
+msgid "The three points lie on one line"
+msgstr "The three points lie on one line"
+
+msgid "The two points coincide"
+msgstr "The two points coincide"
+
+msgid "The faces are not parallel"
+msgstr "The faces are not parallel"
+
+msgid "The element has no direction"
+msgstr "The element has no direction"
+
+msgid "Enter the origin as three lengths, e.g. origin 0; 0; 3 m"
+msgstr "Enter the origin as three lengths, e.g. origin 0; 0; 3 m"
+
+msgid "An input of the construction plane is missing"
+msgstr "An input of the construction plane is missing"
+
+msgid "Add construction plane"
+msgstr "Add construction plane"
+
+msgid "Edit construction plane"
+msgstr "Edit construction plane"
+
+msgid "Three points"
+msgstr "Three points"
+
+msgid "Tangent to face"
+msgstr "Tangent to face"
+
+msgid "Angle to edge"
+msgstr "Angle to edge"
+
+msgid "Mid-plane"
+msgstr "Mid-plane"
+
+msgid "Offset"
+msgstr "Offset"
+
+msgid "Enter a name for the plane"
+msgstr "Enter a name for the plane"
+
+msgid "Click a point in the model or on the plane"
+msgstr "Click a point in the model or on the plane"
+
+msgid "Move origin along U"
+msgstr "Move origin along U"
+
+msgid "Move origin along W"
+msgstr "Move origin along W"
+
+msgid "Move origin along the normal"
+msgstr "Move origin along the normal"
+
+msgid "Tilt about U"
+msgstr "Tilt about U"
+
+msgid "Tilt about W"
+msgstr "Tilt about W"
+
+msgid "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
+msgstr "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
+
+msgid "Sketch plane"
+msgstr "Sketch plane"
+
+msgid "origin"
+msgstr "origin"
+
+msgid "vector"
+msgstr "vector"
+
+msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
+msgstr "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
+
+msgid "Plane origin"
+msgstr "Plane origin"
+
+msgid "Pick origin"
+msgstr "Pick origin"
+
+msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
+msgstr "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
+
+msgid "Look at plane"
+msgstr "Look at plane"
+
+msgid "Look straight at the plane, U to the right"
+msgstr "Look straight at the plane, U to the right"
+
+msgid "Plane grid"
+msgstr "Plane grid"
+
+msgid "Show the grid of the active plane"
+msgstr "Show the grid of the active plane"
+
+msgid "Gizmo"
+msgstr "Gizmo"
+
+msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
+msgstr "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
+
+msgid "Named planes: choose one to make it active"
+msgstr "Named planes: choose one to make it active"
+
+msgid "Named planes"
+msgstr "Named planes"
+
+msgid "Name of the plane to save"
+msgstr "Name of the plane to save"
+
+msgid "Save plane"
+msgstr "Save plane"
+
+msgid "Save the active plane under the name"
+msgstr "Save the active plane under the name"
+
+msgid "Origin"
+msgstr "Origin"
+
+msgid "Pick the origin of the plane"
+msgstr "Pick the origin of the plane"
+
+msgid "Show or hide the plane grid"
+msgstr "Show or hide the plane grid"
+
+msgid "Construction plane"
+msgstr "Construction plane"
+
+msgid "active"
+msgstr "active"

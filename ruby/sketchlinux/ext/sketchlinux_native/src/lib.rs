@@ -373,6 +373,140 @@ fn units_format(
     Ok(sketch_core::units::format_length(mm, u, decimals, comma))
 }
 
+fn constructed(
+    ruby: &Ruby,
+    r: Result<
+        sketch_core::construction::ConstructedPlane,
+        sketch_core::construction::ConstructionError,
+    >,
+) -> Result<RHash, Error> {
+    let c = r.map_err(|e| arg_error(ruby, e.message_id()))?;
+    let hash = ruby.hash_new();
+    hash.aset("origin", c.origin.to_array().to_vec())?;
+    hash.aset("normal", c.normal.to_array().to_vec())?;
+    let p = c.pov().map_err(|e| arg_error(ruby, e.to_string()))?;
+    hash.aset("pov", vec![p.x, p.y, p.z])?;
+    Ok(hash)
+}
+
+/// `Construction.three_points(a, b, c) → {"origin", "normal", "pov"}` — `[MATH-2.4]`.
+fn construction_three_points(
+    ruby: &Ruby,
+    a: Vec<f64>,
+    b: Vec<f64>,
+    c: Vec<f64>,
+) -> Result<RHash, Error> {
+    use sketch_core::construction::three_points;
+    constructed(
+        ruby,
+        three_points(vec3(ruby, a)?, vec3(ruby, b)?, vec3(ruby, c)?),
+    )
+}
+
+/// `Construction.tangent(face_normal, point)` — `[MATH-2.5]`.
+fn construction_tangent(ruby: &Ruby, n: Vec<f64>, p: Vec<f64>) -> Result<RHash, Error> {
+    use sketch_core::construction::tangent;
+    constructed(ruby, tangent(vec3(ruby, n)?, vec3(ruby, p)?))
+}
+
+/// `Construction.angle_to_edge(a, b, reference_normal, degrees)` — `[MATH-2.6]`.
+fn construction_angle_to_edge(
+    ruby: &Ruby,
+    a: Vec<f64>,
+    b: Vec<f64>,
+    m0: Vec<f64>,
+    deg: f64,
+) -> Result<RHash, Error> {
+    use sketch_core::construction::angle_to_edge;
+    constructed(
+        ruby,
+        angle_to_edge(vec3(ruby, a)?, vec3(ruby, b)?, vec3(ruby, m0)?, deg),
+    )
+}
+
+/// `Construction.mid_points(a, b)` — `[MATH-2.7]`.
+fn construction_mid_points(ruby: &Ruby, a: Vec<f64>, b: Vec<f64>) -> Result<RHash, Error> {
+    use sketch_core::construction::mid_points;
+    constructed(ruby, mid_points(vec3(ruby, a)?, vec3(ruby, b)?))
+}
+
+/// `Construction.mid_faces(p1, n1, p2, n2)` — `[MATH-2.7]`.
+fn construction_mid_faces(
+    ruby: &Ruby,
+    p1: Vec<f64>,
+    n1: Vec<f64>,
+    p2: Vec<f64>,
+    n2: Vec<f64>,
+) -> Result<RHash, Error> {
+    use sketch_core::construction::mid_faces;
+    constructed(
+        ruby,
+        mid_faces(
+            vec3(ruby, p1)?,
+            vec3(ruby, n1)?,
+            vec3(ruby, p2)?,
+            vec3(ruby, n2)?,
+        ),
+    )
+}
+
+/// `Construction.offset(origin, normal, distance)` — `[MATH-2.8]`.
+fn construction_offset(ruby: &Ruby, o: Vec<f64>, n: Vec<f64>, d: f64) -> Result<RHash, Error> {
+    use sketch_core::construction::offset;
+    constructed(ruby, offset(vec3(ruby, o)?, vec3(ruby, n)?, d))
+}
+
+/// `Gizmo.axis_parameter(origin, axis, ray_origin, ray_dir) → t | nil` — `[MATH-3.2]`.
+fn gizmo_axis_parameter(
+    ruby: &Ruby,
+    o: Vec<f64>,
+    a: Vec<f64>,
+    ro: Vec<f64>,
+    rd: Vec<f64>,
+) -> Result<Option<f64>, Error> {
+    use sketch_core::construction::{Ray, axis_parameter};
+    let ray = Ray {
+        origin: vec3(ruby, ro)?,
+        dir: vec3(ruby, rd)?,
+    };
+    Ok(axis_parameter(vec3(ruby, o)?, vec3(ruby, a)?, ray))
+}
+
+/// `Gizmo.ring_angle(origin, axis, [press_origin, press_dir], [now_origin, now_dir]) → degrees
+/// | nil` — `[MATH-3.3]`.
+fn gizmo_ring_angle(
+    ruby: &Ruby,
+    o: Vec<f64>,
+    a: Vec<f64>,
+    press: Vec<Vec<f64>>,
+    now: Vec<Vec<f64>>,
+) -> Result<Option<f64>, Error> {
+    use sketch_core::construction::{Ray, ring_angle};
+    let ray = |r: Vec<Vec<f64>>| -> Result<Ray, Error> {
+        let mut it = r.into_iter();
+        match (it.next(), it.next()) {
+            (Some(origin), Some(dir)) => Ok(Ray {
+                origin: vec3(ruby, origin)?,
+                dir: vec3(ruby, dir)?,
+            }),
+            _ => Err(arg_error(ruby, "a ray is [origin, direction]")),
+        }
+    };
+    Ok(ring_angle(
+        vec3(ruby, o)?,
+        vec3(ruby, a)?,
+        ray(press)?,
+        ray(now)?,
+    ))
+}
+
+/// `Camera.look_at_plane(pov) → [w, x, y, z]` — `[MATH-14.9]`.
+fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>) -> Result<Vec<f64>, Error> {
+    let frame =
+        Frame::new(DVec3::ZERO, pov(ruby, p)?).map_err(|e| arg_error(ruby, e.to_string()))?;
+    Ok(quat_out(sketch_core::camera::look_at_plane(&frame)))
+}
+
 /// Defines `SketchLinux::Native` when Ruby requires the extension.
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
@@ -403,6 +537,17 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     cam.define_singleton_method("zoom_at", function!(camera_zoom_at, 7))?;
     cam.define_singleton_method("cube_view", function!(camera_cube_view, 3))?;
     cam.define_singleton_method("pivot_after_orbit", function!(camera_pivot_after_orbit, 4))?;
+    cam.define_singleton_method("look_at_plane", function!(camera_look_at_plane, 1))?;
+    let con = native.define_module("Construction")?;
+    con.define_singleton_method("three_points", function!(construction_three_points, 3))?;
+    con.define_singleton_method("tangent", function!(construction_tangent, 2))?;
+    con.define_singleton_method("angle_to_edge", function!(construction_angle_to_edge, 4))?;
+    con.define_singleton_method("mid_points", function!(construction_mid_points, 2))?;
+    con.define_singleton_method("mid_faces", function!(construction_mid_faces, 4))?;
+    con.define_singleton_method("offset", function!(construction_offset, 3))?;
+    let gizmo = native.define_module("Gizmo")?;
+    gizmo.define_singleton_method("axis_parameter", function!(gizmo_axis_parameter, 4))?;
+    gizmo.define_singleton_method("ring_angle", function!(gizmo_ring_angle, 4))?;
     let units = native.define_module("Units")?;
     units.define_singleton_method("parse", function!(units_parse, 2))?;
     units.define_singleton_method("mm_per_unit", function!(units_factor, 1))?;

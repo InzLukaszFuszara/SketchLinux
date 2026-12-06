@@ -73,3 +73,16 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale |
       | en     |
       | pl     |
+
+  @M3
+  Scenario Outline: The plane tools and the gizmo can be used with a screen reader
+    When the main window opens on the "plane" tab in "<locale>"
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be controls named "Look at plane", "Pick origin" and "Save plane"
+    And the 3D view should describe the plane gizmo and its keyboard keys
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |

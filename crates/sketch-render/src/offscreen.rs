@@ -629,7 +629,11 @@ impl OffscreenRenderer {
                 add(&mut vertices, &mut draws, &pts, p.lines, 4.0, colour);
             }
         }
-        let plane_frame = scene.plane.filter(|f| f.n.dot(DVec3::Z) < 1.0 - 1e-12);
+        // The floor plan at height 0 lies on the floor grid; any other plane gets its own grid,
+        // centred at its origin.
+        let plane_frame = scene.plane.filter(|f| {
+            scene.plane_grid && (f.n.dot(DVec3::Z) < 1.0 - 1e-12 || f.origin.z.abs() > 1e-9)
+        });
 
         // Opaque surfaces and woven edges come right after the grid.
         let mesh_draws_at = draws.len();
@@ -723,6 +727,21 @@ impl OffscreenRenderer {
                 4.0,
                 [0.11, 0.44, 0.85, 0.9],
             );
+        }
+
+        if scene.gizmo
+            && let Some(frame) = scene.plane
+        {
+            use sketch_core::construction::{GizmoHandle, gizmo_shapes, gizmo_size};
+            for (handle, line) in gizmo_shapes(&frame, gizmo_size(camera.distance)) {
+                let colour = match handle {
+                    GizmoHandle::U | GizmoHandle::TiltU => [0.88, 0.11, 0.14, 1.0],
+                    GizmoHandle::W | GizmoHandle::TiltW => [0.15, 0.64, 0.41, 1.0],
+                    GizmoHandle::N => [0.21, 0.52, 0.89, 1.0],
+                };
+                let seg: Vec<DVec3> = line.windows(2).flat_map(|w| [w[0], w[1]]).collect();
+                add(&mut vertices, &mut draws, &seg, p.lines, 5.0, colour);
+            }
         }
 
         // X-ray: translucent outside

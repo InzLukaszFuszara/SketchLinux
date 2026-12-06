@@ -10,7 +10,10 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
+use sketch_core::construction::ConstructionError;
 use sketch_core::{Pov, PovError, Unit, check_scale};
+
+use crate::construct::Construction;
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
@@ -38,6 +41,8 @@ pub enum DocError {
     FloorPlan,
     /// A coordinate is not a finite number.
     NotFinite,
+    /// The inputs of a construction plane do not give a plane.
+    Construction(ConstructionError),
 }
 
 impl From<PovError> for DocError {
@@ -61,6 +66,7 @@ impl DocError {
             DocError::Cycle => "A group cannot contain itself",
             DocError::FloorPlan => "The floor plan cannot be deleted",
             DocError::NotFinite => "The coordinates must be finite numbers",
+            DocError::Construction(e) => e.message_id(),
         }
     }
 }
@@ -232,6 +238,24 @@ pub enum Operation {
         /// Scale of 100 % (mm).
         scale: f64,
     },
+    /// Adds a construction plane built from other elements; it follows them (ROADMAP §7 M3.4).
+    AddConstructionPlane {
+        /// Id of the new plane.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// How the plane is built.
+        construction: Construction,
+        /// Scale of 100 % (mm).
+        scale: f64,
+    },
+    /// Changes how a construction plane is built (e.g. its angle or distance).
+    SetConstruction {
+        /// The plane.
+        plane: Id,
+        /// The new construction.
+        construction: Construction,
+    },
     /// Sets the scale of 100 % of a plane.
     SetPlaneScale {
         /// The plane.
@@ -303,6 +327,8 @@ impl Operation {
             Operation::SetTagLocked { .. } => "Lock or unlock tag",
             Operation::SetPlanePov { .. } => "Change plane vector",
             Operation::AddPlane { .. } => "Add plane",
+            Operation::AddConstructionPlane { .. } => "Add construction plane",
+            Operation::SetConstruction { .. } => "Edit construction plane",
             Operation::SetPlaneScale { .. } => "Change plane scale",
             Operation::SetDefaultScale { .. } => "Change default scale",
             Operation::SetPlaneOrigin { .. } => "Move plane origin",
@@ -712,7 +738,9 @@ impl Operation {
             }
             Operation::SetPlanePov { plane, pov } => {
                 pov.plane_normal()?;
-                st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?.pov = *pov;
+                let p = st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?;
+                p.pov = *pov;
+                p.free();
             }
             Operation::AddPlane {
                 id,
@@ -734,8 +762,48 @@ impl Operation {
                         origin: *origin,
                         pov: *pov,
                         scale: *scale,
+                        construction: None,
+                        broken: None,
                     },
                 );
+            }
+            Operation::AddConstructionPlane {
+                id,
+                name,
+                construction,
+                scale,
+            } => {
+                check_scale(*scale)?;
+                let made = construction.compute(st, *scale)?;
+                let pov = made.pov()?;
+                st.reserve(*id);
+                st.planes.insert(
+                    *id,
+                    Plane {
+                        name: name.clone(),
+                        origin: made.origin,
+                        pov,
+                        scale: *scale,
+                        construction: Some(construction.clone()),
+                        broken: None,
+                    },
+                );
+            }
+            Operation::SetConstruction {
+                plane,
+                construction,
+            } => {
+                let p = st.planes.get(plane).ok_or(DocError::NoSuchElement)?;
+                if p.construction.is_none() {
+                    return Err(DocError::WrongKind);
+                }
+                let made = construction.compute(st, p.scale)?;
+                let pov = made.pov()?;
+                let p = st.planes.get_mut(plane).expect("checked");
+                p.origin = made.origin;
+                p.pov = pov;
+                p.construction = Some(construction.clone());
+                p.broken = None;
             }
             Operation::SetPlaneScale { plane, scale } => {
                 check_scale(*scale)?;
@@ -749,10 +817,9 @@ impl Operation {
                 if !origin.is_finite() {
                     return Err(DocError::NotFinite);
                 }
-                st.planes
-                    .get_mut(plane)
-                    .ok_or(DocError::NoSuchElement)?
-                    .origin = *origin;
+                let p = st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?;
+                p.origin = *origin;
+                p.free();
             }
             Operation::SetActivePlane { plane } => {
                 if !st.planes.contains_key(plane) {
@@ -787,6 +854,7 @@ impl Operation {
                 st.section = section.clone();
             }
         }
+        st.refresh_constructions();
         Ok(lineage)
     }
 }

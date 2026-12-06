@@ -64,6 +64,19 @@ selection elements that vanished.
   `scale`, `vector` and `vector_length`; renaming and deleting go through `document.rename` and
   `document.delete` with `{"plane": id}`; `document.set_pov_scale`; `pov.parse`;
   `units.parse` (`50 %` is a percent length of the active plane's scale), `units.format`
+- **Placing planes**: `plane.set_pov_text` also takes the origin (`origin 0; 0; 3 m`);
+  `plane.pick_origin` (`at`, `viewport`; snaps to a vertex, a face or the plane and returns
+  `snapped`), `plane.drag_gizmo` (`handle` `u`, `w`, `n`, `tilt_u`, `tilt_w`, `path`; one undo
+  step), `plane.nudge` (`direction` `u`, `-u`, `w`, `-w`, `n`, `-n`; `step` in mm or text,
+  default 10 % of the scale), `plane.save_as` (`name`, `activate`), `camera.look_at_plane`
+  (`plane`, `progress`; returns `transition_ms`); `view.set_style` takes `plane_grid` and
+  `gizmo`
+- **Construction planes**: `plane.construct` (`construction`: `{"kind": "three_points",
+  "points": [...]}`, `tangent` with `face` and `point`, `angle_to_edge` with `edge` and
+  `angle`, `mid_plane` with `a` and `b`, `offset` with `base` and `distance` — mm, `"2 m"` or
+  `"50 %"`; inputs are `[x, y, z]`, text or element references) and
+  `plane.set_construction`; plane JSON has `construction` and `broken` (why it cannot follow
+  its inputs)
 - **Camera**: `camera.state`, `camera.set_view` (any of the 26 navigation-cube views, e.g.
   `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns

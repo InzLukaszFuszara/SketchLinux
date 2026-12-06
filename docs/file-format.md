@@ -45,6 +45,10 @@ DocumentFile(
 - **Scale of 100 %** (version 1): every plane has a `scale` and the document a `pov_scale`,
   both lengths in millimetres, positive and finite (ROADMAP §3.1). A version 1 file that lacks
   them, or holds a scale that is not positive, is *damaged*.
+- **Construction planes** (version 1) also store `construction`, e.g.
+  `construction: Some(offset(base: face(body: Id(101), f: 1), distance: percent(50.0)))`, and,
+  when they cannot follow their inputs, `broken` with the reason. Both are left out for
+  ordinary planes, so older version 1 files read unchanged.
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.

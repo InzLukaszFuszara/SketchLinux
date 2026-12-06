@@ -20,12 +20,15 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde_json::{Value, json};
+use sketch_core::camera::look_at_plane;
+use sketch_core::construction::{GizmoChange, GizmoHandle, gizmo_drag};
 use sketch_core::units::{format_length, parse_length, parse_length_or_percent};
 use sketch_core::{Pov, PovEntry, PovParseError, Unit};
 use sketch_doc::file::{self, FileError};
 use sketch_doc::{
-    DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id, Kind, ObjectKind,
-    Operation, Operator, PickMethod, PolyMesh, Section, SelectionError, SetRecipe,
+    Construction, Distance, DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id,
+    Input, Kind, ObjectKind, Operation, Operator, PickMethod, PolyMesh, Section, SelectionError,
+    SetRecipe,
 };
 
 use crate::view::{View, vec, viewport_param};
@@ -103,6 +106,12 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "plane.scale_presets",
     "plane.set_pov",
     "plane.set_pov_text",
+    "plane.pick_origin",
+    "plane.save_as",
+    "plane.drag_gizmo",
+    "plane.nudge",
+    "plane.construct",
+    "plane.set_construction",
     "pov.parse",
     "units.parse",
     "units.format",
@@ -116,6 +125,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "camera.zoom",
     "camera.project",
     "camera.cube_views",
+    "camera.look_at_plane",
     "view.set_section",
     "view.set_style",
     "view.set_tool",
@@ -141,6 +151,8 @@ pub struct Host {
     locale: String,
     translate: Translator,
     called: BTreeSet<String>,
+    /// What the last clicked plane origin snapped to (vertex, face or plane).
+    last_snap: &'static str,
 }
 
 pub(crate) fn invalid_params(message: &str) -> Value {
@@ -190,6 +202,99 @@ fn vec3_param(params: &Value, key: &str) -> Option<DVec3> {
     (v.len() == 3).then(|| DVec3::new(v[0], v[1], v[2]))
 }
 
+/// A construction input: `[x, y, z]`, a text such as `"0; 0; 3 m"`, or an element
+/// (`{"vertex": {"body": 101, "v": 3}}`, `{"face": …}`, `{"edge": …}`, `{"plane": 1}`).
+fn construction_input(v: &Value, unit: Unit) -> Result<Input, Value> {
+    if let Some(a) = vec(v).filter(|a| a.len() == 3) {
+        return Ok(Input::Point(DVec3::new(a[0], a[1], a[2])));
+    }
+    if let Some(text) = v.as_str() {
+        return sketch_core::pov::parse_point(text, unit)
+            .map(Input::Point)
+            .ok_or_else(|| invalid_params("a point needs three lengths, e.g. \"0; 0; 3 m\""));
+    }
+    serde_json::from_value(v.clone()).map_err(|e| invalid_params(&format!("input: {e}")))
+}
+
+/// A construction given as `{"kind": "three_points", "points": [...]}`, `{"kind": "tangent",
+/// "face": …, "point": …}`, `{"kind": "angle_to_edge", "edge": …, "angle": 30}`,
+/// `{"kind": "mid_plane", "a": …, "b": …}` or `{"kind": "offset", "base": …, "distance": 50 |
+/// "50 %" | "2 m"}`.
+fn construction_param(p: &Value, unit: Unit) -> Result<Construction, Value> {
+    let c = p
+        .get("construction")
+        .ok_or_else(|| invalid_params("construction required"))?;
+    let input = |key: &str| {
+        construction_input(
+            c.get(key)
+                .ok_or_else(|| invalid_params(&format!("{key} required")))?,
+            unit,
+        )
+    };
+    let kind = c.get("kind").and_then(Value::as_str).unwrap_or_default();
+    Ok(match kind {
+        "three_points" => {
+            let pts = c
+                .get("points")
+                .and_then(Value::as_array)
+                .filter(|a| a.len() == 3)
+                .ok_or_else(|| invalid_params("points: three inputs required"))?;
+            Construction::ThreePoints {
+                points: [
+                    construction_input(&pts[0], unit)?,
+                    construction_input(&pts[1], unit)?,
+                    construction_input(&pts[2], unit)?,
+                ],
+            }
+        }
+        "tangent" => Construction::Tangent {
+            face: input("face")?,
+            point: input("point")?,
+        },
+        "angle_to_edge" => Construction::AngleToEdge {
+            edge: input("edge")?,
+            angle: c
+                .get("angle")
+                .and_then(Value::as_f64)
+                .ok_or_else(|| invalid_params("angle (degrees) required"))?,
+        },
+        "mid_plane" => Construction::MidPlane {
+            a: input("a")?,
+            b: input("b")?,
+        },
+        "offset" => Construction::Offset {
+            base: input("base")?,
+            distance: match c.get("distance") {
+                Some(Value::Number(n)) => Distance::Mm(n.as_f64().unwrap_or(f64::NAN)),
+                Some(Value::String(t)) => distance_text(t, unit)?,
+                _ => return Err(invalid_params("distance required")),
+            },
+        },
+        _ => {
+            return Err(invalid_params(
+                "kind must be three_points, tangent, angle_to_edge, mid_plane or offset",
+            ));
+        }
+    })
+}
+
+/// A distance typed as a length (`"2 m"`) or a percent of the scale of 100 % (`"50 %"`).
+fn distance_text(text: &str, unit: Unit) -> Result<Distance, Value> {
+    let t = text.trim();
+    if let Some(q) = t.strip_suffix('%') {
+        let q = q.trim().replace(',', ".");
+        return q
+            .parse::<f64>()
+            .ok()
+            .filter(|q| q.is_finite())
+            .map(Distance::Percent)
+            .ok_or_else(|| invalid_params("distance: e.g. 50 % or 2 m"));
+    }
+    parse_length(t, unit)
+        .map(Distance::Mm)
+        .map_err(|_| invalid_params("distance: e.g. 50 % or 2 m"))
+}
+
 fn parse_pov(params: &Value) -> Option<Pov> {
     let a = params.get("pov")?.as_array()?;
     if a.len() != 3 {
@@ -216,6 +321,7 @@ impl Host {
             locale: locale.into(),
             translate,
             called: BTreeSet::new(),
+            last_snap: "plane",
         }
     }
 
@@ -328,6 +434,23 @@ impl Host {
             }
         };
         r.map_err(|e| self.domain(&e))
+    }
+
+    /// The point a click at `(x, y)` gives for a plane origin (see
+    /// `DocumentState::snap_point`).
+    fn picked_point(&mut self, x: f64, y: f64, vp: &[f64], plane: Id) -> Result<DVec3, Value> {
+        let hit = self.view.pick(x, y, vp, 6)?;
+        let element = hit
+            .as_ref()
+            .and_then(|h| self.view.element_of(h))
+            .map(|(e, _)| e);
+        let ray = self.view.camera.ray(x, y, vp[0], vp[1]);
+        let (p, snap) = self
+            .st()
+            .snap_point(element, hit.map(|h| h.point), ray, plane)
+            .ok_or_else(|| self.message_error("Click a point in the model or on the plane"))?;
+        self.last_snap = snap.name();
+        Ok(p)
     }
 
     fn st(&self) -> &DocumentState {
@@ -446,6 +569,13 @@ impl Host {
                 "angle_deg": tilt.angle_deg,
                 "rising_towards": tilt.rising_towards.map(|d| d.to_array()),
             },
+            "construction": plane.construction.as_ref().map(|c| json!({
+                "kind": c.kind(),
+                "label": (self.translate)(&self.locale, c.label()),
+                "params": serde_json::to_value(c).ok()
+                    .and_then(|v| v.as_object().and_then(|m| m.values().next().cloned())),
+            })),
+            "broken": plane.broken.as_ref().map(|m| (self.translate)(&self.locale, m)),
         })
     }
 
@@ -473,6 +603,7 @@ impl Host {
         Ok(PovEntry {
             pov: Some(pov),
             scale: None,
+            origin: None,
         })
     }
 
@@ -576,7 +707,165 @@ impl Host {
                 if let Some(scale) = entry.scale {
                     self.edit(Operation::SetPlaneScale { plane, scale }, p)?;
                 }
+                if let Some(origin) = entry.origin {
+                    self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                }
                 Ok(self.plane_json(plane))
+            }
+            "plane.pick_origin" => {
+                let plane = self.plane_param(p)?;
+                let at = p
+                    .get("at")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 2)
+                    .ok_or_else(|| invalid_params("at [x, y] required"))?;
+                let vp = viewport_param(p);
+                self.view.sync(&self.document);
+                let origin = self.picked_point(at[0], at[1], &vp, plane)?;
+                self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                let mut v = self.plane_json(plane);
+                v["snapped"] = json!(self.last_snap);
+                Ok(v)
+            }
+            "plane.save_as" => {
+                let active = self.document.active_plane().clone();
+                let name = p
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .ok_or_else(|| self.message_error("Enter a name for the plane"))?
+                    .to_owned();
+                let id = self.document.fresh_id();
+                self.edit(
+                    Operation::AddPlane {
+                        id,
+                        name,
+                        origin: active.origin,
+                        pov: active.pov,
+                        scale: active.scale,
+                    },
+                    p,
+                )?;
+                if p.get("activate").and_then(Value::as_bool).unwrap_or(true) {
+                    self.edit(Operation::SetActivePlane { plane: id }, p)?;
+                }
+                Ok(self.plane_json(id))
+            }
+            "plane.drag_gizmo" => {
+                let plane = self.plane_param(p)?;
+                let handle = p
+                    .get("handle")
+                    .and_then(Value::as_str)
+                    .and_then(GizmoHandle::parse)
+                    .ok_or_else(|| invalid_params("handle must be u, w, n, tilt_u or tilt_w"))?;
+                let vp = viewport_param(p);
+                let points: Vec<Vec<f64>> = p
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(vec).collect())
+                    .unwrap_or_default();
+                if points.len() < 2 || points.iter().any(|q| q.len() != 2) {
+                    return Err(invalid_params("path must hold at least two [x, y] points"));
+                }
+                self.view.sync(&self.document);
+                let cam = &self.view.camera;
+                let press = cam.ray(points[0][0], points[0][1], vp[0], vp[1]);
+                let frame = self.st().planes[&plane].frame();
+                // Every step is one merged edit, as in the window: one undo step per drag.
+                let t0 = p.get("at_ms").and_then(Value::as_u64).unwrap_or(1);
+                for (k, q) in points[1..].iter().enumerate() {
+                    let now = self.view.camera.ray(q[0], q[1], vp[0], vp[1]);
+                    let Some(change) = gizmo_drag(&frame, handle, press, now) else {
+                        continue;
+                    };
+                    let op = match change {
+                        GizmoChange::Origin(origin) => Operation::SetPlaneOrigin { plane, origin },
+                        GizmoChange::Normal(n) => Operation::SetPlanePov {
+                            plane,
+                            pov: Pov::canonical_from_normal(n)
+                                .map_err(|e| self.domain(&e.into()))?,
+                        },
+                    };
+                    self.edit(op, &json!({"at_ms": t0 + 16 * k as u64}))?;
+                }
+                self.document.end_merge();
+                Ok(self.plane_json(plane))
+            }
+            "plane.nudge" => {
+                let plane = self.plane_param(p)?;
+                let frame = self.st().planes[&plane].frame();
+                let dir = match p.get("direction").and_then(Value::as_str).unwrap_or("") {
+                    "u" | "right" => frame.u,
+                    "-u" | "left" => -frame.u,
+                    "w" | "up" => frame.w,
+                    "-w" | "down" => -frame.w,
+                    "n" | "out" => frame.n,
+                    "-n" | "in" => -frame.n,
+                    _ => return Err(invalid_params("direction must be u, -u, w, -w, n or -n")),
+                };
+                let step = match p.get("step") {
+                    Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+                    Some(Value::String(t)) => {
+                        parse_length_or_percent(t, self.st().unit, self.st().planes[&plane].scale)
+                            .map_err(|e| self.message_error(&e.to_string()))?
+                    }
+                    _ => sketch_core::nudge_step(self.st().planes[&plane].scale),
+                };
+                let origin = self.st().planes[&plane].origin + dir * step;
+                self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                Ok(self.plane_json(plane))
+            }
+            "plane.construct" => {
+                let construction = construction_param(p, self.st().unit)?;
+                let scale = match p.get("scale") {
+                    Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+                    _ => self.st().pov_scale,
+                };
+                let name = p
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| (self.translate)(&self.locale, construction.label()));
+                let id = self.document.fresh_id();
+                self.edit(
+                    Operation::AddConstructionPlane {
+                        id,
+                        name,
+                        construction,
+                        scale,
+                    },
+                    p,
+                )?;
+                if p.get("activate").and_then(Value::as_bool).unwrap_or(false) {
+                    self.edit(Operation::SetActivePlane { plane: id }, p)?;
+                }
+                Ok(self.plane_json(id))
+            }
+            "plane.set_construction" => {
+                let plane = self.plane_param(p)?;
+                let construction = construction_param(p, self.st().unit)?;
+                self.edit(
+                    Operation::SetConstruction {
+                        plane,
+                        construction,
+                    },
+                    p,
+                )?;
+                Ok(self.plane_json(plane))
+            }
+            "camera.look_at_plane" => {
+                let plane = self.plane_param(p)?;
+                let frame = self.st().planes[&plane].frame();
+                let t = p
+                    .get("progress")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0)
+                    .clamp(0.0, 1.0);
+                self.view.sync(&self.document);
+                let mut state = self.view.look_at(look_at_plane(&frame), frame.origin, t);
+                state["plane"] = json!(plane);
+                Ok(state)
             }
             "plane.scale_presets" => Ok(json!(
                 sketch_core::METRE_PRESETS
@@ -595,7 +884,10 @@ impl Host {
             }
             "pov.parse" => {
                 let entry = self.pov_input(p, None)?;
-                Ok(json!({"pov": entry.pov.map(|v| [v.x, v.y, v.z]), "scale": entry.scale}))
+                Ok(
+                    json!({"pov": entry.pov.map(|v| [v.x, v.y, v.z]), "scale": entry.scale,
+                          "origin": entry.origin.map(|o| o.to_array())}),
+                )
             }
             "units.parse" => {
                 let text = p.get("text").and_then(Value::as_str).unwrap_or_default();
@@ -1349,7 +1641,10 @@ mod tests {
             json!(1000.0)
         );
         let r = call(&mut h, "pov.parse", json!({"text": "scale 2 m"}));
-        assert_eq!(r["result"], json!({"pov": null, "scale": 2000.0}));
+        assert_eq!(
+            r["result"],
+            json!({"pov": null, "scale": 2000.0, "origin": null})
+        );
     }
 
     #[test]

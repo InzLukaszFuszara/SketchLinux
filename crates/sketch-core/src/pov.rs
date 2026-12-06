@@ -29,6 +29,9 @@ pub enum PovParseError {
     /// The scale part (`…; 2 m`, `100 % = 2 m`, `scale 2 m`) is not a positive length.
     #[error("The scale of 100 % must be a positive length, e.g. 100 mm")]
     Scale,
+    /// The origin (`origin 0; 0; 3 m`) is not three lengths.
+    #[error("Enter the origin as three lengths, e.g. origin 0; 0; 3 m")]
+    Origin,
 }
 
 /// Metre presets of the scale of 100 % in mm: 0.1 m, 1 m, 10 m and 100 m (ROADMAP §3.1).
@@ -48,6 +51,11 @@ pub fn check_scale(scale: f64) -> Result<f64, PovError> {
     }
 }
 
+/// The step of a keyboard nudge of the plane origin or gizmo: 10 % of the scale of 100 %.
+pub fn nudge_step(scale: f64) -> f64 {
+    scale / 10.0
+}
+
 /// Percent length `ℓ(q, s) = s · q / 100` — `[MATH-1.4]`.
 pub fn percent_length(q: f64, scale: f64) -> Result<f64, PovError> {
     Ok(check_scale(scale)? * q / 100.0)
@@ -61,17 +69,29 @@ pub struct PovEntry {
     pub pov: Option<Pov>,
     /// The scale of 100 % in mm, if given.
     pub scale: Option<f64>,
+    /// A new origin in mm (`origin 0; 0; 3 m`), if given.
+    pub origin: Option<DVec3>,
 }
 
 impl PovEntry {
     /// Parses `0; 0; 100`, `0; 0; 100; 2 m` (fourth value: the scale), `100 % = 2 m` or
     /// `scale 2 m`. Lengths without a unit are in `unit`.
+    ///
+    /// `origin 0; 0; 3 m` (also `o …`, `początek …`) sets only the plane's origin.
     pub fn parse(text: &str, unit: Unit) -> Result<Self, PovParseError> {
         let lowered = text.trim().to_lowercase();
+        if let Some(rest) = origin_only(&lowered) {
+            return Ok(Self {
+                pov: None,
+                scale: None,
+                origin: Some(parse_point(rest, unit).ok_or(PovParseError::Origin)?),
+            });
+        }
         if let Some(rest) = scale_only(&lowered) {
             return Ok(Self {
                 pov: None,
                 scale: Some(parse_scale(rest, unit)?),
+                origin: None,
             });
         }
         let parts: Vec<&str> = text.split(';').collect();
@@ -79,12 +99,38 @@ impl PovEntry {
             return Ok(Self {
                 pov: Some(Pov::parse(&parts[..3].join(";"))?),
                 scale: Some(parse_scale(parts[3], unit)?),
+                origin: None,
             });
         }
         Ok(Self {
             pov: Some(Pov::parse(text)?),
             scale: None,
+            origin: None,
         })
+    }
+}
+
+/// The text after `origin`, `początek` or `o`, if the text sets only the origin.
+fn origin_only(lowered: &str) -> Option<&str> {
+    for word in ["origin", "początek", "o "] {
+        if let Some(rest) = lowered.strip_prefix(word) {
+            return Some(rest.trim_start_matches([' ', '=', ':']));
+        }
+    }
+    None
+}
+
+/// Three lengths separated by `;` (or `,` when there is no `;`), in `unit` unless they carry
+/// their own: `0; 0; 3 m`, `1,5 m; 0; 0`.
+pub fn parse_point(text: &str, unit: Unit) -> Option<DVec3> {
+    let sep = if text.contains(';') { ';' } else { ',' };
+    let v: Vec<f64> = text
+        .split(sep)
+        .map(|p| parse_length(p, unit).ok())
+        .collect::<Option<_>>()?;
+    match v.as_slice() {
+        [x, y, z] => Some(DVec3::new(*x, *y, *z)),
+        _ => None,
     }
 }
 
@@ -294,6 +340,21 @@ mod tests {
         }
         let e = PovEntry::parse("0 0 100", Unit::Millimetre).unwrap();
         assert_eq!(e.scale, None);
+        let e = PovEntry::parse("origin 0; 0,5; 3 m", Unit::Metre).unwrap();
+        assert_eq!(
+            (e.pov, e.origin),
+            (None, Some(DVec3::new(0.0, 500.0, 3000.0)))
+        );
+        assert_eq!(
+            PovEntry::parse("początek 1, 2, 3", Unit::Millimetre)
+                .unwrap()
+                .origin,
+            Some(DVec3::new(1.0, 2.0, 3.0))
+        );
+        assert_eq!(
+            PovEntry::parse("origin 1; 2", Unit::Millimetre),
+            Err(PovParseError::Origin)
+        );
         for text in ["0; 0; 100; 0 m", "0; 0; 100; -2 m", "scale abc", "100 % ="] {
             assert_eq!(
                 PovEntry::parse(text, Unit::Millimetre),

@@ -1180,3 +1180,135 @@ msgstr ""
 
 msgid "Vector length |V|"
 msgstr ""
+
+msgid "The three points lie on one line"
+msgstr ""
+
+msgid "The two points coincide"
+msgstr ""
+
+msgid "The faces are not parallel"
+msgstr ""
+
+msgid "The element has no direction"
+msgstr ""
+
+msgid "Enter the origin as three lengths, e.g. origin 0; 0; 3 m"
+msgstr ""
+
+msgid "An input of the construction plane is missing"
+msgstr ""
+
+msgid "Add construction plane"
+msgstr ""
+
+msgid "Edit construction plane"
+msgstr ""
+
+msgid "Three points"
+msgstr ""
+
+msgid "Tangent to face"
+msgstr ""
+
+msgid "Angle to edge"
+msgstr ""
+
+msgid "Mid-plane"
+msgstr ""
+
+msgid "Offset"
+msgstr ""
+
+msgid "Enter a name for the plane"
+msgstr ""
+
+msgid "Click a point in the model or on the plane"
+msgstr ""
+
+msgid "Move origin along U"
+msgstr ""
+
+msgid "Move origin along W"
+msgstr ""
+
+msgid "Move origin along the normal"
+msgstr ""
+
+msgid "Tilt about U"
+msgstr ""
+
+msgid "Tilt about W"
+msgstr ""
+
+msgid "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
+msgstr ""
+
+msgid "Sketch plane"
+msgstr ""
+
+msgid "origin"
+msgstr ""
+
+msgid "vector"
+msgstr ""
+
+msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
+msgstr ""
+
+msgid "Plane origin"
+msgstr ""
+
+msgid "Pick origin"
+msgstr ""
+
+msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
+msgstr ""
+
+msgid "Look at plane"
+msgstr ""
+
+msgid "Look straight at the plane, U to the right"
+msgstr ""
+
+msgid "Plane grid"
+msgstr ""
+
+msgid "Show the grid of the active plane"
+msgstr ""
+
+msgid "Gizmo"
+msgstr ""
+
+msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
+msgstr ""
+
+msgid "Named planes: choose one to make it active"
+msgstr ""
+
+msgid "Named planes"
+msgstr ""
+
+msgid "Name of the plane to save"
+msgstr ""
+
+msgid "Save plane"
+msgstr ""
+
+msgid "Save the active plane under the name"
+msgstr ""
+
+msgid "Origin"
+msgstr ""
+
+msgid "Pick the origin of the plane"
+msgstr ""
+
+msgid "Show or hide the plane grid"
+msgstr ""
+
+msgid "Construction plane"
+msgstr ""
+
+msgid "active"
+msgstr ""

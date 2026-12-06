@@ -27,6 +27,15 @@ module SketchLinux
       @client.call("camera.set_view", { view: name.to_s, progress: progress })
     end
 
+    # Looks straight at a plane (the active one by default): the camera's back axis becomes the
+    # plane normal, U points right and the plane's origin is centred ([MATH-14.9]). The result
+    # has `transition_ms`, as for #set_view.
+    def look_at_plane(plane = nil, progress: 1.0)
+      params = { progress: progress }
+      params[:plane] = plane.is_a?(Plane) ? plane.id : plane if plane
+      @client.call("camera.look_at_plane", params)
+    end
+
     # @return [Array<Hash>] the 26 views with "name" and "direction" ([x, y, z] in −1, 0, 1)
     def cube_views = @client.call("camera.cube_views")
 
@@ -95,9 +104,11 @@ module SketchLinux
     def section_outline = @client.call("view.section_outline")
 
     # Look of the view: `theme` :light or :dark, `horizon` true/false, `reduced_motion` true/false
-    # (view changes jump instead of animating). Returns the current style with "background".
-    def style(theme: nil, horizon: nil, reduced_motion: nil)
-      params = { theme: theme&.to_s, horizon: horizon, reduced_motion: reduced_motion }.compact
+    # (view changes jump instead of animating), `plane_grid` (the grid of the active plane) and
+    # `gizmo` (the plane gizmo) true/false. Returns the current style with "background".
+    def style(theme: nil, horizon: nil, reduced_motion: nil, plane_grid: nil, gizmo: nil)
+      params = { theme: theme&.to_s, horizon: horizon, reduced_motion: reduced_motion,
+                 plane_grid: plane_grid, gizmo: gizmo }.compact
       @client.call("view.set_style", params)
     end
 

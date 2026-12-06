@@ -9,6 +9,7 @@
 
 pub mod bezier;
 pub mod camera;
+pub mod construction;
 pub mod falloff;
 pub mod frame;
 pub mod mesh;
@@ -24,7 +25,7 @@ pub use frame::Frame;
 pub use mesh::TriMesh;
 pub use pov::{
     METRE_PRESETS, Pov, PovEntry, PovError, PovParseError, Tilt, check_scale, default_scale,
-    percent_length,
+    nudge_step, percent_length,
 };
 pub use slab::{Slab, SlabMode};
 pub use units::{Unit, UnitError};
