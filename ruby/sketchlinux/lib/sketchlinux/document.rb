@@ -7,13 +7,24 @@ module SketchLinux
   # A percent-offset vector (POV): three percentages that tilt the reference axis away from the
   # floor plan's "up" (ROADMAP §3.1). A plain value; `Pov.new(0, 0, 100)` tilts 45° towards +X.
   class Pov
-    attr_reader :x, :y, :z
+    attr_reader :x, :y, :z, :scale
 
-    def initialize(x = 0, y = 0, z = 0)
+    # `scale:` is the scale of 100 % in mm (ROADMAP §3.1); nil leaves it to the plane or
+    # document the POV is used with.
+    def initialize(x = 0, y = 0, z = 0, scale: nil)
       @x = Float(x)
       @y = Float(y)
       @z = Float(z)
       raise ArgumentError, "The coordinates must be finite numbers" unless to_a.all?(&:finite?)
+
+      @scale = scale && Pov.check_scale(Float(scale))
+    end
+
+    # Returns `mm` if it is a valid scale of 100 % (positive and finite); raises otherwise.
+    def self.check_scale(mm)
+      return mm if mm.is_a?(Numeric) && mm.finite? && mm.positive?
+
+      raise ArgumentError, "The scale of 100 % must be a positive length, e.g. 100 mm"
     end
 
     # Parses text typed on the keyboard ("0; 0; 100", "12,5; 0; 0", "pov 0 0 100") with the
@@ -21,7 +32,10 @@ module SketchLinux
     def self.parse(text, client: SketchLinux.client)
       raise ConnectionError, "call SketchLinux.connect first" unless client
 
-      new(*client.call("pov.parse", { text: text })["pov"])
+      r = client.call("pov.parse", { text: text })
+      raise ArgumentError, "#{text.inspect} gives only a scale, no vector" unless r["pov"]
+
+      new(*r["pov"], scale: r["scale"])
     end
 
     # The POV whose plane has the normal `m` (canonical, `[MATH-13.1]`).
@@ -71,11 +85,29 @@ module SketchLinux
       Tilt.new(angle, rising)
     end
 
+    # POV vector `V(p, s) = s · (−p_z/100, p_y/100, 1 + pₓ/100)` in mm (`[MATH-1.3]`).
+    def vector(scale: self.scale)
+      s = Pov.check_scale(scale || raise(ArgumentError, "no scale of 100 % given"))
+      [s * -z / 100.0, s * y / 100.0, s * (1 + (x / 100.0))]
+    end
+
+    # Percent length `ℓ = s · q / 100` in mm (`[MATH-1.4]`), e.g. `length(50)` is half the scale.
+    def length(percent, scale: self.scale)
+      Pov.check_scale(scale || raise(ArgumentError, "no scale of 100 % given")) * Float(percent) / 100.0
+    end
+
+    # The same POV with another scale.
+    def with_scale(scale) = Pov.new(x, y, z, scale: scale)
+
     def zero? = to_a.all?(&:zero?)
-    def ==(other) = other.is_a?(Pov) && to_a == other.to_a
+    def ==(other) = other.is_a?(Pov) && to_a == other.to_a && scale == other.scale
     alias eql? ==
-    def hash = to_a.hash
-    def to_s = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix('.0')} %" }.join("; ")
+    def hash = [*to_a, scale].hash
+
+    def to_s
+      text = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix('.0')} %" }.join("; ")
+      scale ? "#{text}; #{(scale.round(6) + 0.0).to_s.delete_suffix('.0')} mm" : text
+    end
     def inspect = "#<SketchLinux::Pov #{self}>"
   end
 
@@ -96,8 +128,23 @@ module SketchLinux
     def origin = data["origin"]
     # Percent-offset vector `[x, y, z]` (zero = floor plan); see also #to_pov.
     def pov = data["pov"]
-    # @return [Pov]
-    def to_pov = Pov.new(*pov)
+    # @return [Pov] with the plane's scale
+    def to_pov
+      d = data
+      Pov.new(*d["pov"], scale: d["scale"])
+    end
+
+    # The scale of 100 % in mm.
+    def pov_scale = data["scale"]
+    # POV vector `V` (mm) and its length `|V|` (`[MATH-1.3]`).
+    def vector = data["vector"]
+    def vector_length = data["vector_length"]
+
+    # Sets the scale of 100 %: mm as a number, or text in any unit ("2 m", "3' 6\"").
+    def pov_scale=(value)
+      params = value.is_a?(String) ? { text: value } : { scale: Float(value) }
+      @client.call("plane.set_scale", target.merge(params))
+    end
     # Plane normal `N` (ROADMAP [MATH-2.1]).
     def normal = data["normal"]
     def u = data["u"]
@@ -109,7 +156,8 @@ module SketchLinux
       Tilt.new(t["angle_deg"], t["rising_towards"])
     end
 
-    # Sets the vector from text typed on the keyboard, e.g. "0; 0; 100" or "12,5; 0; 0".
+    # Sets the vector from text typed on the keyboard, e.g. "0; 0; 100" or "12,5; 0; 0"; also
+    # "0; 0; 100; 2 m" (with the scale of 100 %) and "100 % = 2 m" (the scale only).
     def pov_text=(text)
       @client.call("plane.set_pov_text", target.merge(text: text))
     end
@@ -118,6 +166,7 @@ module SketchLinux
     # vectors (nothing changes).
     def pov=(value)
       @client.call("plane.set_pov", target.merge(pov: value.to_a.map(&:to_f)))
+      self.pov_scale = value.scale if value.is_a?(Pov) && value.scale
     end
 
     # Moves the origin (mm). `at_ms` merges a drag into one undo step, like Document#move.
@@ -185,6 +234,7 @@ module SketchLinux
     # Adds a plane. `pov` is an array, a {Pov} or text ("0; 0; 100"); `origin` in mm.
     def add(name:, pov: [0, 0, 0], origin: [0, 0, 0])
       params = { name: name, origin: origin.map(&:to_f) }
+      params[:scale] = pov.scale if pov.is_a?(Pov) && pov.scale
       if pov.is_a?(String)
         params[:text] = pov
       else
@@ -205,6 +255,17 @@ module SketchLinux
 
     # @return [Planes]
     def planes = Planes.new(@client)
+
+    # Scale of 100 % (mm) given to new planes and tool frames.
+    def pov_scale = info["pov_scale"]
+
+    # Metre presets of the scale of 100 %: label (in the UI language, e.g. "0,1 m") → mm.
+    def pov_scale_presets = @client.call("plane.scale_presets").to_h { [_1["label"], _1["mm"]] }
+
+    # Sets the default scale of 100 %: mm as a number, or text in any unit ("1 m").
+    def pov_scale=(value)
+      @client.call("document.set_pov_scale", value.is_a?(String) ? { text: value } : { scale: Float(value) })
+    end
 
     # @return [Camera]
     def camera = Camera.new(@client)

@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde_json::{Value, json};
-use sketch_core::units::{format_length, parse_length};
-use sketch_core::{Pov, Unit};
+use sketch_core::units::{format_length, parse_length, parse_length_or_percent};
+use sketch_core::{Pov, PovEntry, PovParseError, Unit};
 use sketch_doc::file::{self, FileError};
 use sketch_doc::{
     DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id, Kind, ObjectKind,
@@ -47,6 +47,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "document.redo",
     "document.undo_stack",
     "document.set_units",
+    "document.set_pov_scale",
     "document.add_box",
     "document.move",
     "document.end_drag",
@@ -98,6 +99,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "plane.add",
     "plane.set_active",
     "plane.set_origin",
+    "plane.set_scale",
+    "plane.scale_presets",
     "plane.set_pov",
     "plane.set_pov_text",
     "pov.parse",
@@ -433,6 +436,9 @@ impl Host {
             "active": self.st().active_plane == id,
             "origin": plane.origin.to_array(),
             "pov": [plane.pov.x, plane.pov.y, plane.pov.z],
+            "scale": plane.scale,
+            "vector": plane.vector().to_array(),
+            "vector_length": plane.vector().length(),
             "normal": frame.n.to_array(),
             "u": frame.u.to_array(),
             "w": frame.w.to_array(),
@@ -453,15 +459,34 @@ impl Host {
         }
     }
 
-    /// A POV given as `pov: [x, y, z]` or `text: "0; 0; 100"`; `default` when both are missing.
-    fn pov_input(&self, p: &Value, default: Option<Pov>) -> Result<Pov, Value> {
+    /// A POV given as `pov: [x, y, z]` or `text: "0; 0; 100"` (text may add the scale of
+    /// 100 %: `0; 0; 100; 2 m`, or give only it: `100 % = 2 m`); `default` when both are missing.
+    fn pov_input(&self, p: &Value, default: Option<Pov>) -> Result<PovEntry, Value> {
         if let Some(text) = p.get("text").and_then(Value::as_str) {
-            return Pov::parse(text).map_err(|e| self.message_error(&e.to_string()));
+            return PovEntry::parse(text, self.st().unit)
+                .map_err(|e| self.message_error(&e.to_string()));
         }
-        match (p.get("pov"), default) {
-            (None | Some(Value::Null), Some(d)) => Ok(d),
-            _ => parse_pov(p).ok_or_else(|| invalid_params("expected {\"pov\": [x, y, z]}")),
+        let pov = match (p.get("pov"), default) {
+            (None | Some(Value::Null), Some(d)) => d,
+            _ => parse_pov(p).ok_or_else(|| invalid_params("expected {\"pov\": [x, y, z]}"))?,
+        };
+        Ok(PovEntry {
+            pov: Some(pov),
+            scale: None,
+        })
+    }
+
+    /// A scale of 100 % given as `scale: mm` or `text: "2 m"` (bare numbers in the document's
+    /// unit).
+    fn scale_input(&self, p: &Value) -> Result<f64, Value> {
+        if let Some(text) = p.get("text").and_then(Value::as_str) {
+            let text = text.trim().trim_start_matches(['=', ':']).trim();
+            return parse_length(text, self.st().unit)
+                .map_err(|_| self.message_error(&PovParseError::Scale.to_string()));
         }
+        p.get("scale")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| invalid_params("expected {\"scale\": mm} or {\"text\": \"2 m\"}"))
     }
 
     fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
@@ -501,7 +526,12 @@ impl Host {
             )),
             "plane.get" => Ok(self.plane_json(self.plane_param(p)?)),
             "plane.add" => {
-                let pov = self.pov_input(p, Some(Pov::FLOOR_PLAN))?;
+                let entry = self.pov_input(p, Some(Pov::FLOOR_PLAN))?;
+                let pov = entry.pov.unwrap_or(Pov::FLOOR_PLAN);
+                let scale = match p.get("scale") {
+                    Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+                    _ => entry.scale.unwrap_or(self.st().pov_scale),
+                };
                 let origin = match p.get("origin") {
                     None | Some(Value::Null) => DVec3::ZERO,
                     Some(_) => vec3_param(p, "origin")
@@ -519,6 +549,7 @@ impl Host {
                         name,
                         origin,
                         pov,
+                        scale,
                     },
                     p,
                 )?;
@@ -538,13 +569,33 @@ impl Host {
             }
             "plane.set_pov" | "plane.set_pov_text" => {
                 let plane = self.plane_param(p)?;
-                let pov = self.pov_input(p, None)?;
-                self.edit(Operation::SetPlanePov { plane, pov }, p)?;
+                let entry = self.pov_input(p, None)?;
+                if let Some(pov) = entry.pov {
+                    self.edit(Operation::SetPlanePov { plane, pov }, p)?;
+                }
+                if let Some(scale) = entry.scale {
+                    self.edit(Operation::SetPlaneScale { plane, scale }, p)?;
+                }
+                Ok(self.plane_json(plane))
+            }
+            "plane.scale_presets" => Ok(json!(
+                sketch_core::METRE_PRESETS
+                    .iter()
+                    .map(|&mm| json!({
+                        "label": format_length(mm, Unit::Metre, 1, self.locale == "pl"),
+                        "mm": mm,
+                    }))
+                    .collect::<Vec<_>>()
+            )),
+            "plane.set_scale" => {
+                let plane = self.plane_param(p)?;
+                let scale = self.scale_input(p)?;
+                self.edit(Operation::SetPlaneScale { plane, scale }, p)?;
                 Ok(self.plane_json(plane))
             }
             "pov.parse" => {
-                let pov = self.pov_input(p, None)?;
-                Ok(json!({"pov": [pov.x, pov.y, pov.z]}))
+                let entry = self.pov_input(p, None)?;
+                Ok(json!({"pov": entry.pov.map(|v| [v.x, v.y, v.z]), "scale": entry.scale}))
             }
             "units.parse" => {
                 let text = p.get("text").and_then(Value::as_str).unwrap_or_default();
@@ -552,7 +603,11 @@ impl Host {
                     Some(_) => unit_param(p)?,
                     None => self.st().unit,
                 };
-                parse_length(text, unit)
+                let scale = match p.get("scale").and_then(Value::as_f64) {
+                    Some(s) => s,
+                    None => self.document.active_plane().scale,
+                };
+                parse_length_or_percent(text, unit, scale)
                     .map(|mm| json!(mm))
                     .map_err(|e| self.message_error(&e.to_string()))
             }
@@ -672,6 +727,7 @@ impl Host {
             "document.state_hash" => Ok(json!(self.document.state_hash())),
             "document.info" => Ok(json!({
                 "units": self.st().unit.symbol(),
+                "pov_scale": self.st().pov_scale,
                 "objects": self.st().objects.len(),
                 "revision": self.document.revision(),
                 "dirty": self.document.is_dirty(),
@@ -743,6 +799,11 @@ impl Host {
                 let unit = unit_param(p)?;
                 self.edit(Operation::SetUnits { unit }, p)?;
                 Ok(json!(unit.symbol()))
+            }
+            "document.set_pov_scale" => {
+                let scale = self.scale_input(p)?;
+                self.edit(Operation::SetDefaultScale { scale }, p)?;
+                Ok(json!(scale))
             }
             "document.add_box" => {
                 let min = vec3(p, "min").unwrap_or(DVec3::ZERO);
@@ -1255,6 +1316,40 @@ mod tests {
         assert_eq!(r["error"]["code"], json!(-32602));
         let r = call(&mut h, "pov.parse", json!({"text": "12,5; 0; 0"}));
         assert_eq!(r["result"]["pov"], json!([12.5, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn scale_of_100_percent_over_rpc() {
+        let mut h = host();
+        let r = call(
+            &mut h,
+            "plane.set_pov_text",
+            json!({"text": "0; 0; 100; 2 m"}),
+        );
+        assert_eq!(r["result"]["scale"], json!(2000.0));
+        let v = r["result"]["vector"].as_array().unwrap();
+        assert!((v[0].as_f64().unwrap() + 2000.0).abs() < 1e-9);
+        let len = r["result"]["vector_length"].as_f64().unwrap();
+        assert!((len - 2000.0 * std::f64::consts::SQRT_2).abs() < 1e-9);
+        let r = call(&mut h, "units.parse", json!({"text": "50 %"}));
+        assert_eq!(r["result"], json!(1000.0));
+        let r = call(&mut h, "plane.set_scale", json!({"text": "0 m"}));
+        assert_eq!(
+            r["error"]["message"],
+            json!("The scale of 100 % must be a positive length, e.g. 100 mm")
+        );
+        let r = call(&mut h, "plane.set_scale", json!({"scale": -1.0}));
+        assert!(r["error"].is_object());
+        let r = call(&mut h, "document.set_pov_scale", json!({"text": "1 m"}));
+        assert_eq!(r["result"], json!(1000.0));
+        let r = call(&mut h, "plane.add", json!({"name": "A"}));
+        assert_eq!(r["result"]["scale"], json!(1000.0));
+        assert_eq!(
+            call(&mut h, "document.info", json!({}))["result"]["pov_scale"],
+            json!(1000.0)
+        );
+        let r = call(&mut h, "pov.parse", json!({"text": "scale 2 m"}));
+        assert_eq!(r["result"], json!({"pov": null, "scale": 2000.0}));
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Pov, PovError, Unit};
+use sketch_core::{Pov, PovError, Unit, check_scale};
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
@@ -51,6 +51,9 @@ impl DocError {
     pub fn message_id(&self) -> &'static str {
         match self {
             DocError::Pov(PovError::ZeroLength) => "The vector has zero length",
+            DocError::Pov(PovError::Scale) => {
+                "The scale of 100 % must be a positive length, e.g. 100 mm"
+            }
             DocError::NothingToUndo => "Nothing to undo",
             DocError::NoSuchElement => "The element no longer exists",
             DocError::Locked => "The element is locked by a tag",
@@ -226,6 +229,20 @@ pub enum Operation {
         origin: DVec3,
         /// Percent-offset vector.
         pov: Pov,
+        /// Scale of 100 % (mm).
+        scale: f64,
+    },
+    /// Sets the scale of 100 % of a plane.
+    SetPlaneScale {
+        /// The plane.
+        plane: Id,
+        /// New scale (mm).
+        scale: f64,
+    },
+    /// Sets the document's default scale of 100 % (for new planes and tool frames).
+    SetDefaultScale {
+        /// New scale (mm).
+        scale: f64,
     },
     /// Moves the origin of a plane.
     SetPlaneOrigin {
@@ -286,6 +303,8 @@ impl Operation {
             Operation::SetTagLocked { .. } => "Lock or unlock tag",
             Operation::SetPlanePov { .. } => "Change plane vector",
             Operation::AddPlane { .. } => "Add plane",
+            Operation::SetPlaneScale { .. } => "Change plane scale",
+            Operation::SetDefaultScale { .. } => "Change default scale",
             Operation::SetPlaneOrigin { .. } => "Move plane origin",
             Operation::SetActivePlane { .. } => "Activate plane",
             Operation::SetUnits { .. } => "Change units",
@@ -324,6 +343,13 @@ impl Operation {
                 Operation::SetPlaneOrigin { plane: p0, .. },
                 Operation::SetPlaneOrigin { plane: p1, .. },
             ) if p0 == p1 => Some(self.clone()),
+            (
+                Operation::SetPlaneScale { plane: p0, .. },
+                Operation::SetPlaneScale { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (Operation::SetDefaultScale { .. }, Operation::SetDefaultScale { .. }) => {
+                Some(self.clone())
+            }
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
                 if a == b =>
@@ -693,8 +719,10 @@ impl Operation {
                 name,
                 origin,
                 pov,
+                scale,
             } => {
                 pov.plane_normal()?;
+                check_scale(*scale)?;
                 if !origin.is_finite() {
                     return Err(DocError::NotFinite);
                 }
@@ -705,9 +733,18 @@ impl Operation {
                         name: name.clone(),
                         origin: *origin,
                         pov: *pov,
+                        scale: *scale,
                     },
                 );
             }
+            Operation::SetPlaneScale { plane, scale } => {
+                check_scale(*scale)?;
+                st.planes
+                    .get_mut(plane)
+                    .ok_or(DocError::NoSuchElement)?
+                    .scale = *scale;
+            }
+            Operation::SetDefaultScale { scale } => st.pov_scale = check_scale(*scale)?,
             Operation::SetPlaneOrigin { plane, origin } => {
                 if !origin.is_finite() {
                     return Err(DocError::NotFinite);

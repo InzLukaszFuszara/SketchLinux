@@ -1159,3 +1159,12 @@ msgstr[1] ""
 
 msgid "Box select"
 msgstr ""
+
+msgid "Change plane scale"
+msgstr ""
+
+msgid "Change default scale"
+msgstr ""
+
+msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
+msgstr ""

@@ -70,6 +70,23 @@ module Oracle
       Vec.normalize(raw(p))
     end
 
+    # [MATH-1.3] V(p, s) = s · (−p_z/100, p_y/100, 1 + pₓ/100) (exact, Rational)
+    def vector(p, s)
+      s = scale(s)
+      x, y, z = exact(p)
+      [-s * z / 100, s * y / 100, s * (1 + x / 100)]
+    end
+
+    # [MATH-1.4] ℓ(q, s) = s · q / 100
+    def percent_length(q, s) = scale(s) * exact([q]).first / 100
+
+    def scale(s)
+      s = exact([s]).first
+      raise ArgumentError, "The scale of 100 % must be a positive length, e.g. 100 mm" unless s.positive?
+
+      s
+    end
+
     # [MATH-13.1] canonical POV of a plane normal m
     def canonical(m)
       m = Vec.normalize(exact(m))

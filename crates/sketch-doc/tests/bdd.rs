@@ -7,8 +7,8 @@
 
 use cucumber::{World, given, then, when};
 use glam::DVec3;
-use sketch_core::units::{format_length, parse_length};
-use sketch_core::{Pov, Unit};
+use sketch_core::units::{format_length, parse_length, parse_length_or_percent};
+use sketch_core::{METRE_PRESETS, Pov, PovEntry, Unit};
 use sketch_doc::{DocError, Document, ElementRef, FLOOR_PLAN, Id, Operation};
 
 const TOL: f64 = 1e-4;
@@ -93,18 +93,102 @@ fn unchanged(w: &mut CoreWorld) {
 
 #[when(regex = r#"^I type "(.+)" as the plane vector$"#)]
 fn type_vector(w: &mut CoreWorld, text: String) {
-    match Pov::parse(&text) {
-        Ok(p) => {
-            w.error = w
-                .doc
-                .apply(Operation::SetPlanePov {
-                    plane: FLOOR_PLAN,
-                    pov: p,
-                })
-                .err()
+    match PovEntry::parse(&text, w.doc.state().unit) {
+        Ok(entry) => {
+            let plane = w.doc.state().active_plane;
+            if let Some(pov) = entry.pov {
+                w.error = w.doc.apply(Operation::SetPlanePov { plane, pov }).err();
+            }
+            if let (None, Some(scale)) = (&w.error, entry.scale) {
+                w.error = w.doc.apply(Operation::SetPlaneScale { plane, scale }).err();
+            }
         }
         Err(e) => w.message = Some(e.to_string()),
     }
+}
+
+fn set_scale(w: &mut CoreWorld, text: &str) {
+    let plane = w.doc.state().active_plane;
+    let entry = if text.contains('%') {
+        PovEntry::parse(text, w.doc.state().unit).expect("a scale")
+    } else {
+        PovEntry {
+            pov: None,
+            scale: Some(parse_length(text, w.doc.state().unit).expect("a length")),
+        }
+    };
+    w.doc
+        .apply(Operation::SetPlaneScale {
+            plane,
+            scale: entry.scale.expect("a scale"),
+        })
+        .expect("scale set");
+}
+
+#[given(regex = r"^the sketch plane vector is (\S+) % X, (\S+) % Y, (\S+) % Z$")]
+fn vector_given(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    set_vector(w, x, y, z);
+    assert!(w.error.is_none());
+}
+
+#[when(regex = r#"^I set the scale of 100 % to "(.+)"$"#)]
+#[given(regex = r#"^the scale of 100 % of the active plane is "(.+)"$"#)]
+fn scale_to(w: &mut CoreWorld, text: String) {
+    set_scale(w, &text);
+}
+
+#[when(regex = r#"^I set the default scale of 100 % to "(.+)"$"#)]
+fn default_scale_to(w: &mut CoreWorld, text: String) {
+    let scale = parse_length(&text, w.doc.state().unit).expect("a length");
+    w.doc
+        .apply(Operation::SetDefaultScale { scale })
+        .expect("scale set");
+}
+
+#[when(regex = r#"^I choose the metre preset "(.+)"$"#)]
+fn preset(w: &mut CoreWorld, label: String) {
+    let mm = parse_length(&label, Unit::Metre).expect("a preset");
+    assert!(METRE_PRESETS.contains(&mm), "{label} is not a preset");
+    set_scale(w, &label);
+}
+
+#[then(regex = r"^the scale of 100 % of the active plane should be (\S+) mm$")]
+fn scale_is(w: &mut CoreWorld, mm: f64) {
+    assert!((w.doc.active_plane().scale - mm).abs() < 1e-9);
+}
+
+#[then(regex = r"^the default scale of 100 % should be (\S+) mm$")]
+fn default_scale_is(w: &mut CoreWorld, mm: f64) {
+    assert!((w.doc.state().pov_scale - mm).abs() < 1e-9);
+}
+
+#[then(regex = r"^the POV vector should have length (\S+) mm$")]
+fn vector_length(w: &mut CoreWorld, length: f64) {
+    assert!((w.doc.active_plane().vector().length() - length).abs() <= TOL);
+}
+
+#[then(regex = r"^the POV vector should be \((\S+), (\S+), (\S+)\) with length (\S+) mm$")]
+fn vector_is_with_length(w: &mut CoreWorld, x: f64, y: f64, z: f64, length: f64) {
+    assert!(close(w.doc.active_plane().vector().to_array(), [x, y, z]));
+    vector_length(w, length);
+}
+
+#[when(regex = r#"^I enter the length "(.+)" in a length field$"#)]
+fn length_field(w: &mut CoreWorld, text: String) {
+    let scale = w.doc.active_plane().scale;
+    match parse_length_or_percent(&text, w.doc.state().unit, scale) {
+        Ok(mm) => w.mm = Some(mm),
+        Err(e) => w.message = Some(e.to_string()),
+    }
+}
+
+#[then("the metre presets should be labelled in the UI language")]
+fn preset_labels(_w: &mut CoreWorld) {
+    let labels: Vec<String> = METRE_PRESETS
+        .iter()
+        .map(|&mm| format_length(mm, Unit::Metre, 1, false))
+        .collect();
+    assert_eq!(labels, ["0.1 m", "1 m", "10 m", "100 m"]);
 }
 
 #[when(regex = r#"^I enter the length "(.+)" with the default unit "(.+)"$"#)]
@@ -178,12 +262,14 @@ fn plane_named(w: &CoreWorld, name: &str) -> Id {
 
 fn add_plane(w: &mut CoreWorld, name: String, pov: Pov, origin: DVec3) {
     let id = w.doc.fresh_id();
+    let scale = w.doc.state().pov_scale;
     w.doc
         .apply(Operation::AddPlane {
             id,
             name,
             origin,
             pov,
+            scale,
         })
         .expect("plane added");
 }

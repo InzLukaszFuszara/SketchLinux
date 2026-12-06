@@ -57,8 +57,11 @@ module SketchLinux
     module_function
 
     # Parses e.g. "2,5 cm", "3' 6\"" or "1 1/2 in"; bare numbers use `unit` (default: the
-    # document's units). Returns millimetres.
-    def parse(text, unit: nil) = SketchLinux.client.call("units.parse", { text: text, unit: unit }.compact)
+    # document's units). "50 %" is a percent length of `scale` (mm; default: the active
+    # plane's scale of 100 %). Returns millimetres.
+    def parse(text, unit: nil, scale: nil)
+      SketchLinux.client.call("units.parse", { text: text, unit: unit, scale: scale }.compact)
+    end
 
     # Formats millimetres in `unit` ("mm", "cm", "m", "in", "ft"); locale "pl" uses a decimal comma.
     def format(mm, unit: "mm", decimals: 2, locale: nil)

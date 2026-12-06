@@ -27,7 +27,7 @@ use crate::model::DocumentState;
 use crate::polymesh::PolyMesh;
 
 /// The format version written by this build.
-pub const FORMAT_VERSION: u32 = 0;
+pub const FORMAT_VERSION: u32 = 1;
 
 /// Largest uncompressed entry accepted (guards against zip bombs).
 const MAX_ENTRY: u64 = 2 * 1024 * 1024 * 1024;
@@ -212,14 +212,51 @@ fn read_entry<R: Read + std::io::Seek>(
     Ok(out)
 }
 
-/// One step of the migration chain: upgrades the text of `document.ron` from version `n` to
-/// `n + 1` (each step reads with typed structs of the old version and writes the new one).
-type Migration = fn(String) -> Result<String, FileError>;
+/// One step of the migration chain: upgrades a document read from version `n` to `n + 1`.
+/// Fields added in version `n + 1` are read with a placeholder default (see
+/// `model::unset_scale`) and filled in here, so each step works on typed structs.
+type Migration = fn(&mut DocumentFile) -> Result<(), FileError>;
 
-/// Migrations, indexed by the version they upgrade from. Version 0 is the first format, so the
-/// chain is empty; every format change appends a step here and a golden file to
-/// `features/reference/files/`.
-const MIGRATIONS: &[Migration] = &[];
+/// Migrations, indexed by the version they upgrade from. Every format change appends a step
+/// here and a golden file to `features/reference/files/` (`v<version>-*.skl`).
+const MIGRATIONS: &[Migration] = &[v0_to_v1];
+
+/// Version 1 adds the scale of 100 % (ROADMAP §3.1): old files get 100 of their unit (the one
+/// the document shows, after the active timeline), for the document default and every plane.
+fn v0_to_v1(file: &mut DocumentFile) -> Result<(), FileError> {
+    let t = &file.timeline;
+    let unit = t.features[..t.marker.min(t.features.len())]
+        .iter()
+        .filter(|f| !f.suppressed)
+        .filter_map(|f| match f.op {
+            crate::ops::Operation::SetUnits { unit } => Some(unit),
+            _ => None,
+        })
+        .next_back()
+        .unwrap_or(file.base.unit);
+    let scale = sketch_core::default_scale(unit);
+    file.base.pov_scale = scale;
+    for plane in file.base.planes.values_mut() {
+        plane.scale = scale;
+    }
+    Ok(())
+}
+
+/// Fails if a scale is still unset after the migrations (a damaged version 1 file).
+fn check_scales(file: &DocumentFile) -> Result<(), FileError> {
+    let st = &file.base;
+    if sketch_core::check_scale(st.pov_scale).is_err()
+        || st
+            .planes
+            .values()
+            .any(|p| sketch_core::check_scale(p.scale).is_err())
+    {
+        return Err(FileError::Damaged(
+            "missing or invalid scale of 100 %".into(),
+        ));
+    }
+    Ok(())
+}
 
 /// Reads the manifest of `.skl` bytes.
 pub fn manifest(bytes: &[u8]) -> Result<Manifest, FileError> {
@@ -254,14 +291,15 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, FileError> {
         meshes.insert(name, Arc::new(mesh));
     }
     let raw = read_entry(&mut zip, "document.ron")?;
-    let mut text = String::from_utf8(raw).map_err(|e| FileError::Damaged(e.to_string()))?;
-    for step in &MIGRATIONS[manifest.format_version as usize..] {
-        text = step(text)?;
-    }
+    let text = String::from_utf8(raw).map_err(|e| FileError::Damaged(e.to_string()))?;
     IN_MESHES.with(|m| *m.borrow_mut() = Some(meshes));
     let file = ron_options().from_str::<DocumentFile>(&text);
     IN_MESHES.with(|m| *m.borrow_mut() = None);
-    let file = file.map_err(|e| FileError::Damaged(e.to_string()))?;
+    let mut file = file.map_err(|e| FileError::Damaged(e.to_string()))?;
+    for step in &MIGRATIONS[manifest.format_version as usize..] {
+        step(&mut file)?;
+    }
+    check_scales(&file)?;
     if !file.base.planes.contains_key(&file.base.active_plane) {
         return Err(FileError::Damaged("no active plane".into()));
     }
@@ -472,6 +510,20 @@ mod tests {
         assert_eq!(meshes, 1);
         // Saving again gives the same bytes (stable output for version control).
         assert_eq!(to_bytes(&back, None).unwrap(), bytes);
+    }
+
+    #[test]
+    fn version_0_files_get_the_default_scale() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../features/reference/files/v0-table.skl"
+        );
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(manifest(&bytes).unwrap().format_version, 0);
+        let doc = from_bytes(&bytes).unwrap();
+        let expected = sketch_core::default_scale(doc.state().unit);
+        assert_eq!(doc.state().pov_scale, expected);
+        assert!(doc.state().planes.values().all(|p| p.scale == expected));
     }
 
     #[test]

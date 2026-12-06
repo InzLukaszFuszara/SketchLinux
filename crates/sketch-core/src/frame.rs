@@ -64,6 +64,12 @@ impl Frame {
         self.matrix().transpose() * (world - self.origin)
     }
 
+    /// Percent coordinates `(a, b, c)` → world: `o + (s / 100) · F(p) · (a, b, c)`, with
+    /// `scale` the scale of 100 % in mm — `[MATH-1.4]`.
+    pub fn percent_point(&self, abc: DVec3, scale: f64) -> Result<DVec3, PovError> {
+        Ok(self.to_world(abc * crate::pov::percent_length(1.0, scale)?))
+    }
+
     /// Plane point `(s, t)` → world: `o + s·u + t·w`.
     pub fn plane_point(&self, st: DVec2) -> DVec3 {
         self.to_world(st.extend(0.0))
@@ -75,6 +81,16 @@ mod tests {
     use super::*;
     use approx::assert_abs_diff_eq;
     use proptest::prelude::*;
+
+    #[test]
+    fn percent_points_scale_the_frame() {
+        let f = Frame::new(DVec3::new(1.0, 2.0, 3.0), Pov::FLOOR_PLAN).unwrap();
+        let p = f
+            .percent_point(DVec3::new(50.0, 0.0, 100.0), 2000.0)
+            .unwrap();
+        assert_abs_diff_eq!(p, DVec3::new(1001.0, 2.0, 2003.0));
+        assert!(f.percent_point(DVec3::ONE, -1.0).is_err());
+    }
 
     #[test]
     fn floor_plan_axes_are_world_axes() {

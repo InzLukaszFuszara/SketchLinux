@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Frame, Pov, Unit};
+use sketch_core::{Frame, Pov, Unit, default_scale};
 
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -219,6 +219,15 @@ pub struct Plane {
     pub origin: DVec3,
     /// Percent-offset vector.
     pub pov: Pov,
+    /// The scale of 100 % in mm (ROADMAP §3.1); unset (NaN) only while a version 0 file is
+    /// read, before its migration.
+    #[serde(default = "unset_scale")]
+    pub scale: f64,
+}
+
+/// Placeholder for scales missing from version 0 files (filled in by the migration).
+pub(crate) fn unset_scale() -> f64 {
+    f64::NAN
 }
 
 impl Plane {
@@ -228,7 +237,15 @@ impl Plane {
             name: "Floor plan".into(),
             origin: DVec3::ZERO,
             pov: Pov::FLOOR_PLAN,
+            scale: default_scale(Unit::default()),
         }
+    }
+
+    /// The POV vector `V(p, s)` of the plane (mm) — `[MATH-1.3]`.
+    pub fn vector(&self) -> DVec3 {
+        self.pov
+            .vector(self.scale)
+            .expect("planes always hold a valid scale")
     }
 
     /// The plane's frame `(o; U, W, N)`.
@@ -268,6 +285,9 @@ pub struct DocumentState {
     /// Section display of the document (ROADMAP §3.15).
     #[serde(default)]
     pub section: Section,
+    /// Scale of 100 % (mm) given to new planes and tool frames (ROADMAP §3.1).
+    #[serde(default = "unset_scale")]
+    pub pov_scale: f64,
 }
 
 /// Section display settings: mode name (`off`, `highlight`, `x-ray`, `cut`, `slab`) and the
@@ -306,6 +326,7 @@ impl Default for DocumentState {
             unit: Unit::default(),
             next_id: 100,
             section: Section::default(),
+            pov_scale: default_scale(Unit::default()),
         }
     }
 }

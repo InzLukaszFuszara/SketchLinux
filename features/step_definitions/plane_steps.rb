@@ -113,3 +113,58 @@ Then("the parsed vector should tilt the plane by {float}° rising towards {axis}
   expect(tilt.rising_towards).to be_close_to_vector(axis.first(2), TOLERANCE)
   expect(@parsed.frame["w"]).to be_close_to_vector(SketchLinux::Native::Plane.frame(@parsed.to_a)["w"], TOLERANCE)
 end
+
+# Scale of 100 % (ROADMAP §3.1)
+
+Given("the sketch plane vector is {float} % X, {float} % Y, {float} % Z") do |x, y, z|
+  doc.active_plane.pov = [x, y, z]
+end
+
+When("I set the scale of 100 % to {string}") do |text|
+  if text.include?("%")
+    doc.active_plane.pov_text = text
+  else
+    doc.active_plane.pov_scale = text
+  end
+end
+
+Given("the scale of 100 % of the active plane is {string}") do |text|
+  doc.active_plane.pov_scale = text
+end
+
+When("I set the default scale of 100 % to {string}") do |text|
+  doc.pov_scale = text
+end
+
+When("I choose the metre preset {string}") do |label|
+  doc.active_plane.pov_scale = doc.pov_scale_presets.fetch(label)
+end
+
+Then("the scale of 100 % of the active plane should be {float} mm") do |mm|
+  expect(doc.active_plane.pov_scale).to be_within(1e-9).of(mm)
+  expect(doc.active_plane.to_pov.scale).to be_within(1e-9).of(mm)
+end
+
+Then("the default scale of 100 % should be {float} mm") do |mm|
+  expect(doc.pov_scale).to be_within(1e-9).of(mm)
+end
+
+Then("the POV vector should have length {float} mm") do |length|
+  plane = doc.active_plane
+  expect(plane.vector_length).to be_within(TOLERANCE).of(length)
+  expect(plane.to_pov.vector).to be_close_to_vector(plane.vector, TOLERANCE)
+end
+
+Then("the POV vector should be {vector} with length {float} mm") do |vector, length|
+  expect(doc.active_plane.vector).to be_close_to_vector(vector, TOLERANCE)
+  step "the POV vector should have length #{length} mm"
+end
+
+When("I enter the length {string} in a length field") do |text|
+  @error = capture_api_error { @mm = SketchLinux::Units.parse(text) }
+end
+
+Then("the metre presets should be labelled in the UI language") do
+  labels = doc.pov_scale_presets.keys
+  expect(labels).to eq(LOCALE == "pl" ? ["0,1 m", "1 m", "10 m", "100 m"] : ["0.1 m", "1 m", "10 m", "100 m"])
+end
