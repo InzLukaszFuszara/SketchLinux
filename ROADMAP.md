@@ -19,8 +19,8 @@ changes are made by pull requests that edit this file.
 3. [Core concepts and mathematics](#3-core-concepts-and-mathematics) — normative (POV, planes,
    selection, curves, weaving, sculpting, modelling tools, camera, rendering, units)
 4. [Architecture and technology](#4-architecture-and-technology)
-5. [User interface and experience](#5-user-interface-and-experience)
-6. [Quality: BDD, mathematical verification, performance](#6-quality)
+5. [User interface and experience](#5-user-interface-and-experience) — including the user manual in the Wiki
+6. [Quality: BDD, mathematical verification, performance, Nightly](#6-quality)
 7. [Milestones](#7-milestones)
 8. [Feature parity map](#8-feature-parity-map)
 9. [After 1.0](#9-after-10)
@@ -679,12 +679,39 @@ with constraints*, *two-colour print export*, *write a first extension*.
 
 ---
 
+### 5.8 User manual in the GitHub Wiki
+
+The user manual lives in the project's [GitHub Wiki](https://github.com/InzLukaszFuszara/SketchLinux/wiki).
+It is written for people who use the program, not for contributors: what a tool is for, how to
+do a task step by step, what the program shows and what to do when something goes wrong.
+Developer documentation stays in `docs/` and the Ruby API reference in the gem.
+
+- **Written with every milestone.** A milestone is not done until the manual describes every
+  feature it added or changed. The pages are written while the milestone is built, not after
+  the release.
+- **Structure:** *Home* (what SketchLinux is, installation from the AppImage and the Flatpak),
+  *Getting started*, one page per area (window and navigation, documents and files, undo and
+  timeline, selection, planes, curves, …), *Keyboard shortcuts*, *Scripting with Ruby* (a
+  short introduction that links to the API reference), *Troubleshooting* and *Release history*
+  (links to the release notes).
+- **Matches the program:** button names, menu paths and shortcuts are the ones the program
+  shows (in English). Screenshots come from `design/screenshots/` of the same version.
+  Behaviour is described as in the milestone's `features/*.feature`, so the manual and the
+  tests do not drift apart.
+- **Languages:** English first; a Polish quick start (*Pierwsze kroki*) and, where translated,
+  Polish versions of the pages with a `-pl` suffix.
+- **Licence:** CC BY-SA 4.0, stated on *Home* (the Wiki is a separate repository and is not
+  covered by `REUSE.toml`).
+- A page that describes a feature not yet released says from which version it applies.
+
 ## 6. Quality
 
 A milestone is **done** only when, in CI: its scenarios pass in both BDD runners (on the native
 build, the AppImage and the Flatpak), the API coverage report has no gaps, its formulas pass
 mathematical verification, and benchmarks meet their targets — **and** its UI passed the design
-review and usability test of §5.6.
+review and usability test of §5.6, **the full Nightly suite passes on the milestone's final
+commit** (§6.4), and **the user manual in the GitHub Wiki describes what the milestone added**
+(§5.8).
 
 ### 6.1 BDD through the Ruby API
 
@@ -774,12 +801,40 @@ mesh = SketchLinux::Native::Weave.preview(pts, h_across: 2.0)
 doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
 ```
 
+### 6.4 Nightly tests after every milestone
+
+The Nightly workflow (`.github/workflows/nightly.yml`) runs every night, by hand, and as part
+of every release. The release workflow publishes nothing unless both CI and the full Nightly
+suite pass on the same commit. It contains:
+
+- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`);
+- `cargo-fuzz` on every target in `fuzz/fuzz_targets/` (a target missing from the workflow fails
+  the job);
+- property tests (`PROPTEST_CASES=4096`) and mathematical verification with fresh seeds;
+- every BDD scenario in random order, in English and Polish;
+- criterion benchmarks with strict targets (`scripts/check-criterion.rb`) and `rake bench`;
+- `cargo audit` of the workspace and the fuzz targets.
+
+**After every milestone**, before its release:
+
+1. The Nightly suite is **extended to the milestone's new code**. A new crate gets a
+   `cargo-mutants` job and a baseline. Every new parser, file format or importer gets a fuzz
+   target. Every new invariant gets a property test. Every new performance target from the
+   milestone gets a criterion benchmark checked by `scripts/check-criterion.rb`.
+2. The **full Nightly suite is run on the milestone's final commit** and must be green; the
+   run is linked in the milestone's status.
+3. Surviving mutants recorded as test gaps are reviewed. The baseline must not grow, and it
+   should shrink with every milestone.
+
 ---
 
 ## 7. Milestones
 
 Each milestone builds only on earlier ones. Versions follow SemVer; the file format may change
-before 1.0, with a migration tool from M2 onwards.
+before 1.0, with a migration tool from M2 onwards. Every milestone ends with the same two
+steps before its release: the **Nightly suite**, extended to the milestone's new code, passes
+on the final commit (§6.4), and the **user manual in the GitHub Wiki** covers what the
+milestone added (§5.8).
 
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
@@ -896,6 +951,12 @@ first usability test with participants (§5.6).
       selection undo, static and live sets, split/merge/vanish rules, common highlight colours;
       queries — [docs/selection-queries.md](docs/selection-queries.md) `[MATH-4.3]` `[MATH-4.4]`
 - [x] Recent files via portal, drag-and-drop open
+- [x] Nightly suite extended to M2 (§6.4): `cargo-mutants` on `sketch-doc`, fuzz targets for the
+      `.skl` loader and the query parser, property tests of ids and selection lineage, the
+      rubber-band benchmark target; [ ] full Nightly run green on the 0.2.0 release commit
+- [ ] User manual in the Wiki (§5.8): *Home*, *Getting started*, *Window and navigation* (M1),
+      *Documents and files*, *Undo and timeline*, *Selection* (with queries), *Groups,
+      components and tags*, *Keyboard shortcuts*, *Pierwsze kroki*
 
 **Exit:** `selection_rules.feature` passes; every edit is undoable and recorded on the timeline.
 
@@ -1063,7 +1124,8 @@ slicers and passes the 3MF Consortium validator.
 
 ### M14 — Release 1.0
 
-- [ ] Complete `en`/`pl` translations (UI, help, API messages); user guide (English) and Polish quick start
+- [ ] Complete `en`/`pl` translations (UI, help, API messages); user manual in the GitHub Wiki
+      complete and reviewed for 1.0 (English) with the Polish quick start (§5.8)
 - [ ] Accessibility review (keyboard-only, screen reader); performance and memory pass; opt-in local crash reports
 - [ ] Signed AppImage with zsync updates; **Flatpak published on Flathub** (stable and beta
       channels); AppStream metadata with screenshots, release notes and content rating
