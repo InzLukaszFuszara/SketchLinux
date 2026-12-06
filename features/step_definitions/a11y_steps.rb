@@ -60,6 +60,11 @@ Then("there should be controls named {string}, {string} and {string}") do |*name
   names.each { |n| expect(texts).to include(a_string_including(SketchLinux.t(n))) }
 end
 
+Then("there should be controls labelled {string}, {string} and {string}") do |*names|
+  labels = @report["controls"].map { _1["label"] }
+  names.each { |n| expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}" }
+end
+
 Then("the window title should name the document {string}") do |name|
   expect(@report["document"]).to eq(name)
 end

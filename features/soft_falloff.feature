@@ -35,6 +35,11 @@ Feature: Soft-selection falloff
     Then every weight should match the oracle
     And the point 30 mm above the centre along the tilted normal direction should be weighted more than the point 30 mm along its first axis
 
+  @render
+  Scenario: The heat map shows the weights through the model, with the radius rings
+    When I set a soft selection centred at (20, 0, 50) with inner radius "10 mm" and outer radius "30 mm"
+    Then the viewport should match the reference image "cylinder-soft-heat.png"
+
   @undoable @persist
   Scenario: Changing the profile and the radii is one undoable step on the timeline
     Given a soft selection centred at (20, 0, 50) with inner radius "10 mm" and outer radius "30 mm"

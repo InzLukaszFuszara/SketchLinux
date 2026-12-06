@@ -10,7 +10,9 @@ use sketch_core::camera::{slerp, view_transition_ms};
 use sketch_core::section::{plane_section, polyline_length};
 use sketch_core::{Camera, CubeView, OrbitMode, Slab};
 use sketch_doc::{Document, ElementRef, Section};
-use sketch_render::{Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, Theme};
+use sketch_render::{
+    Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, SoftOverlay, Theme,
+};
 
 use crate::{DOMAIN_ERROR, invalid_params};
 
@@ -30,6 +32,11 @@ pub(crate) struct View {
     plane: Option<sketch_core::Frame>,
     plane_grid: bool,
     gizmo: bool,
+    /// Soft selection of the document and the weighted points of the selection's bodies.
+    soft: Option<sketch_doc::SoftSelection>,
+    soft_points: Vec<(DVec3, f64)>,
+    /// Draw the soft selection's heat map and radius rings.
+    heat_map: bool,
     pub(crate) renderer: Option<OffscreenRenderer>,
 }
 
@@ -48,6 +55,9 @@ impl Default for View {
             plane: None,
             plane_grid: true,
             gizmo: false,
+            soft: None,
+            soft_points: Vec::new(),
+            heat_map: true,
             renderer: None,
         }
     }
@@ -85,6 +95,18 @@ impl View {
         }
         self.section = doc.state().section.clone();
         self.plane = Some(doc.active_plane().frame());
+        self.soft = doc.state().soft.clone();
+        self.soft_points = if self.soft.is_some() {
+            let items: Vec<_> = doc.selection.items().iter().copied().collect();
+            let bodies = (!items.is_empty()).then(|| doc.state().bodies_of(&items));
+            doc.state()
+                .soft_points(bodies.as_ref())
+                .into_iter()
+                .map(|(_, p, w)| (p, w))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let (tri, ver, edg) = self.scene.highlight(doc.selection.items());
         self.selected = tri
             .into_iter()
@@ -134,6 +156,14 @@ impl View {
         scene.plane = self.plane;
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
+        scene.soft = self.soft.as_ref().filter(|_| self.heat_map).and_then(|s| {
+            Some(SoftOverlay {
+                points: &self.soft_points,
+                frame: s.frame()?,
+                radii: [s.r_in, s.r_out],
+                axes: s.radii,
+            })
+        });
         scene
     }
 
@@ -323,12 +353,16 @@ impl View {
                 if let Some(g) = p.get("gizmo").and_then(Value::as_bool) {
                     self.gizmo = g;
                 }
+                if let Some(h) = p.get("heat_map").and_then(Value::as_bool) {
+                    self.heat_map = h;
+                }
                 Ok(json!({
                     "theme": if self.theme == Theme::Dark { "dark" } else { "light" },
                     "horizon": self.horizon,
                     "reduced_motion": self.reduced_motion,
                     "plane_grid": self.plane_grid,
                     "gizmo": self.gizmo,
+                    "heat_map": self.heat_map,
                     "background": self.theme.background_rgb8(),
                 }))
             }

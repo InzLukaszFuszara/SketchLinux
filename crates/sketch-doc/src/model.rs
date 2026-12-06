@@ -666,6 +666,14 @@ impl DocumentState {
     /// body and storage order; zero weights included. Bodies inside component definitions are
     /// placed by their instances and are left out. Empty without soft-selection settings.
     pub fn soft_weights(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, f64)> {
+        self.soft_points(bodies)
+            .into_iter()
+            .map(|(e, _, w)| (e, w))
+            .collect()
+    }
+
+    /// Like [`Self::soft_weights`], with the world position of each vertex.
+    pub fn soft_points(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, DVec3, f64)> {
         let Some(soft) = &self.soft else {
             return Vec::new();
         };
@@ -683,8 +691,8 @@ impl DocumentState {
             }
             let t = self.world_transform(*id);
             for v in &mesh.vertices {
-                let w = soft.weight(t.transform_point3(v.pos));
-                out.push((ElementRef::Vertex { body: *id, v: v.id }, w));
+                let p = t.transform_point3(v.pos);
+                out.push((ElementRef::Vertex { body: *id, v: v.id }, p, soft.weight(p)));
             }
         }
         out

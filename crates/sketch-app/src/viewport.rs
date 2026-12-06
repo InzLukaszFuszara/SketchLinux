@@ -20,11 +20,11 @@ use sketch_core::construction::{
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, Kind, Operation, Operator, PickMethod, Section,
-    SelectionError,
+    SelectionError, SoftSelection,
 };
 use sketch_render::{
-    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
-    grid_extent,
+    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
+    Transfer, grid_extent,
 };
 
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
@@ -99,6 +99,12 @@ pub struct ViewState {
     pub pick_origin: bool,
     /// The gizmo handle being dragged, with the plane's frame and the pointer ray at the press.
     gizmo_drag: Option<(GizmoHandle, Frame, Ray)>,
+    /// Weighted points of the soft selection (world position, weight).
+    pub soft_points: Vec<(DVec3, f64)>,
+    /// Draw the soft selection's heat map and radius rings.
+    pub heat_map: bool,
+    /// The radius ring being dragged: 0 inner, 1 outer.
+    ring_drag: Option<usize>,
     /// Display and input unit.
     pub unit: Unit,
     /// UI language (for accessible descriptions).
@@ -184,6 +190,16 @@ impl ViewState {
         self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
         self.slab_height = st.section.height;
         self.slab_depth = st.section.depth;
+        self.soft_points = if st.soft.is_some() {
+            let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+            let bodies = (!items.is_empty()).then(|| st.bodies_of(&items));
+            st.soft_points(bodies.as_ref())
+                .into_iter()
+                .map(|(_, p, w)| (p, w))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let (tri, ver, edg) = self.doc_scene.highlight(self.doc.selection.items());
         let el = |kind, index| Element { kind, index };
         self.selected = tri
@@ -312,6 +328,93 @@ impl ViewState {
             self.edit(op)
         }
         .map(|_| ())
+    }
+
+    /// Changes the soft selection (a recorded step; `merge` joins a drag into one step).
+    pub fn edit_soft(
+        &mut self,
+        f: impl FnOnce(&mut SoftSelection),
+        merge: bool,
+    ) -> Result<(), DocError> {
+        let first = self.doc.state().soft.is_none();
+        let mut soft = self.doc.state().soft.clone().unwrap_or_default();
+        if first && let Some(c) = self.selection_centre() {
+            soft.centre = c;
+        }
+        f(&mut soft);
+        if Some(&soft) == self.doc.state().soft.as_ref() {
+            return Ok(());
+        }
+        let op = Operation::SetSoftSelection { soft };
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
+    }
+
+    /// Mean world position of the selected vertices.
+    pub fn selection_centre(&self) -> Option<DVec3> {
+        let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        self.doc.state().centre_of(&items)
+    }
+
+    /// The radius rings of the soft selection (inner, outer) in world coordinates.
+    fn soft_rings(&self) -> Vec<Vec<DVec3>> {
+        let Some(soft) = self.doc.state().soft.as_ref().filter(|_| self.heat_map) else {
+            return Vec::new();
+        };
+        let Some(frame) = soft.frame() else {
+            return Vec::new();
+        };
+        [soft.r_in, soft.r_out]
+            .iter()
+            .map(|r| sketch_core::soft_ring(&frame, soft.radii, *r, 96))
+            .collect()
+    }
+
+    /// The radius ring under a logical pointer position (0 inner, 1 outer).
+    fn ring_at(&self, x: f64, y: f64) -> Option<usize> {
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let shapes: Vec<(GizmoHandle, Vec<DVec3>)> = self
+            .soft_rings()
+            .into_iter()
+            .zip([GizmoHandle::U, GizmoHandle::W])
+            .map(|(ring, tag)| (tag, ring))
+            .collect();
+        gizmo_handle_at(
+            &shapes,
+            |p| self.camera.project(p, w, h),
+            x,
+            y,
+            f64::from(PICK_RADIUS),
+        )
+        .map(|tag| usize::from(tag == GizmoHandle::W))
+    }
+
+    /// Drags a radius ring to the pointer: the inner radius stays within the outer one.
+    fn drag_ring(&mut self, ring: usize, x: f64, y: f64) -> Result<(), DocError> {
+        let Some(soft) = self.doc.state().soft.clone() else {
+            return Ok(());
+        };
+        let (Some(frame), ray) = (soft.frame(), self.ray_at(x, y)) else {
+            return Ok(());
+        };
+        let Some(r) = sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir)
+        else {
+            return Ok(());
+        };
+        self.edit_soft(
+            |s| {
+                if ring == 0 {
+                    s.r_in = r.min(s.r_out);
+                } else {
+                    s.r_out = r.max(s.r_in);
+                }
+            },
+            true,
+        )
     }
 
     /// Steps the slab through the model by its depth (`steps` may be negative).
@@ -518,6 +621,20 @@ impl ViewState {
         scene.horizon = self.horizon;
         scene.silhouettes = self.silhouettes;
         scene.revision = self.revision;
+        scene.soft = self
+            .doc
+            .state()
+            .soft
+            .as_ref()
+            .filter(|_| self.heat_map)
+            .and_then(|s| {
+                Some(SoftOverlay {
+                    points: &self.soft_points,
+                    frame: s.frame()?,
+                    radii: [s.r_in, s.r_out],
+                    axes: s.radii,
+                })
+            });
         scene
     }
 
@@ -590,6 +707,9 @@ impl Viewport {
             slab_gizmo: false,
             pick_origin: false,
             gizmo_drag: None,
+            soft_points: Vec::new(),
+            heat_map: true,
+            ring_drag: None,
             unit: Unit::Millimetre,
             locale: "en".into(),
             description: String::new(),
@@ -963,6 +1083,8 @@ impl Viewport {
                 let frame = st.gizmo_frame();
                 let ray = st.ray_at(x, y);
                 st.gizmo_drag = Some((handle, frame, ray));
+            } else if g.current_button() == 1 {
+                st.ring_drag = st.ring_at(x, y);
             }
             let start = st.camera.begin_drag(x, y, w, h);
             let band = st.box_select && g.current_button() == 1;
@@ -983,6 +1105,21 @@ impl Viewport {
                 let mut st = this.state.borrow_mut();
                 let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
                 let Some(mut d) = st.drag else { return };
+                if let Some(ring) = st.ring_drag {
+                    // Radius rings: the dragged radius follows the pointer on the ring's plane;
+                    // the whole drag merges into one undo step.
+                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
+                    st.drag = Some(d);
+                    if d.moving
+                        && let Err(e) = st.drag_ring(ring, d.x0 + dx, d.y0 + dy)
+                    {
+                        eprintln!("soft ring: {}", e.message_id());
+                    }
+                    drop(st);
+                    this.refresh();
+                    this.notify_document();
+                    return;
+                }
                 if let Some((handle, frame, press)) = st.gizmo_drag {
                     // Gizmo: arrows move the origin ([MATH-3.2]), rings tilt the plane
                     // ([MATH-3.3]); the whole drag merges into one undo step.
@@ -1071,6 +1208,11 @@ impl Viewport {
         drag.connect_drag_end(move |g, dx, dy| {
             let ended = this.state.borrow_mut().drag.take();
             let gizmo = this.state.borrow_mut().gizmo_drag.take();
+            let ring = this.state.borrow_mut().ring_drag.take();
+            if ring.is_some() && ended.is_some_and(|d| d.moving) {
+                this.state.borrow_mut().doc.end_merge();
+                return;
+            }
             if gizmo.is_some() {
                 this.state.borrow_mut().doc.end_merge();
                 if ended.is_some_and(|d| d.moving) {

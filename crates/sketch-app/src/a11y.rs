@@ -9,7 +9,7 @@
 //! and quits. The `sketchlinux` gem reads the file in `SketchLinux::Testing.a11y_report`.
 
 use adw::prelude::*;
-use gtk::AccessibleProperty;
+use gtk::{AccessibleProperty, glib};
 use serde_json::{Value, json};
 
 /// Is the widget a control a user operates (and therefore needs a name and the keyboard)?
@@ -68,6 +68,33 @@ fn reaches_keyboard(w: &gtk::Widget) -> bool {
     false
 }
 
+thread_local! {
+    /// Accessible labels given through [`name`], for the report (GTK has no getter).
+    static LABELS: std::cell::RefCell<Vec<(glib::WeakRef<gtk::Widget>, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Gives a control its accessible label and remembers it for the report.
+pub fn name(w: &impl IsA<gtk::Widget>, label: &str) {
+    w.upcast_ref::<gtk::Widget>()
+        .update_property(&[gtk::accessible::Property::Label(label)]);
+    LABELS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.retain(|(r, _)| r.upgrade().is_some());
+        l.push((w.upcast_ref::<gtk::Widget>().downgrade(), label.to_owned()));
+    });
+}
+
+/// The label given through [`name`], if any.
+fn label_of(w: &gtk::Widget) -> Option<String> {
+    LABELS.with(|l| {
+        l.borrow()
+            .iter()
+            .find(|(r, _)| r.upgrade().as_ref() == Some(w))
+            .map(|(_, s)| s.clone())
+    })
+}
+
 fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     // Minimise, maximise and close are deliberately not in the focus chain on GNOME (Super+H,
     // Super+Up and Ctrl+Q / Alt+F4 do their work).
@@ -99,6 +126,7 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
             "role": format!("{:?}", w.accessible_role()),
             "name_source": source,
             "text": content_text(w),
+            "label": label_of(w),
             "tooltip": w.tooltip_text().map(|t| t.to_string()),
             "keyboard": reaches_keyboard(w),
         }));

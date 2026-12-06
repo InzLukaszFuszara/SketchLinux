@@ -1160,8 +1160,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       fill (Okabe–Ito blue next to the orange highlight) with hatching and outlines;
       frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
 - [ ] **Section planes** (cut view, section fill, outline export as curves)
-- [ ] **Soft falloff core** `[MATH-8.1]`: standard profiles, Euclidean metric in the POV frame,
-      heat map, on-canvas radius rings
+- [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
+      the POV frame with ellipsoid radii, heat map, on-canvas radius rings (the soft selection
+      carries its own POV until the tool frame arrives)
 - [ ] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
 - [ ] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)

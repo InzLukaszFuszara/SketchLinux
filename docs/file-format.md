@@ -32,6 +32,8 @@ DocumentFile(
         next_id: 100,
         section: Section(mode: "off", height: 0.0, depth: 16.0),
         pov_scale: 100.0,       // default scale of 100 % (mm) for new planes and tool frames
+        soft: Some(SoftSelection(centre: (20.0, 0.0, 50.0), r_in: 10.0, r_out: 30.0,
+            profile: Smoothstep, pov: (0.0, 0.0, 0.0), radii: (1.0, 1.0, 1.0))),
     ),
     timeline: Timeline(
         features: [ Feature(id: Id(1), op: add_body(…), suppressed: false), … ],
@@ -49,6 +51,9 @@ DocumentFile(
   `construction: Some(offset(base: face(body: Id(101), f: 1), distance: percent(50.0)))`, and,
   when they cannot follow their inputs, `broken` with the reason. Both are left out for
   ordinary planes, so older version 1 files read unchanged.
+- **Soft selection** (version 1, optional): left out until it is first set, so older files read
+  unchanged. `0 ≤ r_in ≤ r_out`, the `radii` are positive; `profile` and `radii` may be left
+  out (Smoothstep, `(1, 1, 1)`).
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.

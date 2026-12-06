@@ -233,6 +233,20 @@ pub struct Pick {
     pub point: DVec3,
 }
 
+/// Soft selection drawn over the model (ROADMAP §3.8): weighted points as heat-map markers,
+/// seen through the model, and the inner and outer radius rings.
+#[derive(Debug, Clone, Copy)]
+pub struct SoftOverlay<'a> {
+    /// World positions with their weights; points with weight 0 are not drawn.
+    pub points: &'a [(DVec3, f64)],
+    /// Falloff frame: centre and axes.
+    pub frame: Frame,
+    /// Inner and outer radius (mm).
+    pub radii: [f64; 2],
+    /// Ellipsoid factors along `U`, `W`, `N`.
+    pub axes: DVec3,
+}
+
 /// What to draw.
 pub struct Scene<'a> {
     /// The object.
@@ -267,6 +281,8 @@ pub struct Scene<'a> {
     pub horizon: bool,
     /// Silhouette lines.
     pub silhouettes: bool,
+    /// Soft-selection heat map and radius rings.
+    pub soft: Option<SoftOverlay<'a>>,
     /// Changes whenever `mesh` or `curves` change; GPU buffers are cached per revision.
     /// `0` disables caching.
     pub revision: u64,
@@ -292,6 +308,7 @@ impl<'a> Scene<'a> {
             theme: Theme::Light,
             horizon: true,
             silhouettes: true,
+            soft: None,
             revision: 0,
         }
     }

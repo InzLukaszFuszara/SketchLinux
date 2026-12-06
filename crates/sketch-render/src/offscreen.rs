@@ -950,6 +950,49 @@ impl OffscreenRenderer {
             );
         }
 
+        // Soft selection: heat-map markers by weight band (depth-tested, and faintly seen
+        // through the model), the inner radius ring solid and the outer one dashed.
+        if let Some(soft) = scene.soft {
+            let mut bands: Vec<Vec<DVec3>> = vec![Vec::new(); crate::HEAT_BANDS + 1];
+            for (pos, w) in soft.points {
+                if let Some(b) = crate::heat_band(*w) {
+                    bands[b].extend(marker(camera, *pos, f64::from(oh), 7.0));
+                }
+            }
+            for (b, pts) in bands.iter().enumerate().filter(|(_, p)| !p.is_empty()) {
+                let [r, g, bl] = crate::heat_colour(b as f64 / crate::HEAT_BANDS as f64);
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    pts,
+                    p.lines,
+                    4.0,
+                    [r, g, bl, 1.0],
+                );
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    pts,
+                    p.overlay,
+                    4.0,
+                    [r, g, bl, 0.45],
+                );
+            }
+            let ring = |r: f64| sketch_core::soft_ring(&soft.frame, soft.axes, r, 96);
+            let solid: Vec<DVec3> = ring(soft.radii[0])
+                .windows(2)
+                .flat_map(|w| [w[0], w[1]])
+                .collect();
+            let dashed: Vec<DVec3> = ring(soft.radii[1])
+                .windows(2)
+                .step_by(2)
+                .flat_map(|w| [w[0], w[1]])
+                .collect();
+            let colour = [0.80, 0.33, 0.0, 1.0];
+            add(&mut vertices, &mut draws, &solid, p.overlay, 4.0, colour);
+            add(&mut vertices, &mut draws, &dashed, p.overlay, 4.0, colour);
+        }
+
         // See-through highlight of the inside and section outlines.
         let (plane, slab_bounds, has_slab) = slab_push(scene.slab, scene.mode);
         let mut outline_planes: Vec<(glam::Vec3, f32)> = Vec::new();

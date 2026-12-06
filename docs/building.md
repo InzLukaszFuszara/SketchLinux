@@ -89,6 +89,14 @@ selection elements that vanished.
   `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
   `selection.history` lists each step's `slab`; `view.section_outline_length` returns the
   outline's total length from the GPU compute shader (`gpu`) and the CPU reference (`cpu`)
+- **Soft selection** (ROADMAP §3.8): `selection.set_soft` (an undoable document edit) takes
+  `centre` (`[x, y, z]`, a text such as `"0; 0; 3 m"`, or `"selection"`), `r_in` and `r_out`
+  (mm, `"2 cm"` or `"50 %"`), `profile` (`smoothstep`, `cosine`, `gaussian`, `linear`,
+  `constant`), `pov` and `radii` (ellipsoid factors along `U`, `W`, `N`); unset values keep
+  their current setting. `selection.soft` returns the settings or `null`;
+  `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
+  selection's bodies (every body when nothing is selected or with `all: true`).
+  `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

@@ -20,7 +20,7 @@ pub mod units;
 
 pub use bezier::CubicBezier;
 pub use camera::{Camera, CubeView, OrbitMode, StandardView};
-pub use falloff::{Falloff, soft_distance};
+pub use falloff::{Falloff, ring_radius_at, ring_radius_on_ray, soft_distance, soft_ring};
 pub use frame::Frame;
 pub use mesh::TriMesh;
 pub use pov::{

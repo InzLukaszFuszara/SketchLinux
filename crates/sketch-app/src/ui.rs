@@ -28,6 +28,8 @@ use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
 use sketch_doc::{Kind, Operator, PickMethod};
 
+mod soft;
+
 /// Translates a plural pair for a count.
 type Plural = dyn Fn(&str, &str, u64) -> String;
 
@@ -806,6 +808,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
         });
     }
+    let soft_group = {
+        let toasts = toasts.clone();
+        let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
+            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+        });
+        soft::soft_group(&viewport, &tt, comma, error)
+    };
     let select_page = page(&[
         group(
             &t("Pick"),
@@ -823,6 +832,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .collect::<Vec<_>>(),
         ),
         group(&t("Region"), &[box_toggle.upcast_ref()]),
+        soft_group,
     ]);
 
     // ---------------------------------------------------------------- ribbon

@@ -1408,3 +1408,66 @@ msgstr ""
 
 msgid "Select something to centre the soft selection on"
 msgstr ""
+
+msgid "Smoothstep"
+msgstr ""
+
+msgid "Cosine"
+msgstr ""
+
+msgid "Gaussian"
+msgstr ""
+
+msgid "Linear"
+msgstr ""
+
+msgid "Constant"
+msgstr ""
+
+msgid "No effect"
+msgstr ""
+
+msgid "Full strength"
+msgstr ""
+
+msgid "Heat map legend"
+msgstr ""
+
+msgid "Soft"
+msgstr ""
+
+msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
+msgstr ""
+
+msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
+msgstr ""
+
+msgid "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
+msgstr ""
+
+msgid "Inner radius"
+msgstr ""
+
+msgid "Outer radius"
+msgstr ""
+
+msgid "How the strength fades between the radii"
+msgstr ""
+
+msgid "Falloff profile"
+msgstr ""
+
+msgid "Centre"
+msgstr ""
+
+msgid "Centre the soft selection on the selection"
+msgstr ""
+
+msgid "Inner"
+msgstr ""
+
+msgid "Outer"
+msgstr ""
+
+msgid "Soft selection"
+msgstr ""

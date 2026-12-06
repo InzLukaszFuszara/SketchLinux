@@ -1412,3 +1412,66 @@ msgstr "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive ax
 
 msgid "Select something to centre the soft selection on"
 msgstr "Select something to centre the soft selection on"
+
+msgid "Smoothstep"
+msgstr "Smoothstep"
+
+msgid "Cosine"
+msgstr "Cosine"
+
+msgid "Gaussian"
+msgstr "Gaussian"
+
+msgid "Linear"
+msgstr "Linear"
+
+msgid "Constant"
+msgstr "Constant"
+
+msgid "No effect"
+msgstr "No effect"
+
+msgid "Full strength"
+msgstr "Full strength"
+
+msgid "Heat map legend"
+msgstr "Heat map legend"
+
+msgid "Soft"
+msgstr "Soft"
+
+msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
+msgstr "Show the soft selection: heat map of the weights and radius rings you can drag"
+
+msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
+msgstr "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
+
+msgid "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
+msgstr "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
+
+msgid "Inner radius"
+msgstr "Inner radius"
+
+msgid "Outer radius"
+msgstr "Outer radius"
+
+msgid "How the strength fades between the radii"
+msgstr "How the strength fades between the radii"
+
+msgid "Falloff profile"
+msgstr "Falloff profile"
+
+msgid "Centre"
+msgstr "Centre"
+
+msgid "Centre the soft selection on the selection"
+msgstr "Centre the soft selection on the selection"
+
+msgid "Inner"
+msgstr "Inner"
+
+msgid "Outer"
+msgstr "Outer"
+
+msgid "Soft selection"
+msgstr "Soft selection"

@@ -9,17 +9,21 @@
 #![allow(unsafe_code)] // Vulkan calls are unsafe by nature; every block is documented.
 
 mod geometry;
+mod heat;
 mod offscreen;
 mod scene;
 
 use std::ffi::CStr;
 
 pub use geometry::{grid_extent, horizon_line, world_per_pixel};
+pub use heat::{HEAT_BANDS, HEAT_STOPS, heat_band, heat_colour, luminance};
 pub use offscreen::{
     DRM_FORMAT_ABGR8888, DRM_FORMAT_MOD_LINEAR, Diagnostics, DmabufFrame, FrameOutput,
     OffscreenRenderer, RgbaImage, SS, Transfer,
 };
-pub use scene::{Element, ElementKind, Pick, Region, Scene, SectionMode, Style, Theme};
+pub use scene::{
+    Element, ElementKind, Pick, Region, Scene, SectionMode, SoftOverlay, Style, Theme,
+};
 
 use ash::vk;
 
