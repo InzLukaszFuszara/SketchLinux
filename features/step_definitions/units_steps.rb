@@ -21,3 +21,15 @@ end
 Then(/^the text should be "(.+)"$/) do |text|
   expect(@text).to eq(text)
 end
+
+When("I set the document units to {string}") do |unit|
+  doc.units = unit
+end
+
+Then("the document units should be {string}") do |unit|
+  expect(doc.units).to eq(unit)
+end
+
+Then("the length {string} typed without a unit should be {float} mm") do |text, mm|
+  expect(SketchLinux::Units.parse(text)).to be_within(1e-9).of(mm)
+end

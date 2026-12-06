@@ -227,11 +227,12 @@ Then("the picked point should lie on the torus within {float} mm") do |tol|
 end
 
 When("I select the picked element") do
-  doc.view.select([{ kind: @picked["kind"], index: @picked["index"] }])
+  doc.view.select([@picked["element"]])
 end
 
 Then("the selection should hold exactly the picked element") do
-  expect(doc.view.selection).to eq([{ "kind" => @picked["kind"], "index" => @picked["index"] }])
+  expect(doc.view.selection).to eq([@picked["element"]])
+  expect(doc.selection.count_by_kind).to eq({ @picked["kind"] => 1 })
 end
 
 Given("the dark theme") do

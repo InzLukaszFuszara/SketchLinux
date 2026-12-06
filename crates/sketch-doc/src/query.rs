@@ -67,8 +67,25 @@ fn lex(text: &str) -> Result<Vec<(Tok, usize)>, QueryError> {
             i += 1;
             continue;
         }
+        // A minus right before a number, where no value precedes it, is the number's sign.
+        let starts_value = !matches!(
+            out.last(),
+            Some((Tok::Num(..) | Tok::Ident(_) | Tok::Str(_) | Tok::RParen, _))
+        );
+        let negative = c == '-'
+            && starts_value
+            && chars
+                .get(i + 1)
+                .is_some_and(|d| d.is_ascii_digit() || *d == '.');
+        if negative {
+            i += 1;
+        }
+        let c = chars[i];
         if c.is_ascii_digit() || (c == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit)) {
             let mut s = String::new();
+            if negative {
+                s.push('-');
+            }
             while i < chars.len()
                 && (chars[i].is_ascii_digit()
                     || ((chars[i] == '.' || chars[i] == ',')

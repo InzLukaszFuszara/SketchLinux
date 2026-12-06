@@ -12,12 +12,14 @@ Feature: Sketch planes from percent-offset vectors
     And the sketch plane normal should be approximately (0.0, 0.0, 1.0)
     And the plane axes u and w should be the world X and Y axes
 
+  @undoable
   Scenario: Tilting the floor plan by 100 % Z
     Given a new empty document
     When I set the sketch plane vector to 0 % X, 0 % Y, 100 % Z
     Then the sketch plane normal should be approximately (-0.7071, 0.0, 0.7071)
     And the vector readout should show a tilt of 45° rising towards +X
 
+  @undoable
   Scenario: Reaching the Front plane
     Given a new empty document
     When I set the sketch plane vector to -100 % X, -100 % Y, 0 % Z

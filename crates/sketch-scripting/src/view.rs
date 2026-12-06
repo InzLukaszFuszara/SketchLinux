@@ -1,0 +1,361 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The 3D view of the RPC host: camera, look, renderer and the drawable scene of the
+//! document (rebuilt when the model changes).
+
+use glam::{DQuat, DVec3};
+use serde_json::{Value, json};
+use sketch_core::camera::{slerp, view_transition_ms};
+use sketch_core::section::{plane_section, polyline_length};
+use sketch_core::{Camera, CubeView, OrbitMode, Pov, Slab, SlabMode};
+use sketch_doc::{Document, ElementRef, Section};
+use sketch_render::{Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, Theme};
+
+use crate::{DOMAIN_ERROR, invalid_params};
+
+/// Camera, look and drawable scene of the 3D view (ROADMAP §3.14–3.15).
+pub(crate) struct View {
+    pub(crate) camera: Camera,
+    theme: Theme,
+    horizon: bool,
+    /// The desktop asks for reduced motion: view changes jump instead of slerping.
+    reduced_motion: bool,
+    pub(crate) scene: sketch_doc::Scene,
+    model_revision: Option<u64>,
+    revision: u64,
+    section: Section,
+    selected: Vec<Element>,
+    pub(crate) renderer: Option<OffscreenRenderer>,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            camera: Camera::default(),
+            theme: Theme::Light,
+            horizon: true,
+            reduced_motion: false,
+            scene: sketch_doc::Scene::default(),
+            model_revision: None,
+            revision: 0,
+            section: Section::default(),
+            selected: Vec::new(),
+            renderer: None,
+        }
+    }
+}
+
+pub(crate) fn vec(v: &Value) -> Option<Vec<f64>> {
+    v.as_array()?.iter().map(Value::as_f64).collect()
+}
+
+fn quat_json(q: DQuat) -> Value {
+    json!([q.w, q.x, q.y, q.z])
+}
+
+pub(crate) fn viewport_param(p: &Value) -> Vec<f64> {
+    p.get("viewport")
+        .and_then(vec)
+        .filter(|v| v.len() == 2 && v[0] >= 1.0 && v[1] >= 1.0)
+        .unwrap_or(vec![800.0, 600.0])
+}
+
+pub(crate) fn render_error(message: &str) -> Value {
+    json!({"code": DOMAIN_ERROR, "message": message, "data": {"message_id": "Rendering failed"}})
+}
+
+impl View {
+    /// Rebuilds the scene after model changes and refreshes the highlight.
+    pub(crate) fn sync(&mut self, doc: &Document) {
+        if self.model_revision != Some(doc.model_revision()) {
+            self.scene = sketch_doc::Scene::build(doc.state(), None);
+            self.model_revision = Some(doc.model_revision());
+            // Process-wide, so that a reset document never reuses a revision the shared
+            // renderer still has cached for an earlier mesh.
+            static REVISIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.section = doc.state().section.clone();
+        let (tri, ver, edg) = self.scene.highlight(doc.selection.items());
+        self.selected = tri
+            .into_iter()
+            .map(|index| Element {
+                kind: ElementKind::Face,
+                index,
+            })
+            .chain(ver.into_iter().map(|index| Element {
+                kind: ElementKind::Vertex,
+                index,
+            }))
+            .chain(edg.into_iter().map(|index| Element {
+                kind: ElementKind::Edge,
+                index,
+            }))
+            .collect();
+    }
+
+    /// Frames the whole scene.
+    pub(crate) fn zoom_extents(&mut self) {
+        if !self.scene.mesh.positions.is_empty() {
+            let (c, r) = self.scene.mesh.bounding_sphere();
+            self.camera.zoom_extents(c, r);
+        }
+    }
+
+    pub(crate) fn renderer(&mut self) -> Result<&mut OffscreenRenderer, Value> {
+        if self.renderer.is_none() {
+            self.renderer =
+                Some(OffscreenRenderer::new().map_err(|e| render_error(&e.to_string()))?);
+        }
+        Ok(self.renderer.as_mut().expect("created above"))
+    }
+
+    fn mode(&self) -> SectionMode {
+        SectionMode::parse(&self.section.mode).unwrap_or(SectionMode::Off)
+    }
+
+    fn render_scene(&self) -> Scene<'_> {
+        let mut scene = Scene::new(&self.scene.mesh, &self.camera);
+        scene.slab = self.slab();
+        scene.mode = self.mode();
+        scene.theme = self.theme;
+        scene.horizon = self.horizon;
+        scene.selected = &self.selected;
+        scene.revision = self.revision;
+        scene
+    }
+
+    /// Picks at a pixel with the renderer (ID buffer).
+    pub(crate) fn pick(
+        &mut self,
+        x: f64,
+        y: f64,
+        vp: &[f64],
+        radius: u32,
+    ) -> Result<Option<Pick>, Value> {
+        self.renderer()?;
+        let mut renderer = self.renderer.take().expect("created");
+        let result = {
+            let scene = self.render_scene();
+            renderer.pick(&scene, vp[0] as u32, vp[1] as u32, x, y, radius)
+        };
+        self.renderer = Some(renderer);
+        result.map_err(|e| render_error(&e.to_string()))
+    }
+
+    /// The stable element and object of a GPU pick.
+    pub(crate) fn element_of(&self, pick: &Pick) -> Option<(ElementRef, sketch_doc::Id)> {
+        let i = pick.element.index as usize;
+        match pick.element.kind {
+            ElementKind::Face => Some((
+                *self.scene.triangle_faces.get(i)?,
+                *self.scene.triangle_objects.get(i)?,
+            )),
+            ElementKind::Vertex => Some((
+                *self.scene.vertices.get(i)?,
+                *self.scene.vertex_objects.get(i)?,
+            )),
+            ElementKind::Edge => {
+                let e = *self.scene.edges.get(i)?;
+                let first = self.scene.mesh.edges.get(i)?[0] as usize;
+                Some((e, *self.scene.vertex_objects.get(first)?))
+            }
+            ElementKind::Curve => None,
+        }
+    }
+
+    fn slab(&self) -> Option<Slab> {
+        Slab::new(
+            DVec3::new(0.0, 0.0, self.section.height),
+            Pov::FLOOR_PLAN,
+            self.section.depth,
+            SlabMode::Centred,
+        )
+        .ok()
+    }
+
+    pub(crate) fn state(&self) -> Value {
+        let (right, up, back) = self.camera.axes();
+        json!({
+            "orientation": quat_json(self.camera.orientation),
+            "pivot": self.camera.pivot.to_array(),
+            "distance": self.camera.distance,
+            "mode": match self.camera.mode { OrbitMode::Trackball => "trackball", OrbitMode::Turntable => "turntable" },
+            "right": right.to_array(), "up": up.to_array(), "back": back.to_array(),
+            "fov_y_deg": self.camera.fov_y_deg, "orthographic": self.camera.orthographic,
+        })
+    }
+
+    pub(crate) fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
+        let bad = |m: &str| invalid_params(m);
+        match method {
+            "camera.state" => Ok(self.state()),
+            "camera.set_view" => {
+                let name = p.get("view").and_then(Value::as_str).unwrap_or_default();
+                let view = CubeView::parse(name)
+                    .ok_or_else(|| bad("unknown view (e.g. Front, Top, Iso, Top Front Right)"))?;
+                // `progress` < 1 returns the animation state the UI shows at that moment.
+                let t = p
+                    .get("progress")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0)
+                    .clamp(0.0, 1.0);
+                self.camera.orientation = slerp(self.camera.orientation, view.orientation(), t);
+                let mut state = self.state();
+                state["transition_ms"] = json!(view_transition_ms(self.reduced_motion));
+                Ok(state)
+            }
+            "camera.cube_views" => Ok(json!(
+                CubeView::all()
+                    .into_iter()
+                    .map(|v| json!({"name": v.name(), "direction": [v.x, v.y, v.z]}))
+                    .collect::<Vec<_>>()
+            )),
+            "camera.set_mode" => {
+                self.camera.mode = match p.get("mode").and_then(Value::as_str) {
+                    Some("turntable") => OrbitMode::Turntable,
+                    Some("trackball") => OrbitMode::Trackball,
+                    _ => return Err(bad("mode must be trackball or turntable")),
+                };
+                if self.camera.mode == OrbitMode::Turntable {
+                    self.camera.level_horizon();
+                }
+                Ok(self.state())
+            }
+            "camera.drag" => {
+                let vp = viewport_param(p);
+                let points: Vec<Vec<f64>> = p
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(vec).collect())
+                    .unwrap_or_default();
+                if points.len() < 2 || points.iter().any(|q| q.len() != 2) {
+                    return Err(bad("path must hold at least two [x, y] points"));
+                }
+                // `about: "cursor"` orbits about the surface point under the press point
+                // ([MATH-14.7]); elsewhere (background) about the pivot.
+                let about_cursor = match p.get("about").and_then(Value::as_str) {
+                    None | Some("pivot") => false,
+                    Some("cursor") => true,
+                    Some(_) => return Err(bad("about must be pivot or cursor")),
+                };
+                let (x0, y0) = (points[0][0], points[0][1]);
+                let centre = if about_cursor {
+                    self.pick(x0, y0, &vp, 0)?.map(|hit| hit.point)
+                } else {
+                    None
+                };
+                let start = match centre {
+                    Some(c) => self.camera.begin_drag_about(x0, y0, vp[0], vp[1], c),
+                    None => self.camera.begin_drag(x0, y0, vp[0], vp[1]),
+                };
+                for q in &points[1..] {
+                    self.camera.update_drag(&start, q[0], q[1], vp[0], vp[1]);
+                }
+                let mut state = self.state();
+                state["orbit_centre"] = centre.map_or(Value::Null, |c| json!(c.to_array()));
+                Ok(state)
+            }
+            "camera.orbit_step" => {
+                let horizontal = p.get("horizontal").and_then(Value::as_bool).unwrap_or(true);
+                let degrees = p.get("degrees").and_then(Value::as_f64).unwrap_or(15.0);
+                self.camera.orbit_step(horizontal, degrees);
+                Ok(self.state())
+            }
+            "camera.zoom" => {
+                let factor = p
+                    .get("factor")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| bad("factor required"))?;
+                let vp = viewport_param(p);
+                let at = p
+                    .get("at")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 2)
+                    .unwrap_or(vec![vp[0] / 2.0, vp[1] / 2.0]);
+                self.camera.zoom_at(factor, at[0], at[1], vp[0], vp[1]);
+                Ok(self.state())
+            }
+            "camera.project" => {
+                let point = p
+                    .get("point")
+                    .and_then(vec)
+                    .filter(|v| v.len() == 3)
+                    .ok_or_else(|| bad("point [x, y, z] required"))?;
+                let vp = viewport_param(p);
+                let (x, y) =
+                    self.camera
+                        .project(DVec3::new(point[0], point[1], point[2]), vp[0], vp[1]);
+                Ok(json!([x, y]))
+            }
+            "view.set_style" => {
+                match p.get("theme").and_then(Value::as_str) {
+                    None => {}
+                    Some("light") => self.theme = Theme::Light,
+                    Some("dark") => self.theme = Theme::Dark,
+                    Some(_) => return Err(bad("theme must be light or dark")),
+                }
+                if let Some(h) = p.get("horizon").and_then(Value::as_bool) {
+                    self.horizon = h;
+                }
+                if let Some(r) = p.get("reduced_motion").and_then(Value::as_bool) {
+                    self.reduced_motion = r;
+                }
+                Ok(json!({
+                    "theme": if self.theme == Theme::Dark { "dark" } else { "light" },
+                    "horizon": self.horizon,
+                    "reduced_motion": self.reduced_motion,
+                    "background": self.theme.background_rgb8(),
+                }))
+            }
+            "view.section_style" => {
+                let region = match p.get("region").and_then(Value::as_str) {
+                    Some("above") => sketch_render::Region::Above,
+                    Some("inside") => sketch_render::Region::Inside,
+                    Some("below") => sketch_render::Region::Below,
+                    _ => return Err(bad("region must be above, inside or below")),
+                };
+                Ok(json!(self.mode().style(region).name()))
+            }
+            "view.section_outline" => {
+                if self.mode() == SectionMode::Off {
+                    return Ok(json!([]));
+                }
+                let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
+                let n = slab.frame.n;
+                let o = n.dot(slab.frame.origin);
+                let loops: Vec<Value> = [o + slab.depth / 2.0, o - slab.depth / 2.0]
+                    .into_iter()
+                    .flat_map(|off| plane_section(&self.scene.mesh, n, off))
+                    .map(|poly| {
+                        let closed = poly.len() > 2 && poly.first() == poly.last();
+                        json!({"closed": closed, "length": polyline_length(&poly), "points": poly.len()})
+                    })
+                    .collect();
+                Ok(json!(loops))
+            }
+            "view.screenshot" => {
+                let path = p
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| bad("path required"))?;
+                let w = p.get("width").and_then(Value::as_u64).unwrap_or(800) as u32;
+                let h = p.get("height").and_then(Value::as_u64).unwrap_or(600) as u32;
+                self.renderer()?;
+                let mut renderer = self.renderer.take().expect("created");
+                let result = renderer.render(&self.render_scene(), w, h);
+                let device = renderer.device_name.clone();
+                self.renderer = Some(renderer);
+                let img = result.map_err(|e| render_error(&e.to_string()))?;
+                img.write_png(std::path::Path::new(path))
+                    .map_err(|e| render_error(&e.to_string()))?;
+                Ok(
+                    json!({"path": path, "width": img.width, "height": img.height,
+                          "coverage": img.coverage_not(self.theme.background_rgb8(), 6), "device": device}),
+                )
+            }
+            _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
+        }
+    }
+}

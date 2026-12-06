@@ -145,6 +145,23 @@ fn message(w: &mut CoreWorld, text: String) {
     );
 }
 
+#[when(regex = r#"^I set the document units to "(.+)"$"#)]
+fn set_units(w: &mut CoreWorld, unit: String) {
+    let unit = Unit::from_symbol(&unit).expect("unit");
+    w.doc.apply(Operation::SetUnits { unit }).expect("units change");
+}
+
+#[then(regex = r#"^the document units should be "(.+)"$"#)]
+fn units_are(w: &mut CoreWorld, unit: String) {
+    assert_eq!(w.doc.state().unit.symbol(), unit);
+}
+
+#[then(regex = r#"^the length "(.+)" typed without a unit should be (\S+) mm$"#)]
+fn bare_length(w: &mut CoreWorld, text: String, mm: f64) {
+    let got = parse_length(&text, w.doc.state().unit).expect("a length");
+    assert!((got - mm).abs() < 1e-9);
+}
+
 fn main() {
     let features = concat!(env!("CARGO_MANIFEST_DIR"), "/../../features");
     futures::executor::block_on(CoreWorld::cucumber().fail_on_skipped().filter_run_and_exit(
