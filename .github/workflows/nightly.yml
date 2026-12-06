@@ -11,6 +11,10 @@ on:
   workflow_dispatch:
   workflow_call:
 
+# Read-only token: the jobs only check out code and upload artifacts.
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
