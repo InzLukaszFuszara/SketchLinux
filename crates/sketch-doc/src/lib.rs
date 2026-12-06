@@ -12,6 +12,7 @@ pub mod ops;
 pub mod pick;
 pub mod polymesh;
 pub mod query;
+pub mod samples;
 pub mod scene;
 pub mod selection;
 

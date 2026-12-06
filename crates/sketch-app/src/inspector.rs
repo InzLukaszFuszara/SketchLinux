@@ -9,6 +9,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use sketch_core::units::{format_length, format_number};
 use sketch_core::{CubeView, OrbitMode};
+use sketch_doc::Kind;
 use sketch_render::{Element, ElementKind};
 
 use crate::viewport::ViewState;
@@ -117,7 +118,7 @@ impl Inspector {
         for r in self.selection_rows.borrow_mut().drain(..) {
             self.selection.remove(&r);
         }
-        let mesh = &st.mesh;
+        let mesh = &st.doc_scene.mesh;
         let describe = |e: &Element| -> (String, String) {
             let i = e.index as usize;
             match e.kind {
@@ -189,12 +190,12 @@ impl Inspector {
         }
         *self.selection_rows.borrow_mut() = new_rows;
 
-        let name = if st.sample.is_empty() {
+        let name = if st.is_empty() {
             t("Empty document")
+        } else if st.name.is_empty() {
+            t("Untitled")
         } else {
-            let mut n = st.sample.clone();
-            n[..1].make_ascii_uppercase();
-            t(&n)
+            st.name.clone()
         };
         set(OBJECT, &name);
         set(
@@ -257,22 +258,24 @@ impl Inspector {
 
 /// Short text for the status bar: counts per kind of the selection (ROADMAP §3.4).
 pub fn selection_summary(
-    selected: &[Element],
+    st: &ViewState,
     tr: &dyn Fn(&str) -> String,
     trn: &dyn Fn(&str, &str, u64) -> String,
 ) -> String {
-    if selected.is_empty() {
+    let counts = st.doc.selection.count_by_kind(st.doc.state());
+    if counts.is_empty() {
         return tr("Nothing selected");
     }
     let mut parts = Vec::new();
     for (kind, one, many) in [
-        (ElementKind::Vertex, "vertex", "vertices"),
-        (ElementKind::Edge, "edge", "edges"),
-        (ElementKind::Face, "face", "faces"),
-        (ElementKind::Curve, "curve", "curves"),
+        (Kind::Vertex, "vertex", "vertices"),
+        (Kind::Edge, "edge", "edges"),
+        (Kind::Face, "face", "faces"),
+        (Kind::Body, "body", "bodies"),
+        (Kind::Group, "group", "groups"),
+        (Kind::Instance, "component instance", "component instances"),
     ] {
-        let n = selected.iter().filter(|e| e.kind == kind).count();
-        if n > 0 {
+        if let Some(&n) = counts.get(&kind) {
             parts.push(format!("{n} {}", trn(one, many, n as u64)));
         }
     }

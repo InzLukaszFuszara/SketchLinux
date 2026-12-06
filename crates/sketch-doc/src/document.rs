@@ -158,6 +158,11 @@ impl Document {
         self.revision != self.saved_revision
     }
 
+    /// Marks the document as changed since its last save (e.g. a recovered autosave).
+    pub fn mark_unsaved(&mut self) {
+        self.saved_revision = u64::MAX;
+    }
+
     /// Marks the current revision as saved.
     pub fn mark_saved(&mut self) {
         self.saved_revision = self.revision;

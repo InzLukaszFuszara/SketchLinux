@@ -332,6 +332,37 @@ pub fn autosave_dir() -> PathBuf {
     state.join("sketchlinux").join("autosave")
 }
 
+/// A key naming the autosave of one document of this process (stable while it is open).
+pub fn autosave_key() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    format!(
+        "{}-{nanos:x}-{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// Path of the autosave with a key.
+pub fn autosave_path(key: &str) -> PathBuf {
+    autosave_dir().join(format!("{key}.skl"))
+}
+
+/// Writes an autosave (atomically, so a crash during the write keeps the previous one).
+pub fn write_autosave(bytes: &[u8], key: &str) -> Result<PathBuf, FileError> {
+    let path = autosave_path(key);
+    write_atomic(&path, bytes)?;
+    Ok(path)
+}
+
+/// Removes the autosave with a key (after a clean save or close).
+pub fn remove_autosave(key: &str) {
+    let _ = std::fs::remove_file(autosave_path(key));
+}
+
 /// An autosave found at start-up.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Autosave {
@@ -343,7 +374,12 @@ pub struct Autosave {
 
 /// Autosaves left behind by a crash, newest first.
 pub fn autosaves() -> Vec<Autosave> {
-    let Ok(dir) = std::fs::read_dir(autosave_dir()) else {
+    autosaves_in(&autosave_dir())
+}
+
+/// Autosaves in a directory, newest first.
+pub fn autosaves_in(dir: &Path) -> Vec<Autosave> {
+    let Ok(dir) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut out: Vec<Autosave> = dir

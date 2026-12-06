@@ -46,6 +46,16 @@ module SketchLinux
     # Upgrades a `.skl` file to the current format (`sketchlinux --migrate in [out]`).
     def migrate(input, output = nil) = rpc("document.migrate", { input: input.to_s, output: output&.to_s }.compact)
 
+    # Autosaves left by a crash, newest first: Hashes with "path" and "modified" (Unix time).
+    # `state_dir` looks in another `$XDG_STATE_HOME`.
+    def autosaves(state_dir: nil) = rpc("document.autosaves", { state_dir: state_dir&.to_s }.compact)
+
+    # Opens an autosave as an untitled document with unsaved changes (and removes it).
+    def recover(path)
+      rpc("document.recover", { path: path.to_s })
+      active_document
+    end
+
     # Translates an English message id into the program's current language.
     def t(message_id) = rpc("i18n.translate", { message_id: message_id })
 

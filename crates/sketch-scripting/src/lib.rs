@@ -21,7 +21,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use serde_json::{Value, json};
 use sketch_core::units::{format_length, parse_length};
-use sketch_core::{Pov, TriMesh, Unit};
+use sketch_core::{Pov, Unit};
 use sketch_doc::file::{self, FileError};
 use sketch_doc::{
     DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id, Kind, ObjectKind,
@@ -59,6 +59,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "document.save",
     "document.open",
     "document.migrate",
+    "document.autosaves",
+    "document.recover",
     "component.make",
     "component.place",
     "component.instances",
@@ -123,6 +125,9 @@ pub struct Host {
     document: Document,
     path: Option<String>,
     tool: String,
+    autosave_key: String,
+    autosave_every: u64,
+    autosaved_at: u64,
     view: View,
     locale: String,
     translate: Translator,
@@ -186,6 +191,13 @@ impl Host {
             document: Document::new(),
             path: None,
             tool: "select".into(),
+            autosave_key: file::autosave_key(),
+            // `SKETCHLINUX_AUTOSAVE_EDITS`: autosave after this many edits (default 50; 0 off).
+            autosave_every: std::env::var("SKETCHLINUX_AUTOSAVE_EDITS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(50),
+            autosaved_at: 0,
             view: View::default(),
             locale: locale.into(),
             translate,
@@ -205,6 +217,7 @@ impl Host {
             self.called.insert(method.to_owned());
         }
         let result = self.dispatch(method, &params);
+        self.autosave();
         let id = id?;
         Some(match result {
             Ok(value) => json!({"jsonrpc": "2.0", "id": id, "result": value}),
@@ -241,6 +254,26 @@ impl Host {
             }
         }
         Ok(())
+    }
+
+    /// Autosaves after every `autosave_every` model changes (ROADMAP §5.2).
+    fn autosave(&mut self) {
+        let rev = self.document.model_revision();
+        if self.autosave_every == 0 || rev < self.autosaved_at + self.autosave_every {
+            return;
+        }
+        self.autosaved_at = rev;
+        if !self.document.is_dirty() {
+            return;
+        }
+        match file::to_bytes(&self.document, None) {
+            Ok(bytes) => {
+                if let Err(e) = file::write_autosave(&bytes, &self.autosave_key) {
+                    eprintln!("autosave failed: {e}");
+                }
+            }
+            Err(e) => eprintln!("autosave failed: {e}"),
+        }
     }
 
     fn message_error(&self, id: &str) -> Value {
@@ -361,38 +394,16 @@ impl Host {
     }
 
     fn sample(&mut self, name: &str) -> Result<Value, Value> {
-        let mesh = match name {
-            "vase" => PolyMesh::from_trimesh(&TriMesh::sample_vase()),
-            "torus" => PolyMesh::from_trimesh(&TriMesh::torus(40.0, 14.0, 64, 28)),
-            "cylinder" => PolyMesh::from_trimesh(&TriMesh::sample_cylinder()),
-            "box" => PolyMesh::cuboid(DVec3::ZERO, DVec3::new(40.0, 30.0, 20.0)),
-            _ => {
-                return Err(invalid_params(
-                    "unknown sample (vase, torus, cylinder, box)",
-                ));
-            }
-        };
-        // A sample is opened like a file: it is the document's starting point, not an edit.
-        let mut base = DocumentState::default();
-        let body = Id(101);
-        Operation::AddBody {
-            id: body,
-            name: name.into(),
-            mesh: Arc::new(mesh),
-            parent: None,
-        }
-        .apply(&mut base)
-        .map_err(|e| self.domain(&e))?;
-        self.document = Document::new();
-        let scene = sketch_doc::Scene::build(&base, None);
-        let (lo, hi) = scene.mesh.bounds();
-        base.section.height = (lo.z + hi.z) / 2.0;
-        self.document = Document::from_parts(base, Default::default());
+        let doc = sketch_doc::samples::document(name)
+            .ok_or_else(|| invalid_params("unknown sample (vase, torus, cylinder, box)"))?;
+        self.document = doc;
         self.path = None;
         self.view.sync(&self.document);
         self.view.zoom_extents();
+        let (lo, hi) = self.view.scene.mesh.bounds();
         Ok(json!({"min": lo.to_array(), "max": hi.to_array(),
-                  "triangles": scene.mesh.triangles.len(), "body": body}))
+                  "triangles": self.view.scene.mesh.triangles.len(),
+                  "body": sketch_doc::samples::BODY}))
     }
 
     fn active_plane_json(&self) -> Value {
@@ -433,6 +444,8 @@ impl Host {
                 }
                 self.document = Document::new();
                 self.path = None;
+                self.autosave_key = file::autosave_key();
+                self.autosaved_at = 0;
                 let renderer = self.view.renderer.take();
                 self.view = View::default();
                 self.view.renderer = renderer;
@@ -743,6 +756,7 @@ impl Host {
                 file::save(&self.document, Path::new(&path), None)
                     .map_err(|e| self.file_error(&e))?;
                 self.document.mark_saved();
+                file::remove_autosave(&self.autosave_key);
                 self.path = Some(path.clone());
                 Ok(json!({"path": path, "state_hash": self.document.state_hash()}))
             }
@@ -754,6 +768,32 @@ impl Host {
                 self.view.sync(&self.document);
                 self.view.zoom_extents();
                 Ok(json!({"path": path, "state_hash": self.document.state_hash()}))
+            }
+            "document.autosaves" => Ok(json!(
+                // `state_dir`: look in another `$XDG_STATE_HOME` (another profile).
+                opt_param::<String>(p, "state_dir")?
+                    .map_or_else(file::autosaves, |d| {
+                        file::autosaves_in(&Path::new(&d).join("sketchlinux").join("autosave"))
+                    })
+                    .into_iter()
+                    .map(|a| json!({
+                        "path": a.path,
+                        "modified": a.modified.duration_since(std::time::UNIX_EPOCH)
+                            .map_or(0, |d| d.as_secs()),
+                    }))
+                    .collect::<Vec<_>>()
+            )),
+            "document.recover" => {
+                let path: String = param(p, "path")?;
+                let doc = file::open(Path::new(&path)).map_err(|e| self.file_error(&e))?;
+                self.document = doc;
+                // A recovered document has unsaved changes and no file yet.
+                self.document.mark_unsaved();
+                self.path = None;
+                let _ = std::fs::remove_file(&path);
+                self.view.sync(&self.document);
+                self.view.zoom_extents();
+                Ok(json!({"state_hash": self.document.state_hash()}))
             }
             "document.migrate" => {
                 let input: String = param(p, "input")?;

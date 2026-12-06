@@ -13,7 +13,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, gio};
 use sketch_core::units::{format_length, format_number, parse_length};
-use sketch_core::{CubeView, OrbitMode, Pov, StandardView, TriMesh, Unit};
+use sketch_core::{CubeView, OrbitMode, Pov, StandardView, Unit};
 use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
@@ -22,7 +22,6 @@ use crate::dialogs::{self, unit_name};
 use crate::i18n::{tr, trn};
 use crate::inspector::{Inspector, selection_summary};
 use crate::navcube::NavCube;
-use crate::render_cli::sample;
 use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
 
@@ -220,6 +219,7 @@ fn build_window(app: &adw::Application, locale: &str) {
     let toasts = adw::ToastOverlay::new();
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
+    let syncing = Rc::new(Cell::new(false));
 
     // ---------------------------------------------------------------- settings → view
     let style_manager = adw::StyleManager::default();
@@ -234,7 +234,6 @@ fn build_window(app: &adw::Application, locale: &str) {
             });
             {
                 let mut st = vp.state.borrow_mut();
-                st.unit = s.unit;
                 st.horizon = s.horizon;
                 st.silhouettes = s.silhouettes;
                 st.grid = s.grid;
@@ -587,11 +586,14 @@ fn build_window(app: &adw::Application, locale: &str) {
     hint_strip.append(&status);
     overlay.add_overlay(&hint_strip);
     let load_sample: Rc<dyn Fn(&str)> = {
-        let vp = viewport.clone();
+        let (vp, tt) = (viewport.clone(), tt.clone());
         Rc::new(move |name: &str| {
-            if let Some(mesh) = sample(name) {
-                vp.state.borrow_mut().set_mesh(mesh, name);
+            if let Some(doc) = sketch_doc::samples::document(name) {
+                let mut title = name.to_owned();
+                title[..1].make_ascii_uppercase();
+                vp.state.borrow_mut().set_document(doc, &tt(&title), None);
                 vp.refresh();
+                vp.notify_document();
             }
         })
     };
@@ -671,9 +673,23 @@ fn build_window(app: &adw::Application, locale: &str) {
             section_label.clone(),
         );
         let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
+        let (mode_buttons, unit_drop, syncing) =
+            (mode_buttons.clone(), unit_drop.clone(), syncing.clone());
         let tt = tt.clone();
         Rc::new(move || {
             let st = vp.state.borrow();
+            // Controls follow the document (undo, open, timeline edits) without re-applying.
+            syncing.set(true);
+            if let Some(i) = SectionMode::ALL.iter().position(|m| *m == st.mode) {
+                if !mode_buttons[i].is_active() {
+                    mode_buttons[i].set_active(true);
+                }
+            }
+            let unit_index = Unit::ALL.iter().position(|u| *u == st.unit).unwrap_or(0) as u32;
+            if unit_drop.selected() != unit_index {
+                unit_drop.set_selected(unit_index);
+            }
+            syncing.set(false);
             let p = st.plane_pov;
             for (e, v) in fields.iter().zip([p.x, p.y, p.z]) {
                 e.set_text(&format_number(v, 3, comma));
@@ -741,7 +757,7 @@ fn build_window(app: &adw::Application, locale: &str) {
                 .join(";");
             match Pov::parse(&text) {
                 Ok(p) if p.plane_normal().is_ok() => {
-                    vp.state.borrow_mut().plane_pov = p;
+                    let _ = vp.state.borrow_mut().set_plane(p);
                     sync();
                     vp.refresh();
                 }
@@ -777,11 +793,11 @@ fn build_window(app: &adw::Application, locale: &str) {
                 Ok(mm) if is_height || mm > 0.0 => {
                     {
                         let mut st = vp.state.borrow_mut();
-                        if is_height {
-                            st.slab_height = mm
+                        let _ = if is_height {
+                            st.set_section(None, Some(mm), None, false)
                         } else {
-                            st.slab_depth = mm
-                        }
+                            st.set_section(None, None, Some(mm), false)
+                        };
                     }
                     sync();
                     vp.refresh();
@@ -811,18 +827,23 @@ fn build_window(app: &adw::Application, locale: &str) {
                 let parts: Vec<&str> = text.split(';').collect();
                 let lengths: Result<Vec<f64>, _> =
                     parts.iter().map(|p| parse_length(p, unit)).collect();
-                match lengths.as_deref() {
-                    Ok([h]) => vp.state.borrow_mut().slab_height = *h,
+                let result = match lengths.as_deref() {
+                    Ok([h]) => vp.state.borrow_mut().set_section(None, Some(*h), None, false),
                     Ok([h, d]) if *d > 0.0 => {
-                        let mut st = vp.state.borrow_mut();
-                        st.slab_height = *h;
-                        st.slab_depth = *d;
+                        vp.state
+                            .borrow_mut()
+                            .set_section(None, Some(*h), Some(*d), false)
                     }
                     _ => return show_error(tt("Not a length")),
+                };
+                if let Err(e) = result {
+                    return show_error(tt(e.message_id()));
                 }
             } else {
                 match Pov::parse(&text) {
-                    Ok(p) if p.plane_normal().is_ok() => vp.state.borrow_mut().plane_pov = p,
+                    Ok(p) if p.plane_normal().is_ok() => {
+                        let _ = vp.state.borrow_mut().set_plane(p);
+                    }
                     Ok(_) => return show_error(tt("The vector has zero length")),
                     Err(err) => return show_error(tt(&err.to_string())),
                 }
@@ -834,24 +855,38 @@ fn build_window(app: &adw::Application, locale: &str) {
     }
 
     for (i, b) in mode_buttons.iter().enumerate() {
-        let (vp, sync) = (viewport.clone(), sync.clone());
+        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         b.connect_toggled(move |b| {
-            if b.is_active() {
-                vp.state.borrow_mut().mode = SectionMode::ALL[i];
+            if b.is_active() && !syncing.get() {
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .set_section(Some(SectionMode::ALL[i]), None, None, false);
                 sync();
                 vp.refresh();
+                vp.notify_document();
             }
         });
     }
     {
-        let (vp, sync, settings) = (viewport.clone(), sync.clone(), settings.clone());
+        let (vp, sync, settings, syncing) = (
+            viewport.clone(),
+            sync.clone(),
+            settings.clone(),
+            syncing.clone(),
+        );
         unit_drop.connect_selected_notify(move |d| {
+            if syncing.get() {
+                return;
+            }
             let unit = Unit::ALL[d.selected() as usize];
-            vp.state.borrow_mut().unit = unit;
+            let _ = vp.state.borrow_mut().set_unit(unit);
+            // The choice is also the default for new documents.
             settings.borrow_mut().unit = unit;
             settings.borrow().save();
             sync();
             vp.refresh();
+            vp.notify_document();
         });
     }
     let window_title = adw::WindowTitle::new(&t("SketchLinux"), &t("Untitled"));
@@ -878,15 +913,16 @@ fn build_window(app: &adw::Application, locale: &str) {
                 "{renderer_label}: {device} · {transfer} · {:.0} ms · ⟷ {zoom}",
                 st.last_frame_ms
             ));
-            empty.set_visible(st.mesh.positions.is_empty() && !dismissed.get());
-            selection_label.set_label(&selection_summary(&st.selected, &*tt, &*tn));
-            let document = if st.sample.is_empty() {
+            empty.set_visible(st.is_empty() && !dismissed.get());
+            selection_label.set_label(&selection_summary(&st, &*tt, &*tn));
+            let mut document = if st.name.is_empty() {
                 tt("Untitled")
             } else {
-                let mut name = st.sample.clone();
-                name[..1].make_ascii_uppercase();
-                tt(&name)
+                st.name.clone()
             };
+            if st.doc.is_dirty() {
+                document = format!("• {document}");
+            }
             if window_title.subtitle() != document {
                 window_title.set_subtitle(&document);
             }
@@ -1020,6 +1056,7 @@ fn build_window(app: &adw::Application, locale: &str) {
     let w = &window;
     let vp = viewport.clone();
     let reset_empty = empty_dismissed.clone();
+    let settings_new = settings.clone();
     commands.add(
         w,
         "new",
@@ -1029,8 +1066,15 @@ fn build_window(app: &adw::Application, locale: &str) {
         None,
         move || {
             reset_empty.set(false);
-            vp.state.borrow_mut().set_mesh(TriMesh::default(), "");
+            let unit = settings_new.borrow().unit;
+            let base = sketch_doc::DocumentState {
+                unit,
+                ..Default::default()
+            };
+            let doc = sketch_doc::Document::from_parts(base, Default::default());
+            vp.state.borrow_mut().set_document(doc, "", None);
             vp.refresh();
+            vp.notify_document();
         },
     );
     for (name, label) in [
@@ -1168,9 +1212,10 @@ fn build_window(app: &adw::Application, locale: &str) {
             None,
             None,
             move || {
-                vp.state.borrow_mut().plane_pov = pov;
+                let _ = vp.state.borrow_mut().set_plane(pov);
                 sync();
                 vp.refresh();
+                vp.notify_document();
             },
         );
     }
@@ -1444,7 +1489,7 @@ fn build_window(app: &adw::Application, locale: &str) {
     }
     if let Some(text) = env("SKETCHLINUX_PLANE") {
         if let Ok(p) = Pov::parse(&text) {
-            viewport.state.borrow_mut().plane_pov = p;
+            let _ = viewport.state.borrow_mut().set_plane(p);
             sync();
         }
     }

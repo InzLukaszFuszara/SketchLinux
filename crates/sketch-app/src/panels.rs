@@ -1,0 +1,637 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Side-panel tabs and the timeline strip (ROADMAP §5.3): the outliner (a tree of the
+//! document, selection synchronised both ways), the selection history (steps can be
+//! disabled; the selection is recomputed) and the Fusion-style timeline along the bottom.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{gdk, glib};
+use sketch_doc::{ElementRef, Id, Kind, ObjectKind, Operation, Operator, PickMethod};
+
+use crate::viewport::{Viewport, operator_of};
+
+type Tr = Rc<dyn Fn(&str) -> String>;
+
+/// Runs after a panel changed the document (sync controls, refresh, notify).
+pub type Changed = Rc<dyn Fn()>;
+
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Body => "Body",
+        Kind::Group => "Group",
+        Kind::Instance => "Component instance",
+        Kind::Plane => "Plane",
+        Kind::Tag => "Tag",
+        Kind::SelectionSet => "Selection set",
+        _ => "Element",
+    }
+}
+
+/// The outliner: groups, components, bodies, planes, tags and selection sets.
+#[derive(Clone)]
+pub struct Outliner {
+    pub widget: gtk::Box,
+    list: gtk::ListBox,
+    search: gtk::SearchEntry,
+    rows: Rc<RefCell<Vec<(gtk::ListBoxRow, ElementRef)>>>,
+    vp: Viewport,
+    tr: Tr,
+    changed: Changed,
+    updating: Rc<std::cell::Cell<bool>>,
+}
+
+impl Outliner {
+    pub fn new(vp: &Viewport, tr: Tr, changed: Changed) -> Self {
+        let t = |s: &str| tr(s);
+        let search = gtk::SearchEntry::builder()
+            .placeholder_text(t("Find in the document"))
+            .margin_start(8)
+            .margin_end(8)
+            .margin_top(8)
+            .build();
+        search.update_property(&[gtk::accessible::Property::Label(&t("Find in the document"))]);
+        let list = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::Multiple)
+            .css_classes(["navigation-sidebar"])
+            .build();
+        list.update_property(&[gtk::accessible::Property::Label(&t("Outliner"))]);
+        let scroll = gtk::ScrolledWindow::builder()
+            .child(&list)
+            .vexpand(true)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .build();
+        let hint = gtk::Label::builder()
+            .label(t("F2 renames, Space shows or hides a tag, Delete deletes"))
+            .wrap(true)
+            .xalign(0.0)
+            .margin_start(12)
+            .margin_end(12)
+            .margin_bottom(8)
+            .css_classes(["dim-label", "caption"])
+            .build();
+        let widget = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .build();
+        widget.append(&search);
+        widget.append(&scroll);
+        widget.append(&hint);
+        let o = Self {
+            widget,
+            list,
+            search,
+            rows: Rc::default(),
+            vp: vp.clone(),
+            tr,
+            changed,
+            updating: Rc::default(),
+        };
+        o.connect();
+        o
+    }
+
+    fn connect(&self) {
+        let this = self.clone();
+        self.search.connect_search_changed(move |_| this.update());
+        // Outliner → viewport: the rows chosen become the selection.
+        let this = self.clone();
+        self.list.connect_selected_rows_changed(move |list| {
+            if this.updating.get() {
+                return;
+            }
+            let chosen: Vec<ElementRef> = this
+                .rows
+                .borrow()
+                .iter()
+                .filter(|(r, _)| r.is_selected())
+                .map(|(_, e)| *e)
+                .filter(|e| matches!(e, ElementRef::Object(_)))
+                .collect();
+            let current: Vec<ElementRef> = this
+                .vp
+                .state
+                .borrow()
+                .doc
+                .selection
+                .items()
+                .iter()
+                .copied()
+                .collect();
+            if chosen == current || list.selected_rows().is_empty() && current.is_empty() {
+                return;
+            }
+            this.vp.state.borrow_mut().select(
+                PickMethod::Elements {
+                    elements: chosen,
+                    how: "outliner".into(),
+                },
+                Some(Operator::Replace),
+            );
+            this.vp.refresh();
+            this.vp.notify_document();
+        });
+        let keys = gtk::EventControllerKey::new();
+        let this = self.clone();
+        keys.connect_key_pressed(move |_, key, _, _| {
+            let focused = this
+                .rows
+                .borrow()
+                .iter()
+                .find(|(r, _)| r.has_focus())
+                .map(|(_, e)| *e);
+            let Some(e) = focused else {
+                return glib::Propagation::Proceed;
+            };
+            match key {
+                gdk::Key::F2 => {
+                    this.rename(e);
+                    glib::Propagation::Stop
+                }
+                gdk::Key::space => {
+                    if let ElementRef::Tag(tag) = e {
+                        let visible = this
+                            .vp
+                            .state
+                            .borrow()
+                            .doc
+                            .state()
+                            .tags
+                            .get(&tag)
+                            .is_some_and(|t| t.visible);
+                        this.edit(Operation::SetTagVisible {
+                            tag,
+                            visible: !visible,
+                        });
+                        glib::Propagation::Stop
+                    } else {
+                        glib::Propagation::Proceed
+                    }
+                }
+                gdk::Key::Delete => {
+                    if let ElementRef::Object(_) = e {
+                        this.edit(Operation::Delete { elements: vec![e] });
+                    }
+                    glib::Propagation::Stop
+                }
+                _ => glib::Propagation::Proceed,
+            }
+        });
+        self.list.add_controller(keys);
+    }
+
+    fn edit(&self, op: Operation) {
+        let r = self.vp.state.borrow_mut().edit(op);
+        if let Err(e) = r {
+            eprintln!("{}", e.message_id());
+        }
+        (self.changed)();
+    }
+
+    fn rename(&self, e: ElementRef) {
+        let t = |s: &str| (self.tr)(s);
+        let current = self.name_of(e).unwrap_or_default();
+        let entry = adw::EntryRow::builder().title(t("Name")).text(current).build();
+        let group = adw::PreferencesGroup::new();
+        group.add(&entry);
+        let dialog = adw::AlertDialog::builder()
+            .heading(t("Rename"))
+            .extra_child(&group)
+            .default_response("rename")
+            .close_response("cancel")
+            .build();
+        dialog.add_responses(&[("cancel", &t("Cancel")), ("rename", &t("Rename"))]);
+        dialog.set_response_appearance("rename", adw::ResponseAppearance::Suggested);
+        let this = self.clone();
+        dialog.connect_response(None, move |_, response| {
+            if response == "rename" {
+                this.edit(Operation::Rename {
+                    element: e,
+                    name: entry.text().to_string(),
+                });
+            }
+        });
+        dialog.present(Some(&self.widget));
+    }
+
+    fn name_of(&self, e: ElementRef) -> Option<String> {
+        let st = self.vp.state.borrow();
+        let s = st.doc.state();
+        Some(match e {
+            ElementRef::Object(id) => s.objects.get(&id)?.name.clone(),
+            ElementRef::Tag(id) => s.tags.get(&id)?.name.clone(),
+            ElementRef::Set(id) => s.sets.get(&id)?.name.clone(),
+            ElementRef::Plane(id) => s.planes.get(&id)?.name.clone(),
+            _ => return None,
+        })
+    }
+
+    /// Rebuilds the tree and mirrors the selection.
+    pub fn update(&self) {
+        let t = |s: &str| (self.tr)(s);
+        let query = self.search.text().to_lowercase();
+        let st = self.vp.state.borrow();
+        let doc = st.doc.state();
+        let mut items: Vec<(usize, ElementRef, String, String)> = Vec::new();
+        fn walk(
+            doc: &sketch_doc::DocumentState,
+            parent: Option<Id>,
+            depth: usize,
+            out: &mut Vec<(usize, ElementRef, String, String)>,
+            t: &dyn Fn(&str) -> String,
+        ) {
+            for id in doc.children(parent) {
+                let Some(o) = doc.objects.get(&id) else {
+                    continue;
+                };
+                let (kind, extra) = match &o.kind {
+                    ObjectKind::Body(m) => (
+                        Kind::Body,
+                        format!("{} {}", m.faces.len(), t("faces")),
+                    ),
+                    ObjectKind::Group => (Kind::Group, String::new()),
+                    ObjectKind::Instance { definition } => (
+                        Kind::Instance,
+                        doc.definitions
+                            .get(definition)
+                            .map(|d| d.name.clone())
+                            .unwrap_or_default(),
+                    ),
+                };
+                let mut subtitle = t(kind_name(kind));
+                if !extra.is_empty() {
+                    subtitle = format!("{subtitle} · {extra}");
+                }
+                if !doc.is_visible(id) {
+                    subtitle = format!("{subtitle} · {}", t("hidden"));
+                }
+                if doc.is_locked(id) {
+                    subtitle = format!("{subtitle} · {}", t("locked"));
+                }
+                out.push((depth, ElementRef::Object(id), o.name.clone(), subtitle));
+                if matches!(o.kind, ObjectKind::Group) {
+                    walk(doc, Some(id), depth + 1, out, t);
+                }
+            }
+        }
+        walk(doc, None, 0, &mut items, &t);
+        for (id, p) in &doc.planes {
+            items.push((0, ElementRef::Plane(*id), t(&p.name), t("Plane")));
+        }
+        for (id, tag) in &doc.tags {
+            let mut sub = t("Tag");
+            sub = format!(
+                "{sub} · {}",
+                t(if tag.visible { "shown" } else { "hidden" })
+            );
+            if tag.locked {
+                sub = format!("{sub} · {}", t("locked"));
+            }
+            items.push((0, ElementRef::Tag(*id), tag.name.clone(), sub));
+        }
+        for (id, set) in &doc.sets {
+            let sub = format!(
+                "{} · {}",
+                t("Selection set"),
+                t(if set.recipe.is_live() { "live" } else { "static" })
+            );
+            items.push((0, ElementRef::Set(*id), set.name.clone(), sub));
+        }
+        let selected = st.doc.selection.items().clone();
+        drop(st);
+
+        self.updating.set(true);
+        while let Some(child) = self.list.first_child() {
+            self.list.remove(&child);
+        }
+        let mut rows = Vec::new();
+        for (depth, e, title, subtitle) in items {
+            if !query.is_empty() && !title.to_lowercase().contains(&query) {
+                continue;
+            }
+            let row = adw::ActionRow::builder()
+                .title(glib::markup_escape_text(&title))
+                .subtitle(glib::markup_escape_text(&subtitle))
+                .margin_start((depth * 16) as i32)
+                .activatable(true)
+                .build();
+            row.update_property(&[gtk::accessible::Property::Description(&subtitle)]);
+            self.list.append(&row);
+            let r: gtk::ListBoxRow = row.upcast();
+            if selected.contains(&e) {
+                self.list.select_row(Some(&r));
+            }
+            rows.push((r, e));
+        }
+        *self.rows.borrow_mut() = rows;
+        self.updating.set(false);
+    }
+}
+
+/// The selection history: every step with method, operator, filter and count.
+#[derive(Clone)]
+pub struct HistoryPanel {
+    pub widget: gtk::Box,
+    list: gtk::ListBox,
+    vp: Viewport,
+    tr: Tr,
+    changed: Changed,
+}
+
+impl HistoryPanel {
+    pub fn new(vp: &Viewport, tr: Tr, changed: Changed) -> Self {
+        let t = |s: &str| tr(s);
+        let list = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .margin_start(8)
+            .margin_end(8)
+            .margin_top(8)
+            .valign(gtk::Align::Start)
+            .build();
+        list.update_property(&[gtk::accessible::Property::Label(&t("Selection history"))]);
+        let undo = gtk::Button::builder()
+            .label(t("Undo step"))
+            .tooltip_text(format!("{} (Ctrl+Alt+Z)", t("Undo the last selection step")))
+            .action_name("win.selection-undo")
+            .build();
+        let redo = gtk::Button::builder()
+            .label(t("Redo step"))
+            .tooltip_text(format!(
+                "{} (Ctrl+Alt+Shift+Z)",
+                t("Redo the selection step")
+            ))
+            .action_name("win.selection-redo")
+            .build();
+        let buttons = gtk::Box::builder()
+            .spacing(6)
+            .margin_start(8)
+            .margin_end(8)
+            .margin_bottom(8)
+            .homogeneous(true)
+            .build();
+        buttons.append(&undo);
+        buttons.append(&redo);
+        let scroll = gtk::ScrolledWindow::builder()
+            .child(&list)
+            .vexpand(true)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .build();
+        let widget = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .build();
+        widget.append(&scroll);
+        widget.append(&buttons);
+        Self {
+            widget,
+            list,
+            vp: vp.clone(),
+            tr,
+            changed,
+        }
+    }
+
+    pub fn update(&self) {
+        let t = |s: &str| (self.tr)(s);
+        while let Some(child) = self.list.first_child() {
+            self.list.remove(&child);
+        }
+        let steps = self.vp.state.borrow().doc.selection.history().to_vec();
+        if steps.is_empty() {
+            let row = adw::ActionRow::builder()
+                .title(t("No selection steps yet"))
+                .build();
+            self.list.append(&row);
+            return;
+        }
+        for (i, step) in steps.iter().enumerate() {
+            let filter = if step.filter.0.is_empty() {
+                t("all kinds")
+            } else {
+                step.filter
+                    .0
+                    .iter()
+                    .map(|k| t(k.name()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let title = format!("{}. {}", i + 1, t(&step.method.name()));
+            let subtitle = format!(
+                "{} · {} · {} {}",
+                t(step.operator.name()),
+                filter,
+                step.count,
+                t("selected")
+            );
+            let check = gtk::CheckButton::builder()
+                .active(step.enabled)
+                .valign(gtk::Align::Center)
+                .tooltip_text(t("Use this step"))
+                .build();
+            check.update_property(&[gtk::accessible::Property::Label(&format!(
+                "{}: {title}",
+                t("Use this step")
+            ))]);
+            let row = adw::ActionRow::builder()
+                .title(glib::markup_escape_text(&title))
+                .subtitle(glib::markup_escape_text(&subtitle))
+                .build();
+            row.add_prefix(&check);
+            row.set_activatable_widget(Some(&check));
+            let this = self.clone();
+            check.connect_toggled(move |c| {
+                let enabled = c.is_active();
+                let vanished = {
+                    let mut st = this.vp.state.borrow_mut();
+                    let doc_state = st.doc.state().clone();
+                    let r = st.doc.selection.set_step_enabled(&doc_state, i, enabled);
+                    st.doc.selection_changed();
+                    st.sync();
+                    r.unwrap_or_default()
+                };
+                if !vanished.is_empty() {
+                    eprintln!("{} elements vanished", vanished.len());
+                }
+                this.vp.refresh();
+                // Rebuild after the toggle handler returns.
+                let changed = this.changed.clone();
+                glib::idle_add_local_once(move || changed());
+            });
+            self.list.append(&row);
+        }
+    }
+}
+
+/// The timeline strip along the bottom (parametric mode): one button per feature.
+#[derive(Clone)]
+pub struct TimelineStrip {
+    pub widget: gtk::Box,
+    features: gtk::Box,
+    vp: Viewport,
+    tr: Tr,
+    changed: Changed,
+}
+
+impl TimelineStrip {
+    pub fn new(vp: &Viewport, tr: Tr, changed: Changed) -> Self {
+        let t = |s: &str| tr(s);
+        let features = gtk::Box::builder().spacing(4).build();
+        features.update_property(&[gtk::accessible::Property::Label(&t("Timeline"))]);
+        let scroll = gtk::ScrolledWindow::builder()
+            .child(&features)
+            .hexpand(true)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .build();
+        let title = gtk::Label::builder()
+            .label(t("Timeline"))
+            .css_classes(["heading"])
+            .margin_start(12)
+            .build();
+        let widget = gtk::Box::builder()
+            .spacing(8)
+            .margin_top(4)
+            .margin_bottom(4)
+            .margin_end(12)
+            .build();
+        widget.append(&title);
+        widget.append(&scroll);
+        Self {
+            widget,
+            features,
+            vp: vp.clone(),
+            tr,
+            changed,
+        }
+    }
+
+    fn act(&self, f: impl FnOnce(&mut sketch_doc::Document) -> Result<sketch_doc::EditReport, sketch_doc::DocError>) {
+        {
+            let mut st = self.vp.state.borrow_mut();
+            if let Err(e) = f(&mut st.doc) {
+                eprintln!("{}", e.message_id());
+            }
+            st.sync();
+        }
+        self.vp.refresh();
+        let changed = self.changed.clone();
+        glib::idle_add_local_once(move || changed());
+    }
+
+    pub fn update(&self) {
+        let t = |s: &str| (self.tr)(s);
+        while let Some(child) = self.features.first_child() {
+            self.features.remove(&child);
+        }
+        let (features, marker) = {
+            let st = self.vp.state.borrow();
+            let tl = st.doc.timeline();
+            (tl.features.clone(), tl.marker)
+        };
+        if features.is_empty() {
+            self.features.append(
+                &gtk::Label::builder()
+                    .label(t("Every edit appears here"))
+                    .css_classes(["dim-label"])
+                    .build(),
+            );
+        }
+        for (i, f) in features.iter().enumerate() {
+            let label = t(f.op.label());
+            let mut state = Vec::new();
+            if i >= marker {
+                state.push(t("rolled back"));
+            }
+            if f.suppressed {
+                state.push(t("suppressed"));
+            }
+            if let Some(e) = &f.error {
+                state.push(t(e));
+            }
+            let accessible = if state.is_empty() {
+                format!("{} {}: {label}", t("Feature"), i + 1)
+            } else {
+                format!("{} {}: {label} ({})", t("Feature"), i + 1, state.join(", "))
+            };
+            let menu = gio::Menu::new();
+            let button = gtk::MenuButton::builder()
+                .label(format!("{}. {label}", i + 1))
+                .tooltip_text(&accessible)
+                .css_classes(["flat"])
+                .build();
+            button.update_property(&[gtk::accessible::Property::Label(&accessible)]);
+            if i >= marker || f.suppressed {
+                button.add_css_class("dim-label");
+            }
+            if f.error.is_some() {
+                button.add_css_class("error");
+            }
+            let group = gio::SimpleActionGroup::new();
+            let id = f.id;
+            let entries: [(&str, String, Box<dyn Fn(&TimelineStrip)>); 3] = [
+                (
+                    "rollback",
+                    t("Roll back to after this feature"),
+                    Box::new(move |s: &TimelineStrip| s.act(|d| d.rollback_to(i + 1))),
+                ),
+                (
+                    "suppress",
+                    t(if f.suppressed { "Restore" } else { "Suppress" }),
+                    {
+                        let suppressed = f.suppressed;
+                        Box::new(move |s: &TimelineStrip| s.act(|d| d.suppress(id, !suppressed)))
+                    },
+                ),
+                (
+                    "delete",
+                    t("Delete feature"),
+                    Box::new(move |s: &TimelineStrip| s.act(|d| d.delete_feature(id))),
+                ),
+            ];
+            for (name, label, run) in entries {
+                let action = gio::SimpleAction::new(name, None);
+                let this = self.clone();
+                action.connect_activate(move |_, _| run(&this));
+                group.add_action(&action);
+                menu.append(Some(&label), Some(&format!("feature.{name}")));
+            }
+            button.insert_action_group("feature", Some(&group));
+            button.set_menu_model(Some(&menu));
+            self.features.append(&button);
+            if i + 1 == marker && marker < features.len() {
+                let m = gtk::Separator::builder()
+                    .orientation(gtk::Orientation::Vertical)
+                    .css_classes(["accent"])
+                    .build();
+                m.update_property(&[gtk::accessible::Property::Label(&t("Timeline marker"))]);
+                self.features.append(&m);
+            }
+        }
+        if marker < features.len() {
+            let to_end = gtk::Button::builder()
+                .label(t("Roll forward"))
+                .css_classes(["flat"])
+                .build();
+            let this = self.clone();
+            let n = features.len();
+            to_end.connect_clicked(move |_| this.act(|d| d.rollback_to(n)));
+            self.features.append(&to_end);
+        }
+    }
+}
+
+/// Click handling helper shared by panels: modifiers of the current event as an operator.
+pub fn event_operator(widget: &impl IsA<gtk::Widget>) -> Option<Operator> {
+    widget
+        .as_ref()
+        .display()
+        .default_seat()
+        .and_then(|s| s.keyboard())
+        .map(|k| operator_of(k.modifier_state()))
+        .unwrap_or(None)
+}
+
+use gtk::gio;

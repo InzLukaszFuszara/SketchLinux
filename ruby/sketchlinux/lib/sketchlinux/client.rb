@@ -11,8 +11,9 @@ module SketchLinux
     attr_reader :log
 
     # @param command [Array<String>] program and arguments, e.g. `["sketchlinux"]`
-    def initialize(command)
-      @stdin, @stdout, @stderr, @thread = Open3.popen3(*command, "--headless", "--rpc=stdio")
+    # @param env [Hash] extra environment variables of the program
+    def initialize(command, env: {})
+      @stdin, @stdout, @stderr, @thread = Open3.popen3(env, *command, "--headless", "--rpc=stdio")
       @next_id = 0
       @log = []
     end
@@ -34,6 +35,9 @@ module SketchLinux
       end
       response["result"]
     end
+
+    # Process id of the program.
+    def pid = @thread.pid
 
     # Stops the program.
     def close
