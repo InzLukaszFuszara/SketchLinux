@@ -1976,7 +1976,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "sketch-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gettext",
  "glam",
@@ -1991,7 +1991,7 @@ dependencies = [
 
 [[package]]
 name = "sketch-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "approx",
  "criterion",
@@ -2003,7 +2003,7 @@ dependencies = [
 
 [[package]]
 name = "sketch-doc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ciborium",
  "criterion",
@@ -2020,21 +2020,21 @@ dependencies = [
 
 [[package]]
 name = "sketch-ops"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sketch-core",
 ]
 
 [[package]]
 name = "sketch-print"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sketch-core",
 ]
 
 [[package]]
 name = "sketch-render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ash",
  "glam",
@@ -2046,7 +2046,7 @@ dependencies = [
 
 [[package]]
 name = "sketch-scripting"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "serde",
@@ -2058,14 +2058,14 @@ dependencies = [
 
 [[package]]
 name = "sketch-solver"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sketch-core",
 ]
 
 [[package]]
 name = "sketchlinux_native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glam",
  "magnus",

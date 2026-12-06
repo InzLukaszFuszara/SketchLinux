@@ -31,6 +31,19 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.2.0" date="2026-12-06" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.2.0</url>
+      <description>
+        <p>Documents, undo, timeline and universal selection (milestone M2):</p>
+        <ul>
+          <li>Open and save .skl documents, with atomic saves, autosave and crash recovery</li>
+          <li>Undo and redo every change, and a parametric timeline of features</li>
+          <li>One selection model with five operators, a filter bar, box select and queries</li>
+          <li>Selection history and static or live selection sets</li>
+          <li>Groups, components, tags and an outliner</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-06" type="development">
       <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.1.0</url>
       <description>
