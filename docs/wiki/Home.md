@@ -1,0 +1,59 @@
+# SketchLinux user manual
+
+**SketchLinux** is a free 3D sketching program for Linux, built around Bézier curves. You draw
+curves on tiltable sketch planes, weave them into a 3D mesh, sculpt it, turn it into solids and
+print it. It is a native GNOME application, rendered with Vulkan and scriptable in Ruby.
+
+> **Status: early development (version 0.2).** You can look at objects from every side, open
+> and save documents, undo every change, follow your edits on a timeline and select elements in
+> many ways. There are **no drawing tools yet**: curves arrive in version 0.4. The pages below
+> describe what the current version can do. A feature that is not released yet is marked with
+> the version it arrives in.
+
+![SketchLinux with a table document, the outliner and the parametric timeline](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-table-timeline-outliner-en.png)
+
+## Install
+
+SketchLinux runs on 64-bit Linux (x86_64) with a Vulkan 1.2 driver, on Wayland or X11.
+Download a file from the [releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases).
+
+**AppImage** (runs without installing):
+
+```bash
+chmod +x SketchLinux-0.2.0-x86_64.AppImage
+./SketchLinux-0.2.0-x86_64.AppImage
+```
+
+**Flatpak** (needs the GNOME runtime from Flathub, which Flatpak installs for you):
+
+```bash
+flatpak install --user SketchLinux-0.2.0-x86_64.flatpak
+flatpak run io.github.inzlukaszfuszara.SketchLinux
+```
+
+The program uses the language of your desktop (English or Polish). To choose one, start it
+with `LANGUAGE=en` or `LANGUAGE=pl` in front of the command.
+
+## Contents
+
+- [[Getting started]]: a ten-minute tour
+- [[Window and navigation]]: the window, the 3D view, the navigation cube, units, sections
+- [[Documents and files]]: opening, saving, autosave and recovering after a crash
+- [[Undo and timeline]]: undo, redo and the parametric timeline
+- [[Selection]]: clicking, box select, the filter, operators, queries, history and sets
+- [[Groups, components and tags]]: the outliner and organising a model
+- [[Keyboard shortcuts]]
+- [[Scripting with Ruby]]
+- [[Troubleshooting]]
+- [[Release history]]
+- Po polsku: [[Pierwsze kroki]]
+
+## About this manual
+
+The manual describes SketchLinux as you see it: button names, menus and shortcuts are the ones
+the program shows in English. It is written together with the program, milestone by milestone
+([ROADMAP §5.8](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/ROADMAP.md)).
+Found a mistake? [Open an issue](https://github.com/InzLukaszFuszara/SketchLinux/issues).
+
+The text of this manual is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) by the SketchLinux contributors.

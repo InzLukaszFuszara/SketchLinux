@@ -38,3 +38,10 @@ Feature: Metric and US customary units
   Scenario: Text that is not a length is refused
     When I enter the length "two metres" with the default unit "mm"
     Then I should see the message "Not a length"
+
+  @undoable
+  Scenario: The document keeps its units
+    Given a new empty document
+    When I set the document units to "in"
+    Then the document units should be "in"
+    And the length "2" typed without a unit should be 50.8 mm

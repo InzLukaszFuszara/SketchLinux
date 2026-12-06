@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
 #
-# Publishes a GitHub Release: runs the full CI on the chosen commit and attaches exactly the
-# packages it built and tested. Run it from Actions → Release → "Run workflow" (version without
+# Publishes a GitHub Release: runs the full CI and the full nightly suite (mutation testing,
+# fuzzing, fresh-seed property/oracle/BDD runs, benchmark targets, dependency audit) on the chosen
+# commit, and attaches exactly the packages CI built and tested. Nothing is published unless both
+# pass. Run it from Actions → Release → "Run workflow" (version without
 # "v"); the notes come from docs/releases/<version>.md. Pushing a tag v<version> works too.
 name: Release
 
@@ -10,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 0.1.0"
+        description: "Version to release, e.g. 0.2.0"
         required: true
-        default: "0.1.0"
+        default: "0.2.0"
       prerelease:
         description: "Mark as pre-release"
         type: boolean
@@ -24,8 +26,12 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
+  nightly:
+    # The nightly quality jobs on the release commit, not on whatever ran last night.
+    uses: ./.github/workflows/nightly.yml
+
   publish:
-    needs: ci
+    needs: [ci, nightly]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

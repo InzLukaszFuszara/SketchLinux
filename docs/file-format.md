@@ -1,0 +1,96 @@
+# The `.skl` file format
+
+SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
+`.skl` file is a zip archive. This page describes **format version 0**, which SketchLinux 0.2
+writes. The code is in `crates/sketch-doc/src/file.rs`.
+
+## Contents
+
+| Entry | Compression | What it holds |
+|---|---|---|
+| `manifest.ron` | deflate | `Manifest(format_version: 0, generator: "SketchLinux 0.2.0")` |
+| `document.ron` | deflate | the base state, the timeline and the document settings |
+| `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
+| `thumbnail.png` | stored | optional preview |
+
+The texts are [RON](https://github.com/ron-rs/ron). Readers must look at `manifest.ron` first.
+
+### `document.ron`
+
+```ron
+DocumentFile(
+    base: DocumentState(        // the state before the first timeline feature
+        planes: { Id(1): Plane(name: "Floor plan", origin: DVec3(0, 0, 0), pov: Pov(x: 0, y: 0, z: 0)) },
+        active_plane: Id(1),
+        objects: { … },         // bodies, groups and component instances by stable id
+        definitions: { … },     // component definitions
+        tags: { … },
+        sets: { … },            // named selection sets (static ids or a live recipe)
+        unit: Millimetre,
+        next_id: 100,
+        section: Section(mode: "off", height: 0.0, depth: 16.0),
+    ),
+    timeline: Timeline(
+        features: [ Feature(id: Id(1), op: add_body(…), suppressed: false), … ],
+        marker: 3,              // features before the marker are active (roll-back)
+    ),
+    parametric: false,          // parametric mode shows the timeline in the window
+    issued_ids: 112,            // ids handed out so far; never reused, even after undo
+)
+```
+
+- **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
+  edges and vertices are addressed by the body id together with the face id or the vertex
+  id, e.g. `{"face": {"body": 101, "f": 3}}`.
+- **Operations** on the timeline are externally tagged and written in snake case, e.g.
+  `move(elements: [...], delta: DVec3(0, 0, 5))`. The document is the base state with the
+  active, non-suppressed features replayed in order.
+- **Meshes** inside the RON are given as paths (`mesh: "meshes/cc69bafeb11b3dfe.cbor"`). The
+  name is a hash of the content, so a mesh that several features or component instances share
+  is stored only once.
+- **Unknown fields are refused**. A newer writer must raise `format_version` and should not
+  hope that older readers skip what they do not know.
+
+### Meshes
+
+A mesh is a `PolyMesh` serialised as CBOR. It has `vertices` (each with a stable `id` and
+a `position` in millimetres), `faces` (each with a stable `id` and its vertex ids in
+counter-clockwise order), `next_vertex` and `next_face`. A reader checks every mesh as it
+loads it: ids must be unique, faces need at least three distinct vertices that exist, and
+coordinates must be finite. A mesh that fails a check makes the file *damaged*.
+
+## Versions and migrations
+
+- A file whose `format_version` is **newer** than the program knows is refused with the
+  message “The file was made with a newer version of SketchLinux. Update SketchLinux to open
+  it.” Nothing is guessed.
+- A file with an **older** version is upgraded on load by a chain of migrations,
+  `MIGRATIONS[v]`, which turns the `document.ron` text of version `v` into version `v + 1`.
+  Version 0 is the first version, so the chain is empty for now.
+- `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
+  do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
+- `features/reference/files/` keeps a reference file for every version, plus `future.skl`
+  with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
+  that breaks an older file fails the build.
+
+## Safety
+
+- **Atomic writes.** The program writes to a temporary file in the same directory, syncs it
+  and then renames it over the target. If a save fails or is interrupted, the previous file
+  stays whole.
+- **Limits.** Every zip entry is limited to 2 GiB uncompressed, which protects against zip
+  bombs. Entry names outside `meshes/` are ignored.
+- The loader is fuzzed (`fuzz/fuzz_targets/skl_loader.rs`). Any input must produce a
+  document or a `FileError`, and must never cause a panic.
+
+## Autosave and recovery
+
+While a document has unsaved changes, SketchLinux writes an autosave every two minutes and
+after every 50 edits. The autosave goes to
+`$XDG_STATE_HOME/sketchlinux/autosave/<key>.skl` (by default
+`~/.local/state/sketchlinux/autosave`). It uses the same format and the same atomic write, and
+it runs on a worker thread. A clean save or a clean close removes the autosave. At the next
+start, any autosave that remains means the program did not close properly, and SketchLinux
+offers to recover it. Scripts can do the same with `SketchLinux.autosaves` and
+`SketchLinux.recover`. The headless host sets how many edits pass between autosaves with
+`SKETCHLINUX_AUTOSAVE_EDITS` (`0` turns autosave off).

@@ -6,20 +6,29 @@
 //! Transport: one JSON object per line over stdio (`sketchlinux --headless --rpc=stdio`).
 //! Every public method is listed in [`PUBLIC_METHODS`]; the host records which of them were
 //! called so CI can fail on API methods that no scenario exercises (ROADMAP §6.1).
+//!
+//! Elements are addressed by stable ids (`docs/building.md`, *Element references*):
+//! `{"face": {"body": 101, "f": 3}}`, `{"edge": {"body": 101, "a": 1, "b": 2}}`,
+//! `{"vertex": {"body": 101, "v": 0}}`, `{"object": 101}`, `{"tag": 105}`, `{"set": 106}`.
+
+mod view;
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, Write};
+use std::path::Path;
+use std::sync::Arc;
 
-use glam::{DQuat, DVec3};
+use glam::{DAffine3, DVec3};
 use serde_json::{Value, json};
-use sketch_core::camera::{slerp, view_transition_ms};
-use sketch_core::section::{plane_section, polyline_length};
 use sketch_core::units::{format_length, parse_length};
-use sketch_core::{Camera, CubeView, OrbitMode, Pov, Slab, SlabMode, TriMesh, Unit};
-use sketch_doc::{DocError, Document, SetActivePlanePov};
-use sketch_render::{
-    Element, ElementKind, OffscreenRenderer, Pick, Region, Scene, SectionMode, Theme,
+use sketch_core::{Pov, Unit};
+use sketch_doc::file::{self, FileError};
+use sketch_doc::{
+    DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id, Kind, ObjectKind,
+    Operation, Operator, PickMethod, PolyMesh, Section, SelectionError, SetRecipe,
 };
+
+use crate::view::{View, vec, viewport_param};
 
 /// Translates an English message id into the given locale (`"en"`, `"pl"`).
 pub type Translator = Box<dyn Fn(&str, &str) -> String + Send>;
@@ -29,8 +38,60 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "version",
     "reset",
     "document.state_hash",
+    "document.info",
+    "document.objects",
+    "document.find",
+    "document.query",
+    "document.mesh",
     "document.undo",
     "document.redo",
+    "document.undo_stack",
+    "document.set_units",
+    "document.add_box",
+    "document.move",
+    "document.end_drag",
+    "document.delete",
+    "document.split_edge",
+    "document.merge_vertices",
+    "document.rename",
+    "document.group",
+    "document.ungroup",
+    "document.save",
+    "document.open",
+    "document.migrate",
+    "document.autosaves",
+    "document.recover",
+    "component.make",
+    "component.place",
+    "component.instances",
+    "component.make_unique",
+    "tag.create",
+    "tag.list",
+    "tag.assign",
+    "tag.set_visible",
+    "tag.set_locked",
+    "timeline.features",
+    "timeline.rollback_to",
+    "timeline.suppress",
+    "timeline.edit",
+    "timeline.delete",
+    "timeline.set_parametric",
+    "selection.get",
+    "selection.pick",
+    "selection.region",
+    "selection.query",
+    "selection.clear",
+    "selection.set_filter",
+    "selection.set_sticky",
+    "selection.history",
+    "selection.undo_step",
+    "selection.redo_step",
+    "selection.edit_step",
+    "set.create",
+    "set.list",
+    "set.elements",
+    "set.apply",
+    "set.delete",
     "plane.active",
     "plane.set_pov",
     "plane.set_pov_text",
@@ -48,6 +109,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "camera.cube_views",
     "view.set_section",
     "view.set_style",
+    "view.set_tool",
     "view.pick",
     "view.select",
     "view.section_style",
@@ -61,10 +123,65 @@ pub const DOMAIN_ERROR: i64 = -32001;
 /// The RPC host: one document, one locale.
 pub struct Host {
     document: Document,
+    path: Option<String>,
+    tool: String,
+    autosave_key: String,
+    autosave_every: u64,
+    autosaved_at: u64,
     view: View,
     locale: String,
     translate: Translator,
     called: BTreeSet<String>,
+}
+
+pub(crate) fn invalid_params(message: &str) -> Value {
+    json!({"code": -32602, "message": message})
+}
+
+fn param<T: serde::de::DeserializeOwned>(p: &Value, key: &str) -> Result<T, Value> {
+    let v = p.get(key).cloned().unwrap_or(Value::Null);
+    serde_json::from_value(v).map_err(|e| invalid_params(&format!("{key}: {e}")))
+}
+
+fn opt_param<T: serde::de::DeserializeOwned>(p: &Value, key: &str) -> Result<Option<T>, Value> {
+    match p.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => param(p, key).map(Some),
+    }
+}
+
+fn unit_param(params: &Value) -> Result<Unit, Value> {
+    match params.get("unit").and_then(Value::as_str) {
+        None => Ok(Unit::Millimetre),
+        Some(s) => {
+            Unit::from_symbol(s).ok_or_else(|| invalid_params("unknown unit (mm, cm, m, in, ft)"))
+        }
+    }
+}
+
+fn vec3(p: &Value, key: &str) -> Result<DVec3, Value> {
+    p.get(key)
+        .and_then(vec)
+        .filter(|v| v.len() == 3)
+        .map(|v| DVec3::new(v[0], v[1], v[2]))
+        .ok_or_else(|| invalid_params(&format!("{key} [x, y, z] required")))
+}
+
+fn operator_param(p: &Value) -> Result<Option<Operator>, Value> {
+    match p.get("operator").and_then(Value::as_str) {
+        None => Ok(None),
+        Some(s) => Operator::parse(s).map(Some).ok_or_else(|| {
+            invalid_params("operator must be replace, add, subtract, toggle or intersect")
+        }),
+    }
+}
+
+fn parse_pov(params: &Value) -> Option<Pov> {
+    let a = params.get("pov")?.as_array()?;
+    if a.len() != 3 {
+        return None;
+    }
+    Some(Pov::new(a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?))
 }
 
 impl Host {
@@ -72,6 +189,15 @@ impl Host {
     pub fn new(locale: &str, translate: Translator) -> Self {
         Self {
             document: Document::new(),
+            path: None,
+            tool: "select".into(),
+            autosave_key: file::autosave_key(),
+            // `SKETCHLINUX_AUTOSAVE_EDITS`: autosave after this many edits (default 50; 0 off).
+            autosave_every: std::env::var("SKETCHLINUX_AUTOSAVE_EDITS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(50),
+            autosaved_at: 0,
             view: View::default(),
             locale: locale.into(),
             translate,
@@ -91,6 +217,7 @@ impl Host {
             self.called.insert(method.to_owned());
         }
         let result = self.dispatch(method, &params);
+        self.autosave();
         let id = id?;
         Some(match result {
             Ok(value) => json!({"jsonrpc": "2.0", "id": id, "result": value}),
@@ -129,96 +256,23 @@ impl Host {
         Ok(())
     }
 
-    fn dispatch(&mut self, method: &str, params: &Value) -> Result<Value, Value> {
-        match method {
-            "version" => Ok(json!({"version": env!("CARGO_PKG_VERSION"), "protocol": 1})),
-            "reset" => {
-                if let Some(locale) = params.get("locale").and_then(Value::as_str) {
-                    self.locale = locale.into();
+    /// Autosaves after every `autosave_every` model changes (ROADMAP §5.2).
+    fn autosave(&mut self) {
+        let rev = self.document.model_revision();
+        if self.autosave_every == 0 || rev < self.autosaved_at + self.autosave_every {
+            return;
+        }
+        self.autosaved_at = rev;
+        if !self.document.is_dirty() {
+            return;
+        }
+        match file::to_bytes(&self.document, None) {
+            Ok(bytes) => {
+                if let Err(e) = file::write_autosave(&bytes, &self.autosave_key) {
+                    eprintln!("autosave failed: {e}");
                 }
-                self.document = Document::new();
-                let renderer = self.view.renderer.take();
-                self.view = View {
-                    renderer,
-                    ..View::default()
-                };
-                Ok(json!({"locale": self.locale}))
             }
-            "document.state_hash" => Ok(json!(self.document.state_hash())),
-            "document.undo" => self
-                .document
-                .undo()
-                .map(|()| json!(true))
-                .map_err(|e| self.domain(&e)),
-            "document.redo" => self
-                .document
-                .redo()
-                .map(|()| json!(true))
-                .map_err(|e| self.domain(&e)),
-            "plane.active" => Ok(self.active_plane_json()),
-            "plane.set_pov" => {
-                let pov = parse_pov(params)
-                    .ok_or_else(|| invalid_params("expected {\"pov\": [x, y, z]}"))?;
-                self.document
-                    .execute(Box::new(SetActivePlanePov::new(pov)))
-                    .map_err(|e| self.domain(&e))?;
-                Ok(self.active_plane_json())
-            }
-            "plane.set_pov_text" => {
-                let text = params
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let pov = Pov::parse(text).map_err(|e| self.message_error(&e.to_string()))?;
-                self.document
-                    .execute(Box::new(SetActivePlanePov::new(pov)))
-                    .map_err(|e| self.domain(&e))?;
-                Ok(self.active_plane_json())
-            }
-            "units.parse" => {
-                let text = params
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let unit = unit_param(params)?;
-                parse_length(text, unit)
-                    .map(|mm| json!(mm))
-                    .map_err(|e| self.message_error(&e.to_string()))
-            }
-            "units.format" => {
-                let mm = params
-                    .get("mm")
-                    .and_then(Value::as_f64)
-                    .ok_or_else(|| invalid_params("mm required"))?;
-                let unit = unit_param(params)?;
-                let decimals = params.get("decimals").and_then(Value::as_u64).unwrap_or(2) as usize;
-                let comma = params
-                    .get("locale")
-                    .and_then(Value::as_str)
-                    .map_or(self.locale == "pl", |l| l == "pl");
-                Ok(json!(format_length(mm, unit, decimals, comma)))
-            }
-            "i18n.translate" => {
-                let id = params
-                    .get("message_id")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                Ok(json!((self.translate)(&self.locale, id)))
-            }
-            m if m.starts_with("scene.") || m.starts_with("camera.") || m.starts_with("view.") => {
-                self.view.dispatch(m, params)
-            }
-            "rpc.methods" => Ok(json!(PUBLIC_METHODS)),
-            "rpc.coverage" => {
-                let uncalled: Vec<&str> = PUBLIC_METHODS
-                    .iter()
-                    .copied()
-                    .filter(|m| !self.called.contains(*m))
-                    .collect();
-                Ok(json!({"called": self.called, "uncalled": uncalled}))
-            }
-            "rpc.shutdown" => Ok(json!(true)),
-            _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
+            Err(e) => eprintln!("autosave failed: {e}"),
         }
     }
 
@@ -228,9 +282,128 @@ impl Host {
     }
 
     fn domain(&self, error: &DocError) -> Value {
-        let id = error.message_id();
-        json!({"code": DOMAIN_ERROR, "message": (self.translate)(&self.locale, id),
-               "data": {"message_id": id}})
+        self.message_error(error.message_id())
+    }
+
+    fn selection_error(&self, error: &SelectionError) -> Value {
+        let mut v = self.message_error(error.message_id());
+        if let SelectionError::Query(q) = error {
+            v["data"]["column"] = json!(q.column);
+        }
+        v
+    }
+
+    fn file_error(&self, error: &FileError) -> Value {
+        let mut v = self.message_error(error.message_id());
+        v["data"]["detail"] = json!(error.to_string());
+        v
+    }
+
+    fn report(&self, r: EditReport) -> Value {
+        json!({"vanished": r.vanished, "revision": self.document.revision()})
+    }
+
+    /// Applies an operation; `at_ms` (a drag's clock) merges continuous edits.
+    fn edit(&mut self, op: Operation, p: &Value) -> Result<EditReport, Value> {
+        let at = p.get("at_ms").and_then(Value::as_u64);
+        let r = match at {
+            Some(t) => self.document.apply_merging(op, t),
+            None => {
+                self.document.end_merge();
+                self.document.apply(op)
+            }
+        };
+        r.map_err(|e| self.domain(&e))
+    }
+
+    fn st(&self) -> &DocumentState {
+        self.document.state()
+    }
+
+    fn object_json(&self, id: Id) -> Value {
+        let st = self.st();
+        let Some(o) = st.objects.get(&id) else {
+            return Value::Null;
+        };
+        let (kind, extra) = match &o.kind {
+            ObjectKind::Body(m) => (
+                "body",
+                json!({"vertices": m.vertices.len(), "faces": m.faces.len(), "edges": m.edges().len(),
+                       "face_ids": m.faces.iter().map(|f| f.id).collect::<Vec<_>>(),
+                       "vertex_ids": m.vertices.iter().map(|v| v.id).collect::<Vec<_>>()}),
+            ),
+            ObjectKind::Group => ("group", json!({"children": st.children(Some(id))})),
+            ObjectKind::Instance { definition } => (
+                "instance",
+                json!({"definition": definition,
+                       "definition_name": st.definitions.get(definition).map(|d| d.name.clone())}),
+            ),
+        };
+        let mut v = json!({
+            "id": id, "name": o.name, "kind": kind, "parent": o.parent,
+            "tags": o.tags, "translation": o.transform.translation.to_array(),
+            "visible": st.is_visible(id), "locked": st.is_locked(id),
+        });
+        if let (Value::Object(m), Value::Object(e)) = (&mut v, extra) {
+            m.extend(e);
+        }
+        v
+    }
+
+    fn selection_json(&self) -> Value {
+        let counts: serde_json::Map<String, Value> = self
+            .document
+            .selection
+            .count_by_kind(self.st())
+            .into_iter()
+            .map(|(k, n)| (k.name().to_owned(), json!(n)))
+            .collect();
+        json!({
+            "items": self.document.selection.items(),
+            "count": self.document.selection.items().len(),
+            "count_by_kind": counts,
+            "filter": self.document.selection.filter.0.iter().map(|k| k.name()).collect::<Vec<_>>(),
+            "sticky": self.document.selection.sticky.map(|o| o.name()),
+        })
+    }
+
+    fn pick(&mut self, method: PickMethod, p: &Value) -> Result<Value, Value> {
+        let operator = operator_param(p)?;
+        let st = self.document.state().clone();
+        self.document
+            .selection
+            .pick(&st, method, operator)
+            .map_err(|e| self.selection_error(&e))?;
+        self.document.selection_changed();
+        Ok(self.selection_json())
+    }
+
+    fn feature_json(&self) -> Value {
+        let t = self.document.timeline();
+        json!({
+            "marker": t.marker,
+            "parametric": self.document.parametric,
+            "features": t.features.iter().enumerate().map(|(i, f)| json!({
+                "id": f.id, "label": f.op.label(), "name": f.op.name(),
+                "label_translated": (self.translate)(&self.locale, f.op.label()),
+                "suppressed": f.suppressed, "error": f.error, "active": i < t.marker,
+                "params": serde_json::to_value(&f.op).ok()
+                    .and_then(|v| v.as_object().and_then(|m| m.values().next().cloned())),
+            })).collect::<Vec<_>>(),
+        })
+    }
+
+    fn sample(&mut self, name: &str) -> Result<Value, Value> {
+        let doc = sketch_doc::samples::document(name)
+            .ok_or_else(|| invalid_params("unknown sample (vase, torus, cylinder, box)"))?;
+        self.document = doc;
+        self.path = None;
+        self.view.sync(&self.document);
+        self.view.zoom_extents();
+        let (lo, hi) = self.view.scene.mesh.bounds();
+        Ok(json!({"min": lo.to_array(), "max": hi.to_array(),
+                  "triangles": self.view.scene.mesh.triangles.len(),
+                  "body": sketch_doc::samples::BODY}))
     }
 
     fn active_plane_json(&self) -> Value {
@@ -250,416 +423,675 @@ impl Host {
             },
         })
     }
-}
-
-/// Camera, sample object and section display state of the 3D view (ROADMAP §3.14–3.15).
-struct View {
-    mesh: TriMesh,
-    camera: Camera,
-    mode: SectionMode,
-    slab_height: f64,
-    slab_depth: f64,
-    theme: Theme,
-    horizon: bool,
-    /// The desktop asks for reduced motion: view changes jump instead of slerping.
-    reduced_motion: bool,
-    selected: Vec<Element>,
-    revision: u64,
-    renderer: Option<OffscreenRenderer>,
-}
-
-impl Default for View {
-    fn default() -> Self {
-        let mut v = Self {
-            mesh: TriMesh::default(),
-            camera: Camera::default(),
-            mode: SectionMode::Off,
-            slab_height: 0.0,
-            slab_depth: 16.0,
-            theme: Theme::Light,
-            horizon: true,
-            reduced_motion: false,
-            selected: Vec::new(),
-            revision: 0,
-            renderer: None,
-        };
-        v.load(TriMesh::sample_vase());
-        v
-    }
-}
-
-fn unit_param(params: &Value) -> Result<Unit, Value> {
-    match params.get("unit").and_then(Value::as_str) {
-        None => Ok(Unit::Millimetre),
-        Some(s) => {
-            Unit::from_symbol(s).ok_or_else(|| invalid_params("unknown unit (mm, cm, m, in, ft)"))
-        }
-    }
-}
-
-fn vec(v: &Value) -> Option<Vec<f64>> {
-    v.as_array()?.iter().map(Value::as_f64).collect()
-}
-
-fn quat_json(q: DQuat) -> Value {
-    json!([q.w, q.x, q.y, q.z])
-}
-
-fn viewport_param(p: &Value) -> Vec<f64> {
-    p.get("viewport")
-        .and_then(vec)
-        .filter(|v| v.len() == 2 && v[0] >= 1.0 && v[1] >= 1.0)
-        .unwrap_or(vec![800.0, 600.0])
-}
-
-fn pick_json(pick: Option<Pick>) -> Value {
-    match pick {
-        None => Value::Null,
-        Some(p) => json!({
-            "kind": p.element.kind.name(),
-            "index": p.element.index,
-            "point": p.point.to_array(),
-        }),
-    }
-}
-
-impl View {
-    fn load(&mut self, mesh: TriMesh) {
-        let (lo, hi) = mesh.bounds();
-        let (c, r) = mesh.bounding_sphere();
-        self.slab_height = (lo.z + hi.z) / 2.0;
-        self.mesh = mesh;
-        // Process-wide, so that a reset document never reuses a revision the shared renderer
-        // still has cached for an earlier mesh.
-        static REVISIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.selected.clear();
-        self.camera.zoom_extents(c, r);
-    }
-
-    fn renderer(&mut self) -> Result<&mut OffscreenRenderer, Value> {
-        if self.renderer.is_none() {
-            self.renderer =
-                Some(OffscreenRenderer::new().map_err(|e| render_error(&e.to_string()))?);
-        }
-        Ok(self.renderer.as_mut().expect("created above"))
-    }
-
-    fn scene(&self) -> Scene<'_> {
-        let mut scene = Scene::new(&self.mesh, &self.camera);
-        scene.slab = self.slab();
-        scene.mode = self.mode;
-        scene.theme = self.theme;
-        scene.horizon = self.horizon;
-        scene.selected = &self.selected;
-        scene.revision = self.revision;
-        scene
-    }
-
-    /// Picks at a pixel with the renderer (ID buffer).
-    fn pick(&mut self, x: f64, y: f64, vp: &[f64], radius: u32) -> Result<Option<Pick>, Value> {
-        self.renderer()?;
-        let renderer = self.renderer.take().expect("created");
-        let mut renderer = renderer;
-        let result = {
-            let scene = self.scene();
-            renderer.pick(&scene, vp[0] as u32, vp[1] as u32, x, y, radius)
-        };
-        self.renderer = Some(renderer);
-        result.map_err(|e| render_error(&e.to_string()))
-    }
-
-    fn slab(&self) -> Option<Slab> {
-        Slab::new(
-            DVec3::new(0.0, 0.0, self.slab_height),
-            Pov::FLOOR_PLAN,
-            self.slab_depth,
-            SlabMode::Centred,
-        )
-        .ok()
-    }
-
-    fn state(&self) -> Value {
-        let (right, up, back) = self.camera.axes();
-        json!({
-            "orientation": quat_json(self.camera.orientation),
-            "pivot": self.camera.pivot.to_array(),
-            "distance": self.camera.distance,
-            "mode": match self.camera.mode { OrbitMode::Trackball => "trackball", OrbitMode::Turntable => "turntable" },
-            "right": right.to_array(), "up": up.to_array(), "back": back.to_array(),
-            "fov_y_deg": self.camera.fov_y_deg, "orthographic": self.camera.orthographic,
-        })
-    }
 
     fn dispatch(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
-        let bad = |m: &str| invalid_params(m);
+        let doc_ns = [
+            "document.",
+            "component.",
+            "tag.",
+            "timeline.",
+            "selection.",
+            "set.",
+        ];
+        if doc_ns.iter().any(|ns| method.starts_with(ns)) {
+            return self.dispatch_document(method, p);
+        }
         match method {
+            "version" => Ok(json!({"version": env!("CARGO_PKG_VERSION"), "protocol": 2})),
+            "reset" => {
+                if let Some(locale) = p.get("locale").and_then(Value::as_str) {
+                    self.locale = locale.into();
+                }
+                self.document = Document::new();
+                self.path = None;
+                self.autosave_key = file::autosave_key();
+                self.autosaved_at = 0;
+                let renderer = self.view.renderer.take();
+                self.view = View::default();
+                self.view.renderer = renderer;
+                Ok(json!({"locale": self.locale}))
+            }
+            "plane.active" => Ok(self.active_plane_json()),
+            "plane.set_pov" | "plane.set_pov_text" => {
+                let pov = if method == "plane.set_pov" {
+                    parse_pov(p).ok_or_else(|| invalid_params("expected {\"pov\": [x, y, z]}"))?
+                } else {
+                    let text = p.get("text").and_then(Value::as_str).unwrap_or_default();
+                    Pov::parse(text).map_err(|e| self.message_error(&e.to_string()))?
+                };
+                let plane = self.st().active_plane;
+                self.edit(Operation::SetPlanePov { plane, pov }, p)?;
+                Ok(self.active_plane_json())
+            }
+            "units.parse" => {
+                let text = p.get("text").and_then(Value::as_str).unwrap_or_default();
+                let unit = match p.get("unit") {
+                    Some(_) => unit_param(p)?,
+                    None => self.st().unit,
+                };
+                parse_length(text, unit)
+                    .map(|mm| json!(mm))
+                    .map_err(|e| self.message_error(&e.to_string()))
+            }
+            "units.format" => {
+                let mm = p
+                    .get("mm")
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| invalid_params("mm required"))?;
+                let unit = match p.get("unit") {
+                    Some(_) => unit_param(p)?,
+                    None => self.st().unit,
+                };
+                let decimals = p.get("decimals").and_then(Value::as_u64).unwrap_or(2) as usize;
+                let comma = p
+                    .get("locale")
+                    .and_then(Value::as_str)
+                    .map_or(self.locale == "pl", |l| l == "pl");
+                Ok(json!(format_length(mm, unit, decimals, comma)))
+            }
+            "i18n.translate" => {
+                let id = p
+                    .get("message_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                Ok(json!((self.translate)(&self.locale, id)))
+            }
             "scene.load_sample" => {
                 let name = p.get("name").and_then(Value::as_str).unwrap_or("vase");
-                let mesh = match name {
-                    "vase" => TriMesh::sample_vase(),
-                    "torus" => TriMesh::torus(40.0, 14.0, 64, 28),
-                    "cylinder" => TriMesh::sample_cylinder(),
-                    _ => return Err(bad("unknown sample (vase, torus, cylinder)")),
-                };
-                self.load(mesh);
-                let (lo, hi) = self.mesh.bounds();
-                Ok(
-                    json!({"min": lo.to_array(), "max": hi.to_array(), "triangles": self.mesh.triangles.len()}),
-                )
-            }
-            "camera.state" => Ok(self.state()),
-            "camera.set_view" => {
-                let name = p.get("view").and_then(Value::as_str).unwrap_or_default();
-                let view = CubeView::parse(name)
-                    .ok_or_else(|| bad("unknown view (e.g. Front, Top, Iso, Top Front Right)"))?;
-                // `progress` < 1 returns the animation state the UI shows at that moment.
-                let t = p
-                    .get("progress")
-                    .and_then(Value::as_f64)
-                    .unwrap_or(1.0)
-                    .clamp(0.0, 1.0);
-                self.camera.orientation = slerp(self.camera.orientation, view.orientation(), t);
-                let mut state = self.state();
-                state["transition_ms"] = json!(view_transition_ms(self.reduced_motion));
-                Ok(state)
-            }
-            "camera.cube_views" => Ok(json!(
-                CubeView::all()
-                    .into_iter()
-                    .map(|v| json!({"name": v.name(), "direction": [v.x, v.y, v.z]}))
-                    .collect::<Vec<_>>()
-            )),
-            "camera.set_mode" => {
-                self.camera.mode = match p.get("mode").and_then(Value::as_str) {
-                    Some("turntable") => OrbitMode::Turntable,
-                    Some("trackball") => OrbitMode::Trackball,
-                    _ => return Err(bad("mode must be trackball or turntable")),
-                };
-                if self.camera.mode == OrbitMode::Turntable {
-                    self.camera.level_horizon();
-                }
-                Ok(self.state())
-            }
-            "camera.drag" => {
-                let vp = viewport_param(p);
-                let points: Vec<Vec<f64>> = p
-                    .get("path")
-                    .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(vec).collect())
-                    .unwrap_or_default();
-                if points.len() < 2 || points.iter().any(|q| q.len() != 2) {
-                    return Err(bad("path must hold at least two [x, y] points"));
-                }
-                // `about: "cursor"` orbits about the surface point under the press point
-                // ([MATH-14.7]); elsewhere (background) about the pivot.
-                let about_cursor = match p.get("about").and_then(Value::as_str) {
-                    None | Some("pivot") => false,
-                    Some("cursor") => true,
-                    Some(_) => return Err(bad("about must be pivot or cursor")),
-                };
-                let (x0, y0) = (points[0][0], points[0][1]);
-                let centre = if about_cursor {
-                    self.pick(x0, y0, &vp, 0)?.map(|hit| hit.point)
-                } else {
-                    None
-                };
-                let start = match centre {
-                    Some(c) => self.camera.begin_drag_about(x0, y0, vp[0], vp[1], c),
-                    None => self.camera.begin_drag(x0, y0, vp[0], vp[1]),
-                };
-                for q in &points[1..] {
-                    self.camera.update_drag(&start, q[0], q[1], vp[0], vp[1]);
-                }
-                let mut state = self.state();
-                state["orbit_centre"] = centre.map_or(Value::Null, |c| json!(c.to_array()));
-                Ok(state)
-            }
-            "camera.orbit_step" => {
-                let horizontal = p.get("horizontal").and_then(Value::as_bool).unwrap_or(true);
-                let degrees = p.get("degrees").and_then(Value::as_f64).unwrap_or(15.0);
-                self.camera.orbit_step(horizontal, degrees);
-                Ok(self.state())
-            }
-            "camera.zoom" => {
-                let factor = p
-                    .get("factor")
-                    .and_then(Value::as_f64)
-                    .ok_or_else(|| bad("factor required"))?;
-                let vp = p
-                    .get("viewport")
-                    .and_then(vec)
-                    .filter(|v| v.len() == 2)
-                    .unwrap_or(vec![800.0, 600.0]);
-                let at = p
-                    .get("at")
-                    .and_then(vec)
-                    .filter(|v| v.len() == 2)
-                    .unwrap_or(vec![vp[0] / 2.0, vp[1] / 2.0]);
-                self.camera.zoom_at(factor, at[0], at[1], vp[0], vp[1]);
-                Ok(self.state())
-            }
-            "camera.project" => {
-                let point = p
-                    .get("point")
-                    .and_then(vec)
-                    .filter(|v| v.len() == 3)
-                    .ok_or_else(|| bad("point [x, y, z] required"))?;
-                let vp = p
-                    .get("viewport")
-                    .and_then(vec)
-                    .filter(|v| v.len() == 2)
-                    .unwrap_or(vec![800.0, 600.0]);
-                let (x, y) =
-                    self.camera
-                        .project(DVec3::new(point[0], point[1], point[2]), vp[0], vp[1]);
-                Ok(json!([x, y]))
+                self.sample(name)
             }
             "view.set_section" => {
+                let mut section = self.st().section.clone();
                 if let Some(m) = p.get("mode").and_then(Value::as_str) {
-                    self.mode = SectionMode::parse(m).ok_or_else(|| bad("unknown section mode"))?;
+                    if sketch_render::SectionMode::parse(m).is_none() {
+                        return Err(invalid_params("unknown section mode"));
+                    }
+                    section.mode = m.into();
                 }
                 if let Some(h) = p.get("height").and_then(Value::as_f64) {
-                    self.slab_height = h;
+                    section.height = h;
                 }
                 if let Some(d) = p.get("depth").and_then(Value::as_f64) {
-                    self.slab_depth = d.max(0.0);
+                    section.depth = d.max(0.0);
                 }
-                Ok(
-                    json!({"mode": self.mode.name(), "height": self.slab_height, "depth": self.slab_depth}),
-                )
-            }
-            "view.set_style" => {
-                match p.get("theme").and_then(Value::as_str) {
-                    None => {}
-                    Some("light") => self.theme = Theme::Light,
-                    Some("dark") => self.theme = Theme::Dark,
-                    Some(_) => return Err(bad("theme must be light or dark")),
+                if section != self.st().section {
+                    self.edit(Operation::SetSection { section }, p)?;
                 }
-                if let Some(h) = p.get("horizon").and_then(Value::as_bool) {
-                    self.horizon = h;
-                }
-                if let Some(r) = p.get("reduced_motion").and_then(Value::as_bool) {
-                    self.reduced_motion = r;
-                }
-                Ok(json!({
-                    "theme": if self.theme == Theme::Dark { "dark" } else { "light" },
-                    "horizon": self.horizon,
-                    "reduced_motion": self.reduced_motion,
-                    "background": self.theme.background_rgb8(),
-                }))
+                let s: &Section = &self.st().section;
+                Ok(json!({"mode": s.mode, "height": s.height, "depth": s.depth}))
             }
             "view.pick" => {
                 let at = p
                     .get("at")
                     .and_then(vec)
                     .filter(|v| v.len() == 2)
-                    .ok_or_else(|| bad("at [x, y] required"))?;
+                    .ok_or_else(|| invalid_params("at [x, y] required"))?;
                 let vp = viewport_param(p);
                 let radius = p.get("radius").and_then(Value::as_u64).unwrap_or(6).min(64) as u32;
-                Ok(pick_json(self.pick(at[0], at[1], &vp, radius)?))
+                self.view.sync(&self.document);
+                let pick = self.view.pick(at[0], at[1], &vp, radius)?;
+                Ok(match pick {
+                    None => Value::Null,
+                    Some(hit) => {
+                        let (element, object) = self
+                            .view
+                            .element_of(&hit)
+                            .map_or((Value::Null, Value::Null), |(e, o)| (json!(e), json!(o)));
+                        json!({"kind": hit.element.kind.name(), "element": element,
+                               "object": object, "point": hit.point.to_array()})
+                    }
+                })
             }
             "view.select" => {
-                if let Some(list) = p.get("elements").and_then(Value::as_array) {
-                    let mut selected = Vec::new();
-                    for e in list {
-                        let kind = e
-                            .get("kind")
-                            .and_then(Value::as_str)
-                            .and_then(ElementKind::parse)
-                            .ok_or_else(|| bad("kind must be vertex, edge, face or curve"))?;
-                        let index = e
-                            .get("index")
-                            .and_then(Value::as_u64)
-                            .ok_or_else(|| bad("index required"))?
-                            as u32;
-                        let count = match kind {
-                            ElementKind::Vertex => self.mesh.positions.len(),
-                            ElementKind::Edge => self.mesh.edges.len(),
-                            ElementKind::Face => self.mesh.triangles.len(),
-                            ElementKind::Curve => 0,
-                        };
-                        if index as usize >= count {
-                            return Err(bad("no such element"));
-                        }
-                        selected.push(Element { kind, index });
+                if p.get("elements").is_some() {
+                    let elements: Vec<ElementRef> = param(p, "elements")?;
+                    if let Some(e) = elements.iter().find(|e| !self.st().exists(e)) {
+                        return Err(invalid_params(&format!("no such element: {}", json!(e))));
                     }
-                    selected.sort();
-                    selected.dedup();
-                    self.selected = selected;
+                    let method = PickMethod::Elements {
+                        elements,
+                        how: "click".into(),
+                    };
+                    self.pick(method, &json!({"operator": "replace"}))?;
                 }
-                Ok(json!(
-                    self.selected
-                        .iter()
-                        .map(|e| json!({"kind": e.kind.name(), "index": e.index}))
-                        .collect::<Vec<_>>()
-                ))
+                Ok(json!(self.document.selection.items()))
             }
-            "view.section_style" => {
-                let region = match p.get("region").and_then(Value::as_str) {
-                    Some("above") => Region::Above,
-                    Some("inside") => Region::Inside,
-                    Some("below") => Region::Below,
-                    _ => return Err(bad("region must be above, inside or below")),
-                };
-                Ok(json!(self.mode.style(region).name()))
-            }
-            "view.section_outline" => {
-                if self.mode == SectionMode::Off {
-                    return Ok(json!([]));
+            "view.set_tool" => {
+                // Tools arrive with M3+; switching never changes the selection (ROADMAP §3.4).
+                const TOOLS: [&str; 4] = ["select", "pen", "move", "orbit"];
+                let tool = p.get("tool").and_then(Value::as_str).unwrap_or("select");
+                if !TOOLS.contains(&tool) {
+                    return Err(invalid_params("tool must be select, pen, move or orbit"));
                 }
-                let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
-                let n = slab.frame.n;
-                let o = n.dot(slab.frame.origin);
-                let loops: Vec<Value> = [o + slab.depth / 2.0, o - slab.depth / 2.0]
-                    .into_iter()
-                    .flat_map(|off| plane_section(&self.mesh, n, off))
-                    .map(|poly| {
-                        let closed = poly.len() > 2 && poly.first() == poly.last();
-                        json!({"closed": closed, "length": polyline_length(&poly), "points": poly.len()})
-                    })
+                self.tool = tool.to_owned();
+                Ok(json!({"tool": self.tool, "selected": self.document.selection.items().len()}))
+            }
+            m if m.starts_with("camera.") || m.starts_with("view.") => {
+                self.view.sync(&self.document);
+                self.view.dispatch(m, p)
+            }
+            "rpc.methods" => Ok(json!(PUBLIC_METHODS)),
+            "rpc.coverage" => {
+                let uncalled: Vec<&str> = PUBLIC_METHODS
+                    .iter()
+                    .copied()
+                    .filter(|m| !self.called.contains(*m))
                     .collect();
-                Ok(json!(loops))
+                Ok(json!({"called": self.called, "uncalled": uncalled}))
             }
-            "view.screenshot" => {
-                let path = p
-                    .get("path")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| bad("path required"))?;
-                let w = p.get("width").and_then(Value::as_u64).unwrap_or(800) as u32;
-                let h = p.get("height").and_then(Value::as_u64).unwrap_or(600) as u32;
-                self.renderer()?;
-                let mut renderer = self.renderer.take().expect("created");
-                let result = renderer.render(&self.scene(), w, h);
-                let device = renderer.device_name.clone();
-                self.renderer = Some(renderer);
-                let img = result.map_err(|e| render_error(&e.to_string()))?;
-                img.write_png(std::path::Path::new(path))
-                    .map_err(|e| render_error(&e.to_string()))?;
-                Ok(
-                    json!({"path": path, "width": img.width, "height": img.height,
-                          "coverage": img.coverage_not(self.theme.background_rgb8(), 6), "device": device}),
-                )
+            "rpc.shutdown" => Ok(json!(true)),
+            _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
+        }
+    }
+
+    fn dispatch_document(&mut self, method: &str, p: &Value) -> Result<Value, Value> {
+        match method {
+            "document.state_hash" => Ok(json!(self.document.state_hash())),
+            "document.info" => Ok(json!({
+                "units": self.st().unit.symbol(),
+                "objects": self.st().objects.len(),
+                "revision": self.document.revision(),
+                "dirty": self.document.is_dirty(),
+                "path": self.path,
+                "parametric": self.document.parametric,
+                "title": self.path.as_deref().and_then(|p| Path::new(p).file_name())
+                    .map_or_else(|| (self.translate)(&self.locale, "Untitled"), |n| n.to_string_lossy().into_owned()),
+            })),
+            "document.objects" => {
+                let parent: Option<Id> = opt_param(p, "parent")?;
+                let ids = if p.get("all").and_then(Value::as_bool) == Some(true) {
+                    self.st().objects.keys().copied().collect()
+                } else {
+                    self.st().children(parent)
+                };
+                Ok(json!(ids.into_iter().map(|id| self.object_json(id)).collect::<Vec<_>>()))
+            }
+            "document.find" => {
+                let id: Id = param(p, "id")?;
+                let v = self.object_json(id);
+                if v.is_null() {
+                    return Err(self.domain(&DocError::NoSuchElement));
+                }
+                Ok(v)
+            }
+            "document.mesh" => {
+                let id: Id = param(p, "id")?;
+                let m = self
+                    .st()
+                    .mesh(id)
+                    .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
+                let t = self.st().world_transform(id);
+                Ok(json!({
+                    "vertices": m.vertices.iter().map(|v| json!({"id": v.id,
+                        "position": t.transform_point3(v.pos).to_array()})).collect::<Vec<_>>(),
+                    "faces": m.faces.iter().map(|f| json!({"id": f.id, "vertices": f.verts}))
+                        .collect::<Vec<_>>(),
+                }))
+            }
+            "document.query" => {
+                let text: String = param(p, "text")?;
+                let filter = Filter::default();
+                sketch_doc::query::select(self.st(), &text, &filter)
+                    .map(|e| json!(e))
+                    .map_err(|e| self.selection_error(&SelectionError::Query(e)))
+            }
+            "document.undo" | "document.redo" => {
+                let label = if method == "document.undo" {
+                    self.document.undo_labels().last().copied()
+                } else {
+                    self.document.redo_labels().first().copied()
+                };
+                let r = if method == "document.undo" {
+                    self.document.undo()
+                } else {
+                    self.document.redo()
+                }
+                .map_err(|e| self.domain(&e))?;
+                let mut v = self.report(r);
+                v["label"] = json!(label.map(|l| (self.translate)(&self.locale, l)));
+                Ok(v)
+            }
+            "document.undo_stack" => Ok(json!({
+                "undo": self.document.undo_labels(),
+                "redo": self.document.redo_labels(),
+                "bytes": self.document.undo_bytes(),
+            })),
+            "document.set_units" => {
+                let unit = unit_param(p)?;
+                self.edit(Operation::SetUnits { unit }, p)?;
+                Ok(json!(unit.symbol()))
+            }
+            "document.add_box" => {
+                let min = vec3(p, "min").unwrap_or(DVec3::ZERO);
+                let size = vec3(p, "size")?;
+                if size.min_element() <= 0.0 || !size.is_finite() {
+                    return Err(invalid_params("size must be positive"));
+                }
+                let id = self.document.fresh_id();
+                let name = p.get("name").and_then(Value::as_str).unwrap_or("Box").to_owned();
+                let parent: Option<Id> = opt_param(p, "parent")?;
+                self.edit(
+                    Operation::AddBody {
+                        id,
+                        name,
+                        mesh: Arc::new(PolyMesh::cuboid(min, size)),
+                        parent,
+                    },
+                    p,
+                )?;
+                Ok(self.object_json(id))
+            }
+            "document.move" => {
+                let elements: Vec<ElementRef> = match p.get("elements") {
+                    Some(_) => param(p, "elements")?,
+                    None => self.document.selection.items().iter().copied().collect(),
+                };
+                let delta = vec3(p, "delta")?;
+                let r = self.edit(Operation::Move { elements, delta }, p)?;
+                Ok(self.report(r))
+            }
+            "document.end_drag" => {
+                self.document.end_merge();
+                Ok(json!(self.document.undo_labels().len()))
+            }
+            "document.delete" => {
+                let elements: Vec<ElementRef> = match p.get("elements") {
+                    Some(_) => param(p, "elements")?,
+                    None => self.document.selection.items().iter().copied().collect(),
+                };
+                let r = self.edit(Operation::Delete { elements }, p)?;
+                Ok(self.report(r))
+            }
+            "document.split_edge" => {
+                let edge: ElementRef = param(p, "edge")?;
+                let ElementRef::Edge { body, a, b } = edge else {
+                    return Err(self.domain(&DocError::WrongKind));
+                };
+                let t = p.get("t").and_then(Value::as_f64).unwrap_or(0.5);
+                let next = self.st().mesh(body).map(|m| m.next_vertex);
+                let r = self.edit(Operation::SplitEdge { body, a, b, t }, p)?;
+                let mut v = self.report(r);
+                v["vertex"] = json!(next.map(|v| ElementRef::Vertex { body, v }));
+                Ok(v)
+            }
+            "document.merge_vertices" => {
+                let keep: ElementRef = param(p, "keep")?;
+                let remove: ElementRef = param(p, "remove")?;
+                let (
+                    ElementRef::Vertex { body, v: keep },
+                    ElementRef::Vertex {
+                        body: b2,
+                        v: remove,
+                    },
+                ) = (keep, remove)
+                else {
+                    return Err(self.domain(&DocError::WrongKind));
+                };
+                if body != b2 {
+                    return Err(self.domain(&DocError::WrongKind));
+                }
+                let r = self.edit(Operation::MergeVertices { body, keep, remove }, p)?;
+                Ok(self.report(r))
+            }
+            "document.rename" => {
+                let element: ElementRef = param(p, "element")?;
+                let name: String = param(p, "name")?;
+                self.edit(Operation::Rename { element, name }, p)?;
+                Ok(json!(true))
+            }
+            "document.group" => {
+                let members: Vec<Id> = param(p, "members")?;
+                let id = self.document.fresh_id();
+                let name = p.get("name").and_then(Value::as_str).unwrap_or("Group").to_owned();
+                self.edit(Operation::Group { id, name, members }, p)?;
+                Ok(self.object_json(id))
+            }
+            "document.ungroup" => {
+                let group: Id = param(p, "group")?;
+                let r = self.edit(Operation::Ungroup { group }, p)?;
+                Ok(self.report(r))
+            }
+            "document.save" => {
+                let path: String = param(p, "path")?;
+                file::save(&self.document, Path::new(&path), None)
+                    .map_err(|e| self.file_error(&e))?;
+                self.document.mark_saved();
+                file::remove_autosave(&self.autosave_key);
+                self.path = Some(path.clone());
+                Ok(json!({"path": path, "state_hash": self.document.state_hash()}))
+            }
+            "document.open" => {
+                let path: String = param(p, "path")?;
+                let doc = file::open(Path::new(&path)).map_err(|e| self.file_error(&e))?;
+                self.document = doc;
+                self.path = Some(path.clone());
+                self.view.sync(&self.document);
+                self.view.zoom_extents();
+                Ok(json!({"path": path, "state_hash": self.document.state_hash()}))
+            }
+            "document.autosaves" => Ok(json!(
+                // `state_dir`: look in another `$XDG_STATE_HOME` (another profile).
+                opt_param::<String>(p, "state_dir")?
+                    .map_or_else(file::autosaves, |d| {
+                        file::autosaves_in(&Path::new(&d).join("sketchlinux").join("autosave"))
+                    })
+                    .into_iter()
+                    .map(|a| json!({
+                        "path": a.path,
+                        "modified": a.modified.duration_since(std::time::UNIX_EPOCH)
+                            .map_or(0, |d| d.as_secs()),
+                    }))
+                    .collect::<Vec<_>>()
+            )),
+            "document.recover" => {
+                let path: String = param(p, "path")?;
+                let doc = file::open(Path::new(&path)).map_err(|e| self.file_error(&e))?;
+                self.document = doc;
+                // A recovered document has unsaved changes and no file yet.
+                self.document.mark_unsaved();
+                self.path = None;
+                let _ = std::fs::remove_file(&path);
+                self.view.sync(&self.document);
+                self.view.zoom_extents();
+                Ok(json!({"state_hash": self.document.state_hash()}))
+            }
+            "document.migrate" => {
+                let input: String = param(p, "input")?;
+                let output: String = opt_param(p, "output")?.unwrap_or_else(|| input.clone());
+                let from = file::migrate(Path::new(&input), Path::new(&output))
+                    .map_err(|e| self.file_error(&e))?;
+                Ok(json!({"from": from, "to": file::FORMAT_VERSION, "output": output}))
+            }
+            "component.make" => {
+                let members: Vec<Id> = param(p, "members")?;
+                let (definition, instance) = (self.document.fresh_id(), self.document.fresh_id());
+                let name = p.get("name").and_then(Value::as_str).unwrap_or("Component").to_owned();
+                self.edit(
+                    Operation::MakeComponent {
+                        definition,
+                        instance,
+                        name,
+                        members,
+                    },
+                    p,
+                )?;
+                Ok(self.object_json(instance))
+            }
+            "component.place" => {
+                let definition: Id = param(p, "definition")?;
+                let t = vec3(p, "translation").unwrap_or(DVec3::ZERO);
+                let id = self.document.fresh_id();
+                self.edit(
+                    Operation::PlaceInstance {
+                        id,
+                        definition,
+                        transform: DAffine3::from_translation(t),
+                    },
+                    p,
+                )?;
+                Ok(self.object_json(id))
+            }
+            "component.instances" => {
+                let definition: Id = param(p, "definition")?;
+                if !self.st().definitions.contains_key(&definition) {
+                    return Err(self.domain(&DocError::NoSuchElement));
+                }
+                Ok(json!({
+                    "definition": definition,
+                    "name": self.st().definitions[&definition].name,
+                    "instances": self.st().instances_of(definition),
+                    "children": self.st().children(Some(definition))
+                        .into_iter().map(|c| self.object_json(c)).collect::<Vec<_>>(),
+                }))
+            }
+            "component.make_unique" => {
+                let instance: Id = param(p, "instance")?;
+                let Some(ObjectKind::Instance { definition: old }) =
+                    self.st().objects.get(&instance).map(|o| o.kind.clone())
+                else {
+                    return Err(self.domain(&DocError::WrongKind));
+                };
+                let n = self.st().children(Some(old)).len();
+                let definition = self.document.fresh_id();
+                let copies = (0..n).map(|_| self.document.fresh_id()).collect();
+                self.edit(
+                    Operation::MakeUnique {
+                        instance,
+                        definition,
+                        copies,
+                    },
+                    p,
+                )?;
+                Ok(self.object_json(instance))
+            }
+            "tag.create" => {
+                let name: String = param(p, "name")?;
+                let id = self.document.fresh_id();
+                self.edit(Operation::CreateTag { id, name }, p)?;
+                Ok(json!(id))
+            }
+            "tag.list" => Ok(json!(
+                self.st()
+                    .tags
+                    .iter()
+                    .map(|(id, t)| json!({"id": id, "name": t.name, "visible": t.visible, "locked": t.locked}))
+                    .collect::<Vec<_>>()
+            )),
+            "tag.assign" => {
+                let objects: Vec<Id> = param(p, "objects")?;
+                let tags: Vec<Id> = param(p, "tags")?;
+                self.edit(Operation::SetTags { objects, tags }, p)?;
+                Ok(json!(true))
+            }
+            "tag.set_visible" => {
+                let tag: Id = param(p, "tag")?;
+                let visible: bool = param(p, "visible")?;
+                let r = self.edit(Operation::SetTagVisible { tag, visible }, p)?;
+                Ok(self.report(r))
+            }
+            "tag.set_locked" => {
+                let tag: Id = param(p, "tag")?;
+                let locked: bool = param(p, "locked")?;
+                let r = self.edit(Operation::SetTagLocked { tag, locked }, p)?;
+                Ok(self.report(r))
+            }
+            "timeline.features" => Ok(self.feature_json()),
+            "timeline.rollback_to" => {
+                let count: usize = param(p, "count")?;
+                let r = self.document.rollback_to(count).map_err(|e| self.domain(&e))?;
+                Ok(self.report(r))
+            }
+            "timeline.suppress" => {
+                let feature: Id = param(p, "feature")?;
+                let suppressed = p.get("suppressed").and_then(Value::as_bool).unwrap_or(true);
+                let r = self
+                    .document
+                    .suppress(feature, suppressed)
+                    .map_err(|e| self.domain(&e))?;
+                Ok(self.report(r))
+            }
+            "timeline.edit" => {
+                let feature: Id = param(p, "feature")?;
+                let f = self
+                    .document
+                    .timeline()
+                    .features
+                    .iter()
+                    .find(|f| f.id == feature)
+                    .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
+                let mut op = serde_json::to_value(&f.op).map_err(|e| invalid_params(&e.to_string()))?;
+                let name = f.op.name();
+                if let (Some(Value::Object(inner)), Some(Value::Object(changes))) =
+                    (op.get_mut(&name), p.get("params"))
+                {
+                    for (k, v) in changes {
+                        inner.insert(k.clone(), v.clone());
+                    }
+                }
+                let op: Operation =
+                    serde_json::from_value(op).map_err(|e| invalid_params(&e.to_string()))?;
+                let r = self
+                    .document
+                    .edit_feature(feature, op)
+                    .map_err(|e| self.domain(&e))?;
+                Ok(self.report(r))
+            }
+            "timeline.delete" => {
+                let feature: Id = param(p, "feature")?;
+                let r = self
+                    .document
+                    .delete_feature(feature)
+                    .map_err(|e| self.domain(&e))?;
+                Ok(self.report(r))
+            }
+            "timeline.set_parametric" => {
+                self.document.parametric = param(p, "parametric")?;
+                Ok(json!(self.document.parametric))
+            }
+            "selection.get" => Ok(self.selection_json()),
+            "selection.pick" => {
+                let method = if p.get("elements").is_some() {
+                    PickMethod::Elements {
+                        elements: param(p, "elements")?,
+                        how: p.get("how").and_then(Value::as_str).unwrap_or("script").into(),
+                    }
+                } else {
+                    param(p, "method")?
+                };
+                self.pick(method, p)
+            }
+            "selection.region" => {
+                let region: sketch_doc::Region = param(p, "region")?;
+                let vp = viewport_param(p);
+                self.view.sync(&self.document);
+                let elements = sketch_doc::pick::region_pick(
+                    self.st(),
+                    &self.view.camera,
+                    [vp[0], vp[1]],
+                    &region,
+                    &self.document.selection.filter,
+                );
+                let how = region.how().to_owned();
+                self.pick(PickMethod::Elements { elements, how }, p)
+            }
+            "selection.query" => {
+                let text: String = param(p, "text")?;
+                self.pick(PickMethod::Query { text }, p)
+            }
+            "selection.clear" => {
+                let st = self.document.state().clone();
+                self.document.selection.clear(&st);
+                self.document.selection_changed();
+                Ok(self.selection_json())
+            }
+            "selection.set_filter" => {
+                let names: Vec<String> = param(p, "kinds")?;
+                let kinds = names
+                    .iter()
+                    .map(|n| Kind::parse(n).ok_or_else(|| invalid_params(&format!("unknown kind {n}"))))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.document.selection.filter = Filter::of(kinds);
+                Ok(self.selection_json())
+            }
+            "selection.set_sticky" => {
+                self.document.selection.sticky = operator_param(p)?;
+                Ok(self.selection_json())
+            }
+            "selection.history" => Ok(json!(
+                self.document
+                    .selection
+                    .history()
+                    .iter()
+                    .map(|s| json!({
+                        "method": s.method.name(), "operator": s.operator.name(),
+                        "filter": s.filter.0.iter().map(|k| k.name()).collect::<Vec<_>>(),
+                        "count": s.count, "enabled": s.enabled,
+                    }))
+                    .collect::<Vec<_>>()
+            )),
+            "selection.undo_step" | "selection.redo_step" => {
+                let r = if method == "selection.undo_step" {
+                    self.document.selection.undo_step()
+                } else {
+                    self.document.selection.redo_step()
+                };
+                r.map_err(|e| self.selection_error(&e))?;
+                let st = self.document.state().clone();
+                let vanished = self.document.selection.prune(&st);
+                self.document.selection_changed();
+                let mut v = self.selection_json();
+                v["vanished"] = json!(vanished);
+                Ok(v)
+            }
+            "selection.edit_step" => {
+                let index: usize = param(p, "index")?;
+                let st = self.document.state().clone();
+                let mut vanished = Vec::new();
+                if let Some(enabled) = p.get("enabled").and_then(Value::as_bool) {
+                    vanished = self
+                        .document
+                        .selection
+                        .set_step_enabled(&st, index, enabled)
+                        .map_err(|e| self.selection_error(&e))?;
+                }
+                if let Some(op) = operator_param(p)? {
+                    vanished.extend(
+                        self.document
+                            .selection
+                            .set_step_operator(&st, index, op)
+                            .map_err(|e| self.selection_error(&e))?,
+                    );
+                }
+                self.document.selection_changed();
+                let mut v = self.selection_json();
+                v["vanished"] = json!(vanished);
+                Ok(v)
+            }
+            "set.create" => {
+                let name: String = param(p, "name")?;
+                let live = p.get("live").and_then(Value::as_bool).unwrap_or(false);
+                let recipe = match p.get("query").and_then(Value::as_str) {
+                    Some(text) => SetRecipe::Query { text: text.into() },
+                    None if live => SetRecipe::Steps {
+                        steps: self.document.selection.history().to_vec(),
+                    },
+                    None => SetRecipe::Static {
+                        elements: self.document.selection.items().iter().copied().collect(),
+                    },
+                };
+                if let SetRecipe::Query { text } = &recipe {
+                    sketch_doc::query::parse(text)
+                        .map_err(|e| self.selection_error(&SelectionError::Query(e)))?;
+                }
+                let id = self.document.fresh_id();
+                self.edit(Operation::CreateSet { id, name, recipe }, p)?;
+                Ok(json!(id))
+            }
+            "set.list" => Ok(json!(
+                self.st()
+                    .sets
+                    .iter()
+                    .map(|(id, s)| json!({"id": id, "name": s.name, "live": s.recipe.is_live()}))
+                    .collect::<Vec<_>>()
+            )),
+            "set.elements" => {
+                let set: Id = param(p, "set")?;
+                sketch_doc::selection::set_elements(self.st(), set)
+                    .map(|e| json!(e))
+                    .map_err(|e| self.selection_error(&e))
+            }
+            "set.apply" => {
+                let set: Id = param(p, "set")?;
+                self.pick(PickMethod::Set { set }, p)
+            }
+            "set.delete" => {
+                let set: Id = param(p, "set")?;
+                self.edit(Operation::DeleteSet { set }, p)?;
+                Ok(json!(true))
             }
             _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
         }
     }
-}
-
-fn render_error(message: &str) -> Value {
-    json!({"code": DOMAIN_ERROR, "message": message, "data": {"message_id": "Rendering failed"}})
-}
-
-fn parse_pov(params: &Value) -> Option<Pov> {
-    let a = params.get("pov")?.as_array()?;
-    if a.len() != 3 {
-        return None;
-    }
-    Some(Pov::new(a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?))
-}
-
-fn invalid_params(message: &str) -> Value {
-    json!({"code": -32602, "message": message})
 }
 
 #[cfg(test)]
@@ -679,16 +1111,19 @@ mod tests {
         )
     }
 
+    fn call(h: &mut Host, method: &str, params: Value) -> Value {
+        h.handle(&json!({"jsonrpc":"2.0","id":1,"method":method,"params":params}))
+            .unwrap()
+    }
+
     #[test]
     fn set_pov_and_undo() {
         let mut h = host();
-        let r = h.handle(&json!({"jsonrpc":"2.0","id":1,"method":"plane.set_pov","params":{"pov":[0,0,100]}})).unwrap();
+        let r = call(&mut h, "plane.set_pov", json!({"pov":[0,0,100]}));
         let n = r["result"]["normal"].as_array().unwrap();
         assert!((n[0].as_f64().unwrap() + std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-12);
-        let r = h
-            .handle(&json!({"jsonrpc":"2.0","id":2,"method":"document.undo"}))
-            .unwrap();
-        assert_eq!(r["result"], json!(true));
+        let r = call(&mut h, "document.undo", json!({}));
+        assert_eq!(r["result"]["label"], json!("Change plane vector"));
     }
 
     #[test]
@@ -696,21 +1131,12 @@ mod tests {
         // Regression: the reset view restarted its revisions at 1, so the cached silhouette
         // adjacency of the cylinder was used for the torus (index out of bounds).
         let mut h = host();
-        let call = |h: &mut Host, id: u64, method: &str, params: Value| {
-            h.handle(&json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
-                .unwrap()
-        };
-        let mut id = 0;
         for sample in ["cylinder", "torus", "vase"] {
-            id += 1;
-            call(&mut h, id, "reset", json!({}));
-            id += 1;
-            call(&mut h, id, "scene.load_sample", json!({"name": sample}));
-            id += 1;
+            call(&mut h, "reset", json!({}));
+            call(&mut h, "scene.load_sample", json!({"name": sample}));
             let path = std::env::temp_dir().join(format!("sketchlinux-reset-{sample}.png"));
             let r = call(
                 &mut h,
-                id,
                 "view.screenshot",
                 json!({"path": path, "width": 64, "height": 48}),
             );
@@ -725,14 +1151,40 @@ mod tests {
     #[test]
     fn degenerate_pov_gives_localised_domain_error() {
         let mut h = host();
-        h.handle(&json!({"jsonrpc":"2.0","id":1,"method":"reset","params":{"locale":"pl"}}));
-        let r = h.handle(&json!({"jsonrpc":"2.0","id":2,"method":"plane.set_pov","params":{"pov":[-100,0,0]}})).unwrap();
+        call(&mut h, "reset", json!({"locale":"pl"}));
+        let r = call(&mut h, "plane.set_pov", json!({"pov":[-100,0,0]}));
         assert_eq!(r["error"]["code"], json!(DOMAIN_ERROR));
         assert_eq!(r["error"]["message"], json!("Wektor ma zerową długość"));
         assert_eq!(
             r["error"]["data"]["message_id"],
             json!("The vector has zero length")
         );
+    }
+
+    #[test]
+    fn box_faces_move_and_selection_undo() {
+        let mut h = host();
+        let b = call(&mut h, "scene.load_sample", json!({"name": "box"}))["result"]["body"].clone();
+        let top = json!({"face": {"body": b, "f": 5}});
+        call(&mut h, "selection.pick", json!({"elements": [top]}));
+        let r = call(&mut h, "document.move", json!({"delta": [0, 0, 10]}));
+        assert!(r.get("result").is_some(), "{r}");
+        call(
+            &mut h,
+            "selection.pick",
+            json!({"elements": [{"face": {"body": b, "f": 4}}], "operator": "add"}),
+        );
+        assert_eq!(
+            call(&mut h, "selection.get", json!({}))["result"]["count"],
+            json!(2)
+        );
+        call(&mut h, "selection.undo_step", json!({}));
+        assert_eq!(
+            call(&mut h, "selection.get", json!({}))["result"]["items"],
+            json!([top])
+        );
+        let f = call(&mut h, "timeline.features", json!({}));
+        assert_eq!(f["result"]["features"][0]["name"], json!("move"));
     }
 
     #[test]

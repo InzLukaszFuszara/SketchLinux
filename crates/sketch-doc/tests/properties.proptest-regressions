@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9040d8474f47a28b06a91b47780d863fa7e40946f679b7a604048266b045c872 # shrinks to edits = [Merge(0, 1801939880969456740, 86492987819728989), Merge(0, 1171304320482493842, 155691911038580905), Merge(0, 2299537645832920083, 22881287771524270), Merge(0, 3034354016444919567, 110315074985093458), Merge(0, 14876075980887835243, 10810553386927808884), Merge(0, 4838740419471849302, 1633027939428178024), Split(0, 0, 0.1)]

@@ -1,0 +1,54 @@
+# Groups, components and tags
+
+*Since version 0.2.*
+
+## The outliner
+
+The **Outliner** page of the side panel (F9) shows everything in the document as a tree:
+groups, components, bodies, planes, tags and selection sets.
+
+![The outliner in the dark style, in Polish](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-dark-outliner-pl.png)
+
+- **Search**: type in the field at the top to show only the rows whose names match.
+- **Selection** works both ways: select rows to select those objects in the 3D view, and
+  objects you select in the view are highlighted in the outliner.
+- **F2** renames the chosen row.
+- **Space** shows or hides a tag.
+- **Delete** deletes the chosen objects. Like every edit, this can be undone with Ctrl+Z.
+
+Each row says what it is, for example whether a tag is *hidden* or *locked*, or whether a
+selection set is static or live.
+
+## Groups
+
+A **group** holds bodies and other groups so that you can move and select them together. With
+the **Objects** filter on, select the group in the 3D view or in the outliner.
+
+## Components
+
+A **component** is a definition that can be placed many times. Each placement is an
+**instance**. All instances share the definition: change the definition and every instance
+changes. In a file, the definition is stored only once, so a model with many identical parts
+stays small.
+
+**Make unique** splits one instance off into its own definition, so that you can change it
+without changing the others.
+
+## Tags
+
+A **tag** is a label you give to objects, for example *Furniture* or *Construction lines*.
+Objects also get the tags of the groups they are in.
+
+- A **hidden** tag hides everything that carries it. Press **Space** on the tag in the
+  outliner to show or hide it.
+- A **locked** tag keeps everything that carries it from being selected or changed.
+- Queries can use tags: `tag == "Furniture"` (see [[Selection]]).
+
+## What the window can do in version 0.2
+
+In version 0.2 you **see, select, rename, show, hide and delete** groups, components and tags
+in the window. You **create** them, place instances and use *Make unique* from scripts
+(`Document#group`, `Document#make_component`, `Document#create_tag`; see
+[[Scripting with Ruby]]). Commands for them in the window come with the modelling tools.
+
+The component library and materials come in later versions.

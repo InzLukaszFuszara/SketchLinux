@@ -14,9 +14,13 @@ use adw::prelude::*;
 use glam::{DQuat, DVec3};
 use gtk::{gdk, glib};
 use sketch_core::camera::{DragStart, slerp, view_transition_ms};
-use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, SlabMode, TriMesh, Unit};
+use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, SlabMode, Unit};
+use sketch_doc::{
+    DocError, Document, EditReport, ElementRef, Kind, Operation, Operator, PickMethod, Section,
+};
 use sketch_render::{
-    Element, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer, grid_extent,
+    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
+    grid_extent,
 };
 
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
@@ -34,13 +38,42 @@ struct DragState {
     moving: bool,
     last: (f64, f64),
     modifiers: gdk::ModifierType,
+    /// Rubber-band selection instead of orbiting.
+    band: bool,
+}
+
+/// Milliseconds since the program started (clock for merging continuous edits).
+pub fn now_ms() -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// The operator of a click or drag from its modifier keys (ROADMAP §3.4): Shift adds,
+/// Ctrl toggles, Ctrl+Shift subtracts, Alt intersects; none uses the sticky operator.
+pub fn operator_of(modifiers: gdk::ModifierType) -> Option<Operator> {
+    let ctrl = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
+    let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
+    let alt = modifiers.contains(gdk::ModifierType::ALT_MASK);
+    match (ctrl, shift, alt) {
+        (_, _, true) => Some(Operator::Intersect),
+        (true, true, _) => Some(Operator::Subtract),
+        (true, false, _) => Some(Operator::Toggle),
+        (false, true, _) => Some(Operator::Add),
+        _ => None,
+    }
 }
 
 /// Everything the viewport draws and how it is looked at.
 pub struct ViewState {
-    pub mesh: TriMesh,
-    /// Name of the open sample ("" when empty).
-    pub sample: String,
+    /// The open document.
+    pub doc: Document,
+    /// Its drawable scene with the maps to stable ids.
+    pub doc_scene: sketch_doc::Scene,
+    model_revision: Option<u64>,
+    /// Display name of the document (file name or sample name; empty when untitled).
+    pub name: String,
+    /// Its file, once saved or opened.
+    pub path: Option<std::path::PathBuf>,
     pub revision: u64,
     pub camera: Camera,
     pub mode: SectionMode,
@@ -55,6 +88,11 @@ pub struct ViewState {
     pub silhouettes: bool,
     pub grid: bool,
     pub orbit_about_cursor: bool,
+    /// Left drag draws a rubber band (B) instead of orbiting.
+    pub box_select: bool,
+    /// The rubber band being drawn (logical pixels).
+    pub band: Option<((f64, f64), (f64, f64))>,
+    /// Highlighted buffer elements of the selection.
     pub selected: Vec<Element>,
     pub hovered: Option<Element>,
     renderer: Option<OffscreenRenderer>,
@@ -88,25 +126,157 @@ impl ViewState {
 
     /// Bounding sphere of the object, or of a default work area when empty.
     pub fn bounds(&self) -> (DVec3, f64) {
-        if self.mesh.positions.is_empty() {
+        if self.doc_scene.mesh.positions.is_empty() {
             (DVec3::ZERO, 50.0)
         } else {
-            self.mesh.bounding_sphere()
+            self.doc_scene.mesh.bounding_sphere()
         }
     }
 
-    /// Replaces the object and frames it.
-    pub fn set_mesh(&mut self, mesh: TriMesh, name: &str) {
-        if !mesh.positions.is_empty() {
-            let (lo, hi) = mesh.bounds();
-            self.slab_height = (lo.z + hi.z) / 2.0;
-        }
-        self.mesh = mesh;
-        self.sample = name.to_owned();
-        self.revision += 1;
-        self.selected.clear();
+    /// Whether the document has no objects.
+    pub fn is_empty(&self) -> bool {
+        self.doc.state().objects.is_empty()
+    }
+
+    /// Replaces the document and frames it.
+    pub fn set_document(&mut self, doc: Document, name: &str, path: Option<std::path::PathBuf>) {
+        self.doc = doc;
+        self.name = name.to_owned();
+        self.path = path;
+        self.model_revision = None;
         self.hovered = None;
+        self.sync();
         self.zoom_extents();
+    }
+
+    /// Brings the drawable scene, the highlight and the mirrored settings up to date with
+    /// the document.
+    pub fn sync(&mut self) {
+        if self.model_revision != Some(self.doc.model_revision()) {
+            self.doc_scene = sketch_doc::Scene::build(self.doc.state(), None);
+            self.model_revision = Some(self.doc.model_revision());
+            // Process-wide, so that the renderer never reuses a cache of another mesh.
+            static REVISIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.hovered = None;
+        }
+        let st = self.doc.state();
+        self.plane_pov = self.doc.active_plane().pov;
+        self.unit = st.unit;
+        self.mode = SectionMode::parse(&st.section.mode).unwrap_or(SectionMode::Off);
+        self.slab_height = st.section.height;
+        self.slab_depth = st.section.depth;
+        let (tri, ver, edg) = self.doc_scene.highlight(self.doc.selection.items());
+        let el = |kind, index| Element { kind, index };
+        self.selected = tri
+            .into_iter()
+            .map(|i| el(ElementKind::Face, i))
+            .chain(ver.into_iter().map(|i| el(ElementKind::Vertex, i)))
+            .chain(edg.into_iter().map(|i| el(ElementKind::Edge, i)))
+            .collect();
+    }
+
+    /// Applies an edit (a new undo step and timeline feature).
+    pub fn edit(&mut self, op: Operation) -> Result<EditReport, DocError> {
+        self.doc.end_merge();
+        let r = self.doc.apply(op);
+        self.sync();
+        r
+    }
+
+    /// Applies a continuous edit (slider, typing, drag): merges into the previous undo step
+    /// within 500 ms.
+    pub fn edit_merging(&mut self, op: Operation) -> Result<EditReport, DocError> {
+        let r = self.doc.apply_merging(op, now_ms());
+        self.sync();
+        r
+    }
+
+    /// Changes the vector of the active plane.
+    pub fn set_plane(&mut self, pov: Pov) -> Result<(), DocError> {
+        if pov == self.plane_pov {
+            return Ok(());
+        }
+        let plane = self.doc.state().active_plane;
+        self.edit(Operation::SetPlanePov { plane, pov }).map(|_| ())
+    }
+
+    /// Changes the section display; `merge` for continuous input.
+    pub fn set_section(
+        &mut self,
+        mode: Option<SectionMode>,
+        height: Option<f64>,
+        depth: Option<f64>,
+        merge: bool,
+    ) -> Result<(), DocError> {
+        let mut section: Section = self.doc.state().section.clone();
+        if let Some(m) = mode {
+            section.mode = m.name().to_lowercase();
+        }
+        if let Some(h) = height {
+            section.height = h;
+        }
+        if let Some(d) = depth {
+            section.depth = d;
+        }
+        if section == self.doc.state().section {
+            return Ok(());
+        }
+        let op = Operation::SetSection { section };
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
+    }
+
+    /// Changes the document's units.
+    pub fn set_unit(&mut self, unit: Unit) -> Result<(), DocError> {
+        if unit == self.doc.state().unit {
+            return Ok(());
+        }
+        self.edit(Operation::SetUnits { unit }).map(|_| ())
+    }
+
+    /// Picks with a selection method and operator (`None`: sticky or replace).
+    pub fn select(&mut self, method: PickMethod, operator: Option<Operator>) {
+        let st = self.doc.state().clone();
+        if let Err(e) = self.doc.selection.pick(&st, method, operator) {
+            eprintln!("selection failed: {}", e.message_id());
+        }
+        self.doc.selection_changed();
+        self.sync();
+    }
+
+    /// The stable element of a GPU pick; an element whose kind the filter excludes stands
+    /// for its object.
+    pub fn element_of(&self, pick: &sketch_render::Pick) -> Option<ElementRef> {
+        let i = pick.element.index as usize;
+        let sc = &self.doc_scene;
+        let (element, object) = match pick.element.kind {
+            ElementKind::Face => (*sc.triangle_faces.get(i)?, *sc.triangle_objects.get(i)?),
+            ElementKind::Vertex => (*sc.vertices.get(i)?, *sc.vertex_objects.get(i)?),
+            ElementKind::Edge => {
+                let first = sc.mesh.edges.get(i)?[0] as usize;
+                (*sc.edges.get(i)?, *sc.vertex_objects.get(first)?)
+            }
+            ElementKind::Curve => return None,
+        };
+        let filter = &self.doc.selection.filter;
+        let kind = self.doc.state().kind_of(&element)?;
+        // Elements inside a component instance are edited by opening it (M3); until then a
+        // click picks the instance.
+        let inside_instance = element.body().is_some_and(|b| b != object)
+            && self.doc.state().kind_of(&ElementRef::Object(object)) == Some(Kind::Instance);
+        if filter.allows(kind) && !inside_instance {
+            Some(element)
+        } else {
+            let object_kind = self.doc.state().kind_of(&ElementRef::Object(object))?;
+            filter
+                .allows(object_kind)
+                .then_some(ElementRef::Object(object))
+        }
     }
 
     /// Diagnostics of the renderer, if Vulkan is available.
@@ -123,7 +293,7 @@ impl ViewState {
     }
 
     fn scene(&self) -> Scene<'_> {
-        let mut scene = Scene::new(&self.mesh, &self.camera);
+        let mut scene = Scene::new(&self.doc_scene.mesh, &self.camera);
         scene.slab = self.slab();
         scene.mode = self.mode;
         scene.grid = self.grid;
@@ -168,6 +338,7 @@ pub struct Viewport {
     overlay: gtk::DrawingArea,
     pub state: Rc<RefCell<ViewState>>,
     on_change: Rc<RefCell<Vec<Callback>>>,
+    on_document: Rc<RefCell<Vec<Callback>>>,
     hover_pending: Rc<Cell<bool>>,
     animation: Rc<Cell<Option<gtk::TickCallbackId>>>,
 }
@@ -188,8 +359,11 @@ impl Viewport {
             .map(|r| r.device_name.clone())
             .unwrap_or_default();
         let mut state = ViewState {
-            mesh: TriMesh::default(),
-            sample: String::new(),
+            doc: Document::new(),
+            doc_scene: sketch_doc::Scene::default(),
+            model_revision: None,
+            name: String::new(),
+            path: None,
             revision: 0,
             camera: Camera::default(),
             mode: SectionMode::Off,
@@ -202,6 +376,8 @@ impl Viewport {
             silhouettes: true,
             grid: true,
             orbit_about_cursor: true,
+            box_select: false,
+            band: None,
             selected: Vec::new(),
             hovered: None,
             renderer,
@@ -214,7 +390,7 @@ impl Viewport {
             last_frame_ms: 0.0,
             transfer: None,
         };
-        state.set_mesh(TriMesh::default(), "");
+        state.set_document(Document::new(), "", None);
         let picture = gtk::Picture::builder()
             .hexpand(true)
             .vexpand(true)
@@ -240,6 +416,7 @@ impl Viewport {
             overlay,
             state: Rc::new(RefCell::new(state)),
             on_change: Rc::default(),
+            on_document: Rc::default(),
             hover_pending: Rc::default(),
             animation: Rc::default(),
         };
@@ -250,6 +427,19 @@ impl Viewport {
     /// Registers a callback run after every redraw (status texts, inspector, cube).
     pub fn connect_changed(&self, f: impl Fn() + 'static) {
         self.on_change.borrow_mut().push(Box::new(f));
+    }
+
+    /// Registers a callback run after the document or its selection changed (panels, title,
+    /// autosave).
+    pub fn connect_document(&self, f: impl Fn() + 'static) {
+        self.on_document.borrow_mut().push(Box::new(f));
+    }
+
+    /// Tells the panels that the document or its selection changed.
+    pub fn notify_document(&self) {
+        for f in self.on_document.borrow().iter() {
+            f();
+        }
     }
 
     /// Re-renders and repaints.
@@ -335,10 +525,13 @@ impl Viewport {
         self.animation.set(Some(id));
     }
 
-    /// Clears the selection.
+    /// Clears the selection (a recorded step of the selection history).
     pub fn clear_selection(&self) {
-        self.state.borrow_mut().selected.clear();
+        self.state
+            .borrow_mut()
+            .select(PickMethod::None, Some(Operator::Replace));
         self.refresh();
+        self.notify_document();
     }
 
     fn schedule_hover(&self) {
@@ -368,29 +561,54 @@ impl Viewport {
     fn click(&self, x: f64, y: f64, modifiers: gdk::ModifierType) {
         {
             let mut st = self.state.borrow_mut();
-            let picked = st.pick(x, y).map(|p| p.element);
-            let ctrl = modifiers.contains(gdk::ModifierType::CONTROL_MASK);
-            let shift = modifiers.contains(gdk::ModifierType::SHIFT_MASK);
+            let operator = operator_of(modifiers);
+            let picked = st.pick(x, y).and_then(|p| st.element_of(&p));
             match picked {
-                None if !ctrl && !shift => st.selected.clear(),
+                None if operator.is_none() => {
+                    if !st.doc.selection.items().is_empty() {
+                        st.select(PickMethod::None, Some(Operator::Replace));
+                    }
+                }
                 None => {}
-                Some(e) if ctrl && shift => st.selected.retain(|s| *s != e),
-                Some(e) if ctrl => {
-                    if let Some(i) = st.selected.iter().position(|s| *s == e) {
-                        st.selected.remove(i);
-                    } else {
-                        st.selected.push(e);
-                    }
-                }
-                Some(e) if shift => {
-                    if !st.selected.contains(&e) {
-                        st.selected.push(e);
-                    }
-                }
-                Some(e) => st.selected = vec![e],
+                Some(e) => st.select(
+                    PickMethod::Elements {
+                        elements: vec![e],
+                        how: "click".into(),
+                    },
+                    operator,
+                ),
             }
         }
         self.refresh();
+        self.notify_document();
+    }
+
+    /// Selects what a rubber band from `a` to `b` covers: left→right a window, right→left
+    /// a crossing ([MATH-4.3]).
+    fn finish_band(&self, a: (f64, f64), b: (f64, f64), modifiers: gdk::ModifierType) {
+        {
+            let mut st = self.state.borrow_mut();
+            st.band = None;
+            let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
+            let region = sketch_doc::Region::Rect {
+                from: [a.0, a.1],
+                to: [b.0, b.1],
+            };
+            let elements = sketch_doc::pick::region_pick(
+                st.doc.state(),
+                &st.camera,
+                [w, h],
+                &region,
+                &st.doc.selection.filter,
+            );
+            let how = region.how().to_owned();
+            st.select(
+                PickMethod::Elements { elements, how },
+                operator_of(modifiers),
+            );
+        }
+        self.refresh();
+        self.notify_document();
     }
 
     fn connect(&self) {
@@ -398,7 +616,9 @@ impl Viewport {
             .update_property(&[gtk::accessible::Property::Label("3D view")]);
         let state = self.state.clone();
         self.overlay.set_draw_func(move |_, cr, w, h| {
-            draw_axis_letters(&state.borrow(), cr, f64::from(w), f64::from(h));
+            let st = state.borrow();
+            draw_axis_letters(&st, cr, f64::from(w), f64::from(h));
+            draw_band(&st, cr);
         });
 
         let this = self.clone();
@@ -432,6 +652,7 @@ impl Viewport {
             let mut st = this.state.borrow_mut();
             let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
             let start = st.camera.begin_drag(x, y, w, h);
+            let band = st.box_select && g.current_button() == 1;
             st.drag = Some(DragState {
                 start,
                 x0: x,
@@ -440,6 +661,7 @@ impl Viewport {
                 moving: false,
                 last: (0.0, 0.0),
                 modifiers,
+                band,
             });
         });
         let this = self.clone();
@@ -448,6 +670,14 @@ impl Viewport {
                 let mut st = this.state.borrow_mut();
                 let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
                 let Some(mut d) = st.drag else { return };
+                if d.band {
+                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
+                    st.band = d.moving.then_some(((d.x0, d.y0), (d.x0 + dx, d.y0 + dy)));
+                    st.drag = Some(d);
+                    drop(st);
+                    this.overlay.queue_draw();
+                    return;
+                }
                 if !d.moving {
                     if dx.hypot(dy) < DRAG_THRESHOLD {
                         return;
@@ -478,10 +708,12 @@ impl Viewport {
             this.refresh();
         });
         let this = self.clone();
-        drag.connect_drag_end(move |g, _, _| {
+        drag.connect_drag_end(move |g, dx, dy| {
             let ended = this.state.borrow_mut().drag.take();
             if let Some(d) = ended {
-                if !d.moving && g.current_button() == 1 {
+                if d.band && d.moving {
+                    this.finish_band((d.x0, d.y0), (d.x0 + dx, d.y0 + dy), d.modifiers);
+                } else if !d.moving && g.current_button() == 1 {
                     this.click(d.x0, d.y0, d.modifiers);
                 }
             }
@@ -562,6 +794,14 @@ impl Viewport {
                 }
                 gdk::Key::Escape => {
                     this.clear_selection();
+                    glib::Propagation::Stop
+                }
+                gdk::Key::b | gdk::Key::B => {
+                    {
+                        let mut st = this.state.borrow_mut();
+                        st.box_select = !st.box_select;
+                    }
+                    this.refresh();
                     glib::Propagation::Stop
                 }
                 gdk::Key::_1 | gdk::Key::KP_1 => view(cube(0, -1, 0)),
@@ -650,6 +890,24 @@ fn dmabuf_texture(
 }
 
 /// Letters at the positive ends of the axes (colour is never the only cue, ROADMAP §5.5).
+/// The rubber band: solid for a window (left→right), dashed for a crossing (right→left).
+fn draw_band(st: &ViewState, cr: &gtk::cairo::Context) {
+    let Some(((x0, y0), (x1, y1))) = st.band else {
+        return;
+    };
+    let (r, g, b) = (0.21, 0.52, 0.89);
+    cr.rectangle(x0.min(x1), y0.min(y1), (x1 - x0).abs(), (y1 - y0).abs());
+    cr.set_source_rgba(r, g, b, 0.12);
+    let _ = cr.fill_preserve();
+    cr.set_source_rgba(r, g, b, 0.9);
+    cr.set_line_width(1.0);
+    if x1 < x0 {
+        cr.set_dash(&[5.0, 3.0], 0.0);
+    }
+    let _ = cr.stroke();
+    cr.set_dash(&[], 0.0);
+}
+
 fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
     if !st.grid {
         return;

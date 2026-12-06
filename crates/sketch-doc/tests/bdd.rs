@@ -8,7 +8,7 @@
 use cucumber::{World, given, then, when};
 use sketch_core::units::{format_length, parse_length};
 use sketch_core::{Pov, Unit};
-use sketch_doc::{DocError, Document, SetActivePlanePov};
+use sketch_doc::{DocError, Document, FLOOR_PLAN, Operation};
 
 const TOL: f64 = 1e-4;
 
@@ -45,7 +45,10 @@ fn new_document(w: &mut CoreWorld) {
 fn set_vector(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
     w.error = w
         .doc
-        .execute(Box::new(SetActivePlanePov::new(Pov::new(x, y, z))))
+        .apply(Operation::SetPlanePov {
+            plane: FLOOR_PLAN,
+            pov: Pov::new(x, y, z),
+        })
         .err();
 }
 
@@ -89,7 +92,15 @@ fn unchanged(w: &mut CoreWorld) {
 #[when(regex = r#"^I type "(.+)" as the plane vector$"#)]
 fn type_vector(w: &mut CoreWorld, text: String) {
     match Pov::parse(&text) {
-        Ok(p) => w.error = w.doc.execute(Box::new(SetActivePlanePov::new(p))).err(),
+        Ok(p) => {
+            w.error = w
+                .doc
+                .apply(Operation::SetPlanePov {
+                    plane: FLOOR_PLAN,
+                    pov: p,
+                })
+                .err()
+        }
         Err(e) => w.message = Some(e.to_string()),
     }
 }
@@ -132,6 +143,25 @@ fn message(w: &mut CoreWorld, text: String) {
         w.error.as_ref().map(DocError::message_id),
         Some(text.as_str())
     );
+}
+
+#[when(regex = r#"^I set the document units to "(.+)"$"#)]
+fn set_units(w: &mut CoreWorld, unit: String) {
+    let unit = Unit::from_symbol(&unit).expect("unit");
+    w.doc
+        .apply(Operation::SetUnits { unit })
+        .expect("units change");
+}
+
+#[then(regex = r#"^the document units should be "(.+)"$"#)]
+fn units_are(w: &mut CoreWorld, unit: String) {
+    assert_eq!(w.doc.state().unit.symbol(), unit);
+}
+
+#[then(regex = r#"^the length "(.+)" typed without a unit should be (\S+) mm$"#)]
+fn bare_length(w: &mut CoreWorld, text: String, mm: f64) {
+    let got = parse_length(&text, w.doc.state().unit).expect("a length");
+    assert!((got - mm).abs() < 1e-9);
 }
 
 fn main() {

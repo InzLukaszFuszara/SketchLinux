@@ -19,8 +19,8 @@ changes are made by pull requests that edit this file.
 3. [Core concepts and mathematics](#3-core-concepts-and-mathematics) — normative (POV, planes,
    selection, curves, weaving, sculpting, modelling tools, camera, rendering, units)
 4. [Architecture and technology](#4-architecture-and-technology)
-5. [User interface and experience](#5-user-interface-and-experience)
-6. [Quality: BDD, mathematical verification, performance](#6-quality)
+5. [User interface and experience](#5-user-interface-and-experience) — including the user manual in the Wiki
+6. [Quality: BDD, mathematical verification, performance, Nightly](#6-quality)
 7. [Milestones](#7-milestones)
 8. [Feature parity map](#8-feature-parity-map)
 9. [After 1.0](#9-after-10)
@@ -157,9 +157,15 @@ source ids, solid faces by persistent naming — never raw indices.
 inside), right→left *crossing* (touched); lasso; touch (drag a line across); paint (brush);
 section slab; connected, loop/ring, grow/shrink, faces within an angle; similar (kind, tag,
 material, definition, size within tolerance); query (`face.area < 1 mm² and material == "Red PLA"`);
-all / none / invert.
+all / none / invert. Screen regions `R` act on projected elements `E` `[MATH-4.3]`:
 
-**Operators** combine a pick `P` with the selection `S`:
+```
+window(E, R)   ⇔ every vertex of E lies in R
+crossing(E, R) ⇔ a vertex of E lies in R  ∨  an edge of E crosses ∂R  ∨  R lies inside a face of E
+touch(E, L)    ⇔ dist(E, polyline L) ≤ 4 px        paint(E, L, r) ⇔ dist(E, L) ≤ r
+```
+
+**Operators** combine a pick `P` with the selection `S` `[MATH-4.4]`:
 
 | replace | add (Shift) | subtract (Ctrl+Shift) | toggle (Ctrl) | intersect (Alt) |
 |---------|-------------|-----------------------|---------------|-----------------|
@@ -673,12 +679,44 @@ with constraints*, *two-colour print export*, *write a first extension*.
 
 ---
 
+### 5.8 User manual in the GitHub Wiki
+
+The user manual lives in the project's [GitHub Wiki](https://github.com/InzLukaszFuszara/SketchLinux/wiki).
+It is written for people who use the program, not for contributors: what a tool is for, how to
+do a task step by step, what the program shows and what to do when something goes wrong.
+Developer documentation stays in `docs/` and the Ruby API reference in the gem.
+
+- **Sources in the repository.** The pages live in `docs/wiki/` and are changed in pull
+  requests together with the code they describe, so they are reviewed like code. After a merge
+  to `main`, `.github/workflows/wiki.yml` publishes them to the Wiki. The Wiki itself is only a
+  copy: an edit made there directly is overwritten.
+
+- **Written with every milestone.** A milestone is not done until the manual describes every
+  feature it added or changed. The pages are written while the milestone is built, not after
+  the release.
+- **Structure:** *Home* (what SketchLinux is, installation from the AppImage and the Flatpak),
+  *Getting started*, one page per area (window and navigation, documents and files, undo and
+  timeline, selection, planes, curves, …), *Keyboard shortcuts*, *Scripting with Ruby* (a
+  short introduction that links to the API reference), *Troubleshooting* and *Release history*
+  (links to the release notes).
+- **Matches the program:** button names, menu paths and shortcuts are the ones the program
+  shows (in English). Screenshots come from `design/screenshots/` of the same version.
+  Behaviour is described as in the milestone's `features/*.feature`, so the manual and the
+  tests do not drift apart.
+- **Languages:** English first; a Polish quick start (*Pierwsze kroki*) and, where translated,
+  Polish versions of the pages with a `-pl` suffix.
+- **Licence:** CC BY-SA 4.0, stated on *Home* (the Wiki is a separate repository and is not
+  covered by `REUSE.toml`).
+- A page that describes a feature not yet released says from which version it applies.
+
 ## 6. Quality
 
 A milestone is **done** only when, in CI: its scenarios pass in both BDD runners (on the native
 build, the AppImage and the Flatpak), the API coverage report has no gaps, its formulas pass
 mathematical verification, and benchmarks meet their targets — **and** its UI passed the design
-review and usability test of §5.6.
+review and usability test of §5.6, **the full Nightly suite passes on the milestone's final
+commit** (§6.4), and **the user manual in the GitHub Wiki describes what the milestone added**
+(§5.8).
 
 ### 6.1 BDD through the Ruby API
 
@@ -731,8 +769,9 @@ BDD proves behaviour; this proves the **geometry**. It runs without GTK, Vulkan 
   nightly, failures saved as fixtures · **metamorphic** tests (rotation/translation equivariance,
   scaling `k, k², k³`, curve-order independence, bit-identical re-weave) · Hausdorff distance to
   analytic surfaces · exact robust predicates on near-degenerate input · `cargo-mutants`
-  (known survivors listed with a reason in `.cargo/mutants-baseline.txt`; the nightly job fails
-  on any other survivor and the list may only shrink) · `cargo-fuzz` (no panics, NaNs, endless
+  (known survivors listed with a reason in `.cargo/mutants-baseline.txt` for `sketch-core` and
+  `.cargo/mutants-baseline-sketch-doc.txt` for `sketch-doc`; the nightly job fails on any other
+  survivor and the lists may only shrink) · `cargo-fuzz` (no panics, NaNs, endless
   loops).
 
 ```ruby
@@ -767,12 +806,40 @@ mesh = SketchLinux::Native::Weave.preview(pts, h_across: 2.0)
 doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
 ```
 
+### 6.4 Nightly tests after every milestone
+
+The Nightly workflow (`.github/workflows/nightly.yml`) runs every night, by hand, and as part
+of every release. The release workflow publishes nothing unless both CI and the full Nightly
+suite pass on the same commit. It contains:
+
+- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`);
+- `cargo-fuzz` on every target in `fuzz/fuzz_targets/` (a target missing from the workflow fails
+  the job);
+- property tests (`PROPTEST_CASES=4096`) and mathematical verification with fresh seeds;
+- every BDD scenario in random order, in English and Polish;
+- criterion benchmarks with strict targets (`scripts/check-criterion.rb`) and `rake bench`;
+- `cargo audit` of the workspace and the fuzz targets.
+
+**After every milestone**, before its release:
+
+1. The Nightly suite is **extended to the milestone's new code**. A new crate gets a
+   `cargo-mutants` job and a baseline. Every new parser, file format or importer gets a fuzz
+   target. Every new invariant gets a property test. Every new performance target from the
+   milestone gets a criterion benchmark checked by `scripts/check-criterion.rb`.
+2. The **full Nightly suite is run on the milestone's final commit** and must be green; the
+   run is linked in the milestone's status.
+3. Surviving mutants recorded as test gaps are reviewed. The baseline must not grow, and it
+   should shrink with every milestone.
+
 ---
 
 ## 7. Milestones
 
 Each milestone builds only on earlier ones. Versions follow SemVer; the file format may change
-before 1.0, with a migration tool from M2 onwards.
+before 1.0, with a migration tool from M2 onwards. Every milestone ends with the same two
+steps before its release: the **Nightly suite**, extended to the milestone's new code, passes
+on the final commit (§6.4), and the **user manual in the GitHub Wiki** covers what the
+milestone added (§5.8).
 
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
@@ -811,6 +878,12 @@ before 1.0, with a migration tool from M2 onwards.
       21 equivalent survivors reviewed with a reason in `.cargo/mutants-baseline.txt`, which may
       only shrink; any new survivor fails `scripts/check-mutants.rb`), `cargo-fuzz` (4 targets × 10 min),
       verification with fresh seeds, benchmarks with targets
+- [x] Nightly suite completed (M2): `cargo-mutants` also on `sketch-doc` (529 mutants: 411 caught,
+      41 unviable, 77 survivors recorded as known test gaps in
+      `.cargo/mutants-baseline-sketch-doc.txt`), all 6 fuzz targets (a new target missing from
+      the workflow fails the job), property tests with 4096 fresh cases, scenarios in random
+      order (en and pl), strict criterion targets (`scripts/check-criterion.rb`), `cargo audit`;
+      **every release runs the whole Nightly suite first** and publishes nothing if it fails
 - [x] Translations `en`/`pl` embedded at build time, completeness check (`rake i18n:check`)
 - [x] GitHub Actions (build, lint, tests, BDD, verification, licences, AppImage, Flatpak); CONTRIBUTING, templates
 - [x] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the
@@ -829,7 +902,7 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
 
 ### M1 — Application shell and Vulkan viewport
 
-- [x] **Ribbon** with UTF-8 symbols, captions and tooltips (tabs View, Plane, Section so far)
+- [x] **Ribbon** with UTF-8 symbols, captions and tooltips (tabs View, Plane, Section; Select since M2)
 - [x] Context bar with the Measurements box (typed plane vector; `height; depth` on Section)
 - [x] **Inspector sidebar** (selection, object, view, plane; F9) that becomes a sheet on narrow
       windows; ribbon collapse (Ctrl+F1, double-click a tab) and Alt+letter tabs; adaptive
@@ -838,7 +911,7 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
       (Ctrl+,), about dialog, toasts, empty state with sample files and a first-run welcome —
       all built from one command registry
 - [x] **Units** mm, cm, m, in, ft (§3.16) with input in any unit, decimal comma in Polish, unit
-      switching in the ribbon, unit-dependent grid; [ ] stored per document (M2)
+      switching in the ribbon, unit-dependent grid; [x] stored per document (M2)
 - [x] **Plane vector typed on the keyboard** (three fields and Measurements box) with tilt readout
       and the active plane drawn as its own grid
 
@@ -872,17 +945,33 @@ first usability test with participants (§5.6).
 
 ### M2 — Document, undo, timeline and universal selection
 
-- [ ] Document model, command undo/redo with drag merging, `.skl` v0 with autosave, crash recovery
-      and format versioning + migration (`sketchlinux --migrate`)
-- [ ] **Timeline infrastructure**: every operation is a feature (roll-back marker, suppress,
+- [x] Document model, command undo/redo with drag merging, `.skl` v0 with autosave, crash recovery
+      and format versioning + migration (`sketchlinux --migrate`) — [docs/file-format.md](docs/file-format.md)
+- [x] **Timeline infrastructure**: every operation is a feature (roll-back marker, suppress,
       error flags); direct-modelling mode as the default
-- [ ] Groups, **components** (instances, make unique, CC component library), tags, outliner
-- [ ] **Universal selection** (§3.4): stable identity, filter bar, all pick methods except slabs,
+- [x] Groups, **components** (instances, make unique), tags, outliner; [ ] CC component library
+      (moved to a later milestone)
+- [x] **Universal selection** (§3.4): stable identity, filter bar, all pick methods except slabs,
       operators with sticky mode, persistence, selection history with recomputation, separate
-      selection undo, static and live sets, split/merge/vanish rules, common highlight colours
-- [ ] Recent files via portal, drag-and-drop open
+      selection undo, static and live sets, split/merge/vanish rules, common highlight colours;
+      queries — [docs/selection-queries.md](docs/selection-queries.md) `[MATH-4.3]` `[MATH-4.4]`
+- [x] Recent files via portal, drag-and-drop open
+- [x] Nightly suite extended to M2 (§6.4): `cargo-mutants` on `sketch-doc`, fuzz targets for the
+      `.skl` loader and the query parser, property tests of ids and selection lineage, the
+      rubber-band benchmark target; [ ] full Nightly run green on the 0.2.0 release commit
+- [x] User manual in the Wiki (§5.8), sources in `docs/wiki/`, published by `wiki.yml`:
+      *Home*, *Getting started*, *Window and navigation* (M1), *Documents and files*, *Undo and
+      timeline*, *Selection* (with queries), *Groups, components and tags*, *Keyboard
+      shortcuts*, *Scripting with Ruby*, *Troubleshooting*, *Release history*, *Pierwsze kroki*
 
 **Exit:** `selection_rules.feature` passes; every edit is undoable and recorded on the timeline.
+
+Status of the exit criteria: `selection_rules.feature` passes; its curve rows are tagged
+`@M4 @pending` until curves exist. Every scenario that edits the document is tagged
+`@undoable`: after the scenario, undoing every step restores the starting state hash and
+redoing restores the final one; the timeline records each edit (`timeline.feature`). The
+JSON-RPC coverage report lists no uncalled methods. Translations are complete
+(`rake i18n:check`).
 
 ### M3 — Planes, POV, section slabs and soft falloff
 
@@ -1041,7 +1130,8 @@ slicers and passes the 3MF Consortium validator.
 
 ### M14 — Release 1.0
 
-- [ ] Complete `en`/`pl` translations (UI, help, API messages); user guide (English) and Polish quick start
+- [ ] Complete `en`/`pl` translations (UI, help, API messages); user manual in the GitHub Wiki
+      complete and reviewed for 1.0 (English) with the Polish quick start (§5.8)
 - [ ] Accessibility review (keyboard-only, screen reader); performance and memory pass; opt-in local crash reports
 - [ ] Signed AppImage with zsync updates; **Flatpak published on Flathub** (stable and beta
       channels); AppStream metadata with screenshots, release notes and content rating
@@ -1062,8 +1152,8 @@ slicers and passes the 3MF Consortium validator.
 | 2D Booleans, offset, stroke to path, path effects | partial | partial | ✔ | M5 |
 | Reference images, trace bitmap, Match Photo | ✔ | partial | ✔ | M5 |
 | Constraints, driving dimensions, parameters | – | ✔ | – | M6 |
-| Components, tags, outliner | ✔ | ✔ | partial | M2 |
-| History timeline | – | ✔ | – | M2 |
+| Components, tags, outliner | ✔ | ✔ | partial | ✔ M2 |
+| History timeline | – | ✔ | – | ✔ M2 |
 | Weaving curves into meshes | – | – | – | **M7 (unique)** |
 | Subdivision Form modelling | – | ✔ | – | M8 |
 | Sculpting in POV space | – | partial | – | **M9 (unique)** |

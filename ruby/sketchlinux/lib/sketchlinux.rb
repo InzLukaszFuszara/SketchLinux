@@ -4,6 +4,7 @@ require_relative "sketchlinux/version"
 require_relative "sketchlinux/errors"
 require_relative "sketchlinux/client"
 require_relative "sketchlinux/document"
+require_relative "sketchlinux/model"
 require_relative "sketchlinux/view"
 require_relative "sketchlinux/native"
 
@@ -34,6 +35,26 @@ module SketchLinux
 
     # @return [Document]
     def active_document = Document.new(client!)
+
+    # Opens a `.skl` file as the active document; returns it. Files from a newer SketchLinux
+    # raise {ApiError} with a localised message.
+    def open(path)
+      rpc("document.open", { path: path.to_s })
+      active_document
+    end
+
+    # Upgrades a `.skl` file to the current format (`sketchlinux --migrate in [out]`).
+    def migrate(input, output = nil) = rpc("document.migrate", { input: input.to_s, output: output&.to_s }.compact)
+
+    # Autosaves left by a crash, newest first: Hashes with "path" and "modified" (Unix time).
+    # `state_dir` looks in another `$XDG_STATE_HOME`.
+    def autosaves(state_dir: nil) = rpc("document.autosaves", { state_dir: state_dir&.to_s }.compact)
+
+    # Opens an autosave as an untitled document with unsaved changes (and removes it).
+    def recover(path)
+      rpc("document.recover", { path: path.to_s })
+      active_document
+    end
 
     # Translates an English message id into the program's current language.
     def t(message_id) = rpc("i18n.translate", { message_id: message_id })

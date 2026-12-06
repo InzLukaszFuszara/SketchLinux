@@ -24,6 +24,7 @@ Feature: Section display modes highlight operations inside the object
       | cut       | hidden      | highlighted | normal      |
       | slab      | hidden      | highlighted | hidden      |
 
+  @undoable
   Scenario: The section outline follows the cut
     When I choose the section display mode "slab"
     Then the section outline should consist of 2 closed polylines

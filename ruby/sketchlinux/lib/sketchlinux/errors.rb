@@ -12,9 +12,12 @@ module SketchLinux
     attr_reader :message_id
     # @return [String] message in the program's current language
     attr_reader :localized_message
+    # @return [Hash] extra details, e.g. "column" of a query error
+    attr_reader :data
 
-    def initialize(code:, message:, message_id: nil)
+    def initialize(code:, message:, message_id: nil, data: nil)
       @code = code
+      @data = data || {}
       @localized_message = message
       @message_id = message_id || message
       super(message)

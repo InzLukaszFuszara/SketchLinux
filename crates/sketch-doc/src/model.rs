@@ -1,0 +1,463 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The document's objects and their stable identities (ROADMAP §3.4, §7 M2).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use glam::{DAffine3, DVec3};
+use serde::{Deserialize, Serialize};
+use sketch_core::{Frame, Pov, Unit};
+
+use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
+use crate::selection::SetRecipe;
+
+/// A stable identity of a document object; never reused within a document.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default,
+)]
+pub struct Id(pub u64);
+
+/// The id of the floor plan, the first plane of every document.
+pub const FLOOR_PLAN: Id = Id(1);
+
+/// Kinds of selectable elements (the M2 subset of ROADMAP §3.4; curves follow in M4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// Mesh vertex.
+    Vertex,
+    /// Mesh edge.
+    Edge,
+    /// Mesh face.
+    Face,
+    /// A body (mesh object).
+    Body,
+    /// A group of objects.
+    Group,
+    /// An instance of a component.
+    Instance,
+    /// A sketch plane.
+    Plane,
+    /// A tag.
+    Tag,
+    /// A selection set.
+    SelectionSet,
+    /// A timeline feature.
+    Feature,
+}
+
+impl Kind {
+    /// All kinds.
+    pub const ALL: [Kind; 10] = [
+        Kind::Vertex,
+        Kind::Edge,
+        Kind::Face,
+        Kind::Body,
+        Kind::Group,
+        Kind::Instance,
+        Kind::Plane,
+        Kind::Tag,
+        Kind::SelectionSet,
+        Kind::Feature,
+    ];
+
+    /// Mesh element kinds.
+    pub fn is_mesh_element(self) -> bool {
+        matches!(self, Kind::Vertex | Kind::Edge | Kind::Face)
+    }
+
+    /// Script name (`"face"`, `"selection_set"`, …).
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Vertex => "vertex",
+            Kind::Edge => "edge",
+            Kind::Face => "face",
+            Kind::Body => "body",
+            Kind::Group => "group",
+            Kind::Instance => "instance",
+            Kind::Plane => "plane",
+            Kind::Tag => "tag",
+            Kind::SelectionSet => "selection_set",
+            Kind::Feature => "feature",
+        }
+    }
+
+    /// Parses a script name; plurals are accepted.
+    pub fn parse(s: &str) -> Option<Kind> {
+        let s = s.trim().to_ascii_lowercase().replace([' ', '-'], "_");
+        let s = match s.as_str() {
+            "vertices" => "vertex",
+            "bodies" => "body",
+            "selection_sets" | "set" | "sets" => "selection_set",
+            other => other.strip_suffix('s').unwrap_or(other),
+        };
+        Kind::ALL.into_iter().find(|k| k.name() == s)
+    }
+}
+
+/// A reference to one selectable element. Mesh elements are addressed by the body and their
+/// stable ids inside the mesh, never by buffer positions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ElementRef {
+    /// A mesh vertex.
+    Vertex {
+        /// Owning body.
+        body: Id,
+        /// Vertex id.
+        v: u32,
+    },
+    /// A mesh edge between two vertex ids (`a < b`).
+    Edge {
+        /// Owning body.
+        body: Id,
+        /// Smaller vertex id.
+        a: u32,
+        /// Larger vertex id.
+        b: u32,
+    },
+    /// A mesh face.
+    Face {
+        /// Owning body.
+        body: Id,
+        /// Face id.
+        f: u32,
+    },
+    /// A body, group or component instance.
+    Object(Id),
+    /// A sketch plane.
+    Plane(Id),
+    /// A tag.
+    Tag(Id),
+    /// A selection set.
+    Set(Id),
+    /// A timeline feature.
+    Feature(Id),
+}
+
+impl ElementRef {
+    /// An edge reference with sorted vertex ids.
+    pub fn edge(body: Id, a: u32, b: u32) -> Self {
+        let (a, b) = edge_key(a, b);
+        ElementRef::Edge { body, a, b }
+    }
+
+    /// The body of a mesh element.
+    pub fn body(&self) -> Option<Id> {
+        match *self {
+            ElementRef::Vertex { body, .. }
+            | ElementRef::Edge { body, .. }
+            | ElementRef::Face { body, .. } => Some(body),
+            _ => None,
+        }
+    }
+
+    /// The edge key of an edge reference.
+    pub fn edge_key(&self) -> Option<EdgeKey> {
+        match *self {
+            ElementRef::Edge { a, b, .. } => Some((a, b)),
+            _ => None,
+        }
+    }
+}
+
+/// What an object is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum ObjectKind {
+    /// A mesh body; the mesh is shared between undo snapshots until it changes.
+    Body(#[serde(with = "crate::file::mesh_ref")] Arc<PolyMesh>),
+    /// A group of child objects.
+    Group,
+    /// An instance of a component definition.
+    Instance {
+        /// The definition.
+        definition: Id,
+    },
+}
+
+/// A body, group or instance.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Object {
+    /// Display name.
+    pub name: String,
+    /// What it is.
+    pub kind: ObjectKind,
+    /// Parent group or component definition (`None`: top level).
+    pub parent: Option<Id>,
+    /// Placement relative to the parent.
+    pub transform: DAffine3,
+    /// Tags.
+    pub tags: BTreeSet<Id>,
+}
+
+/// A component definition: shared children placed by every instance.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Definition {
+    /// Display name.
+    pub name: String,
+}
+
+/// A tag (SketchUp-style layer).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tag {
+    /// Display name.
+    pub name: String,
+    /// Tagged elements are drawn.
+    pub visible: bool,
+    /// Tagged elements cannot be picked or edited.
+    pub locked: bool,
+}
+
+/// A named sketch plane: origin and percent-offset vector.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Plane {
+    /// Display name.
+    pub name: String,
+    /// Origin in world coordinates.
+    pub origin: DVec3,
+    /// Percent-offset vector.
+    pub pov: Pov,
+}
+
+impl Plane {
+    /// The floor plan, the default plane of every new document.
+    pub fn floor_plan() -> Self {
+        Self {
+            name: "Floor plan".into(),
+            origin: DVec3::ZERO,
+            pov: Pov::FLOOR_PLAN,
+        }
+    }
+
+    /// The plane's frame `(o; U, W, N)`.
+    pub fn frame(&self) -> Frame {
+        Frame::new(self.origin, self.pov).expect("planes always hold a valid POV")
+    }
+}
+
+/// A named selection set (ROADMAP §3.4 *Selection sets*).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SelectionSet {
+    /// Display name.
+    pub name: String,
+    /// Static identities or a live recipe.
+    pub recipe: SetRecipe,
+}
+
+/// Everything that model undo restores and the timeline produces.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DocumentState {
+    /// Planes by id; the floor plan always exists.
+    pub planes: BTreeMap<Id, Plane>,
+    /// The active plane.
+    pub active_plane: Id,
+    /// Bodies, groups and instances.
+    pub objects: BTreeMap<Id, Object>,
+    /// Component definitions.
+    pub definitions: BTreeMap<Id, Definition>,
+    /// Tags.
+    pub tags: BTreeMap<Id, Tag>,
+    /// Selection sets.
+    pub sets: BTreeMap<Id, SelectionSet>,
+    /// Units of the document (input and display).
+    pub unit: Unit,
+    /// Next id handed out when an operation does not bring its own.
+    pub next_id: u64,
+    /// Section display of the document (ROADMAP §3.15).
+    #[serde(default)]
+    pub section: Section,
+}
+
+/// Section display settings: mode name (`off`, `highlight`, `x-ray`, `cut`, `slab`) and the
+/// horizontal slab (height of its middle and depth, mm).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Section {
+    /// Mode name.
+    pub mode: String,
+    /// Height of the slab's middle (mm).
+    pub height: f64,
+    /// Slab depth (mm).
+    pub depth: f64,
+}
+
+impl Default for Section {
+    fn default() -> Self {
+        Self {
+            mode: "off".into(),
+            height: 0.0,
+            depth: 16.0,
+        }
+    }
+}
+
+impl Default for DocumentState {
+    fn default() -> Self {
+        let mut planes = BTreeMap::new();
+        planes.insert(FLOOR_PLAN, Plane::floor_plan());
+        Self {
+            planes,
+            active_plane: FLOOR_PLAN,
+            objects: BTreeMap::new(),
+            definitions: BTreeMap::new(),
+            tags: BTreeMap::new(),
+            sets: BTreeMap::new(),
+            unit: Unit::default(),
+            next_id: 100,
+            section: Section::default(),
+        }
+    }
+}
+
+impl DocumentState {
+    /// Hands out a fresh id.
+    pub fn fresh_id(&mut self) -> Id {
+        self.next_id += 1;
+        Id(self.next_id)
+    }
+
+    /// Makes sure that `next_id` stays above an id brought by an operation.
+    pub fn reserve(&mut self, id: Id) {
+        self.next_id = self.next_id.max(id.0);
+    }
+
+    /// The mesh of a body.
+    pub fn mesh(&self, body: Id) -> Option<&PolyMesh> {
+        match &self.objects.get(&body)?.kind {
+            ObjectKind::Body(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// Mutable mesh of a body (copy-on-write against undo snapshots).
+    pub fn mesh_mut(&mut self, body: Id) -> Option<&mut PolyMesh> {
+        match &mut self.objects.get_mut(&body)?.kind {
+            ObjectKind::Body(m) => Some(Arc::make_mut(m)),
+            _ => None,
+        }
+    }
+
+    /// The kind of an element, `None` if it does not exist.
+    pub fn kind_of(&self, e: &ElementRef) -> Option<Kind> {
+        Some(match e {
+            ElementRef::Vertex { .. } => Kind::Vertex,
+            ElementRef::Edge { .. } => Kind::Edge,
+            ElementRef::Face { .. } => Kind::Face,
+            ElementRef::Object(id) => match self.objects.get(id)?.kind {
+                ObjectKind::Body(_) => Kind::Body,
+                ObjectKind::Group => Kind::Group,
+                ObjectKind::Instance { .. } => Kind::Instance,
+            },
+            ElementRef::Plane(_) => Kind::Plane,
+            ElementRef::Tag(_) => Kind::Tag,
+            ElementRef::Set(_) => Kind::SelectionSet,
+            ElementRef::Feature(_) => Kind::Feature,
+        })
+    }
+
+    /// Whether an element exists (features are checked by the timeline).
+    pub fn exists(&self, e: &ElementRef) -> bool {
+        match *e {
+            ElementRef::Vertex { body, v } => self
+                .mesh(body)
+                .is_some_and(|m| m.vertices.iter().any(|x| x.id == v)),
+            ElementRef::Edge { body, a, b } => {
+                self.mesh(body).is_some_and(|m| m.edges().contains(&(a, b)))
+            }
+            ElementRef::Face { body, f } => self.mesh(body).is_some_and(|m| m.face(f).is_some()),
+            ElementRef::Object(id) => self.objects.contains_key(&id),
+            ElementRef::Plane(id) => self.planes.contains_key(&id),
+            ElementRef::Tag(id) => self.tags.contains_key(&id),
+            ElementRef::Set(id) => self.sets.contains_key(&id),
+            ElementRef::Feature(_) => true,
+        }
+    }
+
+    /// Children of a group or definition (or the top level for `None`), in id order.
+    pub fn children(&self, parent: Option<Id>) -> Vec<Id> {
+        self.objects
+            .iter()
+            .filter(|(_, o)| o.parent == parent)
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// The chain of parents of an object, innermost first.
+    pub fn ancestors(&self, id: Id) -> Vec<Id> {
+        let mut out = Vec::new();
+        let mut cur = self.objects.get(&id).and_then(|o| o.parent);
+        while let Some(p) = cur {
+            if out.contains(&p) {
+                break;
+            }
+            out.push(p);
+            cur = self.objects.get(&p).and_then(|o| o.parent);
+        }
+        out
+    }
+
+    /// World placement of an object at the top level or in groups (definitions are placed by
+    /// their instances, so the chain stops at a definition).
+    pub fn world_transform(&self, id: Id) -> DAffine3 {
+        let mut t = self
+            .objects
+            .get(&id)
+            .map_or(DAffine3::IDENTITY, |o| o.transform);
+        for p in self.ancestors(id) {
+            if let Some(o) = self.objects.get(&p) {
+                t = o.transform * t;
+            }
+        }
+        t
+    }
+
+    /// The effective tags of an object: its own and those of its ancestors.
+    pub fn effective_tags(&self, id: Id) -> BTreeSet<Id> {
+        let mut tags = self
+            .objects
+            .get(&id)
+            .map(|o| o.tags.clone())
+            .unwrap_or_default();
+        for p in self.ancestors(id) {
+            if let Some(o) = self.objects.get(&p) {
+                tags.extend(o.tags.iter().copied());
+            }
+        }
+        tags
+    }
+
+    /// Whether an object is shown (no hidden tag on it or its ancestors).
+    pub fn is_visible(&self, id: Id) -> bool {
+        self.effective_tags(id)
+            .iter()
+            .all(|t| self.tags.get(t).is_none_or(|t| t.visible))
+    }
+
+    /// Whether an object is locked by a tag.
+    pub fn is_locked(&self, id: Id) -> bool {
+        self.effective_tags(id)
+            .iter()
+            .any(|t| self.tags.get(t).is_some_and(|t| t.locked))
+    }
+
+    /// Instances of a definition.
+    pub fn instances_of(&self, definition: Id) -> Vec<Id> {
+        self.objects
+            .iter()
+            .filter(|(_, o)| matches!(o.kind, ObjectKind::Instance { definition: d } if d == definition))
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// Approximate memory use of the meshes (for the undo budget).
+    pub fn bytes(&self) -> usize {
+        self.objects
+            .values()
+            .map(|o| match &o.kind {
+                ObjectKind::Body(m) => m.bytes(),
+                _ => 64,
+            })
+            .sum()
+    }
+}

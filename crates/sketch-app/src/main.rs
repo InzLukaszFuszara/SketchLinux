@@ -14,9 +14,11 @@
 mod a11y;
 mod commands;
 mod dialogs;
+mod files;
 mod i18n;
 mod inspector;
 mod navcube;
+mod panels;
 mod render_cli;
 mod settings;
 mod ui;
@@ -53,6 +55,9 @@ fn main() -> ExitCode {
             }
         };
     }
+    if args.iter().any(|a| a == "--migrate") {
+        return files::migrate_cli(&args);
+    }
     if let Some(path) = args.iter().find_map(|a| a.strip_prefix("--render=")) {
         return render_cli::run(path, &args);
     }
@@ -71,5 +76,14 @@ fn main() -> ExitCode {
             }
         };
     }
-    ui::run(locale)
+    // A document to open: the first argument that is not an option (a path or file:// URI).
+    let file = args.iter().find(|a| !a.starts_with("--")).map(|a| {
+        if a.starts_with("file://") {
+            gtk::gio::prelude::FileExt::path(&gtk::gio::File::for_uri(a))
+                .unwrap_or_else(|| a.into())
+        } else {
+            std::path::PathBuf::from(a)
+        }
+    });
+    ui::run(locale, file)
 }

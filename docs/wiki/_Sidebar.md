@@ -1,0 +1,16 @@
+**[[Home]]**
+
+- [[Getting started]]
+- [[Window and navigation]]
+- [[Documents and files]]
+- [[Undo and timeline]]
+- [[Selection]]
+- [[Groups, components and tags]]
+- [[Keyboard shortcuts]]
+- [[Scripting with Ruby]]
+- [[Troubleshooting]]
+- [[Release history]]
+
+Po polsku
+
+- [[Pierwsze kroki]]

@@ -1,13 +1,19 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
-# Nightly quality jobs (ROADMAP §6.2–6.3): mutation testing, fuzzing, fresh property-test seeds,
-# benchmarks with targets.
+# Nightly quality jobs (ROADMAP §6.2–6.3): mutation testing, fuzzing, fresh random seeds for the
+# property, oracle and BDD suites, benchmarks with targets and a dependency audit.
+# release.yml calls this workflow too, so no release ships without a green nightly run.
 name: Nightly
 
 on:
   schedule:
     - cron: "43 1 * * *"
   workflow_dispatch:
+  workflow_call:
+
+# Read-only token: the jobs only check out code and upload artifacts.
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,28 +21,38 @@ env:
 
 jobs:
   mutants:
+    # Survivors are test gaps. Each crate has a reviewed baseline; a new survivor fails the run.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - crate: sketch-core
+            baseline: .cargo/mutants-baseline.txt
+          - crate: sketch-doc
+            baseline: .cargo/mutants-baseline-sketch-doc.txt
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-mutants }
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3" }
-      - name: Mutation testing of the geometry kernel (survivors = test gaps)
-        run: cargo mutants -p sketch-core --jobs 4 || true
+      - name: Mutation testing of ${{ matrix.crate }}
+        run: cargo mutants -p ${{ matrix.crate }} --jobs 4 || true
       - name: No survivors beyond the reviewed baseline
-        run: ruby scripts/check-mutants.rb mutants.out/missed.txt
+        run: ruby scripts/check-mutants.rb mutants.out/missed.txt ${{ matrix.baseline }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mutants-out, path: mutants.out }
+        with: { name: "mutants-${{ matrix.crate }}", path: mutants.out }
 
   fuzz:
     strategy:
       fail-fast: false
       matrix:
-        target: [parse_pov, parse_length, plane_section, camera]
+        target: [parse_pov, parse_length, plane_section, camera, skl_loader, selection_query]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -44,6 +60,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@nightly
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-fuzz }
+      - name: Every fuzz target is in this matrix
+        run: |
+          for f in fuzz/fuzz_targets/*.rs; do
+            t=$(basename "$f" .rs)
+            grep -q "\b$t\b" .github/workflows/nightly.yml || { echo "fuzz target $t is not fuzzed nightly"; exit 1; }
+          done
       - name: Fuzz ${{ matrix.target }} for 10 minutes
         working-directory: fuzz
         # cargo-fuzz from install-action is a musl binary and would default to the musl target.
@@ -52,17 +74,58 @@ jobs:
         if: failure()
         with: { name: "fuzz-${{ matrix.target }}", path: fuzz/artifacts }
 
+  property-tests-fresh-seeds:
+    # The Rust property tests with fresh random seeds and many more cases than in CI.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Property tests, 4096 cases each
+        env: { PROPTEST_CASES: "4096" }
+        run: cargo test --release -p sketch-core -p sketch-doc
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: proptest-regressions
+          path: "crates/**/*.proptest-regressions"
+
   verification-fresh-seeds:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y $DEPS
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
       - name: Oracle and differential tests with a new random seed
         env: { RANTLY_SEED: "${{ github.run_id }}" }
         run: bundle exec rake verify:math
+
+  bdd-random-order:
+    # Every scenario in a random order (en and pl): a scenario that depends on another one's
+    # state fails here. The seed is printed so that a failure can be replayed.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y $DEPS xvfb
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: cargo build -p sketch-app
+      - name: Scenarios in random order (en)
+        run: bundle exec cucumber --order random
+      - name: Scenarios in random order (pl)
+        env: { SKETCHLINUX_LOCALE: pl }
+        run: bundle exec cucumber --profile pl --order random
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: bdd-random-order, path: artifacts/ }
 
   benchmarks:
     runs-on: ubuntu-24.04
@@ -70,9 +133,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y $DEPS
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
-      - name: Native vs Ruby (targets ×20 sampling, ×10 mesh analysis) and criterion
+      - name: Native vs Ruby, criterion, targets (rubber band over 1 M faces ≤ 100 ms)
         env: { BENCH_STRICT: "1" }
         run: bundle exec rake bench
       - uses: actions/upload-artifact@v4
@@ -82,3 +146,16 @@ jobs:
           path: |
             artifacts/benchmarks.json
             target/criterion
+
+  audit:
+    # Known vulnerabilities in the Rust dependencies (RustSec); unmaintained crates only warn.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      - name: Workspace
+        run: cargo audit
+      - name: Fuzz targets
+        working-directory: fuzz
+        run: cargo audit

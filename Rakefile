@@ -64,7 +64,14 @@ end
 desc "Benchmarks: criterion (Rust) and native-vs-Ruby speed-ups with targets (ROADMAP §6.3)"
 task bench: :native do
   sh "bundle exec ruby -Iruby/sketchlinux/lib benchmarks/native_vs_ruby.rb"
-  sh "cargo bench -p sketch-core --bench geometry -- --quick" unless ENV["SKIP_CRITERION"] == "1"
+  next if ENV["SKIP_CRITERION"] == "1"
+
+  sh "cargo bench -p sketch-core --bench geometry -- --quick"
+  sh "cargo bench -p sketch-doc --bench selection"
+  # Targets of the roadmap; BENCH_STRICT=1 (nightly) fails when one is missed.
+  sh "ruby scripts/check-criterion.rb" do |ok, _|
+    abort "criterion targets missed" if !ok && ENV["BENCH_STRICT"] == "1"
+  end
 end
 
 task default: %i[i18n:check bdd verify:math]

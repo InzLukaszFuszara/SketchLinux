@@ -1,0 +1,893 @@
+// SPDX-FileCopyrightText: 2026 SketchLinux contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Operations: every edit of the document is a serialisable operation, recorded as a feature on
+//! the timeline (ROADMAP §3.9) and replayed when an earlier feature changes. An operation that
+//! creates objects brings their ids, so that replays give the same identities.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use glam::{DAffine3, DVec3};
+use serde::{Deserialize, Serialize};
+use sketch_core::{Pov, PovError, Unit};
+
+use crate::model::{
+    Definition, DocumentState, ElementRef, Id, Object, ObjectKind, Section, SelectionSet, Tag,
+};
+use crate::polymesh::PolyMesh;
+use crate::selection::SetRecipe;
+
+/// Errors of document operations.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DocError {
+    /// The POV is invalid.
+    Pov(PovError),
+    /// Nothing to undo or redo.
+    NothingToUndo,
+    /// An element the operation refers to does not exist (any more).
+    NoSuchElement,
+    /// The element is locked by a tag.
+    Locked,
+    /// The operation does not apply to this kind of element.
+    WrongKind,
+    /// Grouping would put an object inside itself.
+    Cycle,
+}
+
+impl From<PovError> for DocError {
+    fn from(e: PovError) -> Self {
+        Self::Pov(e)
+    }
+}
+
+impl DocError {
+    /// English message, also used as the translation message id.
+    pub fn message_id(&self) -> &'static str {
+        match self {
+            DocError::Pov(PovError::ZeroLength) => "The vector has zero length",
+            DocError::NothingToUndo => "Nothing to undo",
+            DocError::NoSuchElement => "The element no longer exists",
+            DocError::Locked => "The element is locked by a tag",
+            DocError::WrongKind => "This operation does not apply to the element",
+            DocError::Cycle => "A group cannot contain itself",
+        }
+    }
+}
+
+/// How an operation changed element identities; the selection follows it (ROADMAP §3.4
+/// *Under edits*).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Lineage {
+    /// An element split into children (all children inherit its selection).
+    pub split: Vec<(ElementRef, Vec<ElementRef>)>,
+    /// Elements merged into one (selected if any parent was).
+    pub merged: Vec<(Vec<ElementRef>, ElementRef)>,
+    /// Elements that no longer exist.
+    pub removed: Vec<ElementRef>,
+}
+
+impl Lineage {
+    fn extend(&mut self, other: Lineage) {
+        self.split.extend(other.split);
+        self.merged.extend(other.merged);
+        self.removed.extend(other.removed);
+    }
+}
+
+/// One edit of the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Operation {
+    /// Adds a mesh body.
+    AddBody {
+        /// Id of the new body.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// The mesh.
+        #[serde(with = "crate::file::mesh_ref")]
+        mesh: Arc<PolyMesh>,
+        /// Parent group or definition.
+        parent: Option<Id>,
+    },
+    /// Deletes objects or mesh faces (vertices and edges delete the faces using them).
+    Delete {
+        /// What to delete.
+        elements: Vec<ElementRef>,
+    },
+    /// Moves objects or mesh elements by a vector in world coordinates.
+    Move {
+        /// What to move.
+        elements: Vec<ElementRef>,
+        /// Translation (mm).
+        delta: DVec3,
+    },
+    /// Inserts a vertex into an edge at parameter `t` from `a`.
+    SplitEdge {
+        /// Owning body.
+        body: Id,
+        /// First vertex id.
+        a: u32,
+        /// Second vertex id.
+        b: u32,
+        /// Position along the edge, 0…1.
+        t: f64,
+    },
+    /// Merges vertex `remove` into `keep`.
+    MergeVertices {
+        /// Owning body.
+        body: Id,
+        /// The vertex that stays.
+        keep: u32,
+        /// The vertex that goes.
+        remove: u32,
+    },
+    /// Groups objects that share a parent.
+    Group {
+        /// Id of the new group.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// Members.
+        members: Vec<Id>,
+    },
+    /// Dissolves a group; its children move to its parent.
+    Ungroup {
+        /// The group.
+        group: Id,
+    },
+    /// Turns objects into a component definition and puts one instance in their place.
+    MakeComponent {
+        /// Id of the new definition.
+        definition: Id,
+        /// Id of the instance that replaces the members.
+        instance: Id,
+        /// Display name.
+        name: String,
+        /// Members.
+        members: Vec<Id>,
+    },
+    /// Places another instance of a definition.
+    PlaceInstance {
+        /// Id of the new instance.
+        id: Id,
+        /// The definition.
+        definition: Id,
+        /// Placement.
+        transform: DAffine3,
+    },
+    /// Gives an instance its own copy of the definition.
+    MakeUnique {
+        /// The instance.
+        instance: Id,
+        /// Id of the new definition.
+        definition: Id,
+        /// Ids for the copies of the definition's children, in id order (more are made up
+        /// if the definition gained children since).
+        copies: Vec<Id>,
+    },
+    /// Renames an object, tag or set.
+    Rename {
+        /// What to rename.
+        element: ElementRef,
+        /// New name.
+        name: String,
+    },
+    /// Creates a tag.
+    CreateTag {
+        /// Id of the new tag.
+        id: Id,
+        /// Display name.
+        name: String,
+    },
+    /// Replaces the tags of objects.
+    SetTags {
+        /// Objects.
+        objects: Vec<Id>,
+        /// Their tags.
+        tags: Vec<Id>,
+    },
+    /// Shows or hides a tag.
+    SetTagVisible {
+        /// The tag.
+        tag: Id,
+        /// Shown.
+        visible: bool,
+    },
+    /// Locks or unlocks a tag.
+    SetTagLocked {
+        /// The tag.
+        tag: Id,
+        /// Locked.
+        locked: bool,
+    },
+    /// Changes the POV of a plane.
+    SetPlanePov {
+        /// The plane.
+        plane: Id,
+        /// New percent-offset vector.
+        pov: Pov,
+    },
+    /// Changes the document's units.
+    SetUnits {
+        /// New unit.
+        unit: Unit,
+    },
+    /// Creates a selection set.
+    CreateSet {
+        /// Id of the new set.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// Static identities or a live recipe.
+        recipe: SetRecipe,
+    },
+    /// Deletes a selection set.
+    DeleteSet {
+        /// The set.
+        set: Id,
+    },
+    /// Changes the section display.
+    SetSection {
+        /// The new settings.
+        section: Section,
+    },
+}
+
+impl Operation {
+    /// Short English label (message id) shown in the undo menu and on the timeline.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Operation::AddBody { .. } => "Add body",
+            Operation::Delete { .. } => "Delete",
+            Operation::Move { .. } => "Move",
+            Operation::SplitEdge { .. } => "Split edge",
+            Operation::MergeVertices { .. } => "Merge vertices",
+            Operation::Group { .. } => "Group",
+            Operation::Ungroup { .. } => "Ungroup",
+            Operation::MakeComponent { .. } => "Make component",
+            Operation::PlaceInstance { .. } => "Place instance",
+            Operation::MakeUnique { .. } => "Make unique",
+            Operation::Rename { .. } => "Rename",
+            Operation::CreateTag { .. } => "Create tag",
+            Operation::SetTags { .. } => "Assign tags",
+            Operation::SetTagVisible { .. } => "Show or hide tag",
+            Operation::SetTagLocked { .. } => "Lock or unlock tag",
+            Operation::SetPlanePov { .. } => "Change plane vector",
+            Operation::SetUnits { .. } => "Change units",
+            Operation::CreateSet { .. } => "Create selection set",
+            Operation::DeleteSet { .. } => "Delete selection set",
+            Operation::SetSection { .. } => "Change section",
+        }
+    }
+
+    /// Script name of the operation (`"move"`, `"split_edge"`, …).
+    pub fn name(&self) -> String {
+        variant_name(serde_json::to_value(self).ok())
+    }
+
+    /// Continuous edits merge into one step (ROADMAP §5.2): `self` follows `previous`.
+    pub fn merge_after(&self, previous: &Operation) -> Option<Operation> {
+        match (previous, self) {
+            (
+                Operation::Move {
+                    elements: e0,
+                    delta: d0,
+                },
+                Operation::Move {
+                    elements: e1,
+                    delta: d1,
+                },
+            ) if e0 == e1 => Some(Operation::Move {
+                elements: e0.clone(),
+                delta: *d0 + *d1,
+            }),
+            (
+                Operation::SetPlanePov { plane: p0, .. },
+                Operation::SetPlanePov { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
+            (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
+                if a == b =>
+            {
+                Some(self.clone())
+            }
+            _ => None,
+        }
+    }
+
+    /// Applies the operation; on error the state is unchanged.
+    pub fn apply(&self, state: &mut DocumentState) -> Result<Lineage, DocError> {
+        let mut scratch = state.clone();
+        let lineage = self.apply_in_place(&mut scratch)?;
+        *state = scratch;
+        Ok(lineage)
+    }
+
+    fn apply_in_place(&self, st: &mut DocumentState) -> Result<Lineage, DocError> {
+        let mut lineage = Lineage::default();
+        match self {
+            Operation::AddBody {
+                id,
+                name,
+                mesh,
+                parent,
+            } => {
+                check_parent(st, *parent)?;
+                st.reserve(*id);
+                st.objects.insert(
+                    *id,
+                    Object {
+                        name: name.clone(),
+                        kind: ObjectKind::Body(mesh.clone()),
+                        parent: *parent,
+                        transform: DAffine3::IDENTITY,
+                        tags: BTreeSet::new(),
+                    },
+                );
+            }
+            Operation::Delete { elements } => {
+                let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                for e in elements {
+                    check_editable(st, e)?;
+                    match *e {
+                        ElementRef::Object(id) => lineage.extend(delete_object(st, id)),
+                        ElementRef::Face { body, f } => {
+                            faces.entry(body).or_default().insert(f);
+                        }
+                        ElementRef::Edge { body, a, b } => {
+                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                            faces.entry(body).or_default().extend(
+                                m.faces
+                                    .iter()
+                                    .filter(|f| f.verts.contains(&a) && f.verts.contains(&b))
+                                    .map(|f| f.id),
+                            );
+                        }
+                        ElementRef::Vertex { body, v } => {
+                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                            faces.entry(body).or_default().extend(
+                                m.faces
+                                    .iter()
+                                    .filter(|f| f.verts.contains(&v))
+                                    .map(|f| f.id),
+                            );
+                        }
+                        _ => return Err(DocError::WrongKind),
+                    }
+                }
+                for (body, ids) in faces {
+                    let Some(mesh) = st.mesh_mut(body) else {
+                        continue;
+                    };
+                    let before = mesh.edges();
+                    let removed_vertices = mesh.delete_faces(&ids);
+                    let after = mesh.edges();
+                    lineage
+                        .removed
+                        .extend(ids.iter().map(|f| ElementRef::Face { body, f: *f }));
+                    lineage.removed.extend(
+                        removed_vertices
+                            .iter()
+                            .map(|v| ElementRef::Vertex { body, v: *v }),
+                    );
+                    lineage.removed.extend(
+                        before.difference(&after).map(|(a, b)| ElementRef::Edge {
+                            body,
+                            a: *a,
+                            b: *b,
+                        }),
+                    );
+                }
+            }
+            Operation::Move { elements, delta } => {
+                let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                for e in elements {
+                    check_editable(st, e)?;
+                    match *e {
+                        ElementRef::Object(id) => {
+                            // A world delta in the parent's frame.
+                            let parent = st.objects[&id].parent;
+                            let local = parent
+                                .filter(|p| st.objects.contains_key(p))
+                                .map_or(*delta, |p| {
+                                    st.world_transform(p).matrix3.inverse() * *delta
+                                });
+                            let o = st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?;
+                            o.transform.translation += local;
+                        }
+                        ElementRef::Vertex { body, v } => {
+                            verts.entry(body).or_default().insert(v);
+                        }
+                        ElementRef::Edge { body, a, b } => {
+                            verts.entry(body).or_default().extend([a, b]);
+                        }
+                        ElementRef::Face { body, f } => {
+                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                            let face = m.face(f).ok_or(DocError::NoSuchElement)?;
+                            verts.entry(body).or_default().extend(face.verts.iter());
+                        }
+                        _ => return Err(DocError::WrongKind),
+                    }
+                }
+                for (body, ids) in verts {
+                    let local = st.world_transform(body).matrix3.inverse() * *delta;
+                    st.mesh_mut(body)
+                        .ok_or(DocError::NoSuchElement)?
+                        .move_vertices(&ids, local);
+                }
+            }
+            Operation::SplitEdge { body, a, b, t } => {
+                check_editable(st, &ElementRef::Object(*body))?;
+                let mesh = st.mesh_mut(*body).ok_or(DocError::NoSuchElement)?;
+                if !mesh.edges().contains(&crate::polymesh::edge_key(*a, *b)) {
+                    return Err(DocError::NoSuchElement);
+                }
+                let v = mesh
+                    .split_edge(*a, *b, t.clamp(0.0, 1.0))
+                    .ok_or(DocError::NoSuchElement)?;
+                lineage.split.push((
+                    ElementRef::edge(*body, *a, *b),
+                    vec![
+                        ElementRef::edge(*body, *a, v),
+                        ElementRef::edge(*body, v, *b),
+                    ],
+                ));
+            }
+            Operation::MergeVertices { body, keep, remove } => {
+                check_editable(st, &ElementRef::Object(*body))?;
+                let mesh = st.mesh_mut(*body).ok_or(DocError::NoSuchElement)?;
+                if mesh.position(*keep).is_none() || mesh.position(*remove).is_none() {
+                    return Err(DocError::NoSuchElement);
+                }
+                let before = mesh.edges();
+                let vanished = mesh.merge_vertices(*keep, *remove);
+                let after = mesh.edges();
+                lineage.merged.push((
+                    vec![
+                        ElementRef::Vertex {
+                            body: *body,
+                            v: *keep,
+                        },
+                        ElementRef::Vertex {
+                            body: *body,
+                            v: *remove,
+                        },
+                    ],
+                    ElementRef::Vertex {
+                        body: *body,
+                        v: *keep,
+                    },
+                ));
+                // Edges that ended at `remove` now end at `keep`.
+                for (a, b) in before.difference(&after) {
+                    let old = ElementRef::Edge {
+                        body: *body,
+                        a: *a,
+                        b: *b,
+                    };
+                    let (x, y) = (
+                        if *a == *remove { *keep } else { *a },
+                        if *b == *remove { *keep } else { *b },
+                    );
+                    if x != y && after.contains(&crate::polymesh::edge_key(x, y)) {
+                        lineage
+                            .merged
+                            .push((vec![old], ElementRef::edge(*body, x, y)));
+                    } else {
+                        lineage.removed.push(old);
+                    }
+                }
+                lineage.removed.extend(
+                    vanished
+                        .into_iter()
+                        .map(|f| ElementRef::Face { body: *body, f }),
+                );
+            }
+            Operation::Group { id, name, members } => {
+                let parent = common_parent(st, members)?;
+                for m in members {
+                    check_editable(st, &ElementRef::Object(*m))?;
+                }
+                st.reserve(*id);
+                st.objects.insert(
+                    *id,
+                    Object {
+                        name: name.clone(),
+                        kind: ObjectKind::Group,
+                        parent,
+                        transform: DAffine3::IDENTITY,
+                        tags: BTreeSet::new(),
+                    },
+                );
+                for m in members {
+                    st.objects.get_mut(m).expect("checked").parent = Some(*id);
+                }
+            }
+            Operation::Ungroup { group } => {
+                let g = st.objects.get(group).ok_or(DocError::NoSuchElement)?;
+                if g.kind != ObjectKind::Group {
+                    return Err(DocError::WrongKind);
+                }
+                let (parent, t) = (g.parent, g.transform);
+                for c in st.children(Some(*group)) {
+                    let o = st.objects.get_mut(&c).expect("child");
+                    o.parent = parent;
+                    o.transform = t * o.transform;
+                }
+                st.objects.remove(group);
+                lineage.removed.push(ElementRef::Object(*group));
+            }
+            Operation::MakeComponent {
+                definition,
+                instance,
+                name,
+                members,
+            } => {
+                let parent = common_parent(st, members)?;
+                for m in members {
+                    check_editable(st, &ElementRef::Object(*m))?;
+                }
+                st.reserve(*definition);
+                st.reserve(*instance);
+                st.definitions
+                    .insert(*definition, Definition { name: name.clone() });
+                for m in members {
+                    st.objects.get_mut(m).expect("checked").parent = Some(*definition);
+                }
+                st.objects.insert(
+                    *instance,
+                    Object {
+                        name: name.clone(),
+                        kind: ObjectKind::Instance {
+                            definition: *definition,
+                        },
+                        parent,
+                        transform: DAffine3::IDENTITY,
+                        tags: BTreeSet::new(),
+                    },
+                );
+            }
+            Operation::PlaceInstance {
+                id,
+                definition,
+                transform,
+            } => {
+                let def = st
+                    .definitions
+                    .get(definition)
+                    .ok_or(DocError::NoSuchElement)?;
+                let name = def.name.clone();
+                st.reserve(*id);
+                st.objects.insert(
+                    *id,
+                    Object {
+                        name,
+                        kind: ObjectKind::Instance {
+                            definition: *definition,
+                        },
+                        parent: None,
+                        transform: *transform,
+                        tags: BTreeSet::new(),
+                    },
+                );
+            }
+            Operation::MakeUnique {
+                instance,
+                definition,
+                copies,
+            } => {
+                let old = match st.objects.get(instance).map(|o| &o.kind) {
+                    Some(ObjectKind::Instance { definition }) => *definition,
+                    Some(_) => return Err(DocError::WrongKind),
+                    None => return Err(DocError::NoSuchElement),
+                };
+                let name = st.definitions[&old].name.clone();
+                st.reserve(*definition);
+                st.definitions.insert(*definition, Definition { name });
+                let mut ids = copies.clone().into_iter();
+                copy_children(st, Some(old), Some(*definition), &mut ids);
+                if let Some(o) = st.objects.get_mut(instance) {
+                    o.kind = ObjectKind::Instance {
+                        definition: *definition,
+                    };
+                }
+            }
+            Operation::Rename { element, name } => match *element {
+                ElementRef::Object(id) => {
+                    st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?.name = name.clone();
+                }
+                ElementRef::Tag(id) => {
+                    st.tags.get_mut(&id).ok_or(DocError::NoSuchElement)?.name = name.clone();
+                }
+                ElementRef::Set(id) => {
+                    st.sets.get_mut(&id).ok_or(DocError::NoSuchElement)?.name = name.clone();
+                }
+                ElementRef::Plane(id) => {
+                    st.planes.get_mut(&id).ok_or(DocError::NoSuchElement)?.name = name.clone();
+                }
+                _ => return Err(DocError::WrongKind),
+            },
+            Operation::CreateTag { id, name } => {
+                st.reserve(*id);
+                st.tags.insert(
+                    *id,
+                    Tag {
+                        name: name.clone(),
+                        visible: true,
+                        locked: false,
+                    },
+                );
+            }
+            Operation::SetTags { objects, tags } => {
+                if let Some(t) = tags.iter().find(|t| !st.tags.contains_key(t)) {
+                    let _ = t;
+                    return Err(DocError::NoSuchElement);
+                }
+                for o in objects {
+                    st.objects.get_mut(o).ok_or(DocError::NoSuchElement)?.tags =
+                        tags.iter().copied().collect();
+                }
+            }
+            Operation::SetTagVisible { tag, visible } => {
+                st.tags.get_mut(tag).ok_or(DocError::NoSuchElement)?.visible = *visible;
+            }
+            Operation::SetTagLocked { tag, locked } => {
+                st.tags.get_mut(tag).ok_or(DocError::NoSuchElement)?.locked = *locked;
+            }
+            Operation::SetPlanePov { plane, pov } => {
+                pov.plane_normal()?;
+                st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?.pov = *pov;
+            }
+            Operation::SetUnits { unit } => st.unit = *unit,
+            Operation::CreateSet { id, name, recipe } => {
+                st.reserve(*id);
+                st.sets.insert(
+                    *id,
+                    SelectionSet {
+                        name: name.clone(),
+                        recipe: recipe.clone(),
+                    },
+                );
+            }
+            Operation::DeleteSet { set } => {
+                st.sets.remove(set).ok_or(DocError::NoSuchElement)?;
+                lineage.removed.push(ElementRef::Set(*set));
+            }
+            Operation::SetSection { section } => {
+                const MODES: [&str; 5] = ["off", "highlight", "x-ray", "cut", "slab"];
+                if !MODES.contains(&section.mode.as_str())
+                    || !section.height.is_finite()
+                    || !section.depth.is_finite()
+                    || section.depth < 0.0
+                {
+                    return Err(DocError::WrongKind);
+                }
+                st.section = section.clone();
+            }
+        }
+        Ok(lineage)
+    }
+}
+
+fn check_parent(st: &DocumentState, parent: Option<Id>) -> Result<(), DocError> {
+    match parent {
+        None => Ok(()),
+        Some(p) if st.definitions.contains_key(&p) => Ok(()),
+        Some(p) => match st.objects.get(&p).map(|o| &o.kind) {
+            Some(ObjectKind::Group) => Ok(()),
+            Some(_) => Err(DocError::WrongKind),
+            None => Err(DocError::NoSuchElement),
+        },
+    }
+}
+
+/// Elements of a locked body or object cannot change.
+fn check_editable(st: &DocumentState, e: &ElementRef) -> Result<(), DocError> {
+    let object = match e {
+        ElementRef::Object(id) => *id,
+        other => other.body().ok_or(DocError::WrongKind)?,
+    };
+    if !st.objects.contains_key(&object) {
+        return Err(DocError::NoSuchElement);
+    }
+    if st.is_locked(object) {
+        return Err(DocError::Locked);
+    }
+    if !matches!(e, ElementRef::Object(_)) && !st.exists(e) {
+        return Err(DocError::NoSuchElement);
+    }
+    Ok(())
+}
+
+fn common_parent(st: &DocumentState, members: &[Id]) -> Result<Option<Id>, DocError> {
+    let first = members.first().ok_or(DocError::NoSuchElement)?;
+    let parent = st.objects.get(first).ok_or(DocError::NoSuchElement)?.parent;
+    for m in members {
+        let o = st.objects.get(m).ok_or(DocError::NoSuchElement)?;
+        if o.parent != parent {
+            return Err(DocError::WrongKind);
+        }
+    }
+    Ok(parent)
+}
+
+fn delete_object(st: &mut DocumentState, id: Id) -> Lineage {
+    let mut lineage = Lineage::default();
+    for c in st.children(Some(id)) {
+        lineage.extend(delete_object(st, c));
+    }
+    if st.objects.remove(&id).is_some() {
+        lineage.removed.push(ElementRef::Object(id));
+    }
+    lineage
+}
+
+fn copy_children(
+    st: &mut DocumentState,
+    from: Option<Id>,
+    to: Option<Id>,
+    ids: &mut impl Iterator<Item = Id>,
+) {
+    for child in st.children(from) {
+        let new_id = ids.next().unwrap_or_else(|| st.fresh_id());
+        st.reserve(new_id);
+        let mut copy = st.objects[&child].clone();
+        copy.parent = to;
+        st.objects.insert(new_id, copy);
+        copy_children(st, Some(child), Some(new_id), ids);
+    }
+}
+
+/// Name of the variant of an externally tagged enum value (`"all"` or `{"move": {…}}`).
+pub(crate) fn variant_name(v: Option<serde_json::Value>) -> String {
+    match v {
+        Some(serde_json::Value::String(s)) => s,
+        Some(serde_json::Value::Object(m)) => m.keys().next().cloned().unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_box() -> (DocumentState, Id) {
+        let mut st = DocumentState::default();
+        let id = Id(200);
+        Operation::AddBody {
+            id,
+            name: "Box".into(),
+            mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0))),
+            parent: None,
+        }
+        .apply(&mut st)
+        .unwrap();
+        (st, id)
+    }
+
+    #[test]
+    fn failed_operations_change_nothing() {
+        let (mut st, _) = with_box();
+        let before = st.clone();
+        let err = Operation::Move {
+            elements: vec![ElementRef::Object(Id(999))],
+            delta: DVec3::X,
+        }
+        .apply(&mut st);
+        assert_eq!(err, Err(DocError::NoSuchElement));
+        assert_eq!(st, before);
+    }
+
+    #[test]
+    fn moving_a_face_moves_its_vertices_only() {
+        let (mut st, b) = with_box();
+        Operation::Move {
+            elements: vec![ElementRef::Face { body: b, f: 1 }],
+            delta: DVec3::Z * 10.0,
+        }
+        .apply(&mut st)
+        .unwrap();
+        let m = st.mesh(b).unwrap();
+        assert_eq!(m.position(4), Some(DVec3::new(0.0, 0.0, 20.0)));
+        assert_eq!(m.position(0), Some(DVec3::ZERO));
+    }
+
+    #[test]
+    fn split_edge_reports_its_children() {
+        let (mut st, b) = with_box();
+        let l = Operation::SplitEdge {
+            body: b,
+            a: 0,
+            b: 1,
+            t: 0.5,
+        }
+        .apply(&mut st)
+        .unwrap();
+        assert_eq!(l.split[0].0, ElementRef::edge(b, 0, 1));
+        assert_eq!(l.split[0].1.len(), 2);
+        assert!(l.split[0].1.iter().all(|e| st.exists(e)));
+        assert!(!st.exists(&ElementRef::edge(b, 0, 1)));
+    }
+
+    #[test]
+    fn components_share_their_definition_until_made_unique() {
+        let (mut st, b) = with_box();
+        let (def, inst, inst2) = (Id(300), Id(301), Id(302));
+        Operation::MakeComponent {
+            definition: def,
+            instance: inst,
+            name: "Part".into(),
+            members: vec![b],
+        }
+        .apply(&mut st)
+        .unwrap();
+        Operation::PlaceInstance {
+            id: inst2,
+            definition: def,
+            transform: DAffine3::from_translation(DVec3::X * 50.0),
+        }
+        .apply(&mut st)
+        .unwrap();
+        assert_eq!(st.instances_of(def), vec![inst, inst2]);
+        Operation::MakeUnique {
+            instance: inst2,
+            definition: Id(400),
+            copies: vec![Id(401)],
+        }
+        .apply(&mut st)
+        .unwrap();
+        assert_eq!(st.instances_of(def), vec![inst]);
+        assert_eq!(st.children(Some(Id(400))), vec![Id(401)]);
+    }
+
+    #[test]
+    fn locked_tags_protect_their_objects() {
+        let (mut st, b) = with_box();
+        Operation::CreateTag {
+            id: Id(500),
+            name: "Frozen".into(),
+        }
+        .apply(&mut st)
+        .unwrap();
+        Operation::SetTags {
+            objects: vec![b],
+            tags: vec![Id(500)],
+        }
+        .apply(&mut st)
+        .unwrap();
+        Operation::SetTagLocked {
+            tag: Id(500),
+            locked: true,
+        }
+        .apply(&mut st)
+        .unwrap();
+        let r = Operation::Move {
+            elements: vec![ElementRef::Object(b)],
+            delta: DVec3::X,
+        }
+        .apply(&mut st);
+        assert_eq!(r, Err(DocError::Locked));
+    }
+
+    #[test]
+    fn moves_merge_into_one() {
+        let e = vec![ElementRef::Object(Id(1))];
+        let a = Operation::Move {
+            elements: e.clone(),
+            delta: DVec3::X,
+        };
+        let b = Operation::Move {
+            elements: e.clone(),
+            delta: DVec3::Y,
+        };
+        assert_eq!(
+            b.merge_after(&a),
+            Some(Operation::Move {
+                elements: e,
+                delta: DVec3::new(1.0, 1.0, 0.0)
+            })
+        );
+    }
+}

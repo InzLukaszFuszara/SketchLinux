@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
-# SPDX-License-Identifier: LGPL-3.0-or-later
-# Fuzz targets for sketch-core (ROADMAP §6.2). Run with `cargo +nightly fuzz run <target>`.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Fuzz targets for sketch-core and sketch-doc (ROADMAP §6.2). Run with `cargo +nightly fuzz run <target>`.
 [package]
-name = "sketch-core-fuzz"
+name = "sketchlinux-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2024"
-license = "LGPL-3.0-or-later"
+license = "GPL-3.0-or-later"
 
 [package.metadata]
 cargo-fuzz = true
@@ -16,6 +16,7 @@ libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 glam = "0.30"
 sketch-core = { path = "../crates/sketch-core" }
+sketch-doc = { path = "../crates/sketch-doc" }
 
 [workspace]
 
@@ -43,6 +44,20 @@ bench = false
 [[bin]]
 name = "camera"
 path = "fuzz_targets/camera.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "skl_loader"
+path = "fuzz_targets/skl_loader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "selection_query"
+path = "fuzz_targets/selection_query.rs"
 test = false
 doc = false
 bench = false

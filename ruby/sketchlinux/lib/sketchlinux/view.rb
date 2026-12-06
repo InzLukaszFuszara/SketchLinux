@@ -56,8 +56,9 @@ module SketchLinux
   module Units
     module_function
 
-    # Parses e.g. "2,5 cm", "3' 6\"" or "1 1/2 in"; bare numbers use `unit`. Returns millimetres.
-    def parse(text, unit: "mm") = SketchLinux.client.call("units.parse", { text: text, unit: unit })
+    # Parses e.g. "2,5 cm", "3' 6\"" or "1 1/2 in"; bare numbers use `unit` (default: the
+    # document's units). Returns millimetres.
+    def parse(text, unit: nil) = SketchLinux.client.call("units.parse", { text: text, unit: unit }.compact)
 
     # Formats millimetres in `unit` ("mm", "cm", "m", "in", "ft"); locale "pl" uses a decimal comma.
     def format(mm, unit: "mm", decimals: 2, locale: nil)
@@ -97,18 +98,25 @@ module SketchLinux
       @client.call("view.set_style", params)
     end
 
-    # The element under pixel `at` (GPU picking): Hash with "kind" ("vertex", "edge", "face",
-    # "curve"), "index" and "point" (the surface point in mm), or nil over the background.
+    # The element under pixel `at` (GPU picking): Hash with "kind" ("vertex", "edge", "face"),
+    # "element" (its stable reference, see {Ref}), "object" (the top-level object id) and
+    # "point" (the surface point in mm), or nil over the background.
     def pick(at, viewport: [800, 600], radius: 6)
       @client.call("view.pick", { at: at, viewport: viewport, radius: radius })
     end
 
-    # Replaces the selection with `elements` ([{kind:, index:}, …]); without arguments returns it.
+    # Replaces the selection with `elements` (references, see {Ref}); without arguments returns
+    # the selected references.
     def select(elements = nil)
       @client.call("view.select", elements ? { elements: elements } : {})
     end
 
     def selection = select
+
+    # Switches the active tool (:select, :pen, :move, :orbit); the selection is kept.
+    def tool=(tool)
+      @client.call("view.set_tool", { tool: tool.to_s })
+    end
 
     # Renders the view without a window into a PNG file.
     def screenshot(path, width: 640, height: 400)
