@@ -1518,3 +1518,149 @@ msgstr "Żadna płaszczyzna przekroju nie jest aktywna"
 
 msgid "F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"
 msgstr "F2 zmienia nazwę, Spacja pokazuje lub ukrywa tag albo przełącza płaszczyznę przekroju, Delete usuwa"
+
+# Milestones M3.10–M3.11: tool frame and transform tools.
+
+msgid "100 % ="
+msgstr "100 % ="
+
+msgid "A scale factor cannot be zero"
+msgstr "Współczynnik skali nie może być zerem"
+
+msgid "Active plane"
+msgstr "Aktywna płaszczyzna"
+
+msgid "An array needs at least two items"
+msgstr "Szyk wymaga co najmniej dwóch elementów"
+
+msgid "Array"
+msgstr "Szyk"
+
+msgid "Change tool frame"
+msgstr "Zmień układ narzędzia"
+
+msgid "Choose a tool"
+msgstr "Wybierz narzędzie"
+
+msgid "Circular array"
+msgstr "Szyk kołowy"
+
+msgid "Copy"
+msgstr "Kopia"
+
+msgid "Copy the selection in a row or a circle: type count; spacing or count; angle°"
+msgstr "Kopiuj zaznaczenie w rzędzie lub po okręgu: wpisz liczbę; odstęp albo liczbę; kąt°"
+
+msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
+msgstr "Wpisz przesunięcie jako u; w; n, np. 0; 0; 50 mm, albo V dla wektora układu"
+
+msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
+msgstr "Wpisz współczynnik skali, np. 2, albo trzy współczynniki u; w; n, np. 2; 1; 1"
+
+msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
+msgstr "Wpisz kąt w stopniach, np. 90, albo oś i kąt, np. u 45"
+
+msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
+msgstr "Wpisz szyk jako liczbę; odstęp, np. 5; 20 mm, albo liczbę; kąt, np. 6; 360°"
+
+msgid "Enter frame coordinates as u; w; n, e.g. 50 %; 0; 25 mm"
+msgstr "Wpisz współrzędne w układzie jako u; w; n, np. 50 %; 0; 25 mm"
+
+msgid "Frame"
+msgstr "Układ"
+
+msgid "Keep the original and transform a copy with new ids"
+msgstr "Zachowaj oryginał i przekształć kopię z nowymi identyfikatorami"
+
+msgid "Keep the tool frame and its scale when you switch tools"
+msgstr "Zachowaj układ narzędzia i jego skalę przy zmianie narzędzia"
+
+msgid "Linear array"
+msgstr "Szyk liniowy"
+
+msgid "Lock"
+msgstr "Zablokuj"
+
+msgid "Mirror"
+msgstr "Odbij"
+
+msgid "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
+msgstr "Odbij zaznaczenie względem płaszczyzny U–W układu: naciśnij Enter w polu Wymiary"
+
+msgid "Modify"
+msgstr "Modyfikuj"
+
+msgid "_Modify"
+msgstr "_Modyfikuj"
+
+msgid "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
+msgstr "Przesuń zaznaczenie wzdłuż U, W lub N albo o wektor układu: wpisz u; w; n lub V"
+
+msgid "Only whole objects can be copied"
+msgstr "Kopiować można tylko całe obiekty"
+
+msgid "Picked geometry"
+msgstr "Wskazana geometria"
+
+msgid "Rotate"
+msgstr "Obróć"
+
+msgid "Rotate the selection about N through the frame's origin: type an angle, or u 45"
+msgstr "Obróć zaznaczenie wokół N przez początek układu: wpisz kąt albo u 45"
+
+msgid "Scale"
+msgstr "Skaluj"
+
+msgid "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
+msgstr "Skala 100 % układu narzędzia, np. 1 m (Enter)"
+
+msgid "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
+msgstr "Skaluj zaznaczenie względem początku układu: wpisz współczynnik albo współczynniki u; w; n"
+
+msgid "Select a face, an edge, or two or three vertices to take the frame from"
+msgstr "Zaznacz ścianę, krawędź albo dwa lub trzy wierzchołki, z których ma powstać układ"
+
+msgid "Select something to transform"
+msgstr "Zaznacz coś do przekształcenia"
+
+msgid "Source"
+msgstr "Źródło"
+
+msgid "The values must be finite numbers"
+msgstr "Wartości muszą być liczbami skończonymi"
+
+msgid "The view has no direction"
+msgstr "Widok nie ma kierunku"
+
+msgid "Tool frame"
+msgstr "Układ narzędzia"
+
+msgid "Tool frame origin"
+msgstr "Początek układu narzędzia"
+
+msgid "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
+msgstr "Początek układu narzędzia: x; y; z, np. 0; 0; 50 mm (Enter)"
+
+msgid "Tool frame scale of 100 %"
+msgstr "Skala 100 % układu narzędzia"
+
+msgid "Tool frame source"
+msgstr "Źródło układu narzędzia"
+
+msgid "Tool frame vector"
+msgstr "Wektor układu narzędzia"
+
+msgid "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
+msgstr "Wektor układu narzędzia: x; y; z w %, np. 0; 0; 100 (Enter)"
+
+msgid "Tools"
+msgstr "Narzędzia"
+
+msgid "Typed"
+msgstr "Wpisany"
+
+msgid "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
+msgstr "Skąd pochodzi układ narzędzia: aktywna płaszczyzna, wpisany wektor, zaznaczona ściana, krawędź lub wierzchołki, widok albo świat"
+
+msgid "World"
+msgstr "Świat"

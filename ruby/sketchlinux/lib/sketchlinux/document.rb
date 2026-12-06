@@ -447,8 +447,11 @@ module SketchLinux
       call("transform.move", { by: by, along: along&.to_s, distance: distance }, options)
     end
 
-    # Rotates by `angle` degrees about :u, :w or :n through the frame's origin (right hand).
-    def rotate(angle:, axis: :n, **options) = call("transform.rotate", { angle: angle, axis: axis.to_s }, options)
+    # Rotates by `angle` degrees about :u, :w or :n through the frame's origin (right hand);
+    # `snap:` rounds a dragged angle to a multiple of that many degrees.
+    def rotate(angle:, axis: :n, snap: nil, **options)
+      call("transform.rotate", { angle: angle, axis: axis.to_s, snap: snap }, options)
+    end
 
     # Scales about the frame's origin by one factor or by [u, w, n] factors.
     def scale(factor:, **options) = call("transform.scale", { factor: factor }, options)
@@ -463,6 +466,10 @@ module SketchLinux
       params.merge!(kind.to_sym == :linear ? { axis: axis.to_s, spacing: spacing } : { angle: angle })
       call("transform.array", params, options)
     end
+
+    # Runs `tool` (:move, :rotate, :scale, :mirror, :array) with what the Measurements box
+    # would hold, e.g. typed(:move, "0; 0; 50 mm"), typed(:rotate, "u 45"), typed(:array, "6; 360°").
+    def typed(tool, text, **options) = call("transform.#{tool}", { text: text }, options)
 
     private
 

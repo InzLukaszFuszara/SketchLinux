@@ -218,6 +218,41 @@ pub fn circular_array(
         .collect()
 }
 
+/// Rounds an angle (degrees) to the nearest multiple of `step`; a step of 0 (or less, or not
+/// finite) leaves it as it is. Used by a dragged rotation.
+pub fn snap_angle(degrees: f64, step: f64) -> f64 {
+    if step > 0.0 && step.is_finite() {
+        (degrees / step).round() * step
+    } else {
+        degrees
+    }
+}
+
+/// Parses a plain number, with a decimal comma or point (`2,5`).
+pub fn parse_number(text: &str) -> Option<f64> {
+    let t = text.trim().replace(',', ".");
+    t.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// Parses an angle in degrees, with an optional `°` or `deg`.
+pub fn parse_angle(text: &str) -> Option<f64> {
+    let t = text.trim();
+    let t = t
+        .strip_suffix('°')
+        .or_else(|| t.strip_suffix("deg"))
+        .unwrap_or(t);
+    parse_number(t)
+}
+
+/// Splits an optional leading axis name off an entry: `u 45` → (`U`, `45`).
+pub fn split_axis(text: &str) -> (Option<Axis>, &str) {
+    let t = text.trim();
+    match t.split_once(char::is_whitespace) {
+        Some((a, rest)) if Axis::parse(a).is_some() => (Axis::parse(a), rest.trim()),
+        _ => (None, t),
+    }
+}
+
 #[cfg(test)]
 #[path = "toolframe/checks.rs"]
 mod checks;

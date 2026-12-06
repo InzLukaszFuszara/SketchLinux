@@ -1201,3 +1201,368 @@ fn frame_sources() {
     assert_eq!(labels.len(), 5);
     assert_eq!(FrameSource::Picked.label(), "Picked geometry");
 }
+
+fn world_frame() -> crate::model::ToolFrame {
+    crate::model::ToolFrame {
+        source: crate::model::FrameSource::World,
+        origin: DVec3::ZERO,
+        pov: Pov::FLOOR_PLAN,
+        scale: 100.0,
+        locked: false,
+    }
+}
+
+fn transform(
+    elements: Vec<ElementRef>,
+    kind: TransformKind,
+    copy: bool,
+    ids: Vec<Id>,
+) -> Operation {
+    Operation::Transform {
+        elements,
+        frame: world_frame(),
+        kind,
+        copy,
+        ids,
+    }
+}
+
+fn origin_of(st: &DocumentState, id: Id) -> DVec3 {
+    st.world_transform(id).translation
+}
+
+#[test]
+fn transform_kinds_and_their_copies() {
+    let mv = TransformKind::Move { by: DVec3::X };
+    let rot = TransformKind::Rotate {
+        axis: Axis::N,
+        degrees: 90.0,
+    };
+    let sc = TransformKind::Scale {
+        factors: DVec3::ONE,
+    };
+    let lin = TransformKind::LinearArray {
+        axis: Axis::U,
+        count: 3,
+        spacing: 5.0,
+    };
+    let circ = TransformKind::CircularArray {
+        count: 4,
+        angle: 360.0,
+    };
+    let labels: Vec<_> = [mv, rot, sc, TransformKind::Mirror, lin, circ]
+        .iter()
+        .map(|k| k.label())
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Move",
+            "Rotate",
+            "Scale",
+            "Mirror",
+            "Linear array",
+            "Circular array"
+        ]
+    );
+    assert!(
+        lin.is_array() && circ.is_array() && !mv.is_array() && !TransformKind::Mirror.is_array()
+    );
+    assert_eq!((mv.copies(false), mv.copies(true)), (0, 1));
+    assert_eq!((lin.copies(false), lin.copies(true)), (2, 2));
+    assert_eq!(circ.copies(false), 3);
+    let f = world_frame().frame().unwrap();
+    assert_eq!(lin.transforms(&f).unwrap().len(), 2);
+    assert_eq!(mv.transforms(&f).unwrap().len(), 1);
+    assert_eq!(transform(vec![], mv, false, vec![]).name(), "transform");
+    assert_eq!(transform(vec![], rot, false, vec![]).label(), "Rotate");
+}
+
+#[test]
+fn transforms_move_objects_and_mesh_vertices() {
+    let mut st = with_box();
+    transform(
+        vec![ElementRef::Object(BOX)],
+        TransformKind::Move {
+            by: DVec3::new(1.0, 2.0, 3.0),
+        },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(origin_of(&st, BOX), DVec3::new(1.0, 2.0, 3.0));
+    // A face moves only its own vertices, in the body's local coordinates.
+    let m = st.mesh(BOX).unwrap();
+    let top = m
+        .faces
+        .iter()
+        .find(|f| f.verts.iter().all(|v| m.position(*v).unwrap().z == 10.0))
+        .unwrap()
+        .id;
+    transform(
+        vec![face(top)],
+        TransformKind::Scale {
+            factors: DVec3::new(1.0, 1.0, 2.0),
+        },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    let m = st.mesh(BOX).unwrap();
+    let zs: BTreeSet<i64> = m.vertices.iter().map(|v| v.pos.z as i64).collect();
+    // World z of the top was 13; doubled about the world origin it is 26, i.e. 23 locally.
+    assert_eq!(zs, BTreeSet::from([0, 23]));
+    // An edge brings both its ends; a lone vertex itself.
+    let v0 = m.vertices.iter().find(|v| v.pos == DVec3::ZERO).unwrap().id;
+    transform(
+        vec![vertex(v0)],
+        TransformKind::Move { by: DVec3::X },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    assert!(st.mesh(BOX).unwrap().position(v0).unwrap() == DVec3::X);
+    // Tags and missing faces cannot be transformed; an invalid frame or factor is refused.
+    let before = st.clone();
+    assert_eq!(
+        transform(
+            vec![ElementRef::Tag(Id(1))],
+            TransformKind::Mirror,
+            false,
+            vec![]
+        )
+        .apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        transform(vec![face(999)], TransformKind::Mirror, false, vec![]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        transform(
+            vec![ElementRef::Object(BOX)],
+            TransformKind::Scale {
+                factors: DVec3::ZERO
+            },
+            false,
+            vec![]
+        )
+        .apply(&mut st),
+        Err(DocError::Transform(TransformError::ZeroScale))
+    );
+    let mut bad = transform(
+        vec![ElementRef::Object(BOX)],
+        TransformKind::Mirror,
+        false,
+        vec![],
+    );
+    if let Operation::Transform { frame, .. } = &mut bad {
+        frame.pov = Pov::new(-100.0, 0.0, 0.0);
+    }
+    assert_eq!(bad.apply(&mut st), Err(DocError::WrongKind));
+    assert_eq!(st, before);
+}
+
+#[test]
+fn copies_get_the_given_ids_and_keep_the_subtree() {
+    let mut st = with_box();
+    let group = Id(300);
+    Operation::Group {
+        id: group,
+        name: "G".into(),
+        members: vec![BOX],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(subtree_size(&st, group), 2);
+    assert_eq!(subtree_size(&st, BOX), 1);
+    let mv = TransformKind::Move {
+        by: DVec3::new(0.0, 20.0, 0.0),
+    };
+    let el = vec![ElementRef::Object(group)];
+    // Copies need whole objects, exactly the ids they use, and ids not in use.
+    let before = st.clone();
+    assert_eq!(
+        transform(vec![face(1)], mv, true, vec![Id(400)]).apply(&mut st),
+        Err(DocError::CopyNeedsObjects)
+    );
+    assert_eq!(
+        transform(vec![ElementRef::Object(Id(999))], mv, true, vec![Id(400)]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        transform(el.clone(), mv, true, vec![Id(400)]).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        transform(el.clone(), mv, true, vec![Id(400), BOX]).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(st, before);
+    transform(el.clone(), mv, true, vec![Id(400), Id(401)])
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.objects[&Id(401)].parent, Some(Id(400)));
+    assert_eq!(st.objects[&Id(400)].parent, None);
+    assert_eq!(origin_of(&st, Id(401)), DVec3::new(0.0, 20.0, 0.0));
+    assert_eq!(origin_of(&st, BOX), DVec3::ZERO);
+    assert!(st.next_id >= 401);
+    // An array makes count − 1 copies, each further along.
+    let lin = TransformKind::LinearArray {
+        axis: Axis::U,
+        count: 3,
+        spacing: 15.0,
+    };
+    transform(
+        vec![ElementRef::Object(BOX)],
+        lin,
+        false,
+        vec![Id(500), Id(501)],
+    )
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(origin_of(&st, Id(500)), DVec3::new(15.0, 0.0, 0.0));
+    assert_eq!(origin_of(&st, Id(501)), DVec3::new(30.0, 0.0, 0.0));
+    // A copy inside a group stays in the group.
+    assert_eq!(st.objects[&Id(500)].parent, Some(group));
+}
+
+#[test]
+fn dragged_transforms_merge() {
+    let el = vec![ElementRef::Object(BOX)];
+    let m = |kind| transform(el.clone(), kind, false, vec![]);
+    let mv = |x: f64| m(TransformKind::Move { by: DVec3::X * x });
+    assert_eq!(mv(1.0).merge_after(&mv(2.0)), Some(mv(3.0)));
+    let rot = |axis, d| m(TransformKind::Rotate { axis, degrees: d });
+    assert_eq!(
+        rot(Axis::U, 10.0).merge_after(&rot(Axis::U, 20.0)),
+        Some(rot(Axis::U, 30.0))
+    );
+    assert_eq!(rot(Axis::U, 10.0).merge_after(&rot(Axis::W, 20.0)), None);
+    let sc = |k: f64| {
+        m(TransformKind::Scale {
+            factors: DVec3::splat(k),
+        })
+    };
+    assert_eq!(sc(2.0).merge_after(&sc(3.0)), Some(sc(6.0)));
+    assert_eq!(mv(1.0).merge_after(&sc(3.0)), None);
+    assert_eq!(
+        m(TransformKind::Mirror).merge_after(&m(TransformKind::Mirror)),
+        None
+    );
+    // Copies, other elements or another frame do not merge.
+    let copy = transform(
+        el.clone(),
+        TransformKind::Move { by: DVec3::X },
+        true,
+        vec![Id(9)],
+    );
+    assert_eq!(copy.merge_after(&mv(1.0)), None);
+    assert_eq!(mv(1.0).merge_after(&copy), None);
+    let other = transform(
+        vec![face(1)],
+        TransformKind::Move { by: DVec3::X },
+        false,
+        vec![],
+    );
+    assert_eq!(mv(1.0).merge_after(&other), None);
+    let mut moved = mv(1.0);
+    if let Operation::Transform { frame, .. } = &mut moved {
+        frame.origin = DVec3::X;
+    }
+    assert_eq!(mv(1.0).merge_after(&moved), None);
+}
+
+#[test]
+fn typed_transform_values() {
+    let mut f = world_frame();
+    f.scale = 200.0;
+    let p = |tool, text| TransformKind::parse(tool, text, Unit::Millimetre, &f);
+    assert_eq!(
+        p("move", "1; 2; 3"),
+        Ok(TransformKind::Move {
+            by: DVec3::new(1.0, 2.0, 3.0)
+        })
+    );
+    assert_eq!(
+        p("move", "10 %"),
+        Ok(TransformKind::Move {
+            by: DVec3::new(0.0, 0.0, 20.0)
+        })
+    );
+    // V of a zero POV with 200 mm: 200 mm along N.
+    assert_eq!(
+        p("move", " v "),
+        Ok(TransformKind::Move {
+            by: DVec3::new(0.0, 0.0, 200.0)
+        })
+    );
+    assert_eq!(p("move", "POV"), p("move", "v"));
+    assert!(p("move", "1; 2").is_err() && p("move", "a; b; c").is_err());
+    assert_eq!(
+        p("rotate", "45°"),
+        Ok(TransformKind::Rotate {
+            axis: Axis::N,
+            degrees: 45.0
+        })
+    );
+    assert_eq!(
+        p("rotate", "U -22,5"),
+        Ok(TransformKind::Rotate {
+            axis: Axis::U,
+            degrees: -22.5
+        })
+    );
+    assert!(p("rotate", "x 45").is_err());
+    assert_eq!(
+        p("scale", "2"),
+        Ok(TransformKind::Scale {
+            factors: DVec3::splat(2.0)
+        })
+    );
+    assert_eq!(
+        p("scale", "2; 1; 0,5"),
+        Ok(TransformKind::Scale {
+            factors: DVec3::new(2.0, 1.0, 0.5)
+        })
+    );
+    assert!(p("scale", "2; 1").is_err());
+    assert_eq!(p("mirror", "anything"), Ok(TransformKind::Mirror));
+    assert_eq!(
+        p("array", "5; 20 mm"),
+        Ok(TransformKind::LinearArray {
+            axis: Axis::U,
+            count: 5,
+            spacing: 20.0
+        })
+    );
+    assert_eq!(
+        p("array", "n 3; 50 %"),
+        Ok(TransformKind::LinearArray {
+            axis: Axis::N,
+            count: 3,
+            spacing: 100.0
+        })
+    );
+    assert_eq!(
+        p("array", "6; 360°"),
+        Ok(TransformKind::CircularArray {
+            count: 6,
+            angle: 360.0
+        })
+    );
+    assert_eq!(
+        p("array", "6; 90deg"),
+        Ok(TransformKind::CircularArray {
+            count: 6,
+            angle: 90.0
+        })
+    );
+    for bad in ["5", "x; 5 mm", "5; nope", "5; x°"] {
+        assert!(p("array", bad).is_err(), "{bad}");
+    }
+    assert_eq!(p("pen", "1"), Err("Choose a tool"));
+}

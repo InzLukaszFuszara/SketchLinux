@@ -76,6 +76,25 @@ doc.planes.active = wall                        # new planes get the default sca
 
 See [[Sketch planes]] for the plane vector and the scale of 100 %.
 
+## The tool frame and transforms
+
+```ruby
+doc = SketchLinux.active_document
+frame = doc.tool_frame
+frame.pick(SketchLinux::Ref.face(body, face))  # the frame of a face; or frame.set(source: :view)
+frame.scale = "1 m"
+frame.lock                                     # keep it when the tool changes
+frame.to_world([0, 0, 100])                    # frame coordinates → world mm
+doc.transform.move(by: :pov)                   # 1 m along the frame's vector
+doc.transform.rotate(angle: 90, axis: :n)
+doc.transform.scale(factor: [2, 1, 1])         # along U only
+doc.transform.mirror(copy: true)               # keeps the original
+doc.transform.array(count: 6, kind: :circular, angle: 360)
+doc.transform.typed(:move, "0; 0; 50 mm")      # as typed in the Measurements box
+```
+
+See [[Moving and copying]] for the tools.
+
 ## Documents, undo and the timeline
 
 ```ruby

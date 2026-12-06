@@ -92,3 +92,39 @@ Feature: Move, Rotate, Scale, Mirror and Array in the tool frame
     When I preview a rotation of the selection by 90° about N
     Then the corner of "Block" at (10, 0, 0) should be previewed at (5, 7.0711, -5)
     And the model should be unchanged by the preview
+
+  @undoable
+  Scenario: A dragged angle snaps to whole steps
+    When I drag a rotation of the selection by 88° about N, snapping to 15°
+    Then the corner of "Block" that was at (10, 0, 0) should be at (5, 7.0711, -5)
+
+  @undoable
+  Scenario Outline: Values typed in the Measurements box for each tool
+    Given the tool frame scale is 200 mm
+    When I type "<text>" in the Measurements box with the <tool> tool
+    Then the corner of "Block" that was at (<from>) should be at (<to>)
+    And there should be <boxes> box(es)
+
+    Examples:
+      | tool   | text          | from     | to                    | boxes |
+      | move   | 0; 0; 10 mm   | 0, 0, 0  | -7.0711, 0, 7.0711    | 1     |
+      | move   | 5 %           | 0, 0, 0  | -7.0711, 0, 7.0711    | 1     |
+      | move   | V             | 0, 0, 0  | -200, 0, 200          | 1     |
+      | rotate | 90            | 10, 0, 0 | 5, 7.0711, -5         | 1     |
+      | rotate | w -90°        | 0, 0, 0  | 0, 0, 0               | 1     |
+      | scale  | 2; 1; 1       | 10, 10, 10 | 20, 10, 20          | 1     |
+      | scale  | 0,5           | 10, 10, 10 | 5, 5, 5             | 1     |
+      | mirror |               | 10, 0, 0 | 0, 0, 10              | 1     |
+      | array  | w 3; 20 mm    | 0, 0, 0  | 0, 0, 0               | 3     |
+      | array  | 4; 360°       | 0, 0, 0  | 0, 0, 0               | 4     |
+
+  Scenario Outline: A typed value that does not fit the tool is refused
+    When I type "<text>" in the Measurements box with the <tool> tool, it should fail with "<message>"
+
+    Examples:
+      | tool   | text    | message                                                                     |
+      | move   | 1; 2    | Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector      |
+      | rotate | x 45    | Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45       |
+      | scale  | 0       | A scale factor cannot be zero                                               |
+      | array  | 1; 5 mm | An array needs at least two items                                           |
+      | array  | 5       | Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360° |

@@ -20,7 +20,7 @@ use sketch_core::construction::{
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, FrameSource, Kind, Operation, Operator, PickMethod,
-    Section, SelectionError, SoftSelection, ToolFrame,
+    Section, SelectionError, SoftSelection, ToolFrame, TransformKind,
 };
 use sketch_render::{
     Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
@@ -408,6 +408,34 @@ impl ViewState {
             self.edit(Operation::SetToolFrame { frame: None })?;
         }
         self.tool = tool.to_owned();
+        Ok(())
+    }
+
+    /// Moves, turns, scales, mirrors or arrays the selection in the tool frame as one timeline
+    /// feature; copies become the selection (an array keeps the originals selected too).
+    pub fn transform(&mut self, kind: TransformKind, copy: bool) -> Result<(), String> {
+        let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        if elements.is_empty() {
+            return Err("Select something to transform".into());
+        }
+        let frame = self.doc.state().tool_frame();
+        let (op, tops) = self.doc.plan_transform(elements.clone(), frame, kind, copy);
+        self.edit(op).map_err(|e| e.message_id().to_owned())?;
+        if !tops.is_empty() {
+            let mut selected = if kind.is_array() {
+                elements
+            } else {
+                Vec::new()
+            };
+            selected.extend(tops);
+            self.select(
+                PickMethod::Elements {
+                    elements: selected,
+                    how: "transform".into(),
+                },
+                Some(Operator::Replace),
+            );
+        }
         Ok(())
     }
 

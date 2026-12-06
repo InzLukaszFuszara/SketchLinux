@@ -62,6 +62,14 @@ DocumentFile(
 - **Section planes** (version 1, optional): `section_planes` and `active_section_plane` are
   left out while there are none, so older files read unchanged. They are usually added by
   `add_section_plane` features on the timeline, which check the vector and the scale.
+- **Tool frame** (version 1, optional): `tool_frame` (`source`, `origin`, `pov`, `scale`,
+  `locked`) is left out while the frame follows the active plane, so older files read
+  unchanged. It is changed by `set_tool_frame` operations on the timeline.
+- **Transforms** (version 1): `transform(elements: […], frame: (…), kind: move(by: …) |
+  rotate(axis: n, degrees: …) | scale(factors: …) | mirror | linear_array(axis: u, count: …,
+  spacing: …) | circular_array(count: …, angle: …), copy: …, ids: […])` is a timeline feature;
+  `ids` are the ids of the copies (every object of each copied subtree, depth first), so a
+  replay creates the same ids.
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.

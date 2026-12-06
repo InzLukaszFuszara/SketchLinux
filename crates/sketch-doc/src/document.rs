@@ -192,6 +192,47 @@ impl Document {
         Id(self.issued)
     }
 
+    /// The operation of a Move, Rotate, Scale, Mirror or Array of `elements` in `frame`, with
+    /// fresh ids for the copies, and the top-level copies it will create (one per copied
+    /// object and copy, in order).
+    pub fn plan_transform(
+        &mut self,
+        elements: Vec<ElementRef>,
+        frame: crate::model::ToolFrame,
+        kind: crate::ops::TransformKind,
+        copy: bool,
+    ) -> (Operation, Vec<ElementRef>) {
+        let copies = kind.copies(copy);
+        let sizes: Vec<(Id, usize)> = elements
+            .iter()
+            .filter_map(|e| match e {
+                ElementRef::Object(id) => Some((*id, crate::ops::subtree_size(&self.state, *id))),
+                _ => None,
+            })
+            .collect();
+        let mut ids = Vec::new();
+        let mut tops = Vec::new();
+        for _ in 0..copies {
+            for (_, size) in &sizes {
+                for k in 0..*size {
+                    let id = self.fresh_id();
+                    if k == 0 {
+                        tops.push(ElementRef::Object(id));
+                    }
+                    ids.push(id);
+                }
+            }
+        }
+        let op = Operation::Transform {
+            elements,
+            frame,
+            kind,
+            copy,
+            ids,
+        };
+        (op, tops)
+    }
+
     /// The highest id handed out by [`Document::fresh_id`] (stored in files).
     pub fn issued_ids(&self) -> u64 {
         self.issued.max(self.state.next_id)

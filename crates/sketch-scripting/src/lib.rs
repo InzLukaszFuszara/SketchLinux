@@ -768,6 +768,11 @@ impl Host {
                 .and_then(Value::as_f64)
                 .ok_or_else(|| invalid_params(&format!("{key}: a number")))
         };
+        // `text`: what the Measurements box would hold for the tool.
+        if let Some(text) = p.get("text").and_then(Value::as_str) {
+            let tool = method.trim_start_matches("transform.");
+            return K::parse(tool, text, self.st().unit, frame).map_err(|m| self.message_error(m));
+        }
         Ok(match method {
             "transform.move" => {
                 // `by`: [u, w, n] mm, a text such as "50 %; 0; 10 mm", or "pov" (the frame's
@@ -804,9 +809,13 @@ impl Host {
                 };
                 K::Move { by }
             }
+            // `snap`: a dragged angle is rounded to a multiple of this step (degrees).
             "transform.rotate" => K::Rotate {
                 axis: axis("axis", Some(sketch_core::Axis::N))?,
-                degrees: number("angle")?,
+                degrees: sketch_core::toolframe::snap_angle(
+                    number("angle")?,
+                    p.get("snap").and_then(Value::as_f64).unwrap_or(0.0),
+                ),
             },
             "transform.scale" => {
                 let factors = match p.get("factor") {
@@ -860,40 +869,10 @@ impl Host {
             return Err(self.message_error("Select something to transform"));
         }
         let copy = p.get("copy").and_then(Value::as_bool).unwrap_or(false);
-        let copies = kind.copies(copy);
-        let needed: usize = copies
-            * elements
-                .iter()
-                .map(|e| match e {
-                    ElementRef::Object(id) => sketch_doc::ops::subtree_size(self.st(), *id),
-                    _ => 0,
-                })
-                .sum::<usize>();
-        let ids: Vec<Id> = (0..needed).map(|_| self.document.fresh_id()).collect();
-        let op = Operation::Transform {
-            elements: elements.clone(),
-            frame,
-            kind,
-            copy,
-            ids: ids.clone(),
-        };
+        let (op, tops) = self
+            .document
+            .plan_transform(elements.clone(), frame, kind, copy);
         let r = self.edit(op, p)?;
-        // The new top-level copies: the first id of each subtree.
-        let mut tops = Vec::new();
-        let mut next = ids.iter();
-        for _ in 0..copies {
-            for e in &elements {
-                if let ElementRef::Object(id) = e {
-                    let size = sketch_doc::ops::subtree_size(self.st(), *id);
-                    if let Some(first) = next.next() {
-                        tops.push(ElementRef::Object(*first));
-                    }
-                    for _ in 1..size {
-                        next.next();
-                    }
-                }
-            }
-        }
         if !tops.is_empty() {
             let mut selected = if kind.is_array() {
                 elements.clone()

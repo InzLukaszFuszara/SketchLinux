@@ -1184,9 +1184,11 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
       the POV frame with ellipsoid radii, heat map, on-canvas radius rings (the soft selection
       carries its own POV until the tool frame arrives)
-- [ ] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
+- [x] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
-- [ ] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
+- [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
+      `[MATH-13.2]`–`[MATH-13.6]`: typed values, copies with new ids, timeline features, a
+      dragged step merges into one undo step, preview in the see-through pass
 - [ ] **Open groups and component instances** to edit them in place (carried over from M2):
       outside dimmed, picking inside an instance, edits change every instance, breadcrumbs
 

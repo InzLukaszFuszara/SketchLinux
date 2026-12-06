@@ -844,15 +844,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     ]);
 
     // ---------------------------------------------------------------- Modify tab
-    let (frame_group, frame_label) = {
+    let (frame_group, frame_label, tools_group, copy_toggle) = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
             toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
         });
-        modify::frame_group(&viewport, &tt, comma, error)
+        let (frame, label) = modify::frame_group(&viewport, &tt, comma, error.clone());
+        let (tools, copy) = modify::tools_group(&viewport, &tt, error);
+        (frame, label, tools, copy)
     };
     frame_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    let modify_page = page(&[frame_group]);
+    let modify_page = page(&[tools_group, frame_group]);
 
     // ---------------------------------------------------------------- ribbon
     let stack = gtk::Stack::builder()
@@ -1541,17 +1543,48 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // Measurements box: plane vector, or "height; depth" on the Section tab.
     {
-        let (vp, sync, show_error, tt, stack) = (
+        let (vp, sync, show_error, tt, stack, copy_toggle) = (
             viewport.clone(),
             sync.clone(),
             show_error.clone(),
             tt.clone(),
             stack.clone(),
+            copy_toggle.clone(),
         );
         measurements.connect_activate(move |e| {
             let text = e.text().to_string();
             let on_section = stack.visible_child_name().as_deref() == Some("section");
-            if stack.visible_child_name().as_deref() == Some("modify") {
+            let on_modify = stack.visible_child_name().as_deref() == Some("modify");
+            let tool = vp.state.borrow().tool.clone();
+            let for_frame = matches!(
+                sketch_core::FrameEntry::parse(&text, vp.state.borrow().unit, 1.0),
+                Ok(sketch_core::FrameEntry::Pov(_)
+                    | sketch_core::FrameEntry::Scale(_)
+                    | sketch_core::FrameEntry::Origin(_))
+            );
+            if on_modify && tool != "select" && !for_frame {
+                // A transform tool: the value is its amount in the tool frame (ROADMAP §3.13).
+                let (unit, frame) = {
+                    let st = vp.state.borrow();
+                    (st.unit, st.doc.state().tool_frame())
+                };
+                let r = sketch_doc::TransformKind::parse(&tool, &text, unit, &frame)
+                    .map_err(str::to_owned)
+                    .and_then(|kind| {
+                        vp.state
+                            .borrow_mut()
+                            .transform(kind, copy_toggle.is_active())
+                    });
+                if let Err(err) = r {
+                    return show_error(tt(&err));
+                }
+                e.set_text("");
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                return;
+            }
+            if on_modify {
                 // The tool frame: "u; w; n" moves its origin in frame coordinates, "pov 0 0
                 // 100" overrides its vector, "100 % = 2 m" sets its scale (ROADMAP §3.13).
                 let (unit, frame) = {

@@ -323,3 +323,82 @@ pub(super) fn frame_group(
         status,
     )
 }
+
+/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move, Rotate, Scale, Mirror and
+/// Array in the tool frame, with values typed in the Measurements box, and the Copy toggle.
+/// Choosing another tool returns an unlocked tool frame to the active plane.
+pub(super) fn tools_group(
+    viewport: &Viewport,
+    tt: &Tr,
+    show_error: Rc<dyn Fn(String)>,
+) -> (gtk::Box, gtk::ToggleButton) {
+    let t = |id: &str| tt(id);
+    let tools: [(&str, &str, &str, &str); 5] = [
+        (
+            "move",
+            "↔",
+            "Move",
+            "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V",
+        ),
+        (
+            "rotate",
+            "⟳",
+            "Rotate",
+            "Rotate the selection about N through the frame's origin: type an angle, or u 45",
+        ),
+        (
+            "scale",
+            "⤢",
+            "Scale",
+            "Scale the selection about the frame's origin: type a factor, or u; w; n factors",
+        ),
+        (
+            "mirror",
+            "⇋",
+            "Mirror",
+            "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box",
+        ),
+        (
+            "array",
+            "⋯",
+            "Array",
+            "Copy the selection in a row or a circle: type count; spacing or count; angle°",
+        ),
+    ];
+    let mut buttons: Vec<gtk::ToggleButton> = Vec::new();
+    for (name, icon, caption, tip) in tools {
+        let b = ribbon_toggle(icon, &t(caption), &t(tip));
+        if let Some(first) = buttons.first() {
+            b.set_group(Some(first));
+        }
+        let (vp, show_error, tt) = (viewport.clone(), show_error.clone(), tt.clone());
+        b.connect_toggled(move |b| {
+            let tool = if b.is_active() {
+                name
+            } else if vp.state.borrow().tool == name {
+                "select"
+            } else {
+                return;
+            };
+            match vp.state.borrow_mut().set_tool(tool) {
+                Ok(()) => {
+                    vp.refresh();
+                    vp.notify_document();
+                }
+                Err(e) => show_error(tt(e.message_id())),
+            }
+        });
+        buttons.push(b);
+    }
+    let copy = ribbon_toggle(
+        "⧉",
+        &t("Copy"),
+        &t("Keep the original and transform a copy with new ids"),
+    );
+    let widgets: Vec<&gtk::Widget> = buttons
+        .iter()
+        .map(|b| b.upcast_ref())
+        .chain(std::iter::once(copy.upcast_ref()))
+        .collect();
+    (group(&t("Tools"), &widgets), copy)
+}

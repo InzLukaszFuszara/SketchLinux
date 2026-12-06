@@ -56,6 +56,19 @@ When(/^I drag a rotation of the selection about ([UWN]) through (.+)$/) do |axis
   doc.end_drag
 end
 
+When(/^I drag a rotation of the selection by (-?[\d.]+)° about ([UWN]), snapping to ([\d.]+)°$/) do |angle, axis, step|
+  doc.transform.rotate(angle: angle.to_f, axis: axis.downcase.to_sym, snap: step.to_f)
+end
+
+When(/^I type "([^"]*)" in the Measurements box with the (\w+) tool$/) do |text, tool|
+  doc.transform.typed(tool.to_sym, text)
+end
+
+When(/^I type "([^"]*)" in the Measurements box with the (\w+) tool, it should fail with "([^"]+)"$/) do |text, tool, message|
+  expect { doc.transform.typed(tool.to_sym, text) }
+    .to raise_error(SketchLinux::ApiError) { expect(_1.message_id).to eq(message) }
+end
+
 When(/^I scale the selection by ([\d.]+) along U, ([\d.]+) along W and ([\d.]+) along N$/) do |u, w, n|
   doc.transform.scale(factor: [u.to_f, w.to_f, n.to_f])
 end
@@ -92,7 +105,7 @@ Then(/^the corner of the copy that was at \((.+)\) should be at \((.+)\)$/) do |
   expect_point(corner(copies.first, xyz(from)), xyz(to))
 end
 
-Then(/^there should be (\d+) box(?:es)?$/) do |n|
+Then(/^there should be (\d+) box(?:es|\(es\))?$/) do |n|
   expect(boxes.length).to eq(n.to_i)
 end
 

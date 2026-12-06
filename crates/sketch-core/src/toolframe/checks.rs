@@ -204,3 +204,22 @@ proptest! {
         prop_assert!((m.transform_point3(m.transform_point3(x)) - x).length() < 1e-9);
     }
 }
+
+#[test]
+fn angles_numbers_and_axis_prefixes() {
+    assert_eq!(snap_angle(88.0, 15.0), 90.0);
+    assert_eq!(snap_angle(-7.4, 15.0), -0.0);
+    assert_eq!(snap_angle(37.0, 0.0), 37.0);
+    assert_eq!(snap_angle(37.0, -5.0), 37.0);
+    assert_eq!(snap_angle(37.0, f64::INFINITY), 37.0);
+    assert_eq!(parse_number(" 2,5 "), Some(2.5));
+    assert_eq!(parse_number("inf"), None);
+    assert_eq!(parse_number("x"), None);
+    assert_eq!(parse_angle("90°"), Some(90.0));
+    assert_eq!(parse_angle("-30deg"), Some(-30.0));
+    assert_eq!(parse_angle("12"), Some(12.0));
+    assert_eq!(parse_angle("°"), None);
+    assert_eq!(split_axis(" w  -90° "), (Some(Axis::W), "-90°"));
+    assert_eq!(split_axis("x 45"), (None, "x 45"));
+    assert_eq!(split_axis("45"), (None, "45"));
+}

@@ -119,6 +119,8 @@ Feature: Every control can be used with a screen reader and the keyboard
     And every control should be reachable with the keyboard
     And there should be controls labelled "Tool frame source", "Tool frame vector", "Tool frame scale of 100 %" and "Tool frame origin"
     And there should be controls named "Lock"
+    And there should be controls named "Move", "Rotate" and "Scale"
+    And there should be controls named "Mirror", "Array" and "Copy"
     And the tool frame source should be described as "Frame: Active plane (0 %; 0 %; 0 %; 100 % = 100 mm)"
 
     Examples:

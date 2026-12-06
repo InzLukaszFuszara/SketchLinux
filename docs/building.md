@@ -111,6 +111,24 @@ selection elements that vanished.
   returns polylines with `points`, `plane_points` (U, W in mm), `closed` and `length`;
   `section_plane.export_svg` (`plane`, `path`) writes them as SVG in millimetres. While a
   section plane is active and the section mode is off, the view cuts at it as in *Cut* mode
+- **Tool frame** (ROADMAP §3.13, §7 M3.10): `tool_frame.get` returns `source` (`plane`,
+  `typed`, `picked`, `view`, `world`), `origin`, `pov`, `scale`, `locked` and the axes `u`, `w`,
+  `n`; `tool_frame.set` (`source`, `pick` as faces, edges or vertices — implies `picked` —,
+  `pov`, `origin`, `scale` as mm or text, `locked`) changes it as one undo step;
+  `tool_frame.input` (`text`, `origin`) takes what the Measurements box holds (`u; w; n`,
+  `pov 0 0 100`, `100 % = 2 m`, `origin …`) and returns `{frame, point}`;
+  `tool_frame.to_world` and `tool_frame.to_local` (`point`) convert coordinates.
+  `view.set_tool` (`select`, `pen`, `move`, `rotate`, `scale`, `mirror`, `array`, `orbit`)
+  returns an unlocked frame to the active plane when the tool changes
+- **Transforms** (ROADMAP §7 M3.11): `transform.move` (`by` as `[u, w, n]` mm, a text or
+  `"pov"`; or `along` and `distance`), `transform.rotate` (`axis`, default `n`; `angle` in
+  degrees; `snap` rounds it to a multiple of that step), `transform.scale` (`factor`, a number
+  or `[u, w, n]`), `transform.mirror`, `transform.array` (`count`; `kind` `linear` with `axis`
+  and `spacing`, or `circular` with `angle`, default 360). Each also takes `text` (what the
+  Measurements box would hold for the tool), `elements` (default: the selection), `copy`,
+  `frame` (default: the tool frame), `at_ms` (steps of a drag within 500 ms merge into one undo
+  step) and `preview` (sets the see-through preview without changing the model). Each returns
+  `copies` (new object ids), `selection` and `revision`
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

@@ -1507,3 +1507,149 @@ msgstr ""
 
 msgid "F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"
 msgstr ""
+
+# Milestones M3.10–M3.11: tool frame and transform tools.
+
+msgid "100 % ="
+msgstr ""
+
+msgid "A scale factor cannot be zero"
+msgstr ""
+
+msgid "Active plane"
+msgstr ""
+
+msgid "An array needs at least two items"
+msgstr ""
+
+msgid "Array"
+msgstr ""
+
+msgid "Change tool frame"
+msgstr ""
+
+msgid "Choose a tool"
+msgstr ""
+
+msgid "Circular array"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Copy the selection in a row or a circle: type count; spacing or count; angle°"
+msgstr ""
+
+msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
+msgstr ""
+
+msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
+msgstr ""
+
+msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
+msgstr ""
+
+msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
+msgstr ""
+
+msgid "Enter frame coordinates as u; w; n, e.g. 50 %; 0; 25 mm"
+msgstr ""
+
+msgid "Frame"
+msgstr ""
+
+msgid "Keep the original and transform a copy with new ids"
+msgstr ""
+
+msgid "Keep the tool frame and its scale when you switch tools"
+msgstr ""
+
+msgid "Linear array"
+msgstr ""
+
+msgid "Lock"
+msgstr ""
+
+msgid "Mirror"
+msgstr ""
+
+msgid "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
+msgstr ""
+
+msgid "Modify"
+msgstr ""
+
+msgid "_Modify"
+msgstr ""
+
+msgid "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
+msgstr ""
+
+msgid "Only whole objects can be copied"
+msgstr ""
+
+msgid "Picked geometry"
+msgstr ""
+
+msgid "Rotate"
+msgstr ""
+
+msgid "Rotate the selection about N through the frame's origin: type an angle, or u 45"
+msgstr ""
+
+msgid "Scale"
+msgstr ""
+
+msgid "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
+msgstr ""
+
+msgid "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
+msgstr ""
+
+msgid "Select a face, an edge, or two or three vertices to take the frame from"
+msgstr ""
+
+msgid "Select something to transform"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "The values must be finite numbers"
+msgstr ""
+
+msgid "The view has no direction"
+msgstr ""
+
+msgid "Tool frame"
+msgstr ""
+
+msgid "Tool frame origin"
+msgstr ""
+
+msgid "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
+msgstr ""
+
+msgid "Tool frame scale of 100 %"
+msgstr ""
+
+msgid "Tool frame source"
+msgstr ""
+
+msgid "Tool frame vector"
+msgstr ""
+
+msgid "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
+msgstr ""
+
+msgid "Tools"
+msgstr ""
+
+msgid "Typed"
+msgstr ""
+
+msgid "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
+msgstr ""
+
+msgid "World"
+msgstr ""

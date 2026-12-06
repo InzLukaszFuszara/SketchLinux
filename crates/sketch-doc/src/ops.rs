@@ -141,6 +141,92 @@ pub enum TransformKind {
 }
 
 impl TransformKind {
+    /// Parses what is typed in the Measurements box for a transform tool (`move`, `rotate`,
+    /// `scale`, `mirror`, `array`) in `frame`; lengths without a unit are in `unit`, percent is
+    /// of the frame's scale. On failure, the English message id of the expected form.
+    ///
+    /// * move: `u; w; n` (`0; 0; 50 mm`, `50 %; 0; 0`), one length along `N`, or `V` for the
+    ///   frame's POV vector `[MATH-1.3]`;
+    /// * rotate: an angle about `N`, or about an axis: `u 45`, `w -90°`;
+    /// * scale: one factor, or three for `U; W; N`;
+    /// * array: `count; spacing` along `U` (or `w 5; 20 mm`), `count; angle°` about `N`.
+    pub fn parse(
+        tool: &str,
+        text: &str,
+        unit: Unit,
+        frame: &ToolFrame,
+    ) -> Result<Self, &'static str> {
+        let length =
+            |t: &str| sketch_core::units::parse_length_or_percent(t, unit, frame.scale).ok();
+        let parts: Vec<&str> = text.split(';').map(str::trim).collect();
+        match tool {
+            "move" => {
+                const MSG: &str =
+                    "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector";
+                let t = text.trim();
+                if t.eq_ignore_ascii_case("v") || t.eq_ignore_ascii_case("pov") {
+                    let f = frame.frame().ok_or(MSG)?;
+                    let v = frame.pov.vector(frame.scale).map_err(|_| MSG)?;
+                    return Ok(TransformKind::Move {
+                        by: f.matrix().transpose() * v,
+                    });
+                }
+                match parts.as_slice() {
+                    [n] => length(n).map(|n| DVec3::Z * n),
+                    [u, w, n] => length(u)
+                        .zip(length(w))
+                        .zip(length(n))
+                        .map(|((u, w), n)| DVec3::new(u, w, n)),
+                    _ => None,
+                }
+                .map(|by| TransformKind::Move { by })
+                .ok_or(MSG)
+            }
+            "rotate" => {
+                let (axis, rest) = tf::split_axis(text);
+                tf::parse_angle(rest)
+                    .map(|degrees| TransformKind::Rotate {
+                        axis: axis.unwrap_or(Axis::N),
+                        degrees,
+                    })
+                    .ok_or("Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45")
+            }
+            "scale" => match parts
+                .iter()
+                .map(|p| tf::parse_number(p))
+                .collect::<Option<Vec<_>>>()
+                .as_deref()
+            {
+                Some([k]) => Some(DVec3::splat(*k)),
+                Some([u, w, n]) => Some(DVec3::new(*u, *w, *n)),
+                _ => None,
+            }
+            .map(|factors| TransformKind::Scale { factors })
+            .ok_or("Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"),
+            "mirror" => Ok(TransformKind::Mirror),
+            "array" => {
+                const MSG: &str = "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°";
+                let (axis, rest) = tf::split_axis(text);
+                let parts: Vec<&str> = rest.split(';').map(str::trim).collect();
+                let [count, amount] = parts.as_slice() else {
+                    return Err(MSG);
+                };
+                let count = count.parse::<usize>().map_err(|_| MSG)?;
+                if amount.ends_with('°') || amount.ends_with("deg") {
+                    let angle = tf::parse_angle(amount).ok_or(MSG)?;
+                    return Ok(TransformKind::CircularArray { count, angle });
+                }
+                let spacing = length(amount).ok_or(MSG)?;
+                Ok(TransformKind::LinearArray {
+                    axis: axis.unwrap_or(Axis::U),
+                    count,
+                    spacing,
+                })
+            }
+            _ => Err("Choose a tool"),
+        }
+    }
+
     /// English label (message id) of the tool.
     pub fn label(&self) -> &'static str {
         match self {

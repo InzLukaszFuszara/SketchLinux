@@ -6,6 +6,7 @@
 - [[Documents and files]]
 - [[Undo and timeline]]
 - [[Selection]]
+- [[Moving and copying]]
 - [[Groups, components and tags]]
 - [[Keyboard shortcuts]]
 - [[Scripting with Ruby]]
