@@ -102,3 +102,23 @@ Then("the 3D view should announce the section mode {string} and the slab keys") 
   expect(description).to include(t.call("[ and ] step the slab through the model, Ctrl+wheel changes its depth"))
   expect(description).to include(t.call("Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"))
 end
+
+Then("there should be controls labelled {string}, {string}, {string} and {string}") do |*names|
+  labels = @report["controls"].map { _1["label"] }
+  names.each { |n| expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}" }
+end
+
+Then("there should be controls named {string}") do |name|
+  texts = @report["controls"].map { _1["text"] }
+  expect(texts).to include(a_string_including(SketchLinux.t(name)))
+end
+
+# A description such as "Frame: Active plane (0 %; …)" is compared after translating the words
+# before the parenthesis (the message ids) and the decimal marks of the window's language.
+Then("the tool frame source should be described as {string}") do |text|
+  control = @report["controls"].find { _1["label"] == SketchLinux.t("Tool frame source") }
+  expect(control).not_to be_nil
+  head, numbers = text.split(" (", 2)
+  words = head.split(": ").map { SketchLinux.t(_1) }.join(": ")
+  expect(control["description"]).to eq("#{words} (#{numbers}")
+end

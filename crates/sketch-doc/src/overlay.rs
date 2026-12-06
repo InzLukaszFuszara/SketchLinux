@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use glam::DVec3;
+use glam::{DAffine3, DVec3};
 use serde::Serialize;
 use sketch_core::Slab;
 
@@ -37,7 +37,8 @@ pub struct WeightedMark {
     pub weight: f64,
     /// Inside the current slab.
     pub inside: bool,
-    /// Its position after the previewed move: `x + w·Δ` (equal to `point` without a preview).
+    /// Its position after the previewed transform `T`: `x + w·(T(x) − x)` (equal to `point`
+    /// without a preview).
     pub moved: DVec3,
 }
 
@@ -49,7 +50,8 @@ pub struct SeeThrough {
     /// Selected elements outside the current slab ("selected elsewhere").
     pub elsewhere: Vec<Mark>,
     /// Points a tool works on, with their weights: the soft selection's weighted points, or
-    /// the selected vertices at weight 1 while a move is previewed without one.
+    /// the selected vertices (and the vertices of selected bodies) at weight 1 while a transform
+    /// is previewed without one.
     pub affected: Vec<WeightedMark>,
     /// Slabs of earlier slab picks in the history that differ from the current slab.
     pub ghosts: Vec<Slab>,
@@ -89,12 +91,12 @@ pub fn slab_in_use(st: &DocumentState, selection: &Selection) -> Option<Slab> {
 }
 
 /// The see-through items for a selection, the current slab (`None` when the section is off)
-/// and a previewed move `delta` (world, mm).
+/// and a previewed transform (world), e.g. a move by `Δ`.
 pub fn see_through(
     st: &DocumentState,
     selection: &Selection,
     slab: Option<&Slab>,
-    delta: Option<DVec3>,
+    preview: Option<DAffine3>,
 ) -> SeeThrough {
     let inside = |p: DVec3| slab.is_none_or(|s| s.contains(p));
     let mut out = SeeThrough::default();
@@ -113,7 +115,7 @@ pub fn see_through(
             out.elsewhere.push(mark);
         }
     }
-    let d = delta.unwrap_or(DVec3::ZERO);
+    let t = preview.unwrap_or(DAffine3::IDENTITY);
     if st.soft.is_some() {
         let items: Vec<ElementRef> = selection.items().iter().copied().collect();
         let bodies = (!items.is_empty()).then(|| st.bodies_of(&items));
@@ -126,10 +128,10 @@ pub fn see_through(
                 point,
                 weight,
                 inside: inside(point),
-                moved: point + d * weight,
+                moved: point + (t.transform_point3(point) - point) * weight,
             })
             .collect();
-    } else if delta.is_some() {
+    } else if preview.is_some() {
         let mut seen = BTreeSet::new();
         for e in selection.items() {
             let verts: Vec<ElementRef> = match *e {
@@ -148,6 +150,16 @@ pub fn see_through(
                             .collect()
                     })
                     .unwrap_or_default(),
+                // A whole body shows its vertices.
+                ElementRef::Object(id) => st
+                    .mesh(id)
+                    .map(|m| {
+                        m.vertices
+                            .iter()
+                            .map(|v| ElementRef::Vertex { body: id, v: v.id })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 _ => Vec::new(),
             };
             for v in verts {
@@ -160,7 +172,7 @@ pub fn see_through(
                         point,
                         weight: 1.0,
                         inside: inside(point),
-                        moved: point + d,
+                        moved: t.transform_point3(point),
                     });
                 }
             }

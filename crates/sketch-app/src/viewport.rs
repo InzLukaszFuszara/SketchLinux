@@ -19,8 +19,8 @@ use sketch_core::construction::{
 };
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
-    DocError, Document, EditReport, ElementRef, Kind, Operation, Operator, PickMethod, Section,
-    SelectionError, SoftSelection,
+    DocError, Document, EditReport, ElementRef, FrameSource, Kind, Operation, Operator, PickMethod,
+    Section, SelectionError, SoftSelection, ToolFrame,
 };
 use sketch_render::{
     Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
@@ -95,6 +95,10 @@ pub struct ViewState {
     pub gizmo: bool,
     /// The gizmo moves and turns the section slab instead of the plane (Section tab).
     pub slab_gizmo: bool,
+    /// The gizmo moves and turns the tool frame instead of the plane (Modify tab).
+    pub frame_gizmo: bool,
+    /// The active modelling tool ("select" when none).
+    pub tool: String,
     /// The next click in the view sets the origin of the active plane.
     pub pick_origin: bool,
     /// The gizmo handle being dragged, with the plane's frame and the pointer ray at the press.
@@ -345,6 +349,11 @@ impl ViewState {
             _ => frame.n,
         };
         let step = sketch_core::nudge_step(self.plane_scale);
+        if self.frame_gizmo {
+            let step = sketch_core::nudge_step(self.doc.state().tool_frame().scale);
+            let origin = frame.origin + dir * step * sign;
+            return self.edit_tool_frame(|f| f.origin = origin, false);
+        }
         if self.slab_gizmo {
             let step = if axis == GizmoHandle::N && self.slab_depth > 0.0 {
                 self.slab_depth
@@ -357,8 +366,58 @@ impl ViewState {
         self.set_plane_origin(frame.origin + dir * step * sign, false)
     }
 
+    /// Changes the tool frame (a recorded step; `merge` joins a drag into one step). A frame
+    /// that followed the active plane becomes a typed one once its values change.
+    pub fn edit_tool_frame(
+        &mut self,
+        f: impl FnOnce(&mut ToolFrame),
+        merge: bool,
+    ) -> Result<(), DocError> {
+        let current = self.doc.state().tool_frame();
+        let mut frame = current;
+        f(&mut frame);
+        if frame.source == FrameSource::Plane
+            && (frame.origin, frame.pov, frame.scale)
+                != (current.origin, current.pov, current.scale)
+        {
+            frame.source = FrameSource::Typed;
+        }
+        self.store_tool_frame(frame, merge)
+    }
+
+    /// Stores a tool frame as one step, unless nothing changes; an unlocked frame of the
+    /// active plane is stored as "follow the plane".
+    pub fn store_tool_frame(&mut self, frame: ToolFrame, merge: bool) -> Result<(), DocError> {
+        let stored = (frame.source != FrameSource::Plane || frame.locked).then_some(frame);
+        if stored == self.doc.state().tool_frame {
+            return Ok(());
+        }
+        let op = Operation::SetToolFrame { frame: stored };
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
+    }
+
+    /// Switches the modelling tool; an unlocked tool frame returns to the active plane
+    /// (ROADMAP §3.13), a locked one is kept with its scale.
+    pub fn set_tool(&mut self, tool: &str) -> Result<(), DocError> {
+        if tool != self.tool && self.doc.state().tool_frame.is_some_and(|f| !f.locked) {
+            self.edit(Operation::SetToolFrame { frame: None })?;
+        }
+        self.tool = tool.to_owned();
+        Ok(())
+    }
+
     /// The frame the gizmo shows and changes.
     pub fn gizmo_frame(&self) -> Frame {
+        if self.frame_gizmo
+            && let Some(f) = self.doc.state().tool_frame().frame()
+        {
+            return f;
+        }
         if self.slab_gizmo
             && let Some(f) = self.doc.state().section.frame()
         {
@@ -670,7 +729,7 @@ impl ViewState {
         scene.plane = Frame::new(self.plane_origin, self.plane_pov).ok();
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
-        scene.gizmo_frame = self.slab_gizmo.then(|| self.gizmo_frame());
+        scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
         scene.selected = &self.selected;
         scene.hovered = self.hovered;
         scene.theme = self.theme;
@@ -766,6 +825,8 @@ impl Viewport {
             plane_grid: true,
             gizmo: false,
             slab_gizmo: false,
+            frame_gizmo: false,
+            tool: "select".into(),
             pick_origin: false,
             gizmo_drag: None,
             soft_points: Vec::new(),
@@ -1192,6 +1253,24 @@ impl Viewport {
                         let now = st.ray_at(d.x0 + dx, d.y0 + dy);
                         let plane = st.doc.state().active_plane;
                         let change = gizmo_drag(&frame, handle, press, now);
+                        if st.frame_gizmo {
+                            let r = match change {
+                                Some(GizmoChange::Origin(o)) => {
+                                    st.edit_tool_frame(|f| f.origin = o, true)
+                                }
+                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
+                                    .map_err(DocError::from)
+                                    .and_then(|pov| st.edit_tool_frame(|f| f.pov = pov, true)),
+                                None => Ok(()),
+                            };
+                            if let Err(e) = r {
+                                eprintln!("gizmo: {}", e.message_id());
+                            }
+                            drop(st);
+                            this.refresh();
+                            this.notify_document();
+                            return;
+                        }
                         if st.slab_gizmo {
                             let r = match change {
                                 Some(GizmoChange::Origin(o)) => {

@@ -428,6 +428,25 @@ drawn as a gizmo, can be **locked** across tool switches, and is always visible 
 bar. The Measurements box accepts frame coordinates (`u; w; n`, also in percent of the scale:
 `50 %; 0; 25 %`), an inline override (`pov 0 0 100`) and a scale (`100 % = 2 m`).
 
+**Transforms in the frame.** With `F = [U W N]` and the origin `o`, a tool's local transform `T`
+acts on a world point as `x' = o + F·T·Fᵀ·(x − o)` — the world transform conjugated by the frame:
+
+```
+move by d = (d_u, d_w, d_n):      x' = x + F·d                                       [MATH-13.2]
+rotate by θ about axis a ∈ {U,W,N} through o (right hand):
+                                  x' = o + R(a, θ)·(x − o)                           [MATH-13.3]
+scale by s = (s_u, s_w, s_n):     x' = o + F·diag(s)·Fᵀ·(x − o)                      [MATH-13.4]
+mirror across U–W:                x' = x − 2·((x − o)·N)·N                           [MATH-13.5]
+linear array, copy k = 1…c−1:     move by k·spacing along the axis
+circular array about N:           rotate by k·φ, φ = angle/c for ±360°, angle/(c−1) otherwise
+                                                                                     [MATH-13.6]
+```
+
+A move "by V" uses the frame's POV vector `V(p, s)` `[MATH-1.3]` (in frame coordinates
+`Fᵀ·V`), so with a scale of 1 m it moves exactly 1 m along the POV direction. A mirror (or a
+negative scale) flips the winding of the faces, so the renderer and the mesh export reverse
+them to keep the faces pointing outwards.
+
 | Tool | Use of the tool frame | Main options |
 |---|---|---|
 | **Extrude** (closed/open curves, sketch regions, text, mesh faces) | along `N` — perpendicular to the profile's plane by default, **oblique** for any other POV | distance, two-sided / symmetric, taper angle, up to point / face / body, new body / join / cut / intersect, **soft extrude** with the selection falloff (§3.8) |

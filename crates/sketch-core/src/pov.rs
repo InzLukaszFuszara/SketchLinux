@@ -32,6 +32,9 @@ pub enum PovParseError {
     /// The origin (`origin 0; 0; 3 m`) is not three lengths.
     #[error("Enter the origin as three lengths, e.g. origin 0; 0; 3 m")]
     Origin,
+    /// Frame coordinates (`u; w; n`) are not three lengths or percentages.
+    #[error("Enter frame coordinates as u; w; n, e.g. 50 %; 0; 25 mm")]
+    Coords,
 }
 
 /// Metre presets of the scale of 100 % in mm: 0.1 m, 1 m, 10 m and 100 m (ROADMAP §3.1).

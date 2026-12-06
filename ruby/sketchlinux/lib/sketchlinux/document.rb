@@ -368,6 +368,111 @@ module SketchLinux
     def hash = id.hash
   end
 
+  # The tool frame of the modelling tools (ROADMAP §3.13): origin, POV and scale of 100 % with
+  # their source (:plane, :typed, :picked, :view, :world). Every change is one undoable step.
+  # A locked frame keeps its values and scale when the tool changes; an unlocked one returns to
+  # the active plane.
+  class ToolFrame
+    SOURCES = %i[plane typed picked view world].freeze
+
+    def initialize(client)
+      @client = client
+    end
+
+    def state = @client.call("tool_frame.get")
+    def origin = state["origin"]
+    def pov = state["pov"]
+    def scale = state["scale"]
+    def source = state["source"].to_sym
+    def locked? = state["locked"]
+    def u = state["u"]
+    def w = state["w"]
+    def normal = state["n"]
+
+    # Sets the frame: a source and optionally `pov`, `origin` (point or text), `scale` (mm or
+    # text such as "1 m") and `locked`. `pick:` takes a face, an edge, two or three points or
+    # vertices (references, see {Ref}, or points); two points also set the scale to their
+    # distance. The picked direction becomes the canonical POV.
+    # @return [Hash] the new frame
+    def set(source: nil, pov: nil, origin: nil, scale: nil, pick: nil, locked: nil)
+      source = :picked if pick && source.nil?
+      @client.call("tool_frame.set",
+                   { source: source&.to_s, pov: pov, origin: origin, scale: scale,
+                     pick: pick && Array(pick), locked: locked }.compact)
+    end
+
+    def pick(*elements) = set(pick: elements)
+    def lock = set(locked: true)
+    def unlock = set(locked: false)
+
+    def pov=(vector)
+      set(source: :typed, pov: vector)
+    end
+
+    def scale=(value)
+      set(scale: value)
+    end
+
+    def origin=(point)
+      set(origin: point)
+    end
+
+    # What the Measurements box takes for the frame: "u; w; n" (also "50 %; 0; 25 %"),
+    # "pov 0 0 100", "100 % = 2 m" or "origin 0; 0; 3 m". With `origin: true` frame
+    # coordinates move the frame's origin there.
+    # @return [Hash] "frame" and, for coordinates, "point" with "local" and "world"
+    def input(text, origin: false) = @client.call("tool_frame.input", { text: text, origin: origin })
+
+    # Frame coordinates (mm) → world, and back.
+    def to_world(point) = @client.call("tool_frame.to_world", { point: point })
+    def to_local(point) = @client.call("tool_frame.to_local", { point: point })
+  end
+
+  # Move, Rotate, Scale, Mirror and Array in the tool frame (ROADMAP §3.13). Each works on
+  # `elements` (references, default: the selection) in `frame:` (a Hash with `pov`, `origin`,
+  # `scale`; default: the document's tool frame). Each call is one undoable feature on the
+  # timeline; calls with the same `at_ms` clock of a drag merge into one step. `copy: true`
+  # transforms copies (new objects with new ids) and keeps the originals. The selection follows:
+  # the copies, or for an array the originals and the copies.
+  # `preview: true` only shows the result in the see-through pass and returns {View#see_through}.
+  class Transform
+    def initialize(client)
+      @client = client
+    end
+
+    # Moves by `by` ([u, w, n] mm, a text such as "50 %; 0; 10 mm", or :pov for the frame's POV
+    # vector V), or `along:` an axis (:u, :w, :n) by `distance` (mm or text).
+    def move(by: nil, along: nil, distance: nil, **options)
+      by = "pov" if by == :pov
+      call("transform.move", { by: by, along: along&.to_s, distance: distance }, options)
+    end
+
+    # Rotates by `angle` degrees about :u, :w or :n through the frame's origin (right hand).
+    def rotate(angle:, axis: :n, **options) = call("transform.rotate", { angle: angle, axis: axis.to_s }, options)
+
+    # Scales about the frame's origin by one factor or by [u, w, n] factors.
+    def scale(factor:, **options) = call("transform.scale", { factor: factor }, options)
+
+    # Mirrors across the frame's U–W plane; `copy: true` keeps the original.
+    def mirror(**options) = call("transform.mirror", {}, options)
+
+    # An array of `count` items including the original: :linear along `axis` with `spacing`
+    # (mm or text such as "50 %"), or :circular about N over `angle` degrees.
+    def array(count:, kind: :linear, axis: :u, spacing: nil, angle: 360, **options)
+      params = { count: count, kind: kind.to_s }
+      params.merge!(kind.to_sym == :linear ? { axis: axis.to_s, spacing: spacing } : { angle: angle })
+      call("transform.array", params, options)
+    end
+
+    private
+
+    def call(method, params, options)
+      frame = options[:frame]
+      frame = frame.to_h { |k, v| [k.to_s, v] } if frame
+      @client.call(method, params.merge(options.slice(:elements, :copy, :preview, :at_ms)).merge(frame: frame).compact)
+    end
+  end
+
   # The open document.
   class Document
     def initialize(client)
@@ -390,6 +495,12 @@ module SketchLinux
     def pov_scale=(value)
       @client.call("document.set_pov_scale", value.is_a?(String) ? { text: value } : { scale: Float(value) })
     end
+
+    # @return [ToolFrame]
+    def tool_frame = ToolFrame.new(@client)
+
+    # @return [Transform] Move, Rotate, Scale, Mirror and Array in the tool frame
+    def transform = Transform.new(@client)
 
     # @return [Array<SectionPlane>]
     def section_planes = @client.call("section_plane.list").map { |s| SectionPlane.new(@client, s["id"]) }

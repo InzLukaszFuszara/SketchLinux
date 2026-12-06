@@ -311,6 +311,128 @@ pub struct DocumentState {
     /// Soft-selection falloff of the document (ROADMAP §3.8); `None` until it is first set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soft: Option<SoftSelection>,
+    /// The tool frame of the modelling tools (ROADMAP §3.13); `None` follows the active plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_frame: Option<ToolFrame>,
+}
+
+/// Where the tool frame comes from (ROADMAP §3.13).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameSource {
+    /// The active sketch plane (the default): follows it while unlocked.
+    Plane,
+    /// A typed POV.
+    Typed,
+    /// Picked geometry: a face, an edge, two or three points (canonical POV `[MATH-13.1]`).
+    Picked,
+    /// The view direction.
+    View,
+    /// The world: zero POV at the world origin.
+    World,
+}
+
+impl FrameSource {
+    /// Every source in UI order.
+    pub const ALL: [FrameSource; 5] = [
+        FrameSource::Plane,
+        FrameSource::Typed,
+        FrameSource::Picked,
+        FrameSource::View,
+        FrameSource::World,
+    ];
+
+    /// API name.
+    pub fn name(self) -> &'static str {
+        match self {
+            FrameSource::Plane => "plane",
+            FrameSource::Typed => "typed",
+            FrameSource::Picked => "picked",
+            FrameSource::View => "view",
+            FrameSource::World => "world",
+        }
+    }
+
+    /// English label (message id).
+    pub fn label(self) -> &'static str {
+        match self {
+            FrameSource::Plane => "Active plane",
+            FrameSource::Typed => "Typed",
+            FrameSource::Picked => "Picked geometry",
+            FrameSource::View => "View",
+            FrameSource::World => "World",
+        }
+    }
+
+    /// Parses an API name.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+/// The tool frame (ROADMAP §3.13): origin, POV and scale of 100 % shared by every modelling
+/// tool, with its source. A locked frame keeps its values (and scale) across tool switches and
+/// no longer follows the active plane.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ToolFrame {
+    /// Where the frame comes from.
+    pub source: FrameSource,
+    /// Origin (mm).
+    pub origin: DVec3,
+    /// Percent-offset vector.
+    pub pov: Pov,
+    /// Scale of 100 % (mm).
+    pub scale: f64,
+    /// Kept across tool switches.
+    #[serde(default)]
+    pub locked: bool,
+}
+
+impl ToolFrame {
+    /// The frame `(o; U, W, N)`.
+    pub fn frame(&self) -> Option<Frame> {
+        Frame::new(self.origin, self.pov).ok()
+    }
+
+    /// The frame taken from `source`, keeping the other values of `self`: the active plane's
+    /// origin, vector and scale, or the world's (zero POV at the origin, the document's scale
+    /// of 100 %). Picked geometry and the view need more than the source: see
+    /// [`crate::construct::picked_frame`] and [`ToolFrame::facing`].
+    pub fn with_source(self, st: &DocumentState, source: FrameSource) -> ToolFrame {
+        let mut f = ToolFrame { source, ..self };
+        match source {
+            FrameSource::Plane => {
+                let plane = &st.planes[&st.active_plane];
+                (f.origin, f.pov, f.scale) = (plane.origin, plane.pov, plane.scale);
+            }
+            FrameSource::World => {
+                (f.origin, f.pov, f.scale) = (DVec3::ZERO, Pov::FLOOR_PLAN, st.pov_scale);
+            }
+            _ => {}
+        }
+        f
+    }
+
+    /// The frame facing a direction (the view: `towards` points to the viewer), with its
+    /// canonical POV `[MATH-13.1]`; origin and scale are kept.
+    pub fn facing(
+        self,
+        source: FrameSource,
+        towards: DVec3,
+    ) -> Result<ToolFrame, sketch_core::PovError> {
+        Ok(ToolFrame {
+            source,
+            pov: Pov::canonical_from_normal(towards)?,
+            ..self
+        })
+    }
+
+    /// Valid: a usable POV, a positive finite scale and a finite origin.
+    pub fn is_valid(&self) -> bool {
+        self.frame().is_some()
+            && self.origin.is_finite()
+            && sketch_core::check_scale(self.scale).is_ok()
+    }
 }
 
 /// A section plane (ROADMAP §7 M3.8): a plane that, while active, removes everything in front
@@ -484,11 +606,29 @@ impl Default for DocumentState {
             section_planes: BTreeMap::new(),
             active_section_plane: None,
             soft: None,
+            tool_frame: None,
         }
     }
 }
 
 impl DocumentState {
+    /// The tool frame in effect: the stored one, or the active plane's while the frame follows
+    /// it (no frame stored, or source *plane* and not locked).
+    pub fn tool_frame(&self) -> ToolFrame {
+        let plane = &self.planes[&self.active_plane];
+        let follow = ToolFrame {
+            source: FrameSource::Plane,
+            origin: plane.origin,
+            pov: plane.pov,
+            scale: plane.scale,
+            locked: false,
+        };
+        match self.tool_frame {
+            Some(f) if f.source != FrameSource::Plane || f.locked => f,
+            _ => follow,
+        }
+    }
+
     /// Hands out a fresh id.
     pub fn fresh_id(&mut self) -> Id {
         self.next_id += 1;

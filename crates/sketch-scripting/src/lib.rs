@@ -26,9 +26,9 @@ use sketch_core::units::{format_length, parse_length, parse_length_or_percent};
 use sketch_core::{Pov, PovEntry, PovParseError, Unit};
 use sketch_doc::file::{self, FileError};
 use sketch_doc::{
-    Construction, Distance, DocError, Document, DocumentState, EditReport, ElementRef, Filter, Id,
-    Input, Kind, ObjectKind, Operation, Operator, PickMethod, PolyMesh, Section, SelectionError,
-    SetRecipe, SoftSelection,
+    Construction, Distance, DocError, Document, DocumentState, EditReport, ElementRef, Filter,
+    FrameSource, Id, Input, Kind, ObjectKind, Operation, Operator, PickMethod, PolyMesh, Section,
+    SelectionError, SetRecipe, SoftSelection, ToolFrame,
 };
 
 use crate::view::{View, vec, viewport_param};
@@ -150,6 +150,16 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "section_plane.remove",
     "section_plane.outline",
     "section_plane.export_svg",
+    "tool_frame.get",
+    "tool_frame.set",
+    "tool_frame.input",
+    "tool_frame.to_world",
+    "tool_frame.to_local",
+    "transform.move",
+    "transform.rotate",
+    "transform.scale",
+    "transform.mirror",
+    "transform.array",
 ];
 
 /// JSON-RPC error code for domain errors (invalid geometry, nothing to undo, …).
@@ -317,6 +327,18 @@ fn parse_pov(params: &Value) -> Option<Pov> {
         return None;
     }
     Some(Pov::new(a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?))
+}
+
+/// The tool frame as JSON: `source`, `origin`, `pov`, `scale`, `locked` and the axes `u`, `w`,
+/// `n` (`null` for an unusable POV).
+fn tool_frame_json(f: &ToolFrame) -> Value {
+    let frame = f.frame();
+    json!({
+        "source": f.source.name(), "origin": f.origin.to_array(),
+        "pov": [f.pov.x, f.pov.y, f.pov.z], "scale": f.scale, "locked": f.locked,
+        "u": frame.map(|f| f.u.to_array()), "w": frame.map(|f| f.w.to_array()),
+        "n": frame.map(|f| f.n.to_array()),
+    })
 }
 
 /// A section as JSON: display mode, slab place and size, and the slab's reference point and
@@ -624,6 +646,285 @@ impl Host {
             .ok_or_else(|| self.message_error("Select something to centre the soft selection on"))
     }
 
+    /// The tool frame described by `tool_frame.set` parameters: `source` (default: the current
+    /// one), `pov`, `origin`, `scale` (number or text), `pick` (a face, an edge, two or three
+    /// points or vertices) and `locked`; values not given are kept.
+    fn tool_frame_input(&self, p: &Value) -> Result<ToolFrame, Value> {
+        let st = self.st();
+        let unit = st.unit;
+        let current = st.tool_frame();
+        // Without a source (or picked geometry) the frame keeps its values; a source recomputes it.
+        let source = match p.get("source").and_then(Value::as_str) {
+            None if p.get("pick").is_some() => Some(FrameSource::Picked),
+            None => None,
+            Some(name) => Some(FrameSource::parse(name).ok_or_else(|| {
+                invalid_params("source must be plane, typed, picked, view or world")
+            })?),
+        };
+        let mut frame = match source.unwrap_or(FrameSource::Typed) {
+            _ if source.is_none() => current,
+            source @ FrameSource::View => {
+                let cam = &self.view.camera;
+                current
+                    .facing(source, cam.eye() - cam.pivot)
+                    .map_err(|e| self.domain(&DocError::Pov(e)))?
+            }
+            FrameSource::Picked => {
+                let items = p
+                    .get("pick")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| invalid_params("pick: a face, an edge, two or three points"))?;
+                let inputs = items
+                    .iter()
+                    .map(|v| construction_input(v, unit))
+                    .collect::<Result<Vec<_>, _>>()?;
+                sketch_doc::construct::picked_tool_frame(st, current, &inputs)
+                    .map_err(|e| self.domain(&e))?
+            }
+            source => current.with_source(st, source),
+        };
+        if p.get("pov").is_some() {
+            frame.pov = parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?;
+        }
+        if let Some(v) = p.get("origin").filter(|v| !v.is_null()) {
+            frame.origin = match construction_input(v, unit)? {
+                Input::Point(o) => o,
+                _ => return Err(invalid_params("origin: a point")),
+            };
+        }
+        match p.get("scale") {
+            None | Some(Value::Null) => {}
+            Some(Value::String(text)) => {
+                frame.scale = sketch_core::units::parse_length(text, unit).map_err(|_| {
+                    self.message_error(&sketch_core::PovParseError::Scale.to_string())
+                })?;
+            }
+            Some(v) => {
+                frame.scale = v
+                    .as_f64()
+                    .ok_or_else(|| invalid_params("scale: mm or a text"))?;
+            }
+        }
+        if let Some(locked) = p.get("locked").and_then(Value::as_bool) {
+            frame.locked = locked;
+        }
+        // A frame of the active plane with other values is a typed one.
+        let plane = current.with_source(st, FrameSource::Plane);
+        if frame.source == FrameSource::Plane
+            && (frame.origin, frame.pov, frame.scale) != (plane.origin, plane.pov, plane.scale)
+        {
+            frame.source = FrameSource::Typed;
+        }
+        Ok(frame)
+    }
+
+    /// The frame of a transform: `frame` (`pov`, `origin`, `scale`, as for `tool_frame.set`)
+    /// or the tool frame.
+    fn transform_frame(&self, p: &Value) -> Result<ToolFrame, Value> {
+        match p.get("frame") {
+            None | Some(Value::Null) => Ok(self.st().tool_frame()),
+            Some(f) => {
+                let mut params = f.clone();
+                if let Some(o) = params.as_object_mut() {
+                    o.entry("source").or_insert(json!("typed"));
+                }
+                self.tool_frame_input(&params)
+            }
+        }
+    }
+
+    /// A length in mm: a number, or a text in any unit or in percent of the frame's scale.
+    fn frame_length(&self, v: Option<&Value>, frame: &ToolFrame, what: &str) -> Result<f64, Value> {
+        match v {
+            Some(Value::String(text)) => {
+                sketch_core::units::parse_length_or_percent(text, self.st().unit, frame.scale)
+                    .map_err(|_| invalid_params(&format!("{what}: a length, e.g. 5 mm or 10 %")))
+            }
+            Some(v) => v
+                .as_f64()
+                .ok_or_else(|| invalid_params(&format!("{what}: mm or a text"))),
+            None => Err(invalid_params(&format!("{what} required"))),
+        }
+    }
+
+    /// What a `transform.*` call asks for.
+    fn transform_kind(
+        &self,
+        method: &str,
+        p: &Value,
+        frame: &ToolFrame,
+    ) -> Result<sketch_doc::TransformKind, Value> {
+        use sketch_doc::TransformKind as K;
+        let axis = |key: &str, default: Option<sketch_core::Axis>| match p
+            .get(key)
+            .and_then(Value::as_str)
+        {
+            Some(a) => sketch_core::Axis::parse(a)
+                .ok_or_else(|| invalid_params(&format!("{key}: u, w or n"))),
+            None => default.ok_or_else(|| invalid_params(&format!("{key} required"))),
+        };
+        let number = |key: &str| {
+            p.get(key)
+                .and_then(Value::as_f64)
+                .ok_or_else(|| invalid_params(&format!("{key}: a number")))
+        };
+        Ok(match method {
+            "transform.move" => {
+                // `by`: [u, w, n] mm, a text such as "50 %; 0; 10 mm", or "pov" (the frame's
+                // POV vector V, [MATH-1.3]); or `along` an axis by `distance`.
+                let by = match p.get("by") {
+                    Some(Value::String(t)) if t.trim().eq_ignore_ascii_case("pov") => {
+                        let f = frame
+                            .frame()
+                            .ok_or_else(|| self.domain(&DocError::WrongKind))?;
+                        let v = frame
+                            .pov
+                            .vector(frame.scale)
+                            .map_err(|e| self.domain(&DocError::Pov(e)))?;
+                        f.matrix().transpose() * v
+                    }
+                    Some(Value::String(t)) => {
+                        match sketch_core::FrameEntry::parse(t, self.st().unit, frame.scale) {
+                            Ok(sketch_core::FrameEntry::Coords(c)) => c,
+                            _ => {
+                                return Err(self.message_error(
+                                    &sketch_core::PovParseError::Coords.to_string(),
+                                ));
+                            }
+                        }
+                    }
+                    Some(v) => vec(v)
+                        .filter(|a| a.len() == 3)
+                        .map(|a| DVec3::new(a[0], a[1], a[2]))
+                        .ok_or_else(|| invalid_params("by: [u, w, n], a text or \"pov\""))?,
+                    None => {
+                        let a = axis("along", None)?;
+                        a.local() * self.frame_length(p.get("distance"), frame, "distance")?
+                    }
+                };
+                K::Move { by }
+            }
+            "transform.rotate" => K::Rotate {
+                axis: axis("axis", Some(sketch_core::Axis::N))?,
+                degrees: number("angle")?,
+            },
+            "transform.scale" => {
+                let factors = match p.get("factor") {
+                    Some(v) => match vec(v).filter(|a| a.len() == 3) {
+                        Some(a) => DVec3::new(a[0], a[1], a[2]),
+                        None => DVec3::splat(
+                            v.as_f64()
+                                .ok_or_else(|| invalid_params("factor: a number or [u, w, n]"))?,
+                        ),
+                    },
+                    None => return Err(invalid_params("factor required")),
+                };
+                K::Scale { factors }
+            }
+            "transform.mirror" => K::Mirror,
+            _ => {
+                let count = p
+                    .get("count")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| invalid_params("count: a whole number"))?
+                    as usize;
+                match p.get("kind").and_then(Value::as_str).unwrap_or("linear") {
+                    "linear" => K::LinearArray {
+                        axis: axis("axis", Some(sketch_core::Axis::U))?,
+                        count,
+                        spacing: self.frame_length(p.get("spacing"), frame, "spacing")?,
+                    },
+                    "circular" => K::CircularArray {
+                        count,
+                        angle: p.get("angle").and_then(Value::as_f64).unwrap_or(360.0),
+                    },
+                    _ => return Err(invalid_params("kind: linear or circular")),
+                }
+            }
+        })
+    }
+
+    /// Applies a transform to `elements` (default: the selection); the selection follows:
+    /// the copies for a copy, the originals and the copies for an array (ROADMAP §3.4).
+    fn transform(
+        &mut self,
+        frame: ToolFrame,
+        kind: sketch_doc::TransformKind,
+        p: &Value,
+    ) -> Result<Value, Value> {
+        let elements: Vec<ElementRef> = match p.get("elements") {
+            Some(_) => param(p, "elements")?,
+            None => self.document.selection.items().iter().copied().collect(),
+        };
+        if elements.is_empty() {
+            return Err(self.message_error("Select something to transform"));
+        }
+        let copy = p.get("copy").and_then(Value::as_bool).unwrap_or(false);
+        let copies = kind.copies(copy);
+        let needed: usize = copies
+            * elements
+                .iter()
+                .map(|e| match e {
+                    ElementRef::Object(id) => sketch_doc::ops::subtree_size(self.st(), *id),
+                    _ => 0,
+                })
+                .sum::<usize>();
+        let ids: Vec<Id> = (0..needed).map(|_| self.document.fresh_id()).collect();
+        let op = Operation::Transform {
+            elements: elements.clone(),
+            frame,
+            kind,
+            copy,
+            ids: ids.clone(),
+        };
+        let r = self.edit(op, p)?;
+        // The new top-level copies: the first id of each subtree.
+        let mut tops = Vec::new();
+        let mut next = ids.iter();
+        for _ in 0..copies {
+            for e in &elements {
+                if let ElementRef::Object(id) = e {
+                    let size = sketch_doc::ops::subtree_size(self.st(), *id);
+                    if let Some(first) = next.next() {
+                        tops.push(ElementRef::Object(*first));
+                    }
+                    for _ in 1..size {
+                        next.next();
+                    }
+                }
+            }
+        }
+        if !tops.is_empty() {
+            let mut selected = if kind.is_array() {
+                elements.clone()
+            } else {
+                Vec::new()
+            };
+            selected.extend(tops.iter().copied());
+            self.pick(
+                PickMethod::Elements {
+                    elements: selected,
+                    how: "transform".into(),
+                },
+                &json!({"operator": "replace"}),
+            )?;
+        }
+        Ok(json!({
+            "copies": tops,
+            "selection": self.document.selection.items(),
+            "revision": self.report(r)["revision"],
+        }))
+    }
+
+    /// Stores the tool frame as one undo step, unless it is already in effect.
+    fn set_tool_frame(&mut self, frame: ToolFrame, p: &Value) -> Result<(), Value> {
+        let stored = (frame.source != FrameSource::Plane || frame.locked).then_some(frame);
+        if stored != self.st().tool_frame {
+            self.edit(Operation::SetToolFrame { frame: stored }, p)?;
+        }
+        Ok(())
+    }
+
     fn section_plane_json(&self, id: Id) -> Value {
         let Some(sp) = self.st().section_planes.get(&id) else {
             return Value::Null;
@@ -650,7 +951,13 @@ impl Host {
             .collect();
         json!({
             "selected": st.selected, "elsewhere": st.elsewhere, "affected": st.affected,
-            "ghosts": ghosts, "preview": self.view.preview.map(|d| d.to_array()),
+            "ghosts": ghosts,
+            // The previewed transform: its translation, and its 3×3 part by columns.
+            "preview": self.view.preview.map(|t| json!({
+                "translation": t.translation.to_array(),
+                "matrix": [t.matrix3.x_axis.to_array(), t.matrix3.y_axis.to_array(),
+                           t.matrix3.z_axis.to_array()],
+            })),
         })
     }
 
@@ -1234,10 +1541,19 @@ impl Host {
             }
             "view.set_tool" => {
                 // Tools arrive with M3+; switching never changes the selection (ROADMAP §3.4).
-                const TOOLS: [&str; 4] = ["select", "pen", "move", "orbit"];
+                const TOOLS: [&str; 8] = [
+                    "select", "pen", "move", "rotate", "scale", "mirror", "array", "orbit",
+                ];
                 let tool = p.get("tool").and_then(Value::as_str).unwrap_or("select");
                 if !TOOLS.contains(&tool) {
-                    return Err(invalid_params("tool must be select, pen, move or orbit"));
+                    return Err(invalid_params(
+                        "tool must be select, pen, move, rotate, scale, mirror, array or orbit",
+                    ));
+                }
+                // An unlocked tool frame returns to the active plane when the tool changes
+                // (ROADMAP §3.13); a locked one is kept with its scale.
+                if tool != self.tool && self.st().tool_frame.is_some_and(|f| !f.locked) {
+                    self.edit(Operation::SetToolFrame { frame: None }, p)?;
                 }
                 self.tool = tool.to_owned();
                 Ok(json!({"tool": self.tool, "selected": self.document.selection.items().len()}))
@@ -1254,6 +1570,7 @@ impl Host {
                             .soft
                             .as_ref()
                             .and_then(SoftSelection::frame)
+                            .or_else(|| self.st().tool_frame().frame())
                             .unwrap_or_else(|| self.document.active_plane().frame());
                         let dir = match along.as_str() {
                             Some("u") => frame.u,
@@ -1274,7 +1591,9 @@ impl Host {
                                 .ok_or_else(|| invalid_params("distance: a length"))?,
                         };
                         let delta = dir * distance;
-                        delta.is_finite().then_some(delta)
+                        delta
+                            .is_finite()
+                            .then(|| glam::DAffine3::from_translation(delta))
                     }
                 };
                 self.view.sync(&self.document);
@@ -1398,6 +1717,91 @@ impl Host {
                         .collect::<Vec<_>>()
                 ))
             }
+            "transform.move" | "transform.rotate" | "transform.scale" | "transform.mirror"
+            | "transform.array" => {
+                let frame = self.transform_frame(p)?;
+                let kind = self.transform_kind(method, p, &frame)?;
+                if p.get("preview").and_then(Value::as_bool).unwrap_or(false) {
+                    // Shows the transform in the see-through pass without applying it; arrays
+                    // show their first copy (ROADMAP §3.15 *Rules*).
+                    self.view.sync(&self.document);
+                    let f = frame
+                        .frame()
+                        .ok_or_else(|| self.domain(&DocError::WrongKind))?;
+                    let t = kind
+                        .transforms(&f)
+                        .map_err(|e| self.domain(&DocError::Transform(e)))?;
+                    self.view.preview = t.first().copied();
+                    self.view.sync(&self.document);
+                    return Ok(self.see_through_json());
+                }
+                self.transform(frame, kind, p)
+            }
+            "tool_frame.get" => Ok(tool_frame_json(&self.st().tool_frame())),
+            "tool_frame.set" => {
+                let frame = self.tool_frame_input(p)?;
+                self.set_tool_frame(frame, p)?;
+                Ok(tool_frame_json(&self.st().tool_frame()))
+            }
+            "tool_frame.input" => {
+                // What the Measurements box holds for the tool frame (ROADMAP §3.13).
+                let text: String = param(p, "text")?;
+                let mut frame = self.st().tool_frame();
+                let entry = sketch_core::FrameEntry::parse(&text, self.st().unit, frame.scale)
+                    .map_err(|e| self.message_error(&e.to_string()))?;
+                let mut point = Value::Null;
+                match entry {
+                    sketch_core::FrameEntry::Pov(pov) => {
+                        frame.pov = pov;
+                        frame.source = FrameSource::Typed;
+                    }
+                    sketch_core::FrameEntry::Scale(scale) => {
+                        frame.scale = scale;
+                        if frame.source == FrameSource::Plane {
+                            frame.source = FrameSource::Typed;
+                        }
+                    }
+                    sketch_core::FrameEntry::Origin(o) => {
+                        frame.origin = o;
+                        if frame.source == FrameSource::Plane {
+                            frame.source = FrameSource::Typed;
+                        }
+                    }
+                    sketch_core::FrameEntry::Coords(local) => {
+                        let f = frame
+                            .frame()
+                            .ok_or_else(|| self.domain(&DocError::WrongKind))?;
+                        let world = f.to_world(local);
+                        point = json!({"local": local.to_array(), "world": world.to_array()});
+                        // `origin: true` moves the frame there (the frame widget's use of it).
+                        if p.get("origin").and_then(Value::as_bool).unwrap_or(false) {
+                            frame.origin = world;
+                            if frame.source == FrameSource::Plane {
+                                frame.source = FrameSource::Typed;
+                            }
+                        }
+                    }
+                }
+                self.set_tool_frame(frame, p)?;
+                Ok(json!({"frame": tool_frame_json(&self.st().tool_frame()), "point": point}))
+            }
+            "tool_frame.to_world" | "tool_frame.to_local" => {
+                let point = vec(p.get("point").unwrap_or(&Value::Null))
+                    .filter(|a| a.len() == 3)
+                    .ok_or_else(|| invalid_params("point [x, y, z]"))?;
+                let point = DVec3::new(point[0], point[1], point[2]);
+                let f = self
+                    .st()
+                    .tool_frame()
+                    .frame()
+                    .ok_or_else(|| self.domain(&DocError::WrongKind))?;
+                let out = if method == "tool_frame.to_world" {
+                    f.to_world(point)
+                } else {
+                    f.to_local(point)
+                };
+                Ok(json!(out.to_array()))
+            }
             "view.see_through" => {
                 self.view.sync(&self.document);
                 Ok(self.see_through_json())
@@ -1461,8 +1865,15 @@ impl Host {
                 Ok(json!({
                     "vertices": m.vertices.iter().map(|v| json!({"id": v.id,
                         "position": t.transform_point3(v.pos).to_array()})).collect::<Vec<_>>(),
-                    "faces": m.faces.iter().map(|f| json!({"id": f.id, "vertices": f.verts}))
-                        .collect::<Vec<_>>(),
+                    // A mirrored placement reverses the faces' order, so that they keep facing
+                    // outwards in world coordinates.
+                    "faces": m.faces.iter().map(|f| {
+                        let mut verts = f.verts.clone();
+                        if t.matrix3.determinant() < 0.0 {
+                            verts.reverse();
+                        }
+                        json!({"id": f.id, "vertices": verts})
+                    }).collect::<Vec<_>>(),
                 }))
             }
             "document.query" => {

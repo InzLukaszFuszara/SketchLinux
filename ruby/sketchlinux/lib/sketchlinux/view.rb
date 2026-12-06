@@ -148,7 +148,7 @@ module SketchLinux
     end
 
     # Previews a move of the selection without applying it: `along` is :u, :w or :n of the
-    # soft selection's frame (the active plane's without one) or a direction [x, y, z];
+    # soft selection's frame (the tool frame's without one) or a direction [x, y, z];
     # `distance` is mm or a text such as "5 mm" or "10 %". Returns {#see_through}.
     def preview_move(along:, distance: 1.0)
       along = along.is_a?(Symbol) ? along.to_s : along

@@ -524,6 +524,49 @@ fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>) -> Result<Vec<f64>, Error> {
     Ok(quat_out(sketch_core::camera::look_at_plane(&frame)))
 }
 
+/// `ToolFrame.transform(origin, pov, kind, args, point) → [[x, y, z], …]` — the point moved by a
+/// tool in the frame: `move` `[u, w, n]` `[MATH-13.2]`, `rotate` `[axis, degrees]` `[MATH-13.3]`,
+/// `scale` `[su, sw, sn]` `[MATH-13.4]`, `mirror` `[]` `[MATH-13.5]`, `linear_array`
+/// `[axis, count, spacing]` and `circular_array` `[count, angle]` `[MATH-13.6]` (one point per
+/// copy). Axes are 0 = U, 1 = W, 2 = N.
+fn tool_frame_transform(
+    ruby: &Ruby,
+    origin: Vec<f64>,
+    p: Vec<f64>,
+    kind: String,
+    args: Vec<f64>,
+    point: Vec<f64>,
+) -> Result<Vec<Vec<f64>>, Error> {
+    use sketch_core::toolframe as tf;
+    let frame = Frame::new(vec3(ruby, origin)?, pov(ruby, p)?)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let axis = |i: f64| match i as i64 {
+        0 => Ok(tf::Axis::U),
+        1 => Ok(tf::Axis::W),
+        2 => Ok(tf::Axis::N),
+        _ => Err(arg_error(ruby, "axis must be 0, 1 or 2")),
+    };
+    let bad = |e: tf::TransformError| arg_error(ruby, e.to_string());
+    let transforms = match (kind.as_str(), args.as_slice()) {
+        ("move", [u, w, n]) => vec![tf::frame_move(&frame, DVec3::new(*u, *w, *n)).map_err(bad)?],
+        ("rotate", [a, deg]) => vec![tf::frame_rotate(&frame, axis(*a)?, *deg).map_err(bad)?],
+        ("scale", [u, w, n]) => vec![tf::frame_scale(&frame, DVec3::new(*u, *w, *n)).map_err(bad)?],
+        ("mirror", []) => vec![tf::frame_mirror(&frame)],
+        ("linear_array", [a, count, spacing]) => {
+            tf::linear_array(&frame, axis(*a)?, *count as usize, *spacing).map_err(bad)?
+        }
+        ("circular_array", [count, angle]) => {
+            tf::circular_array(&frame, *count as usize, *angle).map_err(bad)?
+        }
+        _ => return Err(arg_error(ruby, format!("unknown transform: {kind}"))),
+    };
+    let x = vec3(ruby, point)?;
+    Ok(transforms
+        .iter()
+        .map(|t| t.transform_point3(x).to_array().to_vec())
+        .collect())
+}
+
 /// Defines `SketchLinux::Native` when Ruby requires the extension.
 #[magnus::init]
 fn init(ruby: &Ruby) -> Result<(), Error> {
@@ -537,6 +580,8 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     pov_mod.define_singleton_method("vector", function!(pov_vector, 2))?;
     pov_mod.define_singleton_method("percent_length", function!(pov_percent_length, 2))?;
     plane.define_singleton_method("percent_point", function!(plane_percent_point, 4))?;
+    let tool_frame = native.define_module("ToolFrame")?;
+    tool_frame.define_singleton_method("transform", function!(tool_frame_transform, 5))?;
     let slab = native.define_module("Slab")?;
     slab.define_singleton_method("contains?", function!(slab_contains, 5))?;
     let falloff = native.define_module("Falloff")?;

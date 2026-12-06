@@ -39,8 +39,8 @@ pub(crate) struct View {
     soft_points: Vec<(DVec3, f64)>,
     /// Draw the soft selection's heat map and radius rings.
     heat_map: bool,
-    /// A previewed move (world, mm), not applied to the document.
-    pub(crate) preview: Option<DVec3>,
+    /// A previewed transform (world), not applied to the document.
+    pub(crate) preview: Option<glam::DAffine3>,
     /// The see-through items of the last sync.
     pub(crate) see_through: sketch_doc::overlay::SeeThrough,
     elsewhere: Vec<DVec3>,

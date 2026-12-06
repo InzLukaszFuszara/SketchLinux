@@ -1099,3 +1099,105 @@ fn section_plane_edits_merge_and_have_labels() {
         assert_eq!(op.name(), name);
     }
 }
+
+#[test]
+fn the_tool_frame_follows_the_plane_until_set_or_locked() {
+    use crate::model::{FrameSource, ToolFrame};
+    let mut st = DocumentState::default();
+    let plane = st.active_plane;
+    st.planes.get_mut(&plane).unwrap().pov = sketch_core::Pov::new(0.0, 0.0, 50.0);
+    st.planes.get_mut(&plane).unwrap().scale = 250.0;
+    let f = st.tool_frame();
+    assert_eq!(f.source, FrameSource::Plane);
+    assert_eq!(f.pov, sketch_core::Pov::new(0.0, 0.0, 50.0));
+    assert_eq!(f.scale, 250.0);
+    assert!(!f.locked);
+    let typed = ToolFrame {
+        source: FrameSource::Typed,
+        origin: DVec3::new(1.0, 2.0, 3.0),
+        pov: sketch_core::Pov::new(0.0, 0.0, 100.0),
+        scale: 40.0,
+        locked: false,
+    };
+    let op = Operation::SetToolFrame { frame: Some(typed) };
+    assert_eq!(op.label(), "Change tool frame");
+    assert_eq!(op.name(), "set_tool_frame");
+    op.apply(&mut st).unwrap();
+    assert_eq!(st.tool_frame(), typed);
+    // A stored plane frame is followed while unlocked, kept while locked.
+    let snapshot = ToolFrame {
+        source: FrameSource::Plane,
+        ..typed
+    };
+    Operation::SetToolFrame {
+        frame: Some(snapshot),
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.tool_frame().pov, sketch_core::Pov::new(0.0, 0.0, 50.0));
+    let locked = ToolFrame {
+        locked: true,
+        ..snapshot
+    };
+    Operation::SetToolFrame {
+        frame: Some(locked),
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.tool_frame(), locked);
+    Operation::SetToolFrame { frame: None }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.tool_frame.as_ref(), None);
+    // Invalid frames are refused and leave the state as it was.
+    let before = st.clone();
+    for bad in [
+        ToolFrame {
+            scale: 0.0,
+            ..typed
+        },
+        ToolFrame {
+            scale: f64::NAN,
+            ..typed
+        },
+        ToolFrame {
+            pov: sketch_core::Pov::new(f64::NAN, 0.0, 0.0),
+            ..typed
+        },
+        ToolFrame {
+            origin: DVec3::new(f64::INFINITY, 0.0, 0.0),
+            ..typed
+        },
+    ] {
+        assert!(
+            Operation::SetToolFrame { frame: Some(bad) }
+                .apply(&mut st)
+                .is_err()
+        );
+        assert_eq!(st, before);
+    }
+    // Consecutive changes merge into the last one.
+    let a = Operation::SetToolFrame { frame: Some(typed) };
+    let b = Operation::SetToolFrame { frame: None };
+    assert_eq!(b.merge_after(&a), Some(b.clone()));
+    assert_eq!(
+        b.merge_after(&Operation::SetSection {
+            section: Default::default()
+        }),
+        None
+    );
+}
+
+#[test]
+fn frame_sources() {
+    use crate::model::FrameSource;
+    for s in FrameSource::ALL {
+        assert_eq!(FrameSource::parse(s.name()), Some(s));
+        assert!(!s.label().is_empty());
+    }
+    assert_eq!(FrameSource::parse("nope"), None);
+    let labels: std::collections::BTreeSet<_> =
+        FrameSource::ALL.iter().map(|s| s.label()).collect();
+    assert_eq!(labels.len(), 5);
+    assert_eq!(FrameSource::Picked.label(), "Picked geometry");
+}

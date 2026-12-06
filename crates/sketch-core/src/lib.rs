@@ -16,6 +16,7 @@ pub mod mesh;
 pub mod pov;
 pub mod section;
 pub mod slab;
+pub mod toolframe;
 pub mod units;
 
 pub use bezier::CubicBezier;
@@ -28,6 +29,7 @@ pub use pov::{
     nudge_step, percent_length,
 };
 pub use slab::{Slab, SlabMode};
+pub use toolframe::{Axis, FrameEntry, TransformError};
 pub use units::{Unit, UnitError};
 
 /// Lengths below this value (in model units, millimetres) are treated as zero.

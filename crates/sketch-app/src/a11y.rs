@@ -85,6 +85,33 @@ pub fn name(w: &impl IsA<gtk::Widget>, label: &str) {
     });
 }
 
+thread_local! {
+    /// Accessible descriptions given through [`describe`], for the report.
+    static DESCRIPTIONS: std::cell::RefCell<Vec<(glib::WeakRef<gtk::Widget>, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Gives a control its accessible description (what a screen reader says after its name) and
+/// remembers it for the report.
+pub fn describe(w: &impl IsA<gtk::Widget>, text: &str) {
+    let w = w.upcast_ref::<gtk::Widget>();
+    w.update_property(&[gtk::accessible::Property::Description(text)]);
+    DESCRIPTIONS.with(|d| {
+        let mut d = d.borrow_mut();
+        d.retain(|(r, _)| r.upgrade().is_some_and(|x| &x != w));
+        d.push((w.downgrade(), text.to_owned()));
+    });
+}
+
+fn description_of(w: &gtk::Widget) -> Option<String> {
+    DESCRIPTIONS.with(|d| {
+        d.borrow()
+            .iter()
+            .find(|(r, _)| r.upgrade().as_ref() == Some(w))
+            .map(|(_, s)| s.clone())
+    })
+}
+
 /// The label given through [`name`], if any.
 fn label_of(w: &gtk::Widget) -> Option<String> {
     LABELS.with(|l| {
@@ -127,6 +154,7 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
             "name_source": source,
             "text": content_text(w),
             "label": label_of(w),
+            "description": description_of(w),
             "tooltip": w.tooltip_text().map(|t| t.to_string()),
             "keyboard": reaches_keyboard(w),
         }));

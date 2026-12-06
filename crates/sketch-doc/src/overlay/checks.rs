@@ -121,7 +121,12 @@ fn soft_weights_and_the_previewed_move() {
     let sel = Selection::default();
     let slab = floor_slab(0.0, 4.0);
     let delta = DVec3::new(0.0, 0.0, 4.0);
-    let s = see_through(&st, &sel, Some(&slab), Some(delta));
+    let s = see_through(
+        &st,
+        &sel,
+        Some(&slab),
+        Some(DAffine3::from_translation(delta)),
+    );
     // The far corner (√300 ≈ 17.3) is still weighted; every corner has a weight above 0.
     assert_eq!(s.affected.len(), 8);
     let origin = s.affected.iter().find(|m| m.point == DVec3::ZERO).unwrap();
@@ -170,13 +175,20 @@ fn a_move_without_soft_selection_moves_the_selected_vertices() {
     select(&st, &mut sel, vec![face, corner, ElementRef::Object(BOX)]);
     assert!(see_through(&st, &sel, None, None).affected.is_empty());
     let delta = DVec3::new(0.0, 0.0, 3.0);
-    let s = see_through(&st, &sel, None, Some(delta));
-    // The four corners of the face, the shared one only once.
-    assert_eq!(s.affected.len(), 4);
+    let s = see_through(&st, &sel, None, Some(DAffine3::from_translation(delta)));
+    // The four corners of the face, then the box's other four: each vertex only once.
+    assert_eq!(s.affected.len(), 8);
     for m in &s.affected {
         assert_eq!(m.weight, 1.0);
         assert_eq!(m.moved, m.point + delta);
-        assert_eq!(m.point.z, 0.0);
+    }
+    assert!(s.affected[..4].iter().all(|m| m.point.z == 0.0));
+    assert!(s.affected[4..].iter().all(|m| m.point.z == 10.0));
+    // A rotation moves each point by the transform.
+    let turn = DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
+    let s = see_through(&st, &sel, None, Some(turn));
+    for m in &s.affected {
+        assert!((m.moved - turn.transform_point3(m.point)).length() < 1e-12);
     }
     // An edge brings both of its ends.
     let (ElementRef::Vertex { v: a, .. }, ElementRef::Vertex { v: b, .. }) =
@@ -194,19 +206,19 @@ fn a_move_without_soft_selection_moves_the_selected_vertices() {
             b: a.max(b),
         }],
     );
-    let s = see_through(&st, &sel, None, Some(delta));
+    let s = see_through(&st, &sel, None, Some(DAffine3::from_translation(delta)));
     assert_eq!(s.affected.len(), 2);
     // A lone vertex moves by the whole delta.
     let mut sel = Selection::default();
     select(&st, &mut sel, vec![corner]);
-    let s = see_through(&st, &sel, None, Some(delta));
+    let s = see_through(&st, &sel, None, Some(DAffine3::from_translation(delta)));
     assert_eq!(s.affected.len(), 1);
     assert_eq!(s.affected[0].moved, delta);
     // A face that no longer exists brings nothing.
     let mut sel = Selection::default();
     select(&st, &mut sel, vec![ElementRef::Face { body: BOX, f: 999 }]);
     assert!(
-        see_through(&st, &sel, None, Some(delta))
+        see_through(&st, &sel, None, Some(DAffine3::from_translation(delta)))
             .affected
             .is_empty()
     );
