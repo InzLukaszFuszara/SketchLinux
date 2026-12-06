@@ -60,7 +60,12 @@ fn lex(text: &str) -> Result<Vec<(Tok, usize)>, QueryError> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
-    while i < chars.len() {
+    // Every pass consumes at least one character. The bound and the index-only inner scans keep
+    // a broken step (as a mutation test makes) from growing memory without end.
+    for _ in 0..chars.len() {
+        if i >= chars.len() {
+            break;
+        }
         let c = chars[i];
         let start = i;
         if c.is_whitespace() {
@@ -82,35 +87,33 @@ fn lex(text: &str) -> Result<Vec<(Tok, usize)>, QueryError> {
         }
         let c = chars[i];
         if c.is_ascii_digit() || (c == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit)) {
-            let mut s = String::new();
-            if negative {
-                s.push('-');
-            }
+            let begin = i;
             while i < chars.len()
                 && (chars[i].is_ascii_digit()
                     || ((chars[i] == '.' || chars[i] == ',')
                         && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
             {
-                s.push(if chars[i] == ',' { '.' } else { chars[i] });
                 i += 1;
             }
+            let digits = chars[begin..i]
+                .iter()
+                .map(|&d| if d == ',' { '.' } else { d });
+            let s: String = negative.then_some('-').into_iter().chain(digits).collect();
             let mut value: f64 = s.parse().map_err(|_| err("Not a number", start))?;
             // Optional unit with a power: mm, cm², in^2, ".
             let mut j = i;
             while j < chars.len() && chars[j] == ' ' {
                 j += 1;
             }
-            let mut sym = String::new();
             let mut k = j;
             if k < chars.len() && matches!(chars[k], '"' | '\'' | '″' | '′') {
-                sym.push(chars[k]);
                 k += 1;
             } else {
                 while k < chars.len() && chars[k].is_ascii_alphabetic() {
-                    sym.push(chars[k]);
                     k += 1;
                 }
             }
+            let sym: String = chars[j..k].iter().collect();
             let mut dim = None;
             if let Some(mm) = unit_mm(&sym) {
                 let mut power = 1;
@@ -129,14 +132,12 @@ fn lex(text: &str) -> Result<Vec<(Tok, usize)>, QueryError> {
             continue;
         }
         if c.is_alphabetic() || c == '_' {
-            let mut s = String::new();
             while i < chars.len()
                 && (chars[i].is_alphanumeric() || chars[i] == '_' || chars[i] == '.')
             {
-                s.push(chars[i]);
                 i += 1;
             }
-            let lower = s.to_lowercase();
+            let lower = chars[start..i].iter().collect::<String>().to_lowercase();
             let tok = match lower.as_str() {
                 "and" => Tok::Op("and"),
                 "or" => Tok::Op("or"),
@@ -147,15 +148,14 @@ fn lex(text: &str) -> Result<Vec<(Tok, usize)>, QueryError> {
             continue;
         }
         if c == '"' {
-            let mut s = String::new();
             i += 1;
             while i < chars.len() && chars[i] != '"' {
-                s.push(chars[i]);
                 i += 1;
             }
             if i >= chars.len() {
                 return Err(err("The text in quotes is not closed", start));
             }
+            let s = chars[start + 1..i].iter().collect();
             i += 1;
             out.push((Tok::Str(s), start));
             continue;
@@ -228,7 +228,11 @@ impl Parser {
     }
     fn or(&mut self) -> Result<Expr, QueryError> {
         let mut e = self.and()?;
-        while self.peek() == Some(&Tok::Op("or")) {
+        // Each pass takes a token, so there are never more passes than tokens.
+        for _ in 0..self.toks.len() {
+            if self.peek() != Some(&Tok::Op("or")) {
+                break;
+            }
             self.pos += 1;
             e = Expr::Or(Box::new(e), Box::new(self.and()?));
         }
@@ -236,7 +240,11 @@ impl Parser {
     }
     fn and(&mut self) -> Result<Expr, QueryError> {
         let mut e = self.not()?;
-        while self.peek() == Some(&Tok::Op("and")) {
+        // Each pass takes a token, so there are never more passes than tokens.
+        for _ in 0..self.toks.len() {
+            if self.peek() != Some(&Tok::Op("and")) {
+                break;
+            }
             self.pos += 1;
             e = Expr::And(Box::new(e), Box::new(self.not()?));
         }

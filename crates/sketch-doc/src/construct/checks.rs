@@ -361,6 +361,20 @@ fn clicked_origins_snap_to_vertices_faces_and_the_plane() {
         st.snap_point(None, Some(rough), down, FLOOR_PLAN),
         Some((rough, Snap::Face))
     );
+    // A ray of any length meets the plane at the same point; one only 10⁻¹² off it does not.
+    let slow = Ray {
+        origin: DVec3::new(3.0, 4.0, 10.0),
+        dir: DVec3::new(0.0, 0.0, -2.0),
+    };
+    assert_eq!(
+        st.snap_point(None, None, slow, FLOOR_PLAN),
+        Some((DVec3::new(3.0, 4.0, 0.0), Snap::Plane))
+    );
+    let grazing = Ray {
+        origin: DVec3::new(3.0, 4.0, 1e-12),
+        dir: DVec3::new(1.0, 0.0, -1e-12),
+    };
+    assert_eq!(st.snap_point(None, None, grazing, FLOOR_PLAN), None);
     // Empty space: where the ray meets the plane.
     let (p, snap) = st.snap_point(None, None, down, FLOOR_PLAN).unwrap();
     assert!(close(p, DVec3::new(103.0, 4.0, 0.0)));

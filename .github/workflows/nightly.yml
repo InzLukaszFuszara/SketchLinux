@@ -149,6 +149,8 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
       - run: cargo build -p sketch-app
+      # The plane steps compare the Ruby API with the native extension.
+      - run: bundle exec rake native
       - name: Scenarios in random order (en)
         run: bundle exec cucumber --order random
       - name: Scenarios in random order (pl)

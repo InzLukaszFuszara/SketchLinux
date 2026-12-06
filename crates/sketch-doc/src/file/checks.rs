@@ -198,3 +198,23 @@ fn autosaves_in_a_directory_newest_first() {
     assert!(autosaves_in(&dir.join("missing")).is_empty());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_scale_left_unset_by_the_migrations_damages_the_file() {
+    let ok = DocumentFile {
+        base: DocumentState::default(),
+        timeline: Timeline::default(),
+        parametric: false,
+        issued_ids: 0,
+    };
+    assert_eq!(check_scales(&ok), Ok(()));
+    let mut document = ok.clone();
+    document.base.pov_scale = crate::model::unset_scale();
+    assert!(matches!(
+        check_scales(&document),
+        Err(FileError::Damaged(_))
+    ));
+    let mut plane = ok;
+    plane.base.planes.values_mut().next().unwrap().scale = 0.0;
+    assert!(matches!(check_scales(&plane), Err(FileError::Damaged(_))));
+}

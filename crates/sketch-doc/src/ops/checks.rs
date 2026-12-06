@@ -426,6 +426,38 @@ fn merging_vertices_reports_what_became_of_the_edges() {
 }
 
 #[test]
+fn merging_the_corners_of_a_lone_triangle_removes_every_edge() {
+    let mut st = DocumentState::default();
+    let tri = sketch_core::TriMesh {
+        positions: vec![DVec3::ZERO, DVec3::X, DVec3::Y],
+        triangles: vec![[0, 1, 2]],
+        edges: Vec::new(),
+    };
+    Operation::AddBody {
+        id: BOX,
+        name: "Triangle".into(),
+        mesh: Arc::new(PolyMesh::from_trimesh(&tri)),
+        parent: None,
+    }
+    .apply(&mut st)
+    .unwrap();
+    // The face vanishes, so 1–2 does not live on as 0–2: nothing holds that edge any more.
+    let l = Operation::MergeVertices {
+        body: BOX,
+        keep: 0,
+        remove: 1,
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(l.merged, vec![(vec![vertex(0), vertex(1)], vertex(0))]);
+    let edges = [(0, 1), (0, 2), (1, 2)].map(|(a, b)| ElementRef::edge(BOX, a, b));
+    for e in &edges {
+        assert!(l.removed.contains(e), "{e:?}");
+    }
+    assert!(l.removed.contains(&face(0)));
+}
+
+#[test]
 fn groups_need_one_parent_and_dissolve_into_it() {
     let mut st = with_box();
     add_body(&mut st, Id(201), None).unwrap();

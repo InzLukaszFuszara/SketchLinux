@@ -9,83 +9,11 @@
 #
 # First full run: 529 mutants, 411 caught, 41 unviable, 0 timeouts, 77 missed (all below).
 
-crates/sketch-doc/src/document.rs:128:9: replace Document::base -> &DocumentState with Box::leak(Box::new(Default::default()))
-crates/sketch-doc/src/document.rs:148:9: replace Document::revision -> u64 with 0
-crates/sketch-doc/src/document.rs:148:9: replace Document::revision -> u64 with 1
-crates/sketch-doc/src/document.rs:153:9: replace Document::model_revision -> u64 with 0
-crates/sketch-doc/src/document.rs:153:9: replace Document::model_revision -> u64 with 1
-crates/sketch-doc/src/document.rs:159:29: replace != with == in Document::is_dirty
-crates/sketch-doc/src/document.rs:159:9: replace Document::is_dirty -> bool with false
-crates/sketch-doc/src/document.rs:159:9: replace Document::is_dirty -> bool with true
-crates/sketch-doc/src/document.rs:164:9: replace Document::mark_unsaved with ()
-crates/sketch-doc/src/document.rs:169:9: replace Document::mark_saved with ()
-crates/sketch-doc/src/document.rs:179:9: replace Document::redo_labels -> Vec<&'static str> with vec![""]
-crates/sketch-doc/src/document.rs:179:9: replace Document::redo_labels -> Vec<&'static str> with vec!["xyzzy"]
-crates/sketch-doc/src/document.rs:179:9: replace Document::redo_labels -> Vec<&'static str> with vec![]
-crates/sketch-doc/src/document.rs:184:9: replace Document::undo_bytes -> usize with 0
-crates/sketch-doc/src/document.rs:184:9: replace Document::undo_bytes -> usize with 1
-crates/sketch-doc/src/document.rs:197:9: replace Document::issued_ids -> u64 with 0
-crates/sketch-doc/src/document.rs:197:9: replace Document::issued_ids -> u64 with 1
-crates/sketch-doc/src/document.rs:206:23: replace += with *= in Document::bump
-crates/sketch-doc/src/document.rs:206:9: replace Document::bump with ()
-crates/sketch-doc/src/document.rs:212:39: replace + with * in Document::snapshot
-crates/sketch-doc/src/document.rs:212:70: replace * with + in Document::snapshot
-crates/sketch-doc/src/document.rs:212:70: replace * with / in Document::snapshot
-crates/sketch-doc/src/document.rs:222:31: replace > with == in Document::push_undo
-crates/sketch-doc/src/document.rs:222:31: replace > with >= in Document::push_undo
-crates/sketch-doc/src/document.rs:222:69: replace > with < in Document::push_undo
-crates/sketch-doc/src/document.rs:222:69: replace > with == in Document::push_undo
-crates/sketch-doc/src/document.rs:222:69: replace > with >= in Document::push_undo
-crates/sketch-doc/src/document.rs:224:29: replace -= with += in Document::push_undo
-crates/sketch-doc/src/document.rs:224:29: replace -= with /= in Document::push_undo
-crates/sketch-doc/src/document.rs:243:9: replace Document::end_merge with ()
 crates/sketch-doc/src/document.rs:252:30: replace > with >= in Document::apply_at
-crates/sketch-doc/src/document.rs:25:44: replace * with +
-crates/sketch-doc/src/document.rs:25:51: replace * with +
-crates/sketch-doc/src/document.rs:293:29: replace += with *= in Document::after_edit
-crates/sketch-doc/src/document.rs:296:16: delete ! in Document::after_edit
-crates/sketch-doc/src/document.rs:306:25: replace -= with += in Document::undo
-crates/sketch-doc/src/document.rs:407:9: replace Document::delete_feature -> Result<EditReport, DocError> with Ok(Default::default())
-crates/sketch-doc/src/document.rs:410:18: replace < with <= in Document::delete_feature
-crates/sketch-doc/src/document.rs:410:18: replace < with == in Document::delete_feature
 crates/sketch-doc/src/document.rs:410:18: replace < with > in Document::delete_feature
 crates/sketch-doc/src/document.rs:411:26: replace -= with += in Document::delete_feature
 crates/sketch-doc/src/document.rs:411:26: replace -= with /= in Document::delete_feature
-crates/sketch-doc/src/document.rs:424:9: replace Document::selection_changed with ()
-crates/sketch-doc/src/document.rs:429:9: replace Document::object_ids -> BTreeSet<Id> with BTreeSet::new()
-crates/sketch-doc/src/file.rs:146:5: replace ron_options -> ron::Options with Default::default()
-crates/sketch-doc/src/file.rs:204:21: replace > with >= in read_entry
 crates/sketch-doc/src/file.rs:242:46: replace && with || in from_bytes
-crates/sketch-doc/src/file.rs:308:5: replace open -> Result<Document, FileError> with Ok(Default::default())
-crates/sketch-doc/src/file.rs:314:5: replace migrate -> Result<u32, FileError> with Ok(0)
-crates/sketch-doc/src/file.rs:327:5: replace autosave_dir -> PathBuf with Default::default()
-crates/sketch-doc/src/file.rs:328:21: delete ! in autosave_dir
-crates/sketch-doc/src/file.rs:337:5: replace autosave_key -> String with "xyzzy".into()
-crates/sketch-doc/src/file.rs:33:33: replace * with +
-crates/sketch-doc/src/file.rs:351:5: replace autosave_path -> PathBuf with Default::default()
-crates/sketch-doc/src/file.rs:356:5: replace write_autosave -> Result<PathBuf, FileError> with Ok(Default::default())
-crates/sketch-doc/src/file.rs:377:5: replace autosaves -> Vec<Autosave> with vec![]
-crates/sketch-doc/src/file.rs:382:5: replace autosaves_in -> Vec<Autosave> with vec![]
-crates/sketch-doc/src/file.rs:64:9: replace <impl std::fmt::Display for FileError>::fmt -> std::fmt::Result with Ok(Default::default())
-crates/sketch-doc/src/file.rs:65:13: delete match arm FileError::Damaged(d) | FileError::Io(d) in <impl std::fmt::Display for FileError>::fmt
-crates/sketch-doc/src/model.rs:316:22: replace += with -= in DocumentState::fresh_id
-crates/sketch-doc/src/model.rs:388:9: replace DocumentState::ancestors -> Vec<Id> with vec![Default::default()]
-crates/sketch-doc/src/model.rs:432:9: replace DocumentState::is_visible -> bool with true
-crates/sketch-doc/src/model.rs:458:17: delete match arm ObjectKind::Body(m) in DocumentState::bytes
-crates/sketch-doc/src/model.rs:68:9: replace Kind::is_mesh_element -> bool with true
-crates/sketch-doc/src/model.rs:73:9: replace Kind::name -> &'static str with "xyzzy"
-crates/sketch-doc/src/ops.rs:282:18: replace match guard e0 == e1 with true in Operation::merge_after
-crates/sketch-doc/src/ops.rs:289:18: replace match guard p0 == p1 with true in Operation::merge_after
-crates/sketch-doc/src/ops.rs:289:21: replace == with != in Operation::merge_after
-crates/sketch-doc/src/ops.rs:348:25: delete match arm ElementRef::Vertex{body, v} in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:400:25: delete match arm ElementRef::Vertex{body, v} in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:441:51: replace || with && in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:510:27: replace != with == in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:604:17: delete match arm ElementRef::Set(id) in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:662:24: delete ! in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:663:21: replace || with && in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:663:38: replace < with <= in Operation::apply_in_place
-crates/sketch-doc/src/ops.rs:72:9: replace Lineage::extend with ()
 
 # Reviewed equivalents (no observable behaviour tells them from the original, so no test can
 # kill them); unlike the gaps above they stay.
@@ -98,3 +26,6 @@ crates/sketch-doc/src/pick.rs:509:29: replace < with <= in segments_intersect # 
 crates/sketch-doc/src/pick.rs:509:43: replace < with <= in segments_intersect # with this d == 0 the strict test only passes where the end lies inside the other segment, which the on-segment test after it accepts anyway
 crates/sketch-doc/src/pick.rs:509:55: replace > with >= in segments_intersect # with this d == 0 the strict test only passes where the end lies inside the other segment, which the on-segment test after it accepts anyway
 crates/sketch-doc/src/pick.rs:514:17: replace < with <= in segments_intersect # d.abs() == 1e-12 exactly: a boundary no input reaches; both sides of it give the same answer
+crates/sketch-doc/src/construct.rs:172:17: delete match arm (Input::Face{..}, _) |(_, Input::Face{..}) in Construction::compute # without the arm, mid_points asks point() for the face, which answers the same WrongKind
+crates/sketch-doc/src/polymesh.rs:39:10: replace < with <= in edge_key # for a == b both branches give (a, a)
+crates/sketch-doc/src/polymesh.rs:341:33: replace > with >= in PolyMesh::merge_vertices # a face left with one vertex vanishes either way (fewer than three), popped or not

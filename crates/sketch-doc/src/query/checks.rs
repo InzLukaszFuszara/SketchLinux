@@ -74,6 +74,11 @@ fn numbers_with_decimals_units_and_powers() {
     assert_eq!(toks("2 cm³"), vec![num(2000.0, Some(3))]);
     assert_eq!(toks("3 cm^2"), vec![num(300.0, Some(2))]);
     assert_eq!(toks("1 m^3"), vec![num(1e9, Some(3))]);
+    // The power takes exactly its two characters, so the next token follows.
+    assert_eq!(
+        toks("1 cm^2 < x"),
+        vec![num(100.0, Some(2)), op("<"), Tok::Ident("x".into())]
+    );
     assert_eq!(toks("2'"), vec![num(609.6, Some(1))]);
     assert_eq!(toks("1″"), vec![num(25.4, Some(1))]);
     // Not a unit: the word stays.

@@ -18,7 +18,8 @@ task :program do
 end
 
 desc "Run the BDD suite against the real program (English, then Polish @i18n)"
-task bdd: :program do
+# The plane steps compare the Ruby API with the native extension (ROADMAP §6.3).
+task bdd: %i[program native] do
   sh "bundle exec cucumber"
   sh({ "SKETCHLINUX_LOCALE" => "pl" }, "bundle exec cucumber --profile pl")
 end

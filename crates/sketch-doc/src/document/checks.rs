@@ -206,3 +206,31 @@ fn deleting_features_moves_the_marker_only_when_they_were_active() {
         doc.state().planes[&FLOOR_PLAN].name
     );
 }
+
+#[test]
+fn a_construction_plane_whose_input_goes_is_flagged_in_the_timeline() {
+    use crate::construct::{Construction, Distance, Input};
+    let mut doc = Document::new();
+    let body = add_box(&mut doc);
+    let plane = doc.fresh_id();
+    doc.apply(Operation::AddConstructionPlane {
+        id: plane,
+        name: "Offset".into(),
+        construction: Construction::Offset {
+            base: Input::Face { body, f: 1 },
+            distance: Distance::Mm(2.0),
+        },
+        scale: 1000.0,
+    })
+    .unwrap();
+    assert_eq!(doc.timeline().features[1].error, None);
+    doc.apply(Operation::Delete {
+        elements: vec![ElementRef::Face { body, f: 1 }],
+    })
+    .unwrap();
+    assert_eq!(
+        doc.timeline().features[1].error.as_deref(),
+        Some("An input of the construction plane is missing")
+    );
+    assert_eq!(doc.timeline().features[2].error, None);
+}

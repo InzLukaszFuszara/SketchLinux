@@ -136,3 +136,24 @@ fn memory_of_meshes_and_other_objects() {
     assert!(st.mesh(Id(300)).is_none());
     assert!(st.mesh_mut(Id(300)).is_none());
 }
+
+#[test]
+fn scales_missing_from_old_files_are_not_numbers() {
+    assert!(unset_scale().is_nan());
+}
+
+#[test]
+fn a_section_slab_is_framed_by_its_reference_plane() {
+    let st = DocumentState::default();
+    let floor = &st.planes[&FLOOR_PLAN];
+    let section = Section {
+        origin: DVec3::new(1.0, 2.0, 3.0),
+        pov: floor.pov,
+        height: 5.0,
+        depth: 4.0,
+        ..Section::default()
+    };
+    let frame = section.frame().unwrap();
+    assert_eq!(frame.origin, DVec3::new(1.0, 2.0, 8.0));
+    assert_eq!(frame.n, DVec3::Z);
+}
