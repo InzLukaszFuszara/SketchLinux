@@ -35,7 +35,7 @@ pub fn section_outline(plane: &SectionPlane, mesh: &TriMesh) -> Vec<OutlinePolyl
                 .iter()
                 .map(|p| frame.to_local(*p).truncate())
                 .collect();
-            let closed = points.len() > 2 && points.first() == points.last();
+            let closed = is_closed(&points);
             let length = polyline_length(&points);
             OutlinePolyline {
                 points,
@@ -45,6 +45,11 @@ pub fn section_outline(plane: &SectionPlane, mesh: &TriMesh) -> Vec<OutlinePolyl
             }
         })
         .collect()
+}
+
+/// A loop: at least a triangle, ending where it starts.
+fn is_closed(points: &[DVec3]) -> bool {
+    points.len() > 2 && points.first() == points.last()
 }
 
 /// An SVG drawing of an outline in plane coordinates, 1 user unit = 1 mm, `w` pointing up.
@@ -61,7 +66,7 @@ pub fn outline_svg(name: &str, polylines: &[OutlinePolyline]) -> String {
     }
     let margin = 1.0;
     let (x0, y0) = (lo.x - margin, -hi.y - margin);
-    let (w, h) = (hi.x - lo.x + 2.0 * margin, hi.y - lo.y + 2.0 * margin);
+    let (w, h) = (hi.x - lo.x + margin + margin, hi.y - lo.y + margin + margin);
     let escape = |s: &str| {
         s.replace('&', "&amp;")
             .replace('<', "&lt;")
@@ -121,6 +126,29 @@ mod tests {
         assert!(section_outline(&plane(150.0, Pov::FLOOR_PLAN), &mesh).is_empty());
         let bad = plane(50.0, Pov::new(f64::NAN, 0.0, 0.0));
         assert!(section_outline(&bad, &mesh).is_empty());
+    }
+
+    #[test]
+    fn only_returning_polylines_of_three_points_are_closed() {
+        let (a, b, c) = (DVec3::X, DVec3::Y, DVec3::Z);
+        assert!(is_closed(&[a, b, c, a]));
+        assert!(is_closed(&[a, b, a]));
+        assert!(!is_closed(&[a, a]));
+        assert!(!is_closed(&[a, b, c]));
+        assert!(!is_closed(&[]));
+    }
+
+    #[test]
+    fn svg_bounds_away_from_the_origin() {
+        let line = OutlinePolyline {
+            points: Vec::new(),
+            plane_points: vec![DVec2::new(10.0, 20.0), DVec2::new(13.0, 24.0)],
+            closed: false,
+            length: 5.0,
+        };
+        // Bounds x 10…13, y 20…24, with a 1 mm margin.
+        let svg = outline_svg("L", &[line]);
+        assert!(svg.contains("width=\"5mm\" height=\"6mm\" viewBox=\"9 -25 5 6\""), "{svg}");
     }
 
     #[test]
