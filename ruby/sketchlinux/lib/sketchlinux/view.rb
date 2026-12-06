@@ -120,9 +120,10 @@ module SketchLinux
     # Look of the view: `theme` :light or :dark, `horizon` true/false, `reduced_motion` true/false
     # (view changes jump instead of animating), `plane_grid` (the grid of the active plane) and
     # `gizmo` (the plane gizmo) true/false. Returns the current style with "background".
-    def style(theme: nil, horizon: nil, reduced_motion: nil, plane_grid: nil, gizmo: nil)
+    # `heat_map` shows or hides the soft selection's heat map and radius rings.
+    def style(theme: nil, horizon: nil, reduced_motion: nil, plane_grid: nil, gizmo: nil, heat_map: nil)
       params = { theme: theme&.to_s, horizon: horizon, reduced_motion: reduced_motion,
-                 plane_grid: plane_grid, gizmo: gizmo }.compact
+                 plane_grid: plane_grid, gizmo: gizmo, heat_map: heat_map }.compact
       @client.call("view.set_style", params)
     end
 
@@ -145,6 +146,23 @@ module SketchLinux
     def tool=(tool)
       @client.call("view.set_tool", { tool: tool.to_s })
     end
+
+    # Previews a move of the selection without applying it: `along` is :u, :w or :n of the
+    # soft selection's frame (the active plane's without one) or a direction [x, y, z];
+    # `distance` is mm or a text such as "5 mm" or "10 %". Returns {#see_through}.
+    def preview_move(along:, distance: 1.0)
+      along = along.is_a?(Symbol) ? along.to_s : along
+      @client.call("view.preview_move", { along: along, distance: distance })
+    end
+
+    # Ends a move preview.
+    def cancel_preview = @client.call("view.preview_move", {})
+
+    # What the see-through pass draws on top of the outer surfaces (ROADMAP §3.15): Hash with
+    # "selected" (selection inside the slab), "elsewhere" (selected outside it), "affected"
+    # (points a tool works on, with "weight" and "moved"), "ghosts" (earlier slab positions)
+    # and "preview" (the previewed move or nil). Marks have "element", "point" and "inside".
+    def see_through = @client.call("view.see_through")
 
     # Renders the view without a window into a PNG file.
     def screenshot(path, width: 640, height: 400)

@@ -119,6 +119,21 @@ which side of its plane the slab lies, **Isolate** shows only what is inside it,
 step it through the model, and Ctrl+wheel changes its depth. A screen reader announces the
 mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.
 
+### What stays visible inside
+
+On top of the model SketchLinux draws what you are working on, even where the outer surface
+hides it. Hidden parts are drawn fainter and **dashed**, so you can tell them from the parts
+you see directly:
+
+- the **selection**, and the soft selection's heat map (see [[Selection]]);
+- the preview of a move: each point's path to where it would go;
+- **selected elsewhere**: once you work with the slab, selected points outside it are marked
+  with a blue **diamond** instead of a square, so the points you picked at earlier slab
+  positions stay visible;
+- **ghosts**: earlier slab positions you selected in are drawn as grey dashed outlines.
+
+![The selection from an earlier slab position with diamonds, and the ghost of that slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-selected-elsewhere-en.png)
+
 ![The section modes Off, Highlight, X-ray, Cut and Slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
 
 ## Appearance and preferences

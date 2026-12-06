@@ -37,6 +37,12 @@ pub(crate) struct View {
     soft_points: Vec<(DVec3, f64)>,
     /// Draw the soft selection's heat map and radius rings.
     heat_map: bool,
+    /// A previewed move (world, mm), not applied to the document.
+    pub(crate) preview: Option<DVec3>,
+    /// The see-through items of the last sync.
+    pub(crate) see_through: sketch_doc::overlay::SeeThrough,
+    elsewhere: Vec<DVec3>,
+    moves: Vec<(DVec3, DVec3, f64)>,
     pub(crate) renderer: Option<OffscreenRenderer>,
 }
 
@@ -58,6 +64,10 @@ impl Default for View {
             soft: None,
             soft_points: Vec::new(),
             heat_map: true,
+            preview: None,
+            see_through: sketch_doc::overlay::SeeThrough::default(),
+            elsewhere: Vec::new(),
+            moves: Vec::new(),
             renderer: None,
         }
     }
@@ -86,6 +96,8 @@ impl View {
     /// Rebuilds the scene after model changes and refreshes the highlight.
     pub(crate) fn sync(&mut self, doc: &Document) {
         if self.model_revision != Some(doc.model_revision()) {
+            // A previewed move belongs to the model it was started on.
+            self.preview = None;
             self.scene = sketch_doc::Scene::build(doc.state(), None);
             self.model_revision = Some(doc.model_revision());
             // Process-wide, so that a reset document never reuses a revision the shared
@@ -123,6 +135,35 @@ impl View {
                 index,
             }))
             .collect();
+        // See-through items (ROADMAP §3.15 *Rules*): while the slab is in use (a section is
+        // shown or the selection was built with slab picks), selected vertices outside it get
+        // the "selected elsewhere" marker instead of the plain one.
+        let slab = sketch_doc::overlay::slab_in_use(doc.state(), &doc.selection);
+        self.see_through = sketch_doc::overlay::see_through(
+            doc.state(),
+            &doc.selection,
+            slab.as_ref(),
+            self.preview,
+        );
+        if let Some(slab) = slab {
+            let positions = &self.scene.mesh.positions;
+            self.selected.retain(|e| {
+                e.kind != ElementKind::Vertex
+                    || positions
+                        .get(e.index as usize)
+                        .is_none_or(|p| slab.contains(*p))
+            });
+        }
+        self.elsewhere = self.see_through.elsewhere.iter().map(|m| m.point).collect();
+        self.moves = if self.preview.is_some() {
+            self.see_through
+                .affected
+                .iter()
+                .map(|m| (m.point, m.moved, m.weight))
+                .collect()
+        } else {
+            Vec::new()
+        };
     }
 
     /// Frames the whole scene.
@@ -156,6 +197,11 @@ impl View {
         scene.plane = self.plane;
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
+        scene.see_through = sketch_render::SeeThroughOverlay {
+            elsewhere: &self.elsewhere,
+            moves: &self.moves,
+            ghosts: &self.see_through.ghosts,
+        };
         scene.soft = self.soft.as_ref().filter(|_| self.heat_map).and_then(|s| {
             Some(SoftOverlay {
                 points: &self.soft_points,

@@ -1152,7 +1152,8 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       outline only); weighted blended OIT for X-ray (accumulation and revealage images,
       composited before the overlays)
 - [x] **See-through highlight** of the slab's edges inside the object (Highlight, X-ray)
-- [ ] See-through highlight of operation previews; "selected elsewhere" markers and ghosts
+- [x] See-through highlight of operation previews; "selected elsewhere" markers and ghosts
+      (move previews from scripts until the Move tool arrives)
 - [x] **Section outline** polylines `[MATH-15.1]` (CPU reference); compute shader that draws
       the outline indirectly, agreeing with the CPU within 0.5 % in length
 - [x] Picking respects clipping (a click in Cut or Slab mode reaches the inside);

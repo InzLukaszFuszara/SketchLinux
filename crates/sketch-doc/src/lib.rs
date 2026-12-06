@@ -10,6 +10,7 @@ pub mod document;
 pub mod file;
 pub mod model;
 pub mod ops;
+pub mod overlay;
 pub mod pick;
 pub mod polymesh;
 pub mod query;

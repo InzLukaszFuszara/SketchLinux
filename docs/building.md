@@ -97,6 +97,12 @@ selection elements that vanished.
   `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
   selection's bodies (every body when nothing is selected or with `all: true`).
   `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings
+- **See-through pass** (ROADMAP §3.15): `view.preview_move` (`along`: `u`, `w`, `n` of the
+  soft selection's frame — the active plane's without one — or `[x, y, z]`; `distance` in mm,
+  `"5 mm"` or `"10 %"`; without `along` the preview ends) previews a move without applying it;
+  `view.see_through` returns `selected`, `elsewhere` (selected outside the slab in use),
+  `affected` (`element`, `point`, `weight`, `inside`, `moved`), `ghosts` (`reference`,
+  `normal`, `range`) and `preview`
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

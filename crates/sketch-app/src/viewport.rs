@@ -103,6 +103,9 @@ pub struct ViewState {
     pub soft_points: Vec<(DVec3, f64)>,
     /// Draw the soft selection's heat map and radius rings.
     pub heat_map: bool,
+    /// "Selected elsewhere" points and ghosts of earlier slab positions (ROADMAP §3.15).
+    pub see_through: sketch_doc::overlay::SeeThrough,
+    elsewhere: Vec<DVec3>,
     /// The radius ring being dragged: 0 inner, 1 outer.
     ring_drag: Option<usize>,
     /// Display and input unit.
@@ -208,6 +211,25 @@ impl ViewState {
             .chain(ver.into_iter().map(|i| el(ElementKind::Vertex, i)))
             .chain(edg.into_iter().map(|i| el(ElementKind::Edge, i)))
             .collect();
+        // While the slab is in use, selected vertices outside it get the "selected
+        // elsewhere" marker instead of the plain one.
+        let slab = sketch_doc::overlay::slab_in_use(self.doc.state(), &self.doc.selection);
+        self.see_through = sketch_doc::overlay::see_through(
+            self.doc.state(),
+            &self.doc.selection,
+            slab.as_ref(),
+            None,
+        );
+        if let Some(slab) = slab {
+            let positions = &self.doc_scene.mesh.positions;
+            self.selected.retain(|e| {
+                e.kind != ElementKind::Vertex
+                    || positions
+                        .get(e.index as usize)
+                        .is_none_or(|p| slab.contains(*p))
+            });
+        }
+        self.elsewhere = self.see_through.elsewhere.iter().map(|m| m.point).collect();
     }
 
     /// Applies an edit (a new undo step and timeline feature).
@@ -621,6 +643,11 @@ impl ViewState {
         scene.horizon = self.horizon;
         scene.silhouettes = self.silhouettes;
         scene.revision = self.revision;
+        scene.see_through = sketch_render::SeeThroughOverlay {
+            elsewhere: &self.elsewhere,
+            moves: &[],
+            ghosts: &self.see_through.ghosts,
+        };
         scene.soft = self
             .doc
             .state()
@@ -709,6 +736,8 @@ impl Viewport {
             gizmo_drag: None,
             soft_points: Vec::new(),
             heat_map: true,
+            see_through: sketch_doc::overlay::SeeThrough::default(),
+            elsewhere: Vec::new(),
             ring_drag: None,
             unit: Unit::Millimetre,
             locale: "en".into(),

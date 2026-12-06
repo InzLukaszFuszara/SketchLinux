@@ -22,7 +22,8 @@ pub use offscreen::{
     OffscreenRenderer, RgbaImage, SS, Transfer,
 };
 pub use scene::{
-    Element, ElementKind, Pick, Region, Scene, SectionMode, SoftOverlay, Style, Theme,
+    Element, ElementKind, Pick, Region, Scene, SectionMode, SeeThroughOverlay, SoftOverlay, Style,
+    Theme,
 };
 
 use ash::vk;

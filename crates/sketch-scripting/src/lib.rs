@@ -141,6 +141,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.section_outline",
     "view.section_outline_length",
     "view.screenshot",
+    "view.preview_move",
+    "view.see_through",
 ];
 
 /// JSON-RPC error code for domain errors (invalid geometry, nothing to undo, …).
@@ -613,6 +615,24 @@ impl Host {
                     .collect::<Vec<_>>(),
             )
             .ok_or_else(|| self.message_error("Select something to centre the soft selection on"))
+    }
+
+    /// What the see-through pass draws, as JSON.
+    fn see_through_json(&self) -> Value {
+        let st = &self.view.see_through;
+        let ghosts: Vec<Value> = st
+            .ghosts
+            .iter()
+            .map(|g| {
+                let (lo, hi) = g.range();
+                json!({"reference": g.frame.origin.to_array(), "normal": g.frame.n.to_array(),
+                       "range": [lo, hi]})
+            })
+            .collect();
+        json!({
+            "selected": st.selected, "elsewhere": st.elsewhere, "affected": st.affected,
+            "ghosts": ghosts, "preview": self.view.preview.map(|d| d.to_array()),
+        })
     }
 
     fn selection_json(&self) -> Value {
@@ -1202,6 +1222,48 @@ impl Host {
                 }
                 self.tool = tool.to_owned();
                 Ok(json!({"tool": self.tool, "selected": self.document.selection.items().len()}))
+            }
+            "view.preview_move" => {
+                self.view.sync(&self.document);
+                // Starts (or updates) the preview of a move that is not applied yet; without
+                // `along` it ends the preview (ROADMAP §3.15 *Rules*).
+                self.view.preview = match p.get("along") {
+                    None | Some(Value::Null) => None,
+                    Some(along) => {
+                        let frame = self
+                            .st()
+                            .soft
+                            .as_ref()
+                            .and_then(SoftSelection::frame)
+                            .unwrap_or_else(|| self.document.active_plane().frame());
+                        let dir = match along.as_str() {
+                            Some("u") => frame.u,
+                            Some("w") => frame.w,
+                            Some("n") => frame.n,
+                            _ => vec3(p, "along").map_err(|_| {
+                                invalid_params("along must be u, w, n or [x, y, z]")
+                            })?,
+                        };
+                        let unit = self.st().unit;
+                        let scale = self.document.active_plane().scale;
+                        let distance = match p.get("distance") {
+                            None => 1.0,
+                            Some(Value::String(t)) => parse_length_or_percent(t, unit, scale)
+                                .map_err(|_| invalid_params("distance: e.g. 5 mm or 10 %"))?,
+                            Some(v) => v
+                                .as_f64()
+                                .ok_or_else(|| invalid_params("distance: a length"))?,
+                        };
+                        let delta = dir * distance;
+                        delta.is_finite().then_some(delta)
+                    }
+                };
+                self.view.sync(&self.document);
+                Ok(self.see_through_json())
+            }
+            "view.see_through" => {
+                self.view.sync(&self.document);
+                Ok(self.see_through_json())
             }
             m if m.starts_with("camera.") || m.starts_with("view.") => {
                 self.view.sync(&self.document);

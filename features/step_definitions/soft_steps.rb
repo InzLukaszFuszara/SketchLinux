@@ -120,3 +120,72 @@ Then("only points of the cylinder should be weighted") do
   expect(refs).not_to be_empty
   expect(refs.map { SketchLinux::Ref.owner(_1) }.uniq).to eq([101])
 end
+
+# See-through pass (ROADMAP §3.15 *Rules*, §7 M3.7).
+Given("a soft selection inside the slab with inner radius {float} mm and outer radius {float} mm") do |r_in, r_out|
+  slab = doc.view.slab.state
+  centre = [20, 0, slab["reference"][2]] # on the wall of the cylinder, in the slab's plane
+  soft.set(center: centre, r_in: r_in, r_out: r_out)
+  @hash_before_preview = doc.state_hash
+end
+
+When("I start moving the selection along the frame's N axis") do
+  @preview_distance = 5.0
+  @see_through = doc.view.preview_move(along: :n, distance: @preview_distance)
+end
+
+When("I end the move preview") do
+  doc.view.cancel_preview
+end
+
+Then("no move should be previewed") do
+  seen = doc.view.see_through
+  expect(seen["preview"]).to be_nil
+  expect(seen["affected"].map { _1["moved"] }).to eq(seen["affected"].map { _1["point"] })
+end
+
+Then("the model should be unchanged by the preview") do
+  expect(doc.state_hash).to eq(@hash_before_preview)
+end
+
+Then("the affected vertices should be drawn in the see-through highlight pass") do
+  expect(@see_through["preview"]).not_to be_nil
+  affected = @see_through["affected"].map { _1["element"] }
+  expected = cylinder_points.select { |_, p| oracle_weight(p).positive? }.keys
+  expect(expected).not_to be_empty
+  expect(affected).to match_array(expected)
+  # Some of them lie inside the slab, some outside (drawn dashed at reduced intensity).
+  expect(@see_through["affected"].map { _1["inside"] }.uniq).to contain_exactly(true, false)
+end
+
+Then("their highlight should show their soft-selection weights") do
+  state = soft.state
+  normal = Oracle::Plane.frame(state["pov"])["n"].map(&:to_f)
+  @see_through["affected"].each do |m|
+    w = oracle_weight(m["point"], state).to_f
+    expect(m["weight"]).to be_within(1e-9).of(w)
+    expected = m["point"].zip(normal).map { |x, n| x + w * @preview_distance * n }
+    expect(m["moved"]).to be_close_to_vector(expected, 1e-9)
+  end
+end
+
+When("I move the slab to height {float} mm") do |h|
+  doc.view.slab.height = h
+end
+
+Then("the points selected at height {float} mm should be drawn with the {string} marker") do |_h, marker|
+  expect(marker).to eq("selected elsewhere")
+  seen = doc.view.see_through
+  selected = doc.selection.items
+  expect(selected).not_to be_empty
+  expect(seen["elsewhere"].map { _1["element"] }).to match_array(selected)
+  expect(seen["elsewhere"].map { _1["inside"] }).to all(be(false))
+  expect(seen["selected"]).to be_empty
+end
+
+Then("the slab at height {float} mm should be shown as a ghost") do |h|
+  ghosts = doc.view.see_through["ghosts"]
+  expect(ghosts.size).to eq(1)
+  expect(ghosts.first["reference"][2]).to be_within(1e-9).of(h)
+  expect(ghosts.first["normal"]).to be_close_to_vector([0, 0, 1], 1e-12)
+end
