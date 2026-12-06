@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC-BY-SA-4.0
 msgid ""
 msgstr ""
-"Project-Id-Version: sketchlinux 0.0.1\n"
+"Project-Id-Version: sketchlinux 0.1.0\n"
 "PO-Revision-Date: 2026-12-05 20:00+0100\n"
 "Last-Translator: SketchLinux contributors\n"
 "Language-Team: en\n"

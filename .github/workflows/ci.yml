@@ -73,7 +73,8 @@ jobs:
       - name: Source gem
         if: matrix.platform == 'x86_64-linux'
         working-directory: pkg/gem-stage
-        run: mkdir -p pkg && gem build sketchlinux.gemspec --output pkg/sketchlinux-0.0.1.gem
+        # The file name follows SketchLinux::VERSION, so a release needs no change here.
+        run: mkdir -p pkg && gem build sketchlinux.gemspec && mv sketchlinux-*.gem pkg/
       - uses: actions/upload-artifact@v4
         with: { name: "gems-${{ matrix.platform }}", path: pkg/gem-stage/pkg/*.gem }
 
@@ -92,7 +93,8 @@ jobs:
           GEM_HOME=/tmp/precompiled GEM_PATH=/tmp/precompiled ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Plane.frame([0.0, 0.0, 100.0])'
       - name: Source gem builds with Cargo
         run: |
-          gem install --no-document --install-dir /tmp/source gems/sketchlinux-0.0.1.gem
+          source_gem=$(ls gems/sketchlinux-*.gem | grep -v -- '-linux\.gem$')
+          gem install --no-document --install-dir /tmp/source "$source_gem"
           GEM_HOME=/tmp/source GEM_PATH=/tmp/source ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Units.parse("2,5 cm", "mm")'
 
   licences:
