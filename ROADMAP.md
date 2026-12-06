@@ -157,9 +157,15 @@ source ids, solid faces by persistent naming — never raw indices.
 inside), right→left *crossing* (touched); lasso; touch (drag a line across); paint (brush);
 section slab; connected, loop/ring, grow/shrink, faces within an angle; similar (kind, tag,
 material, definition, size within tolerance); query (`face.area < 1 mm² and material == "Red PLA"`);
-all / none / invert.
+all / none / invert. Screen regions `R` act on projected elements `E` `[MATH-4.3]`:
 
-**Operators** combine a pick `P` with the selection `S`:
+```
+window(E, R)   ⇔ every vertex of E lies in R
+crossing(E, R) ⇔ a vertex of E lies in R  ∨  an edge of E crosses ∂R  ∨  R lies inside a face of E
+touch(E, L)    ⇔ dist(E, polyline L) ≤ 4 px        paint(E, L, r) ⇔ dist(E, L) ≤ r
+```
+
+**Operators** combine a pick `P` with the selection `S` `[MATH-4.4]`:
 
 | replace | add (Shift) | subtract (Ctrl+Shift) | toggle (Ctrl) | intersect (Alt) |
 |---------|-------------|-----------------------|---------------|-----------------|
