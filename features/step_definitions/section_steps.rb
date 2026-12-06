@@ -7,11 +7,6 @@ Given("a woven cylinder of radius {int} mm and height {int} mm with {int} mm den
   expect(density).to eq(2) # the built-in sample has 2 mm rows
 end
 
-Given("a section slab at height {float} mm with vector {float} % X, {float} % Y, {float} % Z and depth {float} mm") do |height, x, y, z, depth|
-  expect([x, y, z]).to eq([0, 0, 0]), "only floor-plan slabs are scriptable so far"
-  doc.view.set_slab(height: height, depth: depth)
-end
-
 When("I choose the section display mode {string}") do |mode|
   doc.view.section_mode = mode
 end

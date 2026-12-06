@@ -114,9 +114,43 @@ Sets are shown in the [[outliner|Groups, components and tags]]. In version 0.2 y
 use them from scripts (`SketchLinux::SelectionSet`, see [[Scripting with Ruby]]). Buttons
 for sets in the window come in a later version.
 
+## Selecting in a section slab
+
+A **section slab** is a layer of space of a given depth (see [[Section views|Window and navigation#section-views]]).
+In dense models it lets you select slice by slice:
+
+1. Open the **Section** tab and choose a mode other than **Off**.
+2. Place the slab: type its **Height** and **Depth**, type a **Vector** such as `-100; -100; 0`
+   to turn it (it turns about its own centre), or click **Follow view** to turn it to face
+   you. With the **Gizmo** on, drag the arrows to move the slab and the rings to turn it.
+3. Click **Select in slab** (Shift+S). Everything inside the slab that the filter allows is
+   **added** to the selection.
+4. Press `]` to move the slab through the model by its depth (**Slice forward**), `[` to go
+   back, and select again.
+
+**Centred** makes the slab reach half its depth to each side of its plane; **In front** makes
+it reach its whole depth in front of it. Ctrl+wheel in the 3D view makes the slab deeper or
+thinner. Moving or turning the slab never changes the selection; the **History** page shows
+each slab pick, and each step remembers where its slab was. Every slab change is a step of
+undo and is saved with the document.
+
+Scripts use `doc.view.slab`:
+
+```ruby
+slab = doc.view.slab
+doc.view.set_slab(height: 50, depth: 4)   # a 4 mm slab at 50 mm
+doc.selection.filter = [:vertex]
+slab.select                               # add the points inside
+slab.pov = [-100, -100, 0]                # turn it to face the front
+slab.select
+slab.mode = :in_front
+slab.slice_through                        # one depth further
+slab.select(operator: :subtract)
+```
+
 ## Coming later
 
-- **Section slabs with depth** as a way of selecting arrive in version 0.3.
+- A slab will also select a band of nodes on a flat sketch once curves arrive (version 0.4).
 - **Lasso, touch and paint** regions, **edge loops and rings**, **faces within an angle** and
   **similar elements** already work from scripts. Tools for them in the window come later.
 - Faces, edges and vertices inside a component instance cannot be picked yet. A click picks

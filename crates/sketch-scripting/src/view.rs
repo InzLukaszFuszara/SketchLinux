@@ -8,7 +8,7 @@ use glam::{DQuat, DVec3};
 use serde_json::{Value, json};
 use sketch_core::camera::{slerp, view_transition_ms};
 use sketch_core::section::{plane_section, polyline_length};
-use sketch_core::{Camera, CubeView, OrbitMode, Pov, Slab, SlabMode};
+use sketch_core::{Camera, CubeView, OrbitMode, Slab};
 use sketch_doc::{Document, ElementRef, Section};
 use sketch_render::{Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, Theme};
 
@@ -120,7 +120,7 @@ impl View {
     }
 
     fn mode(&self) -> SectionMode {
-        SectionMode::parse(&self.section.mode).unwrap_or(SectionMode::Off)
+        SectionMode::effective(&self.section.mode, self.section.isolate)
     }
 
     fn render_scene(&self) -> Scene<'_> {
@@ -177,13 +177,7 @@ impl View {
     }
 
     fn slab(&self) -> Option<Slab> {
-        Slab::new(
-            DVec3::new(0.0, 0.0, self.section.height),
-            Pov::FLOOR_PLAN,
-            self.section.depth,
-            SlabMode::Centred,
-        )
-        .ok()
+        self.section.slab()
     }
 
     pub(crate) fn state(&self) -> Value {
@@ -354,7 +348,8 @@ impl View {
                 let slab = self.slab().ok_or_else(|| bad("invalid slab"))?;
                 let n = slab.frame.n;
                 let o = n.dot(slab.frame.origin);
-                let loops: Vec<Value> = [o + slab.depth / 2.0, o - slab.depth / 2.0]
+                let (lo, hi) = slab.range();
+                let loops: Vec<Value> = [o + hi, o + lo]
                     .into_iter()
                     .flat_map(|off| plane_section(&self.scene.mesh, n, off))
                     .map(|poly| {

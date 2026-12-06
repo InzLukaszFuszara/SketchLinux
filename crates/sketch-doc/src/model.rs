@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Frame, Pov, Unit, default_scale};
+use sketch_core::{Frame, Pov, Slab, SlabMode, Unit, default_scale};
 
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -304,16 +304,30 @@ pub struct DocumentState {
     pub pov_scale: f64,
 }
 
-/// Section display settings: mode name (`off`, `highlight`, `x-ray`, `cut`, `slab`) and the
-/// horizontal slab (height of its middle and depth, mm).
+/// Section display settings and the section slab (ROADMAP §3.4, §3.15): mode name (`off`,
+/// `highlight`, `x-ray`, `cut`, `slab`), the slab's reference plane (origin and POV, like a
+/// sketch plane), its offset along the normal (`height`), depth and placement.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
     /// Mode name.
     pub mode: String,
-    /// Height of the slab's middle (mm).
+    /// Offset of the slab's reference plane from `origin` along its normal (mm); for the
+    /// floor-plan slab at the world origin, its height.
     pub height: f64,
     /// Slab depth (mm).
     pub depth: f64,
+    /// Origin of the slab's plane (mm).
+    #[serde(default)]
+    pub origin: DVec3,
+    /// Orientation of the slab (percent-offset vector, zero = horizontal).
+    #[serde(default)]
+    pub pov: Pov,
+    /// Centred on its plane or in front of it.
+    #[serde(default)]
+    pub placement: SlabMode,
+    /// Show only what lies in the slab.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub isolate: bool,
 }
 
 impl Default for Section {
@@ -322,7 +336,30 @@ impl Default for Section {
             mode: "off".into(),
             height: 0.0,
             depth: 16.0,
+            origin: DVec3::ZERO,
+            pov: Pov::FLOOR_PLAN,
+            placement: SlabMode::Centred,
+            isolate: false,
         }
+    }
+}
+
+impl Section {
+    /// The slab: its reference plane passes through `origin + height · m` — `[MATH-4.1]`.
+    pub fn slab(&self) -> Option<Slab> {
+        let n = self.pov.plane_normal().ok()?;
+        Slab::new(
+            self.origin + n * self.height,
+            self.pov,
+            self.depth,
+            self.placement,
+        )
+        .ok()
+    }
+
+    /// The slab's frame (reference plane), for the gizmo and *look at*.
+    pub fn frame(&self) -> Option<Frame> {
+        self.slab().map(|s| s.frame)
     }
 }
 

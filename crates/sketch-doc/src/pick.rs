@@ -832,6 +832,133 @@ pub fn region_pick(
     out
 }
 
+/// A section slab as a pick (ROADMAP §3.4 *Section slab*): its reference plane, depth and
+/// placement, recorded in the selection history.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SlabPick {
+    /// A point of the slab's reference plane (mm).
+    pub origin: DVec3,
+    /// Orientation.
+    pub pov: sketch_core::Pov,
+    /// Depth (mm).
+    pub depth: f64,
+    /// Centred on the plane or in front of it.
+    #[serde(default)]
+    pub placement: sketch_core::SlabMode,
+}
+
+impl SlabPick {
+    /// The slab of the document's section settings.
+    pub fn of_section(section: &crate::model::Section) -> Option<Self> {
+        let slab = section.slab()?;
+        Some(Self {
+            origin: slab.frame.origin,
+            pov: section.pov,
+            depth: section.depth,
+            placement: section.placement,
+        })
+    }
+
+    /// The geometric slab.
+    pub fn slab(&self) -> Option<sketch_core::Slab> {
+        sketch_core::Slab::new(self.origin, self.pov, self.depth, self.placement).ok()
+    }
+}
+
+/// Elements of the allowed kinds inside a slab — `[MATH-4.2]`: in *window* mode an element
+/// counts when all its vertices lie in the slab, in *crossing* mode when any does (hidden and
+/// locked objects excluded).
+pub fn slab_pick(
+    st: &DocumentState,
+    slab: &sketch_core::Slab,
+    crossing: bool,
+    filter: &Filter,
+) -> Vec<ElementRef> {
+    let want = |k: Kind| filter.allows(k);
+    fn test(crossing: bool, inside: impl Iterator<Item = bool>) -> bool {
+        let mut any = false;
+        for b in inside {
+            if b && crossing {
+                return true;
+            }
+            if !b && !crossing {
+                return false;
+            }
+            any = true;
+        }
+        any && !crossing
+    }
+    let mut out = Vec::new();
+    if [Kind::Vertex, Kind::Edge, Kind::Face].into_iter().any(want) {
+        for body in addressable_bodies(st) {
+            if !st.is_visible(body) || st.is_locked(body) {
+                continue;
+            }
+            let Some(m) = st.mesh(body) else { continue };
+            let t = st.world_transform(body);
+            // Inside flags by vertex id (dense ids: a table; otherwise a map).
+            let dense = (m.next_vertex as usize) <= 4 * m.vertices.len() + 64;
+            let mut table: Vec<Option<bool>> = Vec::new();
+            let mut map: HashMap<u32, bool> = HashMap::new();
+            if dense {
+                table = vec![None; m.next_vertex as usize + 1];
+                for v in &m.vertices {
+                    if let Some(slot) = table.get_mut(v.id as usize) {
+                        *slot = Some(slab.contains(t.transform_point3(v.pos)));
+                    }
+                }
+            } else {
+                map = m
+                    .vertices
+                    .iter()
+                    .map(|v| (v.id, slab.contains(t.transform_point3(v.pos))))
+                    .collect();
+            }
+            let inside = |id: u32| -> bool {
+                if dense {
+                    table.get(id as usize).copied().flatten().unwrap_or(false)
+                } else {
+                    map.get(&id).copied().unwrap_or(false)
+                }
+            };
+            if want(Kind::Vertex) {
+                for v in &m.vertices {
+                    if inside(v.id) {
+                        out.push(ElementRef::Vertex { body, v: v.id });
+                    }
+                }
+            }
+            if want(Kind::Edge) {
+                for (a, b) in m.edges() {
+                    if test(crossing, [a, b].into_iter().map(inside)) {
+                        out.push(ElementRef::Edge { body, a, b });
+                    }
+                }
+            }
+            if want(Kind::Face) {
+                for f in &m.faces {
+                    if test(crossing, f.verts.iter().map(|v| inside(*v))) {
+                        out.push(ElementRef::Face { body, f: f.id });
+                    }
+                }
+            }
+        }
+    }
+    for id in st.children(None) {
+        let Some(kind) = st.kind_of(&ElementRef::Object(id)) else {
+            continue;
+        };
+        if !want(kind) || !st.is_visible(id) || st.is_locked(id) {
+            continue;
+        }
+        let polys = object_polygons(st, id);
+        if test(crossing, polys.iter().flatten().map(|p| slab.contains(*p))) {
+            out.push(ElementRef::Object(id));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -901,5 +1028,43 @@ mod tests {
         assert!(crossing(std::slice::from_ref(&across), &square));
         assert!(crossing(std::slice::from_ref(&around), &square));
         assert!(!window(std::slice::from_ref(&around), &square));
+    }
+
+    #[test]
+    fn slab_picks_window_and_crossing() {
+        let (st, b) = torus();
+        let slab = sketch_core::Slab::new(
+            DVec3::ZERO,
+            sketch_core::Pov::FLOOR_PLAN,
+            8.0,
+            sketch_core::SlabMode::Centred,
+        )
+        .unwrap();
+        let t = st.world_transform(b);
+        let m = st.mesh(b).unwrap();
+        let vertices = slab_pick(&st, &slab, false, &Filter::of([Kind::Vertex]));
+        assert!(!vertices.is_empty());
+        for e in &vertices {
+            let ElementRef::Vertex { v, .. } = *e else {
+                panic!("not a vertex: {e:?}")
+            };
+            let p = t.transform_point3(m.position(v).unwrap());
+            assert!(p.z.abs() <= 4.0 + 1e-9);
+        }
+        let faces = Filter::of([Kind::Face]);
+        let window = slab_pick(&st, &slab, false, &faces);
+        let crossing = slab_pick(&st, &slab, true, &faces);
+        assert!(crossing.len() > window.len());
+        assert!(window.iter().all(|f| crossing.contains(f)));
+        // In front: only the upper half of the band.
+        let front = sketch_core::Slab::new(
+            DVec3::ZERO,
+            sketch_core::Pov::FLOOR_PLAN,
+            4.0,
+            sketch_core::SlabMode::InFront,
+        )
+        .unwrap();
+        let up = slab_pick(&st, &front, false, &Filter::of([Kind::Vertex]));
+        assert!(up.len() < vertices.len());
     }
 }

@@ -10,7 +10,9 @@ require "json"
 # "group/function" => [maximum mean in milliseconds, where the target comes from]
 TARGETS = {
   "rubber band over 1 M faces/window" => [100.0, "M2.9: rubber band over 1 M faces"],
-  "rubber band over 1 M faces/crossing" => [100.0, "M2.9: rubber band over 1 M faces"]
+  "rubber band over 1 M faces/crossing" => [100.0, "M2.9: rubber band over 1 M faces"],
+  "slab over 1 M vertices/window" => [100.0, "M3.5: section slab over 1 M vertices"],
+  "slab over 1 M vertices/crossing" => [100.0, "M3.5: section slab over 1 M vertices"]
 }.freeze
 
 dir = ARGV[0] || File.expand_path("../target/criterion", __dir__)

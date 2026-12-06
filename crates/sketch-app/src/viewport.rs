@@ -17,9 +17,10 @@ use sketch_core::camera::{DragStart, look_at_plane, slerp, view_transition_ms};
 use sketch_core::construction::{
     GizmoChange, GizmoHandle, Ray, gizmo_drag, gizmo_handle_at, gizmo_shapes, gizmo_size,
 };
-use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, SlabMode, Unit};
+use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, Kind, Operation, Operator, PickMethod, Section,
+    SelectionError,
 };
 use sketch_render::{
     Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
@@ -92,6 +93,8 @@ pub struct ViewState {
     pub plane_grid: bool,
     /// Show the plane gizmo (while the Plane tab is open).
     pub gizmo: bool,
+    /// The gizmo moves and turns the section slab instead of the plane (Section tab).
+    pub slab_gizmo: bool,
     /// The next click in the view sets the origin of the active plane.
     pub pick_origin: bool,
     /// The gizmo handle being dragged, with the plane's frame and the pointer ray at the press.
@@ -128,13 +131,7 @@ pub struct ViewState {
 
 impl ViewState {
     fn slab(&self) -> Option<Slab> {
-        Slab::new(
-            DVec3::new(0.0, 0.0, self.slab_height),
-            Pov::FLOOR_PLAN,
-            self.slab_depth,
-            SlabMode::Centred,
-        )
-        .ok()
+        self.doc.state().section.slab()
     }
 
     /// Frames the whole object (or the grid of an empty document).
@@ -184,7 +181,7 @@ impl ViewState {
         self.plane_scale = self.doc.active_plane().scale;
         self.plane_origin = self.doc.active_plane().origin;
         self.unit = st.unit;
-        self.mode = SectionMode::parse(&st.section.mode).unwrap_or(SectionMode::Off);
+        self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
         self.slab_height = st.section.height;
         self.slab_depth = st.section.depth;
         let (tri, ver, edg) = self.doc_scene.highlight(self.doc.selection.items());
@@ -264,17 +261,88 @@ impl ViewState {
         .map(|_| ())
     }
 
-    /// Moves the origin of the active plane one step (10 % of its scale of 100 %) along one of
-    /// its axes, as `Shift+arrows` on the gizmo do.
+    /// Moves the gizmo's target (the active plane, or the slab on the Section tab) one step
+    /// along one of its axes, as `Shift+arrows` on the gizmo do: 10 % of the plane's scale of
+    /// 100 %, or the slab's depth along its normal.
     pub fn nudge_origin(&mut self, axis: GizmoHandle, sign: f64) -> Result<(), DocError> {
-        let frame = self.doc.active_plane().frame();
+        let frame = self.gizmo_frame();
         let dir = match axis {
             GizmoHandle::U => frame.u,
             GizmoHandle::W => frame.w,
             _ => frame.n,
         };
         let step = sketch_core::nudge_step(self.plane_scale);
+        if self.slab_gizmo {
+            let step = if axis == GizmoHandle::N && self.slab_depth > 0.0 {
+                self.slab_depth
+            } else {
+                step
+            };
+            let origin = frame.origin + dir * step * sign;
+            return self.edit_section(|s| place_slab(s, origin), false);
+        }
         self.set_plane_origin(frame.origin + dir * step * sign, false)
+    }
+
+    /// The frame the gizmo shows and changes.
+    pub fn gizmo_frame(&self) -> Frame {
+        if self.slab_gizmo
+            && let Some(f) = self.doc.state().section.frame()
+        {
+            return f;
+        }
+        self.doc.active_plane().frame()
+    }
+
+    /// Changes the section (a recorded step; `merge` joins a drag into one step).
+    pub fn edit_section(
+        &mut self,
+        f: impl FnOnce(&mut Section),
+        merge: bool,
+    ) -> Result<(), DocError> {
+        let mut section: Section = self.doc.state().section.clone();
+        f(&mut section);
+        if section == self.doc.state().section {
+            return Ok(());
+        }
+        let op = Operation::SetSection { section };
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
+    }
+
+    /// Steps the slab through the model by its depth (`steps` may be negative).
+    pub fn slice_through(&mut self, steps: f64) -> Result<(), DocError> {
+        self.edit_section(|s| s.height += steps * s.depth, false)
+    }
+
+    /// Turns the slab about its reference point to face the camera.
+    pub fn slab_follow_view(&mut self) -> Result<(), DocError> {
+        let pov = Pov::canonical_from_normal(self.camera.axes().2)?;
+        self.edit_section(|s| turn_slab(s, pov), false)
+    }
+
+    /// Picks every element inside the slab with the selection filter; without an operator the
+    /// slab adds to the selection.
+    pub fn select_in_slab(&mut self, operator: Option<Operator>) -> Result<(), SelectionError> {
+        let Some(slab) = sketch_doc::pick::SlabPick::of_section(&self.doc.state().section) else {
+            return Err(SelectionError::BadSeed);
+        };
+        let st = self.doc.state().clone();
+        self.doc.selection.pick(
+            &st,
+            PickMethod::Slab {
+                slab,
+                crossing: false,
+            },
+            operator,
+        )?;
+        self.doc.selection_changed();
+        self.sync();
+        Ok(())
     }
 
     /// Activates a plane (a recorded step).
@@ -308,7 +376,7 @@ impl ViewState {
 
     /// The gizmo's shapes at the active plane, sized for the view.
     fn gizmo_shapes(&self) -> Vec<(GizmoHandle, Vec<DVec3>)> {
-        let frame = self.doc.active_plane().frame();
+        let frame = self.gizmo_frame();
         gizmo_shapes(&frame, gizmo_size(self.camera.distance))
     }
 
@@ -352,26 +420,20 @@ impl ViewState {
         depth: Option<f64>,
         merge: bool,
     ) -> Result<(), DocError> {
-        let mut section: Section = self.doc.state().section.clone();
-        if let Some(m) = mode {
-            section.mode = m.name().to_lowercase();
-        }
-        if let Some(h) = height {
-            section.height = h;
-        }
-        if let Some(d) = depth {
-            section.depth = d;
-        }
-        if section == self.doc.state().section {
-            return Ok(());
-        }
-        let op = Operation::SetSection { section };
-        if merge {
-            self.edit_merging(op)
-        } else {
-            self.edit(op)
-        }
-        .map(|_| ())
+        self.edit_section(
+            |section| {
+                if let Some(m) = mode {
+                    section.mode = m.name().to_lowercase();
+                }
+                if let Some(h) = height {
+                    section.height = h;
+                }
+                if let Some(d) = depth {
+                    section.depth = d;
+                }
+            },
+            merge,
+        )
     }
 
     /// Changes the document's units.
@@ -449,6 +511,7 @@ impl ViewState {
         scene.plane = Frame::new(self.plane_origin, self.plane_pov).ok();
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
+        scene.gizmo_frame = self.slab_gizmo.then(|| self.gizmo_frame());
         scene.selected = &self.selected;
         scene.hovered = self.hovered;
         scene.theme = self.theme;
@@ -524,6 +587,7 @@ impl Viewport {
             plane_origin: DVec3::ZERO,
             plane_grid: true,
             gizmo: false,
+            slab_gizmo: false,
             pick_origin: false,
             gizmo_drag: None,
             unit: Unit::Millimetre,
@@ -625,6 +689,17 @@ impl Viewport {
                 text.push_str(&t(h.label()));
             }
         }
+        drop(st);
+        self.widget
+            .update_property(&[gtk::accessible::Property::Description(&text)]);
+        self.state.borrow_mut().description = text;
+    }
+
+    /// Describes the section display and the slab to screen readers (ROADMAP §7 M3.5, M3.6):
+    /// the mode, the slab's height, depth and vector, and the keys that move it.
+    pub fn announce_slab(&self) {
+        let st = self.state.borrow();
+        let text = slab_description(&st.locale, st.doc.state(), st.mode, st.unit, st.slab_gizmo);
         drop(st);
         self.widget
             .update_property(&[gtk::accessible::Property::Description(&text)]);
@@ -885,7 +960,7 @@ impl Viewport {
             if g.current_button() == 1
                 && let Some(handle) = st.gizmo_handle_at(x, y)
             {
-                let frame = st.doc.active_plane().frame();
+                let frame = st.gizmo_frame();
                 let ray = st.ray_at(x, y);
                 st.gizmo_drag = Some((handle, frame, ray));
             }
@@ -916,7 +991,26 @@ impl Viewport {
                     if d.moving {
                         let now = st.ray_at(d.x0 + dx, d.y0 + dy);
                         let plane = st.doc.state().active_plane;
-                        let op = match gizmo_drag(&frame, handle, press, now) {
+                        let change = gizmo_drag(&frame, handle, press, now);
+                        if st.slab_gizmo {
+                            let r = match change {
+                                Some(GizmoChange::Origin(o)) => {
+                                    st.edit_section(|s| place_slab(s, o), true)
+                                }
+                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
+                                    .map_err(DocError::from)
+                                    .and_then(|pov| st.edit_section(|s| turn_slab(s, pov), true)),
+                                None => Ok(()),
+                            };
+                            if let Err(e) = r {
+                                eprintln!("gizmo: {}", e.message_id());
+                            }
+                            drop(st);
+                            this.refresh();
+                            this.notify_document();
+                            return;
+                        }
+                        let op = match change {
                             Some(GizmoChange::Origin(origin)) => {
                                 Some(Operation::SetPlaneOrigin { plane, origin })
                             }
@@ -1012,7 +1106,24 @@ impl Viewport {
         // Wheel: zoom towards the point under the cursor ([MATH-14.5]).
         let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
         let this = self.clone();
-        scroll.connect_scroll(move |_, _, dy| {
+        scroll.connect_scroll(move |c, _, dy| {
+            if c.current_event_state()
+                .contains(gdk::ModifierType::CONTROL_MASK)
+            {
+                // Ctrl+wheel: the slab's depth, ×1.1 per notch, one undo step per gesture.
+                let r = this
+                    .state
+                    .borrow_mut()
+                    .edit_section(|s| s.depth = (s.depth * 1.1f64.powf(-dy)).max(0.01), true);
+                if let Err(e) = r {
+                    eprintln!("slab: {}", e.message_id());
+                }
+                this.state.borrow_mut().doc.end_merge();
+                this.refresh();
+                this.notify_document();
+                this.announce_slab();
+                return glib::Propagation::Stop;
+            }
             let (px, py) = this.state.borrow().pointer;
             this.zoom_at(1.15f64.powf(-dy), Some((px, py)));
             glib::Propagation::Stop
@@ -1092,6 +1203,20 @@ impl Viewport {
                 }
                 gdk::Key::Escape => {
                     this.clear_selection();
+                    glib::Propagation::Stop
+                }
+                gdk::Key::bracketleft | gdk::Key::bracketright => {
+                    let steps = if key == gdk::Key::bracketright {
+                        1.0
+                    } else {
+                        -1.0
+                    };
+                    if let Err(e) = this.state.borrow_mut().slice_through(steps) {
+                        eprintln!("slab: {}", e.message_id());
+                    }
+                    this.refresh();
+                    this.notify_document();
+                    this.announce_slab();
                     glib::Propagation::Stop
                 }
                 gdk::Key::b | gdk::Key::B => {
@@ -1245,4 +1370,65 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
         cr.set_source_rgb(rgb.0, rgb.1, rgb.2);
         let _ = cr.fill();
     }
+}
+
+/// Puts the slab's reference point at `point` (the gizmo's origin).
+fn place_slab(s: &mut Section, point: DVec3) {
+    s.origin = point;
+    s.height = 0.0;
+}
+
+/// Turns the slab to `pov` about its reference point.
+fn turn_slab(s: &mut Section, pov: Pov) {
+    if let Some(f) = s.frame() {
+        place_slab(s, f.origin);
+    }
+    s.pov = pov;
+}
+
+/// The screen-reader text for the section display: mode, slab and keys.
+pub fn slab_description(
+    locale: &str,
+    st: &sketch_doc::DocumentState,
+    mode: SectionMode,
+    unit: Unit,
+    gizmo: bool,
+) -> String {
+    let t = |id: &str| crate::i18n::tr(locale, id);
+    let comma = locale == "pl";
+    let s = &st.section;
+    let len = |v: f64| sketch_core::units::format_length(v, unit, 1, comma);
+    let num = |v: f64| sketch_core::units::format_number(v, 2, comma);
+    let mut text = format!("{}: {}", t("Section view"), t(mode.name()));
+    if mode != SectionMode::Off {
+        let placement = match s.placement {
+            sketch_core::SlabMode::Centred => t("centred"),
+            sketch_core::SlabMode::InFront => t("in front"),
+        };
+        text.push_str(&format!(
+            " — {} {}, {} {} ({placement}), {} {} %; {} %; {} %",
+            t("slab height"),
+            len(s.height),
+            t("depth"),
+            len(s.depth),
+            t("vector"),
+            num(s.pov.x),
+            num(s.pov.y),
+            num(s.pov.z),
+        ));
+        if s.isolate {
+            text.push_str(&format!(", {}", t("isolated")));
+        }
+        text.push_str(". ");
+        text.push_str(&t(
+            "[ and ] step the slab through the model, Ctrl+wheel changes its depth",
+        ));
+        if gizmo {
+            text.push_str("; ");
+            text.push_str(&t(
+                "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth",
+            ));
+        }
+    }
+    text
 }

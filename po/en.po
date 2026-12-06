@@ -1316,3 +1316,90 @@ msgstr "Construction plane"
 
 msgid "active"
 msgstr "active"
+
+msgid "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
+msgstr "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
+
+msgid "Slab vector"
+msgstr "Slab vector"
+
+msgid "Centred"
+msgstr "Centred"
+
+msgid "The slab reaches half its depth to each side of its plane"
+msgstr "The slab reaches half its depth to each side of its plane"
+
+msgid "In front"
+msgstr "In front"
+
+msgid "The slab reaches its whole depth in front of its plane"
+msgstr "The slab reaches its whole depth in front of its plane"
+
+msgid "Isolate"
+msgstr "Isolate"
+
+msgid "Draw only what is inside the slab"
+msgstr "Draw only what is inside the slab"
+
+msgid "Slice back"
+msgstr "Slice back"
+
+msgid "Step the slab back by its depth"
+msgstr "Step the slab back by its depth"
+
+msgid "Slice forward"
+msgstr "Slice forward"
+
+msgid "Step the slab through the model by its depth"
+msgstr "Step the slab through the model by its depth"
+
+msgid "Follow view"
+msgstr "Follow view"
+
+msgid "Turn the slab to face the camera"
+msgstr "Turn the slab to face the camera"
+
+msgid "Select in slab"
+msgstr "Select in slab"
+
+msgid "Add everything inside the slab to the selection, with the filter"
+msgstr "Add everything inside the slab to the selection, with the filter"
+
+msgid "Placement"
+msgstr "Placement"
+
+msgid "Type the slab vector, e.g. -100; -100; 0"
+msgstr "Type the slab vector, e.g. -100; -100; 0"
+
+msgid "Slab follows the view"
+msgstr "Slab follows the view"
+
+msgid "centred"
+msgstr "centred"
+
+msgid "in front"
+msgstr "in front"
+
+msgid "slab height"
+msgstr "slab height"
+
+msgid "depth"
+msgstr "depth"
+
+msgid "isolated"
+msgstr "isolated"
+
+msgid "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
+msgstr "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
+
+msgid "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+msgstr "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+
+msgid "The slab needs a positive depth"
+msgstr "The slab needs a positive depth"
+
+msgid "The slab needs a valid plane vector"
+msgstr "The slab needs a valid plane vector"
+
+msgid "The slab depth cannot be negative"
+msgstr "The slab depth cannot be negative"

@@ -83,3 +83,17 @@ Then("the 3D view should describe the plane gizmo and its keyboard keys") do
     expect(description).to include(t.call(id))
   end
 end
+
+When("the main window opens on the {string} tab in {string} with the section mode {string}") do |tab, locale, mode|
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_SAMPLE" => "cylinder",
+                                     "SKETCHLINUX_SECTION_MODE" => mode })
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("the 3D view should announce the section mode {string} and the slab keys") do |mode|
+  t = ->(id) { SketchLinux.t(id) }
+  description = @report["view_description"]
+  expect(description).to include("#{t.call('Section view')}: #{t.call(mode)}")
+  expect(description).to include(t.call("[ and ] step the slab through the model, Ctrl+wheel changes its depth"))
+  expect(description).to include(t.call("Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"))
+end

@@ -92,9 +92,19 @@ module SketchLinux
       @client.call("view.set_section", { mode: mode.to_s })
     end
 
-    def set_slab(height:, depth:)
-      @client.call("view.set_section", { height: height, depth: depth })
+    # Places the slab; every argument is optional. Lengths are mm or text ("4 mm", "50 %").
+    # `pov:` (a {Pov} or [x, y, z]) or `text:` ("-100; -100; 0") turns the slab about its
+    # reference point; `follow_view: true` turns it to face the camera.
+    def set_slab(height: nil, depth: nil, origin: nil, pov: nil, text: nil, mode: nil, isolate: nil,
+                 follow_view: nil)
+      pov = pov.to_a if pov
+      @client.call("view.set_section", { height: height, depth: depth, origin: origin, pov: pov, text: text,
+                                         placement: mode&.to_s, isolate: isolate,
+                                         follow_view: follow_view }.compact)
     end
+
+    # The section slab of the view (ROADMAP §3.4, §7 M3.5).
+    def slab = SectionSlab.new(@client)
 
     # Style of elements in a region: "normal", "dimmed", "translucent", "highlighted" or "hidden".
     # @param region [:above, :inside, :below]
@@ -135,6 +145,69 @@ module SketchLinux
     # Renders the view without a window into a PNG file.
     def screenshot(path, width: 640, height: 400)
       @client.call("view.screenshot", { path: path, width: width, height: height })
+    end
+  end
+
+  # The section slab: a layer of space of given depth, oriented by a POV, that picks the
+  # elements inside it (ROADMAP §3.4). Every change is one step of undo and is saved with the
+  # document.
+  class SectionSlab
+    def initialize(client)
+      @client = client
+    end
+
+    def state = @client.call("view.slab")
+
+    # The point the slab's plane passes through before the height offset ([x, y, z] mm).
+    def origin = state["origin"]
+    def origin=(xyz)
+      @client.call("view.set_section", { origin: xyz })
+    end
+
+    # Offset of the slab's plane from #origin along its normal (mm).
+    def height = state["height"]
+    def height=(value)
+      @client.call("view.set_section", { height: value })
+    end
+
+    # The point on the slab's plane (#origin + #height · #normal) and the unit normal.
+    def reference = state["reference"]
+    def normal = state["normal"]
+
+    # The plane vector as a {Pov}; setting it turns the slab about #reference.
+    def pov = Pov.new(*state["pov"])
+    def pov=(value)
+      params = value.is_a?(String) ? { text: value } : { pov: value.to_a }
+      @client.call("view.set_section", params)
+    end
+
+    def depth = state["depth"]
+    def depth=(value)
+      @client.call("view.set_section", { depth: value })
+    end
+
+    # :centred (−D/2 … D/2 about the plane) or :in_front (0 … D).
+    def mode = state["placement"].to_sym
+    def mode=(value)
+      @client.call("view.set_section", { placement: value.to_s })
+    end
+
+    # Isolate: draw only what is inside the slab.
+    def isolate? = state["isolate"]
+    def isolate=(on)
+      @client.call("view.set_section", { isolate: on })
+    end
+
+    # Turns the slab to face the camera.
+    def follow_view = @client.call("view.set_section", { follow_view: true })
+
+    # Steps the slab through the model by its depth (`steps` may be negative).
+    def slice_through(steps = 1) = @client.call("view.slice_through", { steps: steps })
+
+    # Picks everything inside the slab with the selection filter: all vertices inside (window)
+    # or any (`crossing: true`). Without an operator the slab adds to the selection.
+    def select(operator: nil, crossing: false)
+      @client.call("selection.slab", { operator: operator&.to_s, crossing: crossing }.compact)
     end
   end
 end

@@ -1323,3 +1323,90 @@ msgstr "Płaszczyzna konstrukcyjna"
 
 msgid "active"
 msgstr "aktywna"
+
+msgid "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
+msgstr "Wektor warstwy: x; y; z w %, można dodać początek, np. -100; -100; 0 lub origin 0; 0; 50 (Enter)"
+
+msgid "Slab vector"
+msgstr "Wektor warstwy"
+
+msgid "Centred"
+msgstr "Środkowo"
+
+msgid "The slab reaches half its depth to each side of its plane"
+msgstr "Warstwa sięga połowy głębokości po obu stronach swojej płaszczyzny"
+
+msgid "In front"
+msgstr "Przed"
+
+msgid "The slab reaches its whole depth in front of its plane"
+msgstr "Warstwa sięga całej głębokości przed swoją płaszczyzną"
+
+msgid "Isolate"
+msgstr "Izoluj"
+
+msgid "Draw only what is inside the slab"
+msgstr "Rysuj tylko to, co jest wewnątrz warstwy"
+
+msgid "Slice back"
+msgstr "Warstwa wstecz"
+
+msgid "Step the slab back by its depth"
+msgstr "Cofnij warstwę o jej głębokość"
+
+msgid "Slice forward"
+msgstr "Warstwa naprzód"
+
+msgid "Step the slab through the model by its depth"
+msgstr "Przesuń warstwę przez model o jej głębokość"
+
+msgid "Follow view"
+msgstr "Za widokiem"
+
+msgid "Turn the slab to face the camera"
+msgstr "Obróć warstwę przodem do kamery"
+
+msgid "Select in slab"
+msgstr "Zaznacz w warstwie"
+
+msgid "Add everything inside the slab to the selection, with the filter"
+msgstr "Dodaj do zaznaczenia wszystko wewnątrz warstwy, z filtrem"
+
+msgid "Placement"
+msgstr "Położenie"
+
+msgid "Type the slab vector, e.g. -100; -100; 0"
+msgstr "Wpisz wektor warstwy, np. -100; -100; 0"
+
+msgid "Slab follows the view"
+msgstr "Warstwa za widokiem"
+
+msgid "centred"
+msgstr "środkowo"
+
+msgid "in front"
+msgstr "przed płaszczyzną"
+
+msgid "slab height"
+msgstr "wysokość warstwy"
+
+msgid "depth"
+msgstr "głębokość"
+
+msgid "isolated"
+msgstr "izolowana"
+
+msgid "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
+msgstr "[ i ] przesuwają warstwę przez model, Ctrl+kółko zmienia jej głębokość"
+
+msgid "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+msgstr "Uchwyt warstwy: Shift+strzałki przesuwają warstwę wzdłuż U i W, Shift+Page Up i Page Down o jej głębokość"
+
+msgid "The slab needs a positive depth"
+msgstr "Warstwa musi mieć dodatnią głębokość"
+
+msgid "The slab needs a valid plane vector"
+msgstr "Warstwa wymaga poprawnego wektora płaszczyzny"
+
+msgid "The slab depth cannot be negative"
+msgstr "Głębokość warstwy nie może być ujemna"

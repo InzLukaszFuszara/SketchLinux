@@ -26,7 +26,7 @@ bundle exec rake native                              # native Ruby extension
   `flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml`.
   CI does both automatically. Keep `runtime-version` on a supported GNOME runtime.
 
-## JSON-RPC protocol (protocol 2, M0–M2)
+## JSON-RPC protocol (protocol 2, M0–M3)
 
 One JSON-RPC 2.0 object per line on stdin/stdout. Public methods (`rpc.methods` lists them).
 Elements are referred to by stable ids (`{"face": {"body": 101, "f": 3}}`, `{"object": 101}`,
@@ -81,7 +81,14 @@ selection elements that vanished.
   `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns
   `orbit_centre`), `camera.orbit_step`, `camera.zoom`, `camera.project`
-- **View**: `view.set_section` (an undoable document edit), `view.section_style`,
+- **Section slabs**: `view.set_section` (an undoable document edit) takes `mode`, `height` and
+  `depth` (mm or `"50 %"`), `origin`, `pov` or `text` (turns the slab about its reference
+  point), `placement` (`centred`, `in_front`), `isolate` and `follow_view`; `view.slab`
+  returns the slab with `reference` and `normal`; `view.slice_through` (`steps`, by the depth);
+  `selection.slab` (`crossing`, `operator` — *add* by default) picks everything inside;
+  `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
+  `selection.history` lists each step's `slab`
+- **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),
   `view.select`, `view.screenshot`

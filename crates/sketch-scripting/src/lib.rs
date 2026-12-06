@@ -84,6 +84,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.pick",
     "selection.region",
     "selection.query",
+    "selection.slab",
     "selection.clear",
     "selection.set_filter",
     "selection.set_sticky",
@@ -127,6 +128,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "camera.cube_views",
     "camera.look_at_plane",
     "view.set_section",
+    "view.slice_through",
+    "view.slab",
     "view.set_style",
     "view.set_tool",
     "view.pick",
@@ -301,6 +304,30 @@ fn parse_pov(params: &Value) -> Option<Pov> {
         return None;
     }
     Some(Pov::new(a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?))
+}
+
+/// A section as JSON: display mode, slab place and size, and the slab's reference point and
+/// normal (ROADMAP §7 M3.5).
+fn section_json(s: &Section) -> Value {
+    let frame = s.frame();
+    json!({
+        "mode": s.mode, "height": s.height, "depth": s.depth, "origin": s.origin.to_array(),
+        "pov": [s.pov.x, s.pov.y, s.pov.z], "placement": s.placement.name(),
+        "isolate": s.isolate,
+        "reference": frame.map(|f| f.origin.to_array()),
+        "normal": frame.map(|f| f.n.to_array()),
+    })
+}
+
+/// Turns the slab to `pov` about its reference point: the slab stays where it was and only
+/// its direction changes.
+fn rotate_section(mut s: Section, pov: Pov) -> Section {
+    if let Some(f) = s.frame() {
+        s.origin = f.origin;
+        s.height = 0.0;
+    }
+    s.pov = pov;
+    s
 }
 
 impl Host {
@@ -587,6 +614,80 @@ impl Host {
         } else {
             Err(self.domain(&DocError::NoSuchElement))
         }
+    }
+
+    /// The section after the changes in `p`: `mode`, `height` and `depth` (mm or text such as
+    /// `"50 %"`), `origin` (`[x, y, z]` or text), `pov` (`[x, y, z]`) or `text` (as for planes;
+    /// turns the slab about its reference point), `placement` (`centred`, `in_front`) and
+    /// `isolate`.
+    fn section_input(&self, p: &Value) -> Result<Section, Value> {
+        let mut section = self.st().section.clone();
+        if let Some(m) = p.get("mode").and_then(Value::as_str) {
+            if sketch_render::SectionMode::parse(m).is_none() {
+                return Err(invalid_params("unknown section mode"));
+            }
+            section.mode = m.into();
+        }
+        let length = |key: &str| -> Result<Option<f64>, Value> {
+            match p.get(key) {
+                None | Some(Value::Null) => Ok(None),
+                Some(Value::String(t)) => {
+                    let scale = self.document.active_plane().scale;
+                    parse_length_or_percent(t, self.st().unit, scale)
+                        .map(Some)
+                        .map_err(|_| invalid_params("a length, e.g. 4 mm or 50 %"))
+                }
+                Some(v) => v
+                    .as_f64()
+                    .filter(|v| v.is_finite())
+                    .map(Some)
+                    .ok_or_else(|| invalid_params("a length, e.g. 4 mm or 50 %")),
+            }
+        };
+        if p.get("pov").is_some() || p.get("text").is_some() {
+            let entry = self.pov_input(p, None)?;
+            if let Some(pov) = entry.pov {
+                pov.plane_normal()
+                    .map_err(|e| self.message_error(&e.to_string()))?;
+                section = rotate_section(section, pov);
+            }
+            if let Some(o) = entry.origin {
+                section.origin = o;
+                section.height = 0.0;
+            }
+        }
+        if let Some(o) = p.get("origin").filter(|v| !v.is_null()) {
+            section.origin = match o.as_str() {
+                Some(t) => sketch_core::pov::parse_point(t, self.st().unit),
+                None => vec(o)
+                    .filter(|v| v.len() == 3)
+                    .map(|v| DVec3::new(v[0], v[1], v[2])),
+            }
+            .filter(|o| o.is_finite())
+            .ok_or_else(|| {
+                invalid_params("origin: three lengths, e.g. [0, 0, 0] or \"0; 0; 3 m\"")
+            })?;
+            if p.get("height").is_none() {
+                section.height = 0.0;
+            }
+        }
+        if let Some(h) = length("height")? {
+            section.height = h;
+        }
+        if let Some(d) = length("depth")? {
+            if d < 0.0 {
+                return Err(self.message_error("The slab depth cannot be negative"));
+            }
+            section.depth = d;
+        }
+        if let Some(m) = p.get("placement").and_then(Value::as_str) {
+            section.placement = sketch_core::SlabMode::parse(m)
+                .ok_or_else(|| invalid_params("placement: centred or in_front"))?;
+        }
+        if let Some(i) = p.get("isolate").and_then(Value::as_bool) {
+            section.isolate = i;
+        }
+        Ok(section)
     }
 
     /// A POV given as `pov: [x, y, z]` or `text: "0; 0; 100"` (text may add the scale of
@@ -931,25 +1032,30 @@ impl Host {
                 self.sample(name)
             }
             "view.set_section" => {
-                let mut section = self.st().section.clone();
-                if let Some(m) = p.get("mode").and_then(Value::as_str) {
-                    if sketch_render::SectionMode::parse(m).is_none() {
-                        return Err(invalid_params("unknown section mode"));
-                    }
-                    section.mode = m.into();
-                }
-                if let Some(h) = p.get("height").and_then(Value::as_f64) {
-                    section.height = h;
-                }
-                if let Some(d) = p.get("depth").and_then(Value::as_f64) {
-                    section.depth = d.max(0.0);
+                let mut section = self.section_input(p)?;
+                if p.get("follow_view").and_then(Value::as_bool) == Some(true) {
+                    let back = self.view.camera.axes().2;
+                    let pov = Pov::canonical_from_normal(back)
+                        .map_err(|e| self.message_error(&e.to_string()))?;
+                    section = rotate_section(section, pov);
                 }
                 if section != self.st().section {
                     self.edit(Operation::SetSection { section }, p)?;
                 }
-                let s: &Section = &self.st().section;
-                Ok(json!({"mode": s.mode, "height": s.height, "depth": s.depth}))
+                Ok(section_json(&self.st().section))
             }
+            "view.slice_through" => {
+                // Steps the slab through the model by its depth (ROADMAP §7 M3.5).
+                let steps = p.get("steps").and_then(Value::as_f64).unwrap_or(1.0);
+                let mut section = self.st().section.clone();
+                if section.depth <= 0.0 {
+                    return Err(self.message_error("The slab needs a positive depth"));
+                }
+                section.height += steps * section.depth;
+                self.edit(Operation::SetSection { section }, p)?;
+                Ok(section_json(&self.st().section))
+            }
+            "view.slab" => Ok(section_json(&self.st().section)),
             "view.pick" => {
                 let at = p
                     .get("at")
@@ -1414,6 +1520,12 @@ impl Host {
                 let text: String = param(p, "text")?;
                 self.pick(PickMethod::Query { text }, p)
             }
+            "selection.slab" => {
+                let slab = sketch_doc::pick::SlabPick::of_section(&self.st().section)
+                    .ok_or_else(|| self.message_error("The slab needs a valid plane vector"))?;
+                let crossing = p.get("crossing").and_then(Value::as_bool).unwrap_or(false);
+                self.pick(PickMethod::Slab { slab, crossing }, p)
+            }
             "selection.clear" => {
                 let st = self.document.state().clone();
                 self.document.selection.clear(&st);
@@ -1442,6 +1554,15 @@ impl Host {
                         "method": s.method.name(), "operator": s.operator.name(),
                         "filter": s.filter.0.iter().map(|k| k.name()).collect::<Vec<_>>(),
                         "count": s.count, "enabled": s.enabled,
+                        "slab": match &s.method {
+                            PickMethod::Slab { slab, crossing } => json!({
+                                "origin": slab.origin.to_array(),
+                                "pov": [slab.pov.x, slab.pov.y, slab.pov.z],
+                                "depth": slab.depth, "placement": slab.placement.name(),
+                                "crossing": crossing,
+                            }),
+                            _ => Value::Null,
+                        },
                     }))
                     .collect::<Vec<_>>()
             )),

@@ -39,6 +39,7 @@ This page lists them for version 0.2. *Ctrl* is the Control key.
 | B | Box select on or off |
 | Ctrl+Alt+Z | Undo the last selection step |
 | Ctrl+Alt+Shift+Z | Redo the selection step |
+| Shift+S | Add everything inside the section slab |
 
 ## View
 
@@ -57,8 +58,11 @@ This page lists them for version 0.2. *Ctrl* is the Control key.
 | 5 | Perspective or parallel projection |
 | ← → ↑ ↓ | Orbit by 15° |
 | Ctrl+M | Next section display mode |
+| [ and ] | Move the section slab back or forward by its depth |
+| Ctrl+wheel | Make the section slab deeper or thinner |
+| Shift+arrows, Shift+Page Up/Down | Move the plane, or on the Section tab the slab, with the gizmo |
 
-The plain keys (1, 3, 7, 0, 5, +, −, arrows, Home, B, Esc) work when the 3D view has the
+The plain keys (1, 3, 7, 0, 5, +, −, arrows, Home, B, Esc, [, ]) work when the 3D view has the
 keyboard focus. Click the view first if you were typing elsewhere.
 
 ## Window

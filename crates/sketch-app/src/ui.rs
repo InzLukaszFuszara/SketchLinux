@@ -591,6 +591,56 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     depth_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab depth"))]);
     let height_w = labelled_entry(&t("Height"), &height_entry);
     let depth_w = labelled_entry(&t("Depth"), &depth_entry);
+    // Slab vector, placement, isolate and moves (ROADMAP §7 M3.5).
+    let slab_vector_entry = gtk::Entry::builder()
+        .width_chars(14)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(t(
+            "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)",
+        ))
+        .build();
+    slab_vector_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab vector"))]);
+    let slab_vector_w = labelled_entry(&t("Vector"), &slab_vector_entry);
+    let centred_toggle = ribbon_toggle(
+        "⊟",
+        &t("Centred"),
+        &t("The slab reaches half its depth to each side of its plane"),
+    );
+    let in_front_toggle = ribbon_toggle(
+        "⊏",
+        &t("In front"),
+        &t("The slab reaches its whole depth in front of its plane"),
+    );
+    in_front_toggle.set_group(Some(&centred_toggle));
+    centred_toggle.set_active(true);
+    let isolate_toggle = ribbon_toggle("◻", &t("Isolate"), &t("Draw only what is inside the slab"));
+    let slice_back = ribbon_button(
+        "⇤",
+        &t("Slice back"),
+        &format!("{} ([)", t("Step the slab back by its depth")),
+    );
+    slice_back.set_action_name(Some("win.slice-back"));
+    let slice_forward = ribbon_button(
+        "⇥",
+        &t("Slice forward"),
+        &format!("{} (])", t("Step the slab through the model by its depth")),
+    );
+    slice_forward.set_action_name(Some("win.slice-forward"));
+    let follow_view = ribbon_button(
+        "⊙",
+        &t("Follow view"),
+        &t("Turn the slab to face the camera"),
+    );
+    follow_view.set_action_name(Some("win.slab-follow-view"));
+    let select_slab = ribbon_button(
+        "⬚",
+        &t("Select in slab"),
+        &format!(
+            "{} (Shift+S)",
+            t("Add everything inside the slab to the selection, with the filter")
+        ),
+    );
+    select_slab.set_action_name(Some("win.select-in-slab"));
     let section_page = page(&[
         group(
             &t("Section view"),
@@ -599,7 +649,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .map(|b| b.upcast_ref::<gtk::Widget>())
                 .collect::<Vec<_>>(),
         ),
-        group(&t("Slab"), &[&height_w, &depth_w]),
+        group(&t("Slab"), &[&height_w, &depth_w, &slab_vector_w]),
+        group(
+            &t("Placement"),
+            &[
+                centred_toggle.upcast_ref(),
+                in_front_toggle.upcast_ref(),
+                isolate_toggle.upcast_ref(),
+            ],
+        ),
+        group(
+            &t("Move"),
+            &[
+                slice_back.upcast_ref(),
+                slice_forward.upcast_ref(),
+                follow_view.upcast_ref(),
+            ],
+        ),
+        group(&t("Pick"), &[select_slab.upcast_ref()]),
     ]);
 
     // ---------------------------------------------------------------- Select tab
@@ -1015,6 +1082,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             section_label.clone(),
         );
         let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
+        let (slab_vector_entry, centred_toggle, in_front_toggle, isolate_toggle) = (
+            slab_vector_entry.clone(),
+            centred_toggle.clone(),
+            in_front_toggle.clone(),
+            isolate_toggle.clone(),
+        );
         let (origin_entry, planes_model, planes_drop, plane_ids) = (
             origin_entry.clone(),
             planes_model.clone(),
@@ -1109,6 +1182,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
             height_entry.set_text(&format_length(st.slab_height, st.unit, 2, comma));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
+            let section = &st.doc.state().section;
+            if !slab_vector_entry.has_focus() {
+                let v = section.pov;
+                slab_vector_entry.set_text(&format!(
+                    "{}; {}; {}",
+                    format_number(v.x, 2, comma),
+                    format_number(v.y, 2, comma),
+                    format_number(v.z, 2, comma)
+                ));
+            }
+            slab_vector_entry.remove_css_class("error");
+            syncing.set(true);
+            match section.placement {
+                sketch_core::SlabMode::Centred => centred_toggle.set_active(true),
+                sketch_core::SlabMode::InFront => in_front_toggle.set_active(true),
+            }
+            isolate_toggle.set_active(section.isolate);
+            syncing.set(false);
         })
     };
     sync();
@@ -1256,11 +1347,27 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let update_gizmo: Rc<dyn Fn()> = {
         let (vp, stack, toggle) = (viewport.clone(), stack.clone(), gizmo_toggle.clone());
         Rc::new(move || {
-            let show = toggle.is_active() && stack.visible_child_name().as_deref() == Some("plane");
-            if vp.state.borrow().gizmo != show {
-                vp.state.borrow_mut().gizmo = show;
+            // On the Section tab the gizmo moves and turns the slab while a mode is on.
+            let tab = stack.visible_child_name();
+            let on_slab =
+                tab.as_deref() == Some("section") && vp.state.borrow().mode != SectionMode::Off;
+            let show = toggle.is_active() && (tab.as_deref() == Some("plane") || on_slab);
+            let changed = {
+                let st = vp.state.borrow();
+                st.gizmo != show || st.slab_gizmo != on_slab
+            };
+            if changed {
+                {
+                    let mut st = vp.state.borrow_mut();
+                    st.gizmo = show;
+                    st.slab_gizmo = on_slab;
+                }
                 vp.refresh();
-                vp.announce_plane();
+                if on_slab {
+                    vp.announce_slab();
+                } else {
+                    vp.announce_plane();
+                }
             }
         })
     };
@@ -1269,6 +1376,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         gizmo_toggle.connect_toggled(move |_| f());
         let f = update_gizmo.clone();
         stack.connect_visible_child_notify(move |_| f());
+        let f = update_gizmo.clone();
+        viewport.connect_document(move || f());
         update_gizmo();
     }
     {
@@ -1451,6 +1560,93 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
+    // Slab vector: "-100; -100; 0" turns the slab about its reference point; "origin 0; 0; 50"
+    // moves it.
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        slab_vector_entry.connect_activate(move |e| {
+            let unit = vp.state.borrow().unit;
+            let entry = match PovEntry::parse(&e.text(), unit) {
+                Ok(entry) if entry.pov.is_some() || entry.origin.is_some() => entry,
+                Ok(_) => {
+                    e.add_css_class("error");
+                    return show_error(tt("Type the slab vector, e.g. -100; -100; 0"));
+                }
+                Err(err) => {
+                    e.add_css_class("error");
+                    return show_error(tt(&err.to_string()));
+                }
+            };
+            if let Some(pov) = entry.pov
+                && let Err(err) = pov.plane_normal()
+            {
+                e.add_css_class("error");
+                return show_error(tt(&err.to_string()));
+            }
+            let r = vp.state.borrow_mut().edit_section(
+                |s| {
+                    if let Some(pov) = entry.pov {
+                        if let Some(f) = s.frame() {
+                            s.origin = f.origin;
+                            s.height = 0.0;
+                        }
+                        s.pov = pov;
+                    }
+                    if let Some(o) = entry.origin {
+                        s.origin = o;
+                        s.height = 0.0;
+                    }
+                },
+                false,
+            );
+            if let Err(err) = r {
+                return show_error(tt(err.message_id()));
+            }
+            sync();
+            vp.refresh();
+            vp.notify_document();
+            vp.announce_slab();
+        });
+    }
+    for (toggle, placement) in [
+        (&centred_toggle, sketch_core::SlabMode::Centred),
+        (&in_front_toggle, sketch_core::SlabMode::InFront),
+    ] {
+        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
+        toggle.connect_toggled(move |b| {
+            if b.is_active() && !syncing.get() {
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .edit_section(|s| s.placement = placement, false);
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            }
+        });
+    }
+    {
+        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
+        isolate_toggle.connect_toggled(move |b| {
+            if !syncing.get() {
+                let on = b.is_active();
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .edit_section(|s| s.isolate = on, false);
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            }
+        });
+    }
     for (i, b) in mode_buttons.iter().enumerate() {
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         b.connect_toggled(move |b| {
@@ -1462,6 +1658,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 sync();
                 vp.refresh();
                 vp.notify_document();
+                vp.announce_slab();
             }
         });
     }
@@ -2006,6 +2203,72 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .position(|m| *m == next)
                     .unwrap_or(0);
                 buttons[i].set_active(true);
+            },
+        );
+    }
+    for (name, label, accel, steps) in [
+        ("slice-forward", "Slice forward", None, 1.0),
+        ("slice-back", "Slice back", None, -1.0),
+    ] {
+        let (vp, sync) = (viewport.clone(), sync.clone());
+        commands.add(
+            w,
+            name,
+            t(label),
+            section("Section"),
+            accel,
+            None,
+            move || {
+                if let Err(e) = vp.state.borrow_mut().slice_through(steps) {
+                    eprintln!("slab: {}", e.message_id());
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            },
+        );
+    }
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        commands.add(
+            w,
+            "slab-follow-view",
+            t("Slab follows the view"),
+            section("Section"),
+            None,
+            None,
+            move || {
+                if let Err(e) = vp.state.borrow_mut().slab_follow_view() {
+                    return show_error(tt(e.message_id()));
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                vp.announce_slab();
+            },
+        );
+    }
+    {
+        let (vp, show_error, tt) = (viewport.clone(), show_error.clone(), tt.clone());
+        commands.add(
+            w,
+            "select-in-slab",
+            t("Select in slab"),
+            section("Selection"),
+            Some("<shift>s"),
+            None,
+            move || {
+                if let Err(e) = vp.state.borrow_mut().select_in_slab(None) {
+                    return show_error(tt(e.message_id()));
+                }
+                vp.refresh();
+                vp.notify_document();
             },
         );
     }

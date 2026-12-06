@@ -44,6 +44,16 @@ impl SectionMode {
         }
     }
 
+    /// The mode drawn for a stored mode name with *isolate* on or off: isolating shows only
+    /// what is inside the slab, as the Slab mode does (ROADMAP §7 M3.5).
+    pub fn effective(name: &str, isolate: bool) -> Self {
+        match Self::parse(name).unwrap_or(SectionMode::Off) {
+            SectionMode::Off => SectionMode::Off,
+            _ if isolate => SectionMode::Slab,
+            m => m,
+        }
+    }
+
     /// Parses an API name (case-insensitive).
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL
@@ -233,6 +243,8 @@ pub struct Scene<'a> {
     pub plane_grid: bool,
     /// Draw the plane gizmo (U, W, N arrows and tilt rings) at the plane's origin.
     pub gizmo: bool,
+    /// Where the gizmo is drawn instead of the plane (the section slab's frame).
+    pub gizmo_frame: Option<Frame>,
     /// Curves as world-space polylines.
     pub curves: &'a [Vec<DVec3>],
     /// Selected elements (outline + tint).
@@ -263,6 +275,7 @@ impl<'a> Scene<'a> {
             plane: None,
             plane_grid: true,
             gizmo: false,
+            gizmo_frame: None,
             curves: &[],
             selected: &[],
             hovered: None,

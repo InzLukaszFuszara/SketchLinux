@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ash::vk;
 use glam::{DVec3, Mat4};
 use sketch_core::section::plane_section;
-use sketch_core::{Slab, SlabMode, TriMesh};
+use sketch_core::{Slab, TriMesh};
 
 use crate::RenderError;
 use crate::geometry::{Adjacency, grid_extent, horizon_line, marker, outline_of_faces};
@@ -730,7 +730,7 @@ impl OffscreenRenderer {
         }
 
         if scene.gizmo
-            && let Some(frame) = scene.plane
+            && let Some(frame) = scene.gizmo_frame.or(scene.plane)
         {
             use sketch_core::construction::{GizmoHandle, gizmo_shapes, gizmo_size};
             for (handle, line) in gizmo_shapes(&frame, gizmo_size(camera.distance)) {
@@ -1761,10 +1761,7 @@ fn slab_push(slab: Option<Slab>, mode: SectionMode) -> ([f32; 4], [f32; 2], f32)
         Some(slab) if mode != SectionMode::Off => {
             let n = slab.frame.n;
             let offset = n.dot(slab.frame.origin);
-            let (lo, hi) = match slab.mode {
-                SlabMode::Centred => (-slab.depth / 2.0, slab.depth / 2.0),
-                SlabMode::InFront => (0.0, slab.depth),
-            };
+            let (lo, hi) = slab.range();
             (
                 [n.x as f32, n.y as f32, n.z as f32, offset as f32],
                 [lo as f32, hi as f32],

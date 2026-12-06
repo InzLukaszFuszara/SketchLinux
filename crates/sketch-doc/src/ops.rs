@@ -848,6 +848,7 @@ impl Operation {
                     || !section.height.is_finite()
                     || !section.depth.is_finite()
                     || section.depth < 0.0
+                    || !section.origin.is_finite()
                 {
                     return Err(DocError::WrongKind);
                 }

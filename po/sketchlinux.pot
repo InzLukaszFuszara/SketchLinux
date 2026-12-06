@@ -1312,3 +1312,90 @@ msgstr ""
 
 msgid "active"
 msgstr ""
+
+msgid "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
+msgstr ""
+
+msgid "Slab vector"
+msgstr ""
+
+msgid "Centred"
+msgstr ""
+
+msgid "The slab reaches half its depth to each side of its plane"
+msgstr ""
+
+msgid "In front"
+msgstr ""
+
+msgid "The slab reaches its whole depth in front of its plane"
+msgstr ""
+
+msgid "Isolate"
+msgstr ""
+
+msgid "Draw only what is inside the slab"
+msgstr ""
+
+msgid "Slice back"
+msgstr ""
+
+msgid "Step the slab back by its depth"
+msgstr ""
+
+msgid "Slice forward"
+msgstr ""
+
+msgid "Step the slab through the model by its depth"
+msgstr ""
+
+msgid "Follow view"
+msgstr ""
+
+msgid "Turn the slab to face the camera"
+msgstr ""
+
+msgid "Select in slab"
+msgstr ""
+
+msgid "Add everything inside the slab to the selection, with the filter"
+msgstr ""
+
+msgid "Placement"
+msgstr ""
+
+msgid "Type the slab vector, e.g. -100; -100; 0"
+msgstr ""
+
+msgid "Slab follows the view"
+msgstr ""
+
+msgid "centred"
+msgstr ""
+
+msgid "in front"
+msgstr ""
+
+msgid "slab height"
+msgstr ""
+
+msgid "depth"
+msgstr ""
+
+msgid "isolated"
+msgstr ""
+
+msgid "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
+msgstr ""
+
+msgid "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+msgstr ""
+
+msgid "The slab needs a positive depth"
+msgstr ""
+
+msgid "The slab needs a valid plane vector"
+msgstr ""
+
+msgid "The slab depth cannot be negative"
+msgstr ""

@@ -104,6 +104,13 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 tab or type them in the Measurements box as `height; depth`, for example `50 mm; 4 mm`.
 Parts that a section hides cannot be selected.
 
+The slab does not have to be horizontal. Type a **Vector** on the Section tab (as for
+[[sketch planes|Sketch planes]]) or click **Follow view**; with the **Gizmo** on, the gizmo
+moves and turns the slab while the Section tab is open. **Centred** and **In front** say on
+which side of its plane the slab lies, **Isolate** shows only what is inside it, `[` and `]`
+step it through the model, and Ctrl+wheel changes its depth. A screen reader announces the
+mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.
+
 ![The section modes Off, Highlight, X-ray, Cut and Slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
 
 ## Appearance and preferences

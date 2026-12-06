@@ -1136,7 +1136,12 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       like any plane; timeline features that reference their inputs, follow them and are
       flagged when an input disappears; oracle spec with the canonical POV round trip;
       `construction_planes.feature`
-- [ ] **Section slabs** `[MATH-4]`: depth, modes, isolate, follow view, slice-through, band on sketches
+- [x] **Section slabs** `[MATH-4]` as a pick method (window/crossing, filter, *add* by default):
+      origin, POV, depth, centred/in front; depth typed, Ctrl+wheel; moved and turned by typing,
+      the gizmo on the Section tab or *follow view*; *isolate*; *slice-through* (`[`/`]`); the
+      selection is kept while the slab moves and the history records each step's slab; Ruby
+      `SectionSlab`, `View#slab`; `selection_slabs.feature`; Criterion: 1 M vertices in < 100 ms
+      (the band on sketches comes with the curves in M4)
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
 - [ ] Stencil caps with section fill (back faces shaded as interior for now); weighted blended
