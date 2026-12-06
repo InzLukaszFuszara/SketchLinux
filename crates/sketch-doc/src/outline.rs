@@ -148,7 +148,10 @@ mod tests {
         };
         // Bounds x 10…13, y 20…24, with a 1 mm margin.
         let svg = outline_svg("L", &[line]);
-        assert!(svg.contains("width=\"5mm\" height=\"6mm\" viewBox=\"9 -25 5 6\""), "{svg}");
+        assert!(
+            svg.contains("width=\"5mm\" height=\"6mm\" viewBox=\"9 -25 5 6\""),
+            "{svg}"
+        );
     }
 
     #[test]
