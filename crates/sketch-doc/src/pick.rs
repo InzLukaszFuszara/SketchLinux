@@ -636,6 +636,73 @@ fn near_path(shapes: &[Shape], path: &[P2], radius: f64) -> bool {
     })
 }
 
+/// Quick answers from bounding boxes before the exact tests of [`region_hits`]: an element
+/// whose box misses the region's box (grown by the touch or paint radius) is never hit, and
+/// one whose box lies inside a window rectangle always is.
+struct Prefilter {
+    bounds: [f64; 4],
+    window: Option<[f64; 4]>,
+}
+
+fn bounds_of(points: &[P2], margin: f64) -> [f64; 4] {
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for p in points {
+        b = [
+            b[0].min(p[0]),
+            b[1].min(p[1]),
+            b[2].max(p[0]),
+            b[3].max(p[1]),
+        ];
+    }
+    [b[0] - margin, b[1] - margin, b[2] + margin, b[3] + margin]
+}
+
+impl Prefilter {
+    fn new(region: &Region) -> Self {
+        match region {
+            Region::Rect { from, to } => {
+                let bounds = bounds_of(&[*from, *to], 0.0);
+                Self {
+                    bounds,
+                    window: (to[0] >= from[0]).then_some(bounds),
+                }
+            }
+            Region::Lasso { points, .. } => Self {
+                bounds: bounds_of(points, 0.0),
+                window: None,
+            },
+            Region::Touch { points } => Self {
+                bounds: bounds_of(points, 4.0 + 1e-9),
+                window: None,
+            },
+            Region::Paint { points, radius } => Self {
+                bounds: bounds_of(points, radius + 1e-9),
+                window: None,
+            },
+        }
+    }
+
+    fn decide(&self, points: &[P2]) -> Option<bool> {
+        let b = bounds_of(points, 0.0);
+        let r = self.bounds;
+        if b[2] < r[0] || b[0] > r[2] || b[3] < r[1] || b[1] > r[3] {
+            return Some(false);
+        }
+        if let Some(w) = self.window {
+            // Strictly inside, so boundary cases go to the exact test.
+            if b[0] > w[0] && b[2] < w[2] && b[1] > w[1] && b[3] < w[3] {
+                return Some(true);
+            }
+        }
+        None
+    }
+}
+
 /// Elements of the allowed kinds hit by a screen region (hidden and locked objects excluded;
 /// occluded elements count, as in other modellers).
 pub fn region_pick(
@@ -659,6 +726,7 @@ pub fn region_pick(
         |pts: &[DVec3]| -> Option<Vec<P2>> { pts.iter().map(|p| project(*p)).collect() };
     let mut out = Vec::new();
     let want = |k: Kind| filter.allows(k);
+    let pre = Prefilter::new(region);
     // Mesh elements of addressable bodies.
     if [Kind::Vertex, Kind::Edge, Kind::Face].into_iter().any(want) {
         for body in addressable_bodies(st) {
@@ -667,58 +735,72 @@ pub fn region_pick(
             }
             let Some(m) = st.mesh(body) else { continue };
             let t = st.world_transform(body);
-            let index = m.vertex_index();
-            let screen: HashMap<u32, Option<P2>> = m
-                .vertices
-                .iter()
-                .map(|v| (v.id, project(t.transform_point3(v.pos))))
-                .collect();
-            let pts = |ids: &[u32]| -> Option<Vec<P2>> {
-                ids.iter()
-                    .map(|v| screen.get(v).copied().flatten())
-                    .collect()
+            // Screen positions by vertex id: a table when ids are dense (the usual case),
+            // a map otherwise.
+            let dense = (m.next_vertex as usize) <= 4 * m.vertices.len() + 64;
+            let mut table: Vec<Option<P2>> = Vec::new();
+            let mut map: HashMap<u32, Option<P2>> = HashMap::new();
+            if dense {
+                table = vec![None; m.next_vertex as usize + 1];
+                for v in &m.vertices {
+                    if let Some(slot) = table.get_mut(v.id as usize) {
+                        *slot = project(t.transform_point3(v.pos));
+                    }
+                }
+            } else {
+                map = m
+                    .vertices
+                    .iter()
+                    .map(|v| (v.id, project(t.transform_point3(v.pos))))
+                    .collect();
+            }
+            let screen = |id: u32| -> Option<P2> {
+                if dense {
+                    table.get(id as usize).copied().flatten()
+                } else {
+                    map.get(&id).copied().flatten()
+                }
+            };
+            // One buffer reused for every element's outline.
+            let mut buf: Vec<P2> = Vec::with_capacity(8);
+            let hits = |ids: &[u32], closed: bool, buf: &mut Vec<P2>| -> bool {
+                buf.clear();
+                for v in ids {
+                    match screen(*v) {
+                        Some(p) => buf.push(p),
+                        None => return false,
+                    }
+                }
+                if let Some(quick) = pre.decide(buf) {
+                    return quick;
+                }
+                let shape = [Shape {
+                    points: std::mem::take(buf),
+                    closed,
+                }];
+                let hit = region_hits(&shape, region);
+                let [Shape { points, .. }] = shape;
+                *buf = points;
+                hit
             };
             if want(Kind::Vertex) {
                 for v in &m.vertices {
-                    if let Some(p) = screen[&v.id] {
-                        let s = Shape {
-                            points: vec![p],
-                            closed: false,
-                        };
-                        if region_hits(&[s], region) {
-                            out.push(ElementRef::Vertex { body, v: v.id });
-                        }
+                    if hits(&[v.id], false, &mut buf) {
+                        out.push(ElementRef::Vertex { body, v: v.id });
                     }
                 }
             }
             if want(Kind::Edge) {
                 for (a, b) in m.edges() {
-                    if let Some(points) = pts(&[a, b]) {
-                        if region_hits(
-                            &[Shape {
-                                points,
-                                closed: false,
-                            }],
-                            region,
-                        ) {
-                            out.push(ElementRef::Edge { body, a, b });
-                        }
+                    if hits(&[a, b], false, &mut buf) {
+                        out.push(ElementRef::Edge { body, a, b });
                     }
                 }
             }
             if want(Kind::Face) {
                 for f in &m.faces {
-                    let _ = &index;
-                    if let Some(points) = pts(&f.verts) {
-                        if region_hits(
-                            &[Shape {
-                                points,
-                                closed: true,
-                            }],
-                            region,
-                        ) {
-                            out.push(ElementRef::Face { body, f: f.id });
-                        }
+                    if hits(&f.verts, true, &mut buf) {
+                        out.push(ElementRef::Face { body, f: f.id });
                     }
                 }
             }

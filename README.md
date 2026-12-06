@@ -118,6 +118,7 @@ bundle exec rake i18n:check       # translations complete
 
 # benchmarks, gems, fuzzing
 bundle exec rake bench            # criterion + native-vs-Ruby targets
+cargo bench -p sketch-doc         # selection: rubber band over 1 M faces
 bundle exec rake gem:build        # precompiled gem for this platform + source gem in pkg/
 cd fuzz && cargo +nightly fuzz run parse_pov   # also parse_length, plane_section, camera,
                                                # skl_loader, selection_query

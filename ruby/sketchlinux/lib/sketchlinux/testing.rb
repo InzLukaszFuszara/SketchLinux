@@ -32,14 +32,15 @@ module SketchLinux
     # "placeholder", "tooltip" or "none"), "text", "tooltip" and "keyboard" (reachable with Tab).
     # Needs a display; without one it runs under `xvfb-run`.
     # @param env [Hash] start-up state, e.g. "SKETCHLINUX_ACTION" => "win.preferences"
-    def a11y_report(locale: "en", size: [1280, 860], env: {}, binary: @binary)
+    def a11y_report(locale: "en", size: [1280, 860], env: {}, args: [], binary: @binary)
       Dir.mktmpdir("sketchlinux-a11y") do |dir|
         report = File.join(dir, "report.json")
         vars = {
           "GTK_A11Y" => "test", "SKETCHLINUX_A11Y_REPORT" => report, "SKETCHLINUX_NO_WELCOME" => "1",
-          "SKETCHLINUX_SIZE" => size.join("x"), "XDG_CONFIG_HOME" => dir, "GSK_RENDERER" => "cairo"
+          "SKETCHLINUX_SIZE" => size.join("x"), "XDG_CONFIG_HOME" => dir, "GSK_RENDERER" => "cairo",
+          "XDG_STATE_HOME" => dir, "XDG_DATA_HOME" => dir
         }.merge(env)
-        command = [*binary.split, "--locale=#{locale}"]
+        command = [*binary.split, "--locale=#{locale}", *args]
         command = ["xvfb-run", "-a", *command] unless ENV["DISPLAY"] || ENV["WAYLAND_DISPLAY"]
         system(vars, *command, out: File::NULL, err: File::NULL, exception: false)
         raise Error, "the window wrote no accessibility report (is a display or xvfb-run available?)" unless File.exist?(report)

@@ -23,8 +23,14 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 cucumber = "0.21"
 futures = "0.3"
+
+[[bench]]
+name = "selection"
+harness = false
 
 [[test]]
 name = "bdd"

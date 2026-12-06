@@ -967,14 +967,14 @@ msgstr "Zaznacz wszystko, co nie jest zaznaczone (Ctrl+I)"
 msgid "Invert the selection"
 msgstr "Odwróć zaznaczenie"
 
-msgid "Add one ring of neighbours"
-msgstr "Dodaj jeden pierścień sąsiadów"
+msgid "Add one ring of neighbours (Ctrl+])"
+msgstr "Dodaj jeden pierścień sąsiadów (Ctrl+])"
 
 msgid "Grow the selection"
 msgstr "Powiększ zaznaczenie"
 
-msgid "Remove the outer ring"
-msgstr "Usuń zewnętrzny pierścień"
+msgid "Remove the outer ring (Ctrl+[)"
+msgstr "Usuń zewnętrzny pierścień (Ctrl+[)"
 
 msgid "Shrink the selection"
 msgstr "Zmniejsz zaznaczenie"

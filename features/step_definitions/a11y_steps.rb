@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Accessibility checks on the real window (GTK's test AT context, ROADMAP §5.5).
 
-def open_window(locale: LOCALE, size: [1280, 860], env: {})
+def open_window(locale: LOCALE, size: [1280, 860], env: {}, args: [])
   env = { "SKETCHLINUX_SAMPLE" => "torus" }.merge(env)
-  @report = SketchLinux::Testing.a11y_report(locale: locale, size: size, env: env)
+  @report = SketchLinux::Testing.a11y_report(locale: locale, size: size, env: env, args: args)
   expect(@report["at_context"]).to eq("test")
   expect(@report["controls"]).not_to be_empty
 end
@@ -19,6 +19,17 @@ end
 
 When("the main window opens with the action {string}") do |action|
   open_window(env: { "SKETCHLINUX_ACTION" => action })
+end
+
+When("the main window opens the reference file {string} in {string}") do |name, locale|
+  open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => "" },
+              args: [File.expand_path("../reference/files/#{name}", __dir__)])
+end
+
+When("the main window opens the reference file {string} on the {string} panel with the timeline") do |name, panel|
+  open_window(env: { "SKETCHLINUX_SAMPLE" => "", "SKETCHLINUX_PANEL" => panel,
+                     "SKETCHLINUX_ACTION" => "win.parametric,win.select-all" },
+              args: [File.expand_path("../reference/files/#{name}", __dir__)])
 end
 
 When("the main window opens without a document") do
@@ -47,4 +58,13 @@ end
 Then("there should be controls named {string}, {string} and {string}") do |*names|
   texts = @report["controls"].map { _1["text"] }
   names.each { |n| expect(texts).to include(a_string_including(n)) }
+end
+
+Then("the window title should name the document {string}") do |name|
+  expect(@report["document"]).to eq(name)
+end
+
+Then("there should be a control named {string}") do |name|
+  texts = @report["controls"].map { _1["text"] }
+  expect(texts).to include(a_string_including(name)), "no control named #{name.inspect} among #{texts.inspect}"
 end

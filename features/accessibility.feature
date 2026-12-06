@@ -26,6 +26,7 @@ Feature: Every control can be used with a screen reader and the keyboard
       | tab     |
       | plane   |
       | section |
+      | select  |
 
   Scenario Outline: Dialogs have accessible controls
     When the main window opens with the action "<action>"
@@ -48,3 +49,27 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens without a document
     Then every control should have an accessible name
     And there should be controls named "Vase", "Torus" and "Cylinder"
+
+  @M2
+  Scenario Outline: The outliner, the selection history and the timeline are accessible
+    When the main window opens the reference file "v0-table.skl" on the "<panel>" panel with the timeline
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be a control named "<control>"
+    And there should be a control named "Add body"
+
+    Examples:
+      | panel    | control       |
+      | outliner | Leg           |
+      | history  | All           |
+
+  @M2
+  Scenario Outline: A document named on the command line opens with its title
+    When the main window opens the reference file "v0-table.skl" in "<locale>"
+    Then the window title should name the document "v0-table"
+    And every control should have an accessible name
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |

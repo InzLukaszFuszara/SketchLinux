@@ -297,7 +297,7 @@ impl Outliner {
                 };
                 let (kind, extra) = match &o.kind {
                     ObjectKind::Body(m) => {
-                        (Kind::Body, format!("{} {}", m.faces.len(), t("faces")))
+                        (Kind::Body, format!("{}: {}", t("Faces"), m.faces.len()))
                     }
                     ObjectKind::Group => (Kind::Group, String::new()),
                     ObjectKind::Instance { definition } => (

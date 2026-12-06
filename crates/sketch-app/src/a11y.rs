@@ -112,14 +112,32 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     }
 }
 
+/// The header bar's title widget (window title and document name).
+fn window_title(w: &gtk::Widget) -> Option<adw::WindowTitle> {
+    if let Some(t) = w.downcast_ref::<adw::WindowTitle>() {
+        return Some(t.clone());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(t) = window_title(&c) {
+            return Some(t);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
+
 /// Writes the report for everything shown in `window` (dialogs presented in it included).
 pub fn write_report(window: &adw::ApplicationWindow, path: &str, locale: &str) {
     let mut controls = Vec::new();
     walk(window.upcast_ref(), &mut controls);
+    let title = window_title(window.upcast_ref());
     let report = json!({
         "locale": locale,
         "at_context": std::env::var("GTK_A11Y").unwrap_or_default(),
         "width": window.width(),
+        "title": title.as_ref().map(|t| t.title().to_string()),
+        "document": title.as_ref().map(|t| t.subtitle().to_string()),
         "controls": controls,
     });
     if let Err(e) = std::fs::write(

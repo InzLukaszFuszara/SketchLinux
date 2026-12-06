@@ -572,8 +572,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             "Select everything not selected (Ctrl+I)",
             "select-invert",
         ),
-        ("⊞", "Grow", "Add one ring of neighbours", "select-grow"),
-        ("⊟", "Shrink", "Remove the outer ring", "select-shrink"),
+        (
+            "⊞",
+            "Grow",
+            "Add one ring of neighbours (Ctrl+])",
+            "select-grow",
+        ),
+        (
+            "⊟",
+            "Shrink",
+            "Remove the outer ring (Ctrl+[)",
+            "select-shrink",
+        ),
         (
             "⛓",
             "Connected",
@@ -2098,11 +2108,16 @@ fn add_document_actions(
             Some("<primary>i"),
             "Invert the selection",
         ),
-        ("select-grow", PickMethod::Grow, None, "Grow the selection"),
+        (
+            "select-grow",
+            PickMethod::Grow,
+            Some("<primary>bracketright"),
+            "Grow the selection",
+        ),
         (
             "select-shrink",
             PickMethod::Shrink,
-            None,
+            Some("<primary>bracketleft"),
             "Shrink the selection",
         ),
         (
