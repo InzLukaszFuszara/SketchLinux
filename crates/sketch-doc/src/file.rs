@@ -392,7 +392,7 @@ pub fn autosaves_in(dir: &Path) -> Vec<Autosave> {
             })
         })
         .collect();
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.sort_by_key(|a| std::cmp::Reverse(a.modified));
     out
 }
 

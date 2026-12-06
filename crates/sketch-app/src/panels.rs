@@ -12,9 +12,12 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 use sketch_doc::{ElementRef, Id, Kind, ObjectKind, Operation, Operator, PickMethod};
 
-use crate::viewport::{Viewport, operator_of};
+use crate::viewport::Viewport;
 
 type Tr = Rc<dyn Fn(&str) -> String>;
+
+/// A timeline menu entry.
+type FeatureAction = Box<dyn Fn(&TimelineStrip)>;
 
 /// Runs after a panel changed the document (sync controls, refresh, notify).
 pub type Changed = Rc<dyn Fn()>;
@@ -132,7 +135,9 @@ impl Outliner {
                 Some(Operator::Replace),
             );
             this.vp.refresh();
-            this.vp.notify_document();
+            // Rebuild the rows after this signal handler returns.
+            let changed = this.changed.clone();
+            glib::idle_add_local_once(move || changed());
         });
         let keys = gtk::EventControllerKey::new();
         let this = self.clone();
@@ -194,7 +199,10 @@ impl Outliner {
     fn rename(&self, e: ElementRef) {
         let t = |s: &str| (self.tr)(s);
         let current = self.name_of(e).unwrap_or_default();
-        let entry = adw::EntryRow::builder().title(t("Name")).text(current).build();
+        let entry = adw::EntryRow::builder()
+            .title(t("Name"))
+            .text(current)
+            .build();
         let group = adw::PreferencesGroup::new();
         group.add(&entry);
         let dialog = adw::AlertDialog::builder()
@@ -248,10 +256,9 @@ impl Outliner {
                     continue;
                 };
                 let (kind, extra) = match &o.kind {
-                    ObjectKind::Body(m) => (
-                        Kind::Body,
-                        format!("{} {}", m.faces.len(), t("faces")),
-                    ),
+                    ObjectKind::Body(m) => {
+                        (Kind::Body, format!("{} {}", m.faces.len(), t("faces")))
+                    }
                     ObjectKind::Group => (Kind::Group, String::new()),
                     ObjectKind::Instance { definition } => (
                         Kind::Instance,
@@ -296,7 +303,11 @@ impl Outliner {
             let sub = format!(
                 "{} · {}",
                 t("Selection set"),
-                t(if set.recipe.is_live() { "live" } else { "static" })
+                t(if set.recipe.is_live() {
+                    "live"
+                } else {
+                    "static"
+                })
             );
             items.push((0, ElementRef::Set(*id), set.name.clone(), sub));
         }
@@ -355,7 +366,10 @@ impl HistoryPanel {
         list.update_property(&[gtk::accessible::Property::Label(&t("Selection history"))]);
         let undo = gtk::Button::builder()
             .label(t("Undo step"))
-            .tooltip_text(format!("{} (Ctrl+Alt+Z)", t("Undo the last selection step")))
+            .tooltip_text(format!(
+                "{} (Ctrl+Alt+Z)",
+                t("Undo the last selection step")
+            ))
             .action_name("win.selection-undo")
             .build();
         let redo = gtk::Button::builder()
@@ -508,7 +522,12 @@ impl TimelineStrip {
         }
     }
 
-    fn act(&self, f: impl FnOnce(&mut sketch_doc::Document) -> Result<sketch_doc::EditReport, sketch_doc::DocError>) {
+    fn act(
+        &self,
+        f: impl FnOnce(
+            &mut sketch_doc::Document,
+        ) -> Result<sketch_doc::EditReport, sketch_doc::DocError>,
+    ) {
         {
             let mut st = self.vp.state.borrow_mut();
             if let Err(e) = f(&mut st.doc) {
@@ -571,7 +590,7 @@ impl TimelineStrip {
             }
             let group = gio::SimpleActionGroup::new();
             let id = f.id;
-            let entries: [(&str, String, Box<dyn Fn(&TimelineStrip)>); 3] = [
+            let entries: [(&str, String, FeatureAction); 3] = [
                 (
                     "rollback",
                     t("Roll back to after this feature"),
@@ -621,17 +640,6 @@ impl TimelineStrip {
             self.features.append(&to_end);
         }
     }
-}
-
-/// Click handling helper shared by panels: modifiers of the current event as an operator.
-pub fn event_operator(widget: &impl IsA<gtk::Widget>) -> Option<Operator> {
-    widget
-        .as_ref()
-        .display()
-        .default_seat()
-        .and_then(|s| s.keyboard())
-        .map(|k| operator_of(k.modifier_state()))
-        .unwrap_or(None)
 }
 
 use gtk::gio;

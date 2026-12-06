@@ -9,5 +9,6 @@ Terminal=false
 Categories=Graphics;3DGraphics;Engineering;GTK;GNOME;
 Keywords=3D;CAD;sketch;Bezier;mesh;3D printing;modelling;
 Keywords[pl]=3D;CAD;szkic;Bézier;siatka;druk 3D;modelowanie;
+MimeType=application/x-sketchlinux;
 StartupNotify=true
 DBusActivatable=false

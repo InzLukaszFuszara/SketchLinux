@@ -148,7 +148,9 @@ fn message(w: &mut CoreWorld, text: String) {
 #[when(regex = r#"^I set the document units to "(.+)"$"#)]
 fn set_units(w: &mut CoreWorld, unit: String) {
     let unit = Unit::from_symbol(&unit).expect("unit");
-    w.doc.apply(Operation::SetUnits { unit }).expect("units change");
+    w.doc
+        .apply(Operation::SetUnits { unit })
+        .expect("units change");
 }
 
 #[then(regex = r#"^the document units should be "(.+)"$"#)]

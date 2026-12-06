@@ -740,6 +740,15 @@ fn copy_children(
     }
 }
 
+/// Name of the variant of an externally tagged enum value (`"all"` or `{"move": {…}}`).
+pub(crate) fn variant_name(v: Option<serde_json::Value>) -> String {
+    match v {
+        Some(serde_json::Value::String(s)) => s,
+        Some(serde_json::Value::Object(m)) => m.keys().next().cloned().unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -880,14 +889,5 @@ mod tests {
                 delta: DVec3::new(1.0, 1.0, 0.0)
             })
         );
-    }
-}
-
-/// Name of the variant of an externally tagged enum value (`"all"` or `{"move": {…}}`).
-pub(crate) fn variant_name(v: Option<serde_json::Value>) -> String {
-    match v {
-        Some(serde_json::Value::String(s)) => s,
-        Some(serde_json::Value::Object(m)) => m.keys().next().cloned().unwrap_or_default(),
-        _ => String::new(),
     }
 }

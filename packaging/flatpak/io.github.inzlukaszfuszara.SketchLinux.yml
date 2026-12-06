@@ -37,6 +37,7 @@ modules:
       - install -Dm644 data/io.github.inzlukaszfuszara.SketchLinux.desktop /app/share/applications/io.github.inzlukaszfuszara.SketchLinux.desktop
       - install -Dm644 data/io.github.inzlukaszfuszara.SketchLinux.metainfo.xml /app/share/metainfo/io.github.inzlukaszfuszara.SketchLinux.metainfo.xml
       - install -Dm644 data/icons/io.github.inzlukaszfuszara.SketchLinux.svg /app/share/icons/hicolor/scalable/apps/io.github.inzlukaszfuszara.SketchLinux.svg
+      - install -Dm644 data/io.github.inzlukaszfuszara.SketchLinux.mime.xml /app/share/mime/packages/io.github.inzlukaszfuszara.SketchLinux.xml
     sources:
       - type: dir
         path: ../..

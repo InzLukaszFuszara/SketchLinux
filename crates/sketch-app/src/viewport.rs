@@ -16,8 +16,7 @@ use gtk::{gdk, glib};
 use sketch_core::camera::{DragStart, slerp, view_transition_ms};
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, SlabMode, Unit};
 use sketch_doc::{
-    DocError, Document, EditReport, ElementRef, Id, Kind, Operation, Operator, PickMethod,
-    Section,
+    DocError, Document, EditReport, ElementRef, Kind, Operation, Operator, PickMethod, Section,
 };
 use sketch_render::{
     Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
@@ -224,7 +223,12 @@ impl ViewState {
             return Ok(());
         }
         let op = Operation::SetSection { section };
-        if merge { self.edit_merging(op) } else { self.edit(op) }.map(|_| ())
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
     }
 
     /// Changes the document's units.
@@ -269,13 +273,10 @@ impl ViewState {
             Some(element)
         } else {
             let object_kind = self.doc.state().kind_of(&ElementRef::Object(object))?;
-            filter.allows(object_kind).then_some(ElementRef::Object(object))
+            filter
+                .allows(object_kind)
+                .then_some(ElementRef::Object(object))
         }
-    }
-
-    /// Ids of the objects in the document's root.
-    pub fn top_objects(&self) -> Vec<Id> {
-        self.doc.state().children(None)
     }
 
     /// Diagnostics of the renderer, if Vulkan is available.
@@ -526,7 +527,9 @@ impl Viewport {
 
     /// Clears the selection (a recorded step of the selection history).
     pub fn clear_selection(&self) {
-        self.state.borrow_mut().select(PickMethod::None, Some(Operator::Replace));
+        self.state
+            .borrow_mut()
+            .select(PickMethod::None, Some(Operator::Replace));
         self.refresh();
         self.notify_document();
     }
@@ -599,7 +602,10 @@ impl Viewport {
                 &st.doc.selection.filter,
             );
             let how = region.how().to_owned();
-            st.select(PickMethod::Elements { elements, how }, operator_of(modifiers));
+            st.select(
+                PickMethod::Elements { elements, how },
+                operator_of(modifiers),
+            );
         }
         self.refresh();
         self.notify_document();

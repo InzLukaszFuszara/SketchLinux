@@ -153,9 +153,10 @@ impl Document {
         self.model_revision
     }
 
-    /// Whether there are changes since the last save.
+    /// Whether there are changes since the last save (the selection is not saved, so
+    /// selecting does not count).
     pub fn is_dirty(&self) -> bool {
-        self.revision != self.saved_revision
+        self.model_revision != self.saved_revision
     }
 
     /// Marks the document as changed since its last save (e.g. a recovered autosave).
@@ -165,7 +166,7 @@ impl Document {
 
     /// Marks the current revision as saved.
     pub fn mark_saved(&mut self) {
-        self.saved_revision = self.revision;
+        self.saved_revision = self.model_revision;
     }
 
     /// Labels of the undo steps, oldest first.

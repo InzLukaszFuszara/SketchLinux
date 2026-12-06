@@ -20,6 +20,7 @@ install -Dm755 target/release/sketchlinux AppDir/usr/bin/sketchlinux
 install -Dm644 data/$APP_ID.desktop AppDir/usr/share/applications/$APP_ID.desktop
 install -Dm644 data/$APP_ID.metainfo.xml AppDir/usr/share/metainfo/$APP_ID.metainfo.xml
 install -Dm644 data/icons/$APP_ID.svg AppDir/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg
+install -Dm644 data/$APP_ID.mime.xml AppDir/usr/share/mime/packages/$APP_ID.xml
 
 export DEPLOY_GTK_VERSION=4 OUTPUT=SketchLinux-x86_64.AppImage
 export PATH="$TOOLS:$PATH" APPIMAGE_EXTRACT_AND_RUN=1

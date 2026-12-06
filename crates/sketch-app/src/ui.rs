@@ -19,11 +19,14 @@ use sketch_render::{SectionMode, Theme};
 use crate::APP_ID;
 use crate::commands::Commands;
 use crate::dialogs::{self, unit_name};
+use crate::files::{self, Files};
 use crate::i18n::{tr, trn};
 use crate::inspector::{Inspector, selection_summary};
 use crate::navcube::NavCube;
+use crate::panels;
 use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
+use sketch_doc::{Kind, Operator, PickMethod};
 
 /// Translates a plural pair for a count.
 type Plural = dyn Fn(&str, &str, u64) -> String;
@@ -43,7 +46,7 @@ const CSS: &str = "
 ";
 
 /// Runs the GTK application and returns its exit code.
-pub fn run(locale: String) -> ExitCode {
+pub fn run(locale: String, file: Option<std::path::PathBuf>) -> ExitCode {
     let mut flags = gio::ApplicationFlags::empty();
     if std::env::var_os("SKETCHLINUX_A11Y_REPORT").is_some() {
         // Reports run beside a user's open window; never hand over to it.
@@ -64,7 +67,7 @@ pub fn run(locale: String) -> ExitCode {
             );
         }
     });
-    app.connect_activate(move |app| build_window(app, &locale));
+    app.connect_activate(move |app| build_window(app, &locale, file.clone()));
     let code = app.run_with_args::<&str>(&["sketchlinux"]);
     ExitCode::from(u8::try_from(code.value()).unwrap_or(1))
 }
@@ -202,7 +205,7 @@ fn find_with_class(root: &gtk::Widget, class: &str, out: &mut Vec<gtk::Widget>) 
 }
 
 #[allow(clippy::too_many_lines)]
-fn build_window(app: &adw::Application, locale: &str) {
+fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::PathBuf>) {
     let locale_owned = locale.to_owned();
     let tt: Rc<dyn Fn(&str) -> String> = {
         let l = locale_owned.clone();
@@ -220,6 +223,8 @@ fn build_window(app: &adw::Application, locale: &str) {
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
     let syncing = Rc::new(Cell::new(false));
+    // Set once the window exists; opening samples asks about unsaved changes through it.
+    let files_cell: Rc<RefCell<Option<Files>>> = Rc::default();
 
     // ---------------------------------------------------------------- settings → view
     let style_manager = adw::StyleManager::default();
@@ -279,6 +284,7 @@ fn build_window(app: &adw::Application, locale: &str) {
         ("vase", "Vase"),
         ("torus", "Torus"),
         ("cylinder", "Cylinder"),
+        ("box", "Box"),
     ] {
         samples_menu.append(Some(&t(label)), Some(&format!("win.sample-{name}")));
     }
@@ -487,6 +493,152 @@ fn build_window(app: &adw::Application, locale: &str) {
         group(&t("Slab"), &[&height_w, &depth_w]),
     ]);
 
+    // ---------------------------------------------------------------- Select tab
+    let mut filter_buttons: Vec<(gtk::ToggleButton, Vec<Kind>)> = Vec::new();
+    for (icon, label, tip, kinds) in [
+        ("•", "Vertices", "Pick only vertices", vec![Kind::Vertex]),
+        ("╱", "Edges", "Pick only edges", vec![Kind::Edge]),
+        ("▱", "Faces", "Pick only faces", vec![Kind::Face]),
+        (
+            "◫",
+            "Objects",
+            "Pick only bodies, groups and components",
+            vec![Kind::Body, Kind::Group, Kind::Instance],
+        ),
+    ] {
+        filter_buttons.push((
+            ribbon_toggle(
+                icon,
+                &t(label),
+                &format!("{} ({})", t(tip), t("none on: every kind")),
+            ),
+            kinds,
+        ));
+    }
+    let filter_buttons = Rc::new(filter_buttons);
+    for (b, _) in filter_buttons.iter() {
+        let (vp, fb, syncing) = (viewport.clone(), filter_buttons.clone(), syncing.clone());
+        b.connect_toggled(move |_| {
+            if syncing.get() {
+                return;
+            }
+            let kinds: Vec<Kind> = fb
+                .iter()
+                .filter(|(b, _)| b.is_active())
+                .flat_map(|(_, k)| k.iter().copied())
+                .collect();
+            vp.state.borrow_mut().doc.selection.filter = sketch_doc::Filter::of(kinds);
+            vp.notify_document();
+        });
+    }
+    let operator_names = ["Replace", "Add", "Subtract", "Toggle", "Intersect"];
+    let sticky_drop = gtk::DropDown::builder()
+        .model(&strings(
+            &operator_names.iter().map(|o| t(o)).collect::<Vec<_>>(),
+        ))
+        .tooltip_text(t("Operator used by clicks without modifiers (sticky mode)"))
+        .valign(gtk::Align::Center)
+        .build();
+    sticky_drop.update_property(&[gtk::accessible::Property::Label(&t("Sticky operator"))]);
+    {
+        let (vp, syncing) = (viewport.clone(), syncing.clone());
+        sticky_drop.connect_selected_notify(move |d| {
+            if syncing.get() {
+                return;
+            }
+            let op = match d.selected() {
+                1 => Some(Operator::Add),
+                2 => Some(Operator::Subtract),
+                3 => Some(Operator::Toggle),
+                4 => Some(Operator::Intersect),
+                _ => None,
+            };
+            vp.state.borrow_mut().doc.selection.sticky = op;
+            vp.notify_document();
+        });
+    }
+    let mut select_buttons = Vec::new();
+    for (icon, label, tip, action) in [
+        (
+            "■",
+            "All",
+            "Select everything the filter allows (Ctrl+A)",
+            "select-all",
+        ),
+        ("□", "None", "Clear the selection (Esc)", "clear-selection"),
+        (
+            "◩",
+            "Invert",
+            "Select everything not selected (Ctrl+I)",
+            "select-invert",
+        ),
+        ("⊞", "Grow", "Add one ring of neighbours", "select-grow"),
+        ("⊟", "Shrink", "Remove the outer ring", "select-shrink"),
+        (
+            "⛓",
+            "Connected",
+            "Add everything connected",
+            "select-connected",
+        ),
+        (
+            "?",
+            "Query",
+            "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)",
+            "select-query",
+        ),
+    ] {
+        let b = ribbon_button(icon, &t(label), &t(tip));
+        b.set_action_name(Some(&format!("win.{action}")));
+        select_buttons.push(b);
+    }
+    let box_toggle = ribbon_toggle(
+        "⬚",
+        &t("Box"),
+        &format!(
+            "{} (B)",
+            t("Drag a rectangle to select: left to right encloses, right to left crosses")
+        ),
+    );
+    {
+        let vp = viewport.clone();
+        box_toggle.connect_toggled(move |b| {
+            let changed = {
+                let mut st = vp.state.borrow_mut();
+                let changed = st.box_select != b.is_active();
+                st.box_select = b.is_active();
+                changed
+            };
+            if changed {
+                vp.refresh();
+            }
+        });
+        let (vp, b) = (viewport.clone(), box_toggle.clone());
+        viewport.connect_changed(move || {
+            let on = vp.state.borrow().box_select;
+            if b.is_active() != on {
+                b.set_active(on);
+            }
+        });
+    }
+    let select_page = page(&[
+        group(
+            &t("Pick"),
+            &filter_buttons
+                .iter()
+                .map(|(b, _)| b.upcast_ref::<gtk::Widget>())
+                .collect::<Vec<_>>(),
+        ),
+        group(&t("Operator"), &[sticky_drop.upcast_ref()]),
+        group(
+            &t("Select"),
+            &select_buttons
+                .iter()
+                .map(|b| b.upcast_ref::<gtk::Widget>())
+                .collect::<Vec<_>>(),
+        ),
+        group(&t("Region"), &[box_toggle.upcast_ref()]),
+    ]);
+
     // ---------------------------------------------------------------- ribbon
     let stack = gtk::Stack::builder()
         .transition_type(gtk::StackTransitionType::Crossfade)
@@ -496,6 +648,7 @@ fn build_window(app: &adw::Application, locale: &str) {
         (view_page.upcast_ref::<gtk::Widget>(), "view", "_View"),
         (plane_page.upcast_ref(), "plane", "_Plane"),
         (section_page.upcast_ref(), "section", "_Section"),
+        (select_page.upcast_ref(), "select", "Se_lect"),
     ] {
         let p = stack.add_titled(child, Some(name), &t(title));
         p.set_use_underline(true);
@@ -586,14 +739,22 @@ fn build_window(app: &adw::Application, locale: &str) {
     hint_strip.append(&status);
     overlay.add_overlay(&hint_strip);
     let load_sample: Rc<dyn Fn(&str)> = {
-        let (vp, tt) = (viewport.clone(), tt.clone());
+        let (vp, tt, files_cell) = (viewport.clone(), tt.clone(), files_cell.clone());
         Rc::new(move |name: &str| {
-            if let Some(doc) = sketch_doc::samples::document(name) {
-                let mut title = name.to_owned();
-                title[..1].make_ascii_uppercase();
-                vp.state.borrow_mut().set_document(doc, &tt(&title), None);
-                vp.refresh();
-                vp.notify_document();
+            let (vp, tt, name) = (vp.clone(), tt.clone(), name.to_owned());
+            let load = move || {
+                if let Some(doc) = sketch_doc::samples::document(&name) {
+                    let mut title = name.clone();
+                    title[..1].make_ascii_uppercase();
+                    vp.state.borrow_mut().set_document(doc, &tt(&title), None);
+                    vp.refresh();
+                    vp.notify_document();
+                }
+            };
+            let files = files_cell.borrow().clone();
+            match files {
+                Some(f) => f.confirm_discard(Box::new(load)),
+                None => load(),
             }
         })
     };
@@ -652,9 +813,70 @@ fn build_window(app: &adw::Application, locale: &str) {
 
     // ---------------------------------------------------------------- inspector
     let inspector = Inspector::new(tt.clone(), comma);
+    let panels_changed: Rc<dyn Fn()> = {
+        let vp = viewport.clone();
+        Rc::new(move || {
+            vp.refresh();
+            vp.notify_document();
+        })
+    };
+    let outliner = panels::Outliner::new(&viewport, tt.clone(), panels_changed.clone());
+    let history = panels::HistoryPanel::new(&viewport, tt.clone(), panels_changed.clone());
+    let timeline = panels::TimelineStrip::new(&viewport, tt.clone(), panels_changed.clone());
+    let side_stack = adw::ViewStack::builder().vexpand(true).build();
+    for (widget, name, title, icon) in [
+        (
+            inspector.widget.upcast_ref::<gtk::Widget>(),
+            "properties",
+            "Properties",
+            "document-properties-symbolic",
+        ),
+        (
+            outliner.widget.upcast_ref(),
+            "outliner",
+            "Outliner",
+            "view-list-symbolic",
+        ),
+        (
+            history.widget.upcast_ref(),
+            "history",
+            "History",
+            "document-open-recent-symbolic",
+        ),
+    ] {
+        side_stack.add_titled_with_icon(widget, Some(name), &t(title), icon);
+    }
+    let side_switcher = adw::ViewSwitcher::builder()
+        .stack(&side_stack)
+        .policy(adw::ViewSwitcherPolicy::Narrow)
+        .margin_start(6)
+        .margin_end(6)
+        .margin_top(6)
+        .build();
+    let sidebar = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .build();
+    sidebar.append(&side_switcher);
+    sidebar.append(&side_stack);
+    {
+        let (o, h, tl, vp) = (
+            outliner.clone(),
+            history.clone(),
+            timeline.clone(),
+            viewport.clone(),
+        );
+        let refresh = move || {
+            o.update();
+            h.update();
+            tl.update();
+            tl.widget.set_visible(vp.state.borrow().doc.parametric);
+        };
+        refresh();
+        viewport.connect_document(refresh);
+    }
     let split = adw::OverlaySplitView::builder()
         .sidebar_position(gtk::PackType::End)
-        .sidebar(&inspector.widget)
+        .sidebar(&sidebar)
         .min_sidebar_width(260.0)
         .max_sidebar_width(340.0)
         .show_sidebar(std::env::var("SKETCHLINUX_INSPECTOR").as_deref() != Ok("0"))
@@ -732,6 +954,41 @@ fn build_window(app: &adw::Application, locale: &str) {
         })
     };
     sync();
+    {
+        let s = sync.clone();
+        viewport.connect_document(move || s());
+        // Selection controls follow the document's filter and sticky operator.
+        let (vp, fb, sticky_drop, syncing) = (
+            viewport.clone(),
+            filter_buttons.clone(),
+            sticky_drop.clone(),
+            syncing.clone(),
+        );
+        viewport.connect_document(move || {
+            let (filter, sticky) = {
+                let st = vp.state.borrow();
+                (st.doc.selection.filter.clone(), st.doc.selection.sticky)
+            };
+            syncing.set(true);
+            for (b, kinds) in fb.iter() {
+                let on = !filter.0.is_empty() && kinds.iter().all(|k| filter.0.contains(k));
+                if b.is_active() != on {
+                    b.set_active(on);
+                }
+            }
+            let i = match sticky {
+                None | Some(Operator::Replace) => 0,
+                Some(Operator::Add) => 1,
+                Some(Operator::Subtract) => 2,
+                Some(Operator::Toggle) => 3,
+                Some(Operator::Intersect) => 4,
+            };
+            if sticky_drop.selected() != i {
+                sticky_drop.set_selected(i);
+            }
+            syncing.set(false);
+        });
+    }
 
     let show_error = {
         let toasts = toasts.clone();
@@ -828,7 +1085,10 @@ fn build_window(app: &adw::Application, locale: &str) {
                 let lengths: Result<Vec<f64>, _> =
                     parts.iter().map(|p| parse_length(p, unit)).collect();
                 let result = match lengths.as_deref() {
-                    Ok([h]) => vp.state.borrow_mut().set_section(None, Some(*h), None, false),
+                    Ok([h]) => vp
+                        .state
+                        .borrow_mut()
+                        .set_section(None, Some(*h), None, false),
                     Ok([h, d]) if *d > 0.0 => {
                         vp.state
                             .borrow_mut()
@@ -858,10 +1118,10 @@ fn build_window(app: &adw::Application, locale: &str) {
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         b.connect_toggled(move |b| {
             if b.is_active() && !syncing.get() {
-                let _ = vp
-                    .state
-                    .borrow_mut()
-                    .set_section(Some(SectionMode::ALL[i]), None, None, false);
+                let _ =
+                    vp.state
+                        .borrow_mut()
+                        .set_section(Some(SectionMode::ALL[i]), None, None, false);
                 sync();
                 vp.refresh();
                 vp.notify_document();
@@ -934,8 +1194,35 @@ fn build_window(app: &adw::Application, locale: &str) {
     let menu = gio::Menu::new();
     let file_section = gio::Menu::new();
     file_section.append(Some(&t("New")), Some("win.new"));
+    file_section.append(Some(&t("Open…")), Some("win.open"));
+    let recent_menu = gio::Menu::new();
+    file_section.append_submenu(Some(&t("Open recent")), &recent_menu);
     file_section.append_submenu(Some(&t("Open sample")), &samples_menu);
+    file_section.append(Some(&t("Save")), Some("win.save"));
+    file_section.append(Some(&t("Save As…")), Some("win.save-as"));
+    let edit_section = gio::Menu::new();
+    edit_section.append(Some(&t("Parametric timeline")), Some("win.parametric"));
+    let rebuild_recent: Rc<dyn Fn()> = {
+        let (recent_menu, none) = (recent_menu.clone(), t("No recent documents"));
+        Rc::new(move || {
+            recent_menu.remove_all();
+            let recent = files::recent_files(8);
+            if recent.is_empty() {
+                recent_menu.append(Some(&none), Some("win.no-recent"));
+            }
+            for path in recent {
+                let item = gio::MenuItem::new(Some(&files::title_of(&path)), None);
+                item.set_action_and_target_value(
+                    Some("win.open-recent"),
+                    Some(&path.to_string_lossy().to_variant()),
+                );
+                recent_menu.append_item(&item);
+            }
+        })
+    };
+    rebuild_recent();
     menu.append_section(None, &file_section);
+    menu.append_section(None, &edit_section);
     let app_section = gio::Menu::new();
     app_section.append(Some(&t("Preferences")), Some("win.preferences"));
     app_section.append(
@@ -972,11 +1259,49 @@ fn build_window(app: &adw::Application, locale: &str) {
     header.pack_end(&menu_button);
     header.pack_end(&inspector_button);
     header.pack_end(&palette_button);
+    let header_button = |icon: &str, action: &str, tip: String, name: String| {
+        let b = gtk::Button::builder()
+            .icon_name(icon)
+            .action_name(action)
+            .tooltip_text(tip)
+            .build();
+        b.update_property(&[gtk::accessible::Property::Label(&name)]);
+        b
+    };
+    let open_button = header_button(
+        "document-open-symbolic",
+        "win.open",
+        format!("{} (Ctrl+O)", t("Open a document")),
+        t("Open"),
+    );
+    let save_button = header_button(
+        "document-save-symbolic",
+        "win.save",
+        format!("{} (Ctrl+S)", t("Save the document")),
+        t("Save"),
+    );
+    let undo_button = header_button(
+        "edit-undo-symbolic",
+        "win.undo",
+        format!("{} (Ctrl+Z)", t("Undo")),
+        t("Undo"),
+    );
+    let redo_button = header_button(
+        "edit-redo-symbolic",
+        "win.redo",
+        format!("{} (Ctrl+Shift+Z)", t("Redo")),
+        t("Redo"),
+    );
+    header.pack_start(&open_button);
+    header.pack_start(&save_button);
+    header.pack_start(&undo_button);
+    header.pack_start(&redo_button);
 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
     view.add_top_bar(&ribbon);
     view.set_content(Some(&split));
+    view.add_bottom_bar(&timeline.widget);
     view.add_bottom_bar(&context_bar);
     let (width, height) = std::env::var("SKETCHLINUX_SIZE")
         .ok()
@@ -994,6 +1319,23 @@ fn build_window(app: &adw::Application, locale: &str) {
         .height_request(400)
         .content(&view)
         .build();
+    let files = {
+        let (vp, rebuild_recent) = (viewport.clone(), rebuild_recent.clone());
+        Files::new(
+            &window,
+            &viewport,
+            &toasts,
+            tt.clone(),
+            Rc::new(move || {
+                vp.notify_document();
+                rebuild_recent();
+            }),
+        )
+    };
+    *files_cell.borrow_mut() = Some(files.clone());
+    files.connect_close();
+    files.start_autosave();
+    files.connect_drop(&view);
 
     // ---------------------------------------------------------------- adaptive layout
     let narrow = Rc::new(Cell::new(false));
@@ -1064,23 +1406,40 @@ fn build_window(app: &adw::Application, locale: &str) {
         section("Document"),
         Some("<primary>n"),
         None,
-        move || {
-            reset_empty.set(false);
-            let unit = settings_new.borrow().unit;
-            let base = sketch_doc::DocumentState {
-                unit,
-                ..Default::default()
-            };
-            let doc = sketch_doc::Document::from_parts(base, Default::default());
-            vp.state.borrow_mut().set_document(doc, "", None);
-            vp.refresh();
-            vp.notify_document();
+        {
+            let files = files.clone();
+            move || {
+                let (reset_empty, settings_new, vp) =
+                    (reset_empty.clone(), settings_new.clone(), vp.clone());
+                files.confirm_discard(Box::new(move || {
+                    reset_empty.set(false);
+                    let unit = settings_new.borrow().unit;
+                    let base = sketch_doc::DocumentState {
+                        unit,
+                        ..Default::default()
+                    };
+                    let doc = sketch_doc::Document::from_parts(base, Default::default());
+                    vp.state.borrow_mut().set_document(doc, "", None);
+                    vp.refresh();
+                    vp.notify_document();
+                }));
+            }
         },
+    );
+    add_document_actions(
+        w,
+        &commands,
+        &files,
+        &viewport,
+        &toasts,
+        tt.clone(),
+        &[undo_button.clone(), redo_button.clone()],
     );
     for (name, label) in [
         ("vase", "Vase"),
         ("torus", "Torus"),
         ("cylinder", "Cylinder"),
+        ("box", "Box"),
     ] {
         let load = load_sample.clone();
         commands.add(
@@ -1266,11 +1625,13 @@ fn build_window(app: &adw::Application, locale: &str) {
         ("tab-view", "view"),
         ("tab-plane", "plane"),
         ("tab-section", "section"),
+        ("tab-select", "select"),
     ] {
         let s = stack.clone();
         let label = match tab {
             "view" => t("View"),
             "plane" => t("Plane"),
+            "select" => t("Select"),
             _ => t("Section"),
         };
         commands.add(
@@ -1501,14 +1862,25 @@ fn build_window(app: &adw::Application, locale: &str) {
     }
     window.present();
     viewport.widget.grab_focus();
+    if let Some(path) = file {
+        files.open_path(&path);
+    } else if env("SKETCHLINUX_A11Y_REPORT").is_none() && env("SKETCHLINUX_NO_RECOVERY").is_none() {
+        files.offer_recovery();
+    }
     let first_run = !settings.borrow().welcome_shown;
     if first_run && env("SKETCHLINUX_NO_WELCOME").is_none() {
         settings.borrow_mut().welcome_shown = true;
         settings.borrow().save();
         dialogs::welcome(&window, &*tt);
     }
-    if let Some(action) = env("SKETCHLINUX_ACTION") {
-        let _ = WidgetExt::activate_action(&window, &action, None);
+    if let Some(panel) = env("SKETCHLINUX_PANEL") {
+        side_stack.set_visible_child_name(&panel);
+    }
+    if let Some(actions) = env("SKETCHLINUX_ACTION") {
+        // Several actions run in order: `win.select-all,win.parametric`.
+        for action in actions.split(',') {
+            let _ = WidgetExt::activate_action(&window, action.trim(), None);
+        }
     }
     if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {
         // Give dialogs time to finish their opening animation, then report and quit.
@@ -1545,4 +1917,364 @@ fn direction_name(x: f64, y: f64) -> String {
     } else {
         format!("{}{}", axis(x, "+X", "−X"), axis(y, "+Y", "−Y"))
     }
+}
+
+/// File, undo, selection and timeline actions (ROADMAP §5.2–5.3).
+fn add_document_actions(
+    w: &adw::ApplicationWindow,
+    commands: &Commands,
+    files: &Files,
+    viewport: &Viewport,
+    toasts: &adw::ToastOverlay,
+    tt: Rc<dyn Fn(&str) -> String>,
+    undo_redo: &[gtk::Button; 2],
+) {
+    let t = |s: &str| tt(s);
+    let section = |s: &str| t(s);
+    let f = files.clone();
+    commands.add(
+        w,
+        "open",
+        t("Open a document"),
+        section("Document"),
+        Some("<primary>o"),
+        None,
+        move || f.open_dialog(),
+    );
+    let f = files.clone();
+    commands.add(
+        w,
+        "save",
+        t("Save the document"),
+        section("Document"),
+        Some("<primary>s"),
+        None,
+        move || f.save(None),
+    );
+    let f = files.clone();
+    commands.add(
+        w,
+        "save-as",
+        t("Save the document as"),
+        section("Document"),
+        Some("<primary><shift>s"),
+        None,
+        move || f.save_as(None),
+    );
+    let open_recent = gio::SimpleAction::new("open-recent", Some(gtk::glib::VariantTy::STRING));
+    let f = files.clone();
+    open_recent.connect_activate(move |_, v| {
+        if let Some(path) = v.and_then(|v| v.get::<String>()) {
+            let (g, path) = (f.clone(), std::path::PathBuf::from(path));
+            f.confirm_discard(Box::new(move || g.open_path(&path)));
+        }
+    });
+    w.add_action(&open_recent);
+    let no_recent = gio::SimpleAction::new("no-recent", None);
+    no_recent.set_enabled(false);
+    w.add_action(&no_recent);
+
+    // Undo and redo name what they undo in a toast.
+    for (name, redo, accel, label) in [
+        ("undo", false, "<primary>z", "Undo the last edit"),
+        ("redo", true, "<primary><shift>z", "Redo the edit"),
+    ] {
+        let (vp, toasts, tt) = (viewport.clone(), toasts.clone(), tt.clone());
+        commands.add(
+            w,
+            name,
+            t(label),
+            section("Edit"),
+            Some(accel),
+            None,
+            move || {
+                let done = {
+                    let mut st = vp.state.borrow_mut();
+                    let label = if redo {
+                        st.doc.redo_labels().first().copied()
+                    } else {
+                        st.doc.undo_labels().last().copied()
+                    };
+                    let r = if redo { st.doc.redo() } else { st.doc.undo() };
+                    st.sync();
+                    r.ok().and(label)
+                };
+                if let Some(label) = done {
+                    let verb = if redo { tt("Redone") } else { tt("Undone") };
+                    toasts.add_toast(
+                        adw::Toast::builder()
+                            .title(format!("{verb}: {}", tt(label)))
+                            .timeout(2)
+                            .build(),
+                    );
+                }
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
+    {
+        // Buttons and actions follow the undo stacks; tooltips name the next step.
+        let (vp, w, tt) = (viewport.clone(), w.clone(), tt.clone());
+        let [undo_button, redo_button] = undo_redo.clone();
+        viewport.connect_document(move || {
+            let (undo, redo) = {
+                let st = vp.state.borrow();
+                (
+                    st.doc.undo_labels().last().copied(),
+                    st.doc.redo_labels().first().copied(),
+                )
+            };
+            for (name, label, button, verb, key) in [
+                ("undo", undo, &undo_button, "Undo", "Ctrl+Z"),
+                ("redo", redo, &redo_button, "Redo", "Ctrl+Shift+Z"),
+            ] {
+                if let Some(a) = w
+                    .lookup_action(name)
+                    .and_then(|a| a.downcast::<gio::SimpleAction>().ok())
+                {
+                    a.set_enabled(label.is_some());
+                }
+                let tip = match label {
+                    Some(l) => format!("{}: {} ({key})", tt(verb), tt(l)),
+                    None => format!("{} ({key})", tt(verb)),
+                };
+                button.set_tooltip_text(Some(&tip));
+            }
+        });
+    }
+    for (name, redo, accel, label) in [
+        (
+            "selection-undo",
+            false,
+            "<primary><alt>z",
+            "Undo the last selection step",
+        ),
+        (
+            "selection-redo",
+            true,
+            "<primary><alt><shift>z",
+            "Redo the selection step",
+        ),
+    ] {
+        let vp = viewport.clone();
+        commands.add(
+            w,
+            name,
+            t(label),
+            section("Selection"),
+            Some(accel),
+            None,
+            move || {
+                {
+                    let mut st = vp.state.borrow_mut();
+                    let r = if redo {
+                        st.doc.selection.redo_step()
+                    } else {
+                        st.doc.selection.undo_step()
+                    };
+                    if r.is_ok() {
+                        st.doc.selection_changed();
+                    }
+                    st.sync();
+                }
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
+    for (name, method, accel, label) in [
+        (
+            "select-all",
+            PickMethod::All,
+            Some("<primary>a"),
+            "Select everything the filter allows",
+        ),
+        (
+            "select-invert",
+            PickMethod::Invert,
+            Some("<primary>i"),
+            "Invert the selection",
+        ),
+        ("select-grow", PickMethod::Grow, None, "Grow the selection"),
+        (
+            "select-shrink",
+            PickMethod::Shrink,
+            None,
+            "Shrink the selection",
+        ),
+        (
+            "select-connected",
+            PickMethod::Connected,
+            None,
+            "Select everything connected",
+        ),
+    ] {
+        let vp = viewport.clone();
+        commands.add(
+            w,
+            name,
+            t(label),
+            section("Selection"),
+            accel,
+            None,
+            move || {
+                vp.state.borrow_mut().select(method.clone(), None);
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
+    {
+        let (vp, w2, tt) = (viewport.clone(), w.clone(), tt.clone());
+        commands.add(
+            w,
+            "select-query",
+            t("Select by a query"),
+            section("Selection"),
+            Some("<primary>f"),
+            None,
+            move || query_dialog(&w2, &vp, tt.clone(), "", None),
+        );
+    }
+    {
+        let (vp, toasts, tt) = (viewport.clone(), toasts.clone(), tt.clone());
+        commands.add(
+            w,
+            "delete",
+            t("Delete the selection"),
+            section("Edit"),
+            None,
+            Some("Delete"),
+            move || {
+                let r = {
+                    let mut st = vp.state.borrow_mut();
+                    let elements: Vec<_> = st.doc.selection.items().iter().copied().collect();
+                    if elements.is_empty() {
+                        return;
+                    }
+                    st.edit(sketch_doc::Operation::Delete { elements })
+                };
+                if let Err(e) = r {
+                    toasts.add_toast(adw::Toast::new(&tt(e.message_id())));
+                }
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
+    {
+        let parametric = gio::SimpleAction::new_stateful("parametric", None, &false.to_variant());
+        let vp = viewport.clone();
+        parametric.connect_activate(move |a, _| {
+            let on = !a.state().and_then(|s| s.get::<bool>()).unwrap_or(false);
+            a.set_state(&on.to_variant());
+            vp.state.borrow_mut().doc.parametric = on;
+            vp.notify_document();
+        });
+        let (vp, p) = (viewport.clone(), parametric.clone());
+        viewport.connect_document(move || {
+            let on = vp.state.borrow().doc.parametric;
+            if p.state().and_then(|s| s.get::<bool>()) != Some(on) {
+                p.set_state(&on.to_variant());
+            }
+        });
+        w.add_action(&parametric);
+        commands.describe(
+            "win.parametric",
+            t("Parametric timeline"),
+            section("Edit"),
+            None,
+        );
+    }
+}
+
+/// The query dialog: a selection query with an operator; errors point at their column.
+fn query_dialog(
+    win: &adw::ApplicationWindow,
+    vp: &Viewport,
+    tt: Rc<dyn Fn(&str) -> String>,
+    text: &str,
+    problem: Option<String>,
+) {
+    let t = |s: &str| tt(s);
+    let entry = adw::EntryRow::builder()
+        .title(t("Query, e.g. face.area < 1 mm² and normal.z > 0.9"))
+        .text(text)
+        .build();
+    let error = gtk::Label::builder()
+        .wrap(true)
+        .xalign(0.0)
+        .css_classes(["error"])
+        .visible(problem.is_some())
+        .label(problem.clone().unwrap_or_default())
+        .build();
+    if problem.is_some() {
+        entry.add_css_class("error");
+    }
+    let group = adw::PreferencesGroup::new();
+    group.add(&entry);
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(8)
+        .build();
+    content.append(&group);
+    content.append(&error);
+    let dialog = adw::AlertDialog::builder()
+        .heading(t("Select by a query"))
+        .body(t("Properties: kind, area, length, normal.x/y/z, center.x/y/z, tag, name. Units are allowed."))
+        .extra_child(&content)
+        .default_response("replace")
+        .close_response("cancel")
+        .build();
+    dialog.add_responses(&[
+        ("cancel", &t("Cancel")),
+        ("add", &t("Add")),
+        ("replace", &t("Select")),
+    ]);
+    dialog.set_response_appearance("replace", adw::ResponseAppearance::Suggested);
+    dialog.set_close_response("cancel");
+    let (vp, win2) = (vp.clone(), win.clone());
+    let tt2 = tt.clone();
+    dialog.connect_response(None, move |_, response| {
+        let op = match response {
+            "add" => Operator::Add,
+            "replace" => Operator::Replace,
+            _ => return,
+        };
+        let text = entry.text().to_string();
+        let _ = &error;
+        let r = {
+            let mut st = vp.state.borrow_mut();
+            let doc_state = st.doc.state().clone();
+            let r = st
+                .doc
+                .selection
+                .pick(&doc_state, PickMethod::Query { text }, Some(op));
+            st.doc.selection_changed();
+            st.sync();
+            r
+        };
+        match r {
+            Ok(_) => {
+                vp.refresh();
+                vp.notify_document();
+            }
+            Err(e) => {
+                // Ask again with the text kept and the problem shown.
+                let problem = match &e {
+                    sketch_doc::SelectionError::Query(q) => {
+                        format!("{} ({} {})", tt2(q.message_id()), tt2("column"), q.column)
+                    }
+                    other => tt2(other.message_id()),
+                };
+                let (win, vp, tt) = (win2.clone(), vp.clone(), tt2.clone());
+                let text = entry.text().to_string();
+                gtk::glib::idle_add_local_once(move || {
+                    query_dialog(&win, &vp, tt, &text, Some(problem))
+                });
+            }
+        }
+    });
+    dialog.present(Some(win));
 }

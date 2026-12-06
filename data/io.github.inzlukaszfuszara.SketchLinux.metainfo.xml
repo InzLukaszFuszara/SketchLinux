@@ -14,6 +14,10 @@
     <p xml:lang="pl">Rysuj krzywe Béziera na pochylanych płaszczyznach, łącz je w siatkę 3D,
       rzeźb ją, zamieniaj w bryły i drukuj w kilku materiałach.</p>
   </description>
+  <provides>
+    <mediatype>application/x-sketchlinux</mediatype>
+    <binary>sketchlinux</binary>
+  </provides>
   <launchable type="desktop-id">io.github.inzlukaszfuszara.SketchLinux.desktop</launchable>
   <url type="homepage">https://github.com/InzLukaszFuszara/SketchLinux</url>
   <url type="bugtracker">https://github.com/InzLukaszFuszara/SketchLinux/issues</url>
