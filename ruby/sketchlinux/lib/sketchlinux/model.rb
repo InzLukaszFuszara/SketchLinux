@@ -234,6 +234,9 @@ module SketchLinux
     def locked? = data["locked"]
     def ref = Ref.object(@id)
 
+    # Mesh of a body in world coordinates: "vertices" (id, position) and "faces" (id, vertex ids).
+    def mesh = @client.call("document.mesh", { id: @id })
+
     # Stable ids of the faces of a body.
     def face_ids = data["face_ids"]
     def faces = face_ids.map { |f| Ref.face(@id, f) }

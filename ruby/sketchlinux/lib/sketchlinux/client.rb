@@ -30,7 +30,7 @@ module SketchLinux
       @log << response
       if (error = response["error"])
         raise ApiError.new(code: error["code"], message: error["message"],
-                           message_id: error.dig("data", "message_id"))
+                           message_id: error.dig("data", "message_id"), data: error["data"])
       end
       response["result"]
     end

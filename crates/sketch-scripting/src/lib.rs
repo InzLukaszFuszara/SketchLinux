@@ -42,6 +42,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "document.objects",
     "document.find",
     "document.query",
+    "document.mesh",
     "document.undo",
     "document.redo",
     "document.undo_stack",
@@ -599,6 +600,20 @@ impl Host {
                     return Err(self.domain(&DocError::NoSuchElement));
                 }
                 Ok(v)
+            }
+            "document.mesh" => {
+                let id: Id = param(p, "id")?;
+                let m = self
+                    .st()
+                    .mesh(id)
+                    .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
+                let t = self.st().world_transform(id);
+                Ok(json!({
+                    "vertices": m.vertices.iter().map(|v| json!({"id": v.id,
+                        "position": t.transform_point3(v.pos).to_array()})).collect::<Vec<_>>(),
+                    "faces": m.faces.iter().map(|f| json!({"id": f.id, "vertices": f.verts}))
+                        .collect::<Vec<_>>(),
+                }))
             }
             "document.query" => {
                 let text: String = param(p, "text")?;
