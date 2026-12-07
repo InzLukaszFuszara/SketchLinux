@@ -803,3 +803,845 @@ fn section_settings_are_checked() {
     assert_eq!(st.section, ok);
     let _ = Kind::Body;
 }
+
+#[test]
+fn soft_selection_settings_are_checked() {
+    let st = with_box();
+    let set = |soft: SoftSelection| Operation::SetSoftSelection { soft }.apply(&mut st.clone());
+    let ok = SoftSelection {
+        r_in: 2.0,
+        r_out: 6.0,
+        ..SoftSelection::default()
+    };
+    assert!(set(ok.clone()).is_ok());
+    // Equal radii (a hard edge) and a zero inner radius are allowed.
+    for fine in [
+        SoftSelection {
+            r_in: 6.0,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_in: 0.0,
+            r_out: 0.0,
+            ..ok.clone()
+        },
+    ] {
+        assert!(set(fine.clone()).is_ok(), "{fine:?}");
+    }
+    for bad in [
+        SoftSelection {
+            r_in: -0.5,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_in: 7.0,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_in: f64::NAN,
+            ..ok.clone()
+        },
+        SoftSelection {
+            r_out: f64::INFINITY,
+            ..ok.clone()
+        },
+        SoftSelection {
+            centre: DVec3::new(f64::NAN, 0.0, 0.0),
+            ..ok.clone()
+        },
+        SoftSelection {
+            radii: DVec3::new(1.0, 0.0, 1.0),
+            ..ok.clone()
+        },
+        SoftSelection {
+            radii: DVec3::new(1.0, 1.0, f64::INFINITY),
+            ..ok.clone()
+        },
+        SoftSelection {
+            pov: Pov::new(f64::NAN, 0.0, 0.0),
+            ..ok.clone()
+        },
+    ] {
+        assert_eq!(set(bad.clone()), Err(DocError::WrongKind), "{bad:?}");
+    }
+    let mut st = st;
+    Operation::SetSoftSelection { soft: ok.clone() }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.soft, Some(ok));
+}
+
+#[test]
+fn soft_selection_edits_merge_and_have_a_label() {
+    let a = Operation::SetSoftSelection {
+        soft: SoftSelection::default(),
+    };
+    let b = Operation::SetSoftSelection {
+        soft: SoftSelection {
+            r_out: 50.0,
+            ..SoftSelection::default()
+        },
+    };
+    assert_eq!(b.merge_after(&a), Some(b.clone()));
+    assert_eq!(b.label(), "Change soft selection");
+    assert_eq!(b.name(), "set_soft_selection");
+    let section = Operation::SetSection {
+        section: Section::default(),
+    };
+    assert_eq!(b.merge_after(&section), None);
+    assert_eq!(section.merge_after(&b), None);
+}
+
+#[test]
+fn soft_weights_of_the_box() {
+    let mut st = with_box();
+    assert!(st.soft_weights(None).is_empty());
+    st.soft = Some(SoftSelection {
+        centre: DVec3::ZERO,
+        r_in: 5.0,
+        r_out: 15.0,
+        profile: sketch_core::Falloff::Linear,
+        ..SoftSelection::default()
+    });
+    let w = st.soft_weights(None);
+    assert_eq!(w.len(), 8);
+    let at = |p: DVec3| {
+        let m = st.mesh(BOX).unwrap();
+        let v = m.vertices.iter().find(|v| v.pos == p).unwrap().id;
+        w.iter()
+            .find(|(e, _)| *e == ElementRef::Vertex { body: BOX, v })
+            .unwrap()
+            .1
+    };
+    assert_eq!(at(DVec3::ZERO), 1.0);
+    assert_eq!(at(DVec3::new(10.0, 0.0, 0.0)), 0.5);
+    assert_eq!(at(DVec3::new(10.0, 10.0, 10.0)), 0.0);
+    // Only the bodies asked for.
+    let none = BTreeSet::from([Id(999)]);
+    assert!(st.soft_weights(Some(&none)).is_empty());
+    let boxed = BTreeSet::from([BOX]);
+    assert_eq!(st.soft_weights(Some(&boxed)), w);
+}
+
+#[test]
+fn soft_weights_follow_placement_and_skip_definitions() {
+    let mut st = DocumentState {
+        soft: Some(SoftSelection {
+            r_in: 0.5,
+            r_out: 0.5,
+            ..SoftSelection::default()
+        }),
+        ..DocumentState::default()
+    };
+    add_body(&mut st, Id(201), None).unwrap();
+    st.objects.get_mut(&Id(201)).unwrap().transform =
+        glam::DAffine3::from_translation(DVec3::new(100.0, 0.0, 0.0));
+    st.definitions
+        .insert(Id(400), crate::model::Definition { name: "D".into() });
+    add_body(&mut st, Id(202), Some(Id(400))).unwrap();
+    let w = st.soft_weights(None);
+    // Body 201 is moved away, so all its weights are 0; body 202 is in a definition.
+    assert_eq!(w.len(), 8);
+    assert!(w.iter().all(
+        |(e, w)| *w == 0.0 && matches!(e, ElementRef::Vertex { body, .. } if *body == Id(201))
+    ));
+    st.objects.get_mut(&Id(201)).unwrap().transform = glam::DAffine3::IDENTITY;
+    assert_eq!(
+        st.soft_weights(None)
+            .iter()
+            .filter(|(_, w)| *w == 1.0)
+            .count(),
+        1
+    );
+}
+
+fn add_section_plane(st: &mut DocumentState, id: Id, z: f64) -> Result<Lineage, DocError> {
+    Operation::AddSectionPlane {
+        id,
+        name: format!("Section {}", id.0),
+        origin: DVec3::new(0.0, 0.0, z),
+        pov: Pov::FLOOR_PLAN,
+        scale: 100.0,
+    }
+    .apply(st)
+}
+
+#[test]
+fn section_planes_are_added_activated_moved_and_removed() {
+    let mut st = with_box();
+    add_section_plane(&mut st, Id(500), 5.0).unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(500)));
+    assert!(st.next_id >= 500);
+    add_section_plane(&mut st, Id(501), 7.0).unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(501)));
+    let p = &st.section_planes[&Id(500)];
+    assert_eq!(
+        (p.name.as_str(), p.origin.z, p.scale),
+        ("Section 500", 5.0, 100.0)
+    );
+    assert_eq!(p.slab().unwrap().range(), (0.0, 0.0));
+    assert_eq!(p.frame().unwrap().n, DVec3::Z);
+
+    let activate = |plane| Operation::SetActiveSectionPlane { plane };
+    activate(Some(Id(500))).apply(&mut st).unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(500)));
+    activate(None).apply(&mut st).unwrap();
+    assert_eq!(st.active_section_plane, None);
+    assert_eq!(
+        activate(Some(Id(999))).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+
+    let edit = |plane, z: f64, pov| Operation::EditSectionPlane {
+        plane,
+        origin: DVec3::new(0.0, 0.0, z),
+        pov,
+    };
+    edit(Id(500), 8.0, Pov::FRONT).apply(&mut st).unwrap();
+    assert_eq!(st.section_planes[&Id(500)].origin.z, 8.0);
+    assert_eq!(st.section_planes[&Id(500)].pov, Pov::FRONT);
+    assert_eq!(
+        edit(Id(999), 1.0, Pov::FLOOR_PLAN).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert!(
+        edit(Id(500), f64::NAN, Pov::FLOOR_PLAN)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert!(
+        edit(Id(500), 1.0, Pov::new(f64::NAN, 0.0, 0.0))
+            .apply(&mut st)
+            .is_err()
+    );
+
+    // Removing the active one leaves none active; removing another keeps it.
+    activate(Some(Id(501))).apply(&mut st).unwrap();
+    Operation::RemoveSectionPlane { plane: Id(500) }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.active_section_plane, Some(Id(501)));
+    Operation::RemoveSectionPlane { plane: Id(501) }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.active_section_plane, None);
+    assert!(st.section_planes.is_empty());
+    assert_eq!(
+        Operation::RemoveSectionPlane { plane: Id(501) }.apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+}
+
+#[test]
+fn section_plane_inputs_are_checked() {
+    let mut st = with_box();
+    let add = |origin: DVec3, pov: Pov, scale: f64| Operation::AddSectionPlane {
+        id: Id(500),
+        name: "S".into(),
+        origin,
+        pov,
+        scale,
+    };
+    let before = st.clone();
+    assert!(
+        add(DVec3::NAN, Pov::FLOOR_PLAN, 100.0)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert!(
+        add(DVec3::ZERO, Pov::new(f64::NAN, 0.0, 0.0), 100.0)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert!(
+        add(DVec3::ZERO, Pov::FLOOR_PLAN, 0.0)
+            .apply(&mut st)
+            .is_err()
+    );
+    assert_eq!(st, before);
+}
+
+#[test]
+fn section_plane_edits_merge_and_have_labels() {
+    let edit = |plane, z: f64| Operation::EditSectionPlane {
+        plane: Id(plane),
+        origin: DVec3::new(0.0, 0.0, z),
+        pov: Pov::FLOOR_PLAN,
+    };
+    assert_eq!(edit(5, 2.0).merge_after(&edit(5, 1.0)), Some(edit(5, 2.0)));
+    assert_eq!(edit(5, 2.0).merge_after(&edit(6, 1.0)), None);
+    let labels = [
+        (
+            Operation::AddSectionPlane {
+                id: Id(1),
+                name: String::new(),
+                origin: DVec3::ZERO,
+                pov: Pov::FLOOR_PLAN,
+                scale: 1.0,
+            },
+            "Add section plane",
+            "add_section_plane",
+        ),
+        (edit(5, 1.0), "Move section plane", "edit_section_plane"),
+        (
+            Operation::SetActiveSectionPlane { plane: None },
+            "Switch section plane",
+            "set_active_section_plane",
+        ),
+        (
+            Operation::RemoveSectionPlane { plane: Id(5) },
+            "Remove section plane",
+            "remove_section_plane",
+        ),
+    ];
+    for (op, label, name) in labels {
+        assert_eq!(op.label(), label);
+        assert_eq!(op.name(), name);
+    }
+}
+
+#[test]
+fn the_tool_frame_follows_the_plane_until_set_or_locked() {
+    use crate::model::{FrameSource, ToolFrame};
+    let mut st = DocumentState::default();
+    let plane = st.active_plane;
+    st.planes.get_mut(&plane).unwrap().pov = sketch_core::Pov::new(0.0, 0.0, 50.0);
+    st.planes.get_mut(&plane).unwrap().scale = 250.0;
+    let f = st.tool_frame();
+    assert_eq!(f.source, FrameSource::Plane);
+    assert_eq!(f.pov, sketch_core::Pov::new(0.0, 0.0, 50.0));
+    assert_eq!(f.scale, 250.0);
+    assert!(!f.locked);
+    let typed = ToolFrame {
+        source: FrameSource::Typed,
+        origin: DVec3::new(1.0, 2.0, 3.0),
+        pov: sketch_core::Pov::new(0.0, 0.0, 100.0),
+        scale: 40.0,
+        locked: false,
+    };
+    let op = Operation::SetToolFrame { frame: Some(typed) };
+    assert_eq!(op.label(), "Change tool frame");
+    assert_eq!(op.name(), "set_tool_frame");
+    op.apply(&mut st).unwrap();
+    assert_eq!(st.tool_frame(), typed);
+    // A stored plane frame is followed while unlocked, kept while locked.
+    let snapshot = ToolFrame {
+        source: FrameSource::Plane,
+        ..typed
+    };
+    Operation::SetToolFrame {
+        frame: Some(snapshot),
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.tool_frame().pov, sketch_core::Pov::new(0.0, 0.0, 50.0));
+    let locked = ToolFrame {
+        locked: true,
+        ..snapshot
+    };
+    Operation::SetToolFrame {
+        frame: Some(locked),
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(st.tool_frame(), locked);
+    Operation::SetToolFrame { frame: None }
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.tool_frame.as_ref(), None);
+    // Invalid frames are refused and leave the state as it was.
+    let before = st.clone();
+    for bad in [
+        ToolFrame {
+            scale: 0.0,
+            ..typed
+        },
+        ToolFrame {
+            scale: f64::NAN,
+            ..typed
+        },
+        ToolFrame {
+            pov: sketch_core::Pov::new(f64::NAN, 0.0, 0.0),
+            ..typed
+        },
+        ToolFrame {
+            origin: DVec3::new(f64::INFINITY, 0.0, 0.0),
+            ..typed
+        },
+    ] {
+        assert!(
+            Operation::SetToolFrame { frame: Some(bad) }
+                .apply(&mut st)
+                .is_err()
+        );
+        assert_eq!(st, before);
+    }
+    // Consecutive changes merge into the last one.
+    let a = Operation::SetToolFrame { frame: Some(typed) };
+    let b = Operation::SetToolFrame { frame: None };
+    assert_eq!(b.merge_after(&a), Some(b.clone()));
+    assert_eq!(
+        b.merge_after(&Operation::SetSection {
+            section: Default::default()
+        }),
+        None
+    );
+}
+
+#[test]
+fn frame_sources() {
+    use crate::model::FrameSource;
+    for s in FrameSource::ALL {
+        assert_eq!(FrameSource::parse(s.name()), Some(s));
+        assert!(!s.label().is_empty());
+    }
+    assert_eq!(FrameSource::parse("nope"), None);
+    let labels: std::collections::BTreeSet<_> =
+        FrameSource::ALL.iter().map(|s| s.label()).collect();
+    assert_eq!(labels.len(), 5);
+    assert_eq!(FrameSource::Picked.label(), "Picked geometry");
+}
+
+fn world_frame() -> crate::model::ToolFrame {
+    crate::model::ToolFrame {
+        source: crate::model::FrameSource::World,
+        origin: DVec3::ZERO,
+        pov: Pov::FLOOR_PLAN,
+        scale: 100.0,
+        locked: false,
+    }
+}
+
+fn transform(
+    elements: Vec<ElementRef>,
+    kind: TransformKind,
+    copy: bool,
+    ids: Vec<Id>,
+) -> Operation {
+    Operation::Transform {
+        elements,
+        frame: world_frame(),
+        kind,
+        copy,
+        ids,
+    }
+}
+
+fn origin_of(st: &DocumentState, id: Id) -> DVec3 {
+    st.world_transform(id).translation
+}
+
+#[test]
+fn transform_kinds_and_their_copies() {
+    let mv = TransformKind::Move { by: DVec3::X };
+    let rot = TransformKind::Rotate {
+        axis: Axis::N,
+        degrees: 90.0,
+    };
+    let sc = TransformKind::Scale {
+        factors: DVec3::ONE,
+    };
+    let lin = TransformKind::LinearArray {
+        axis: Axis::U,
+        count: 3,
+        spacing: 5.0,
+    };
+    let circ = TransformKind::CircularArray {
+        count: 4,
+        angle: 360.0,
+    };
+    let labels: Vec<_> = [mv, rot, sc, TransformKind::Mirror, lin, circ]
+        .iter()
+        .map(|k| k.label())
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Move",
+            "Rotate",
+            "Scale",
+            "Mirror",
+            "Linear array",
+            "Circular array"
+        ]
+    );
+    assert!(
+        lin.is_array() && circ.is_array() && !mv.is_array() && !TransformKind::Mirror.is_array()
+    );
+    assert_eq!((mv.copies(false), mv.copies(true)), (0, 1));
+    assert_eq!((lin.copies(false), lin.copies(true)), (2, 2));
+    assert_eq!(circ.copies(false), 3);
+    let f = world_frame().frame().unwrap();
+    assert_eq!(lin.transforms(&f).unwrap().len(), 2);
+    assert_eq!(mv.transforms(&f).unwrap().len(), 1);
+    assert_eq!(transform(vec![], mv, false, vec![]).name(), "transform");
+    assert_eq!(transform(vec![], rot, false, vec![]).label(), "Rotate");
+}
+
+#[test]
+fn transforms_move_objects_and_mesh_vertices() {
+    let mut st = with_box();
+    transform(
+        vec![ElementRef::Object(BOX)],
+        TransformKind::Move {
+            by: DVec3::new(1.0, 2.0, 3.0),
+        },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(origin_of(&st, BOX), DVec3::new(1.0, 2.0, 3.0));
+    // A face moves only its own vertices, in the body's local coordinates.
+    let m = st.mesh(BOX).unwrap();
+    let top = m
+        .faces
+        .iter()
+        .find(|f| f.verts.iter().all(|v| m.position(*v).unwrap().z == 10.0))
+        .unwrap()
+        .id;
+    transform(
+        vec![face(top)],
+        TransformKind::Scale {
+            factors: DVec3::new(1.0, 1.0, 2.0),
+        },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    let m = st.mesh(BOX).unwrap();
+    let zs: BTreeSet<i64> = m.vertices.iter().map(|v| v.pos.z as i64).collect();
+    // World z of the top was 13; doubled about the world origin it is 26, i.e. 23 locally.
+    assert_eq!(zs, BTreeSet::from([0, 23]));
+    // An edge brings both its ends; a lone vertex itself.
+    let v0 = m.vertices.iter().find(|v| v.pos == DVec3::ZERO).unwrap().id;
+    transform(
+        vec![vertex(v0)],
+        TransformKind::Move { by: DVec3::X },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    assert!(st.mesh(BOX).unwrap().position(v0).unwrap() == DVec3::X);
+    // Tags and missing faces cannot be transformed; an invalid frame or factor is refused.
+    let before = st.clone();
+    assert_eq!(
+        transform(
+            vec![ElementRef::Tag(Id(1))],
+            TransformKind::Mirror,
+            false,
+            vec![]
+        )
+        .apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        transform(vec![face(999)], TransformKind::Mirror, false, vec![]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        transform(
+            vec![ElementRef::Object(BOX)],
+            TransformKind::Scale {
+                factors: DVec3::ZERO
+            },
+            false,
+            vec![]
+        )
+        .apply(&mut st),
+        Err(DocError::Transform(TransformError::ZeroScale))
+    );
+    let mut bad = transform(
+        vec![ElementRef::Object(BOX)],
+        TransformKind::Mirror,
+        false,
+        vec![],
+    );
+    if let Operation::Transform { frame, .. } = &mut bad {
+        frame.pov = Pov::new(-100.0, 0.0, 0.0);
+    }
+    assert_eq!(bad.apply(&mut st), Err(DocError::WrongKind));
+    assert_eq!(st, before);
+}
+
+#[test]
+fn copies_get_the_given_ids_and_keep_the_subtree() {
+    let mut st = with_box();
+    let group = Id(300);
+    Operation::Group {
+        id: group,
+        name: "G".into(),
+        members: vec![BOX],
+    }
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(subtree_size(&st, group), 2);
+    assert_eq!(subtree_size(&st, BOX), 1);
+    let mv = TransformKind::Move {
+        by: DVec3::new(0.0, 20.0, 0.0),
+    };
+    let el = vec![ElementRef::Object(group)];
+    // Copies need whole objects, exactly the ids they use, and ids not in use.
+    let before = st.clone();
+    assert_eq!(
+        transform(vec![face(1)], mv, true, vec![Id(400)]).apply(&mut st),
+        Err(DocError::CopyNeedsObjects)
+    );
+    assert_eq!(
+        transform(vec![ElementRef::Object(Id(999))], mv, true, vec![Id(400)]).apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        transform(el.clone(), mv, true, vec![Id(400)]).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(
+        transform(el.clone(), mv, true, vec![Id(400), BOX]).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    assert_eq!(st, before);
+    transform(el.clone(), mv, true, vec![Id(400), Id(401)])
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(st.objects[&Id(401)].parent, Some(Id(400)));
+    assert_eq!(st.objects[&Id(400)].parent, None);
+    assert_eq!(origin_of(&st, Id(401)), DVec3::new(0.0, 20.0, 0.0));
+    assert_eq!(origin_of(&st, BOX), DVec3::ZERO);
+    assert!(st.next_id >= 401);
+    // An array makes count − 1 copies, each further along.
+    let lin = TransformKind::LinearArray {
+        axis: Axis::U,
+        count: 3,
+        spacing: 15.0,
+    };
+    transform(
+        vec![ElementRef::Object(BOX)],
+        lin,
+        false,
+        vec![Id(500), Id(501)],
+    )
+    .apply(&mut st)
+    .unwrap();
+    assert_eq!(origin_of(&st, Id(500)), DVec3::new(15.0, 0.0, 0.0));
+    assert_eq!(origin_of(&st, Id(501)), DVec3::new(30.0, 0.0, 0.0));
+    // A copy inside a group stays in the group.
+    assert_eq!(st.objects[&Id(500)].parent, Some(group));
+}
+
+#[test]
+fn dragged_transforms_merge() {
+    let el = vec![ElementRef::Object(BOX)];
+    let m = |kind| transform(el.clone(), kind, false, vec![]);
+    let mv = |x: f64| m(TransformKind::Move { by: DVec3::X * x });
+    assert_eq!(mv(1.0).merge_after(&mv(2.0)), Some(mv(3.0)));
+    let rot = |axis, d| m(TransformKind::Rotate { axis, degrees: d });
+    assert_eq!(
+        rot(Axis::U, 10.0).merge_after(&rot(Axis::U, 20.0)),
+        Some(rot(Axis::U, 30.0))
+    );
+    assert_eq!(rot(Axis::U, 10.0).merge_after(&rot(Axis::W, 20.0)), None);
+    let sc = |k: f64| {
+        m(TransformKind::Scale {
+            factors: DVec3::splat(k),
+        })
+    };
+    assert_eq!(sc(2.0).merge_after(&sc(3.0)), Some(sc(6.0)));
+    assert_eq!(mv(1.0).merge_after(&sc(3.0)), None);
+    assert_eq!(
+        m(TransformKind::Mirror).merge_after(&m(TransformKind::Mirror)),
+        None
+    );
+    // Copies, other elements or another frame do not merge.
+    let copy = transform(
+        el.clone(),
+        TransformKind::Move { by: DVec3::X },
+        true,
+        vec![Id(9)],
+    );
+    assert_eq!(copy.merge_after(&mv(1.0)), None);
+    assert_eq!(mv(1.0).merge_after(&copy), None);
+    let other = transform(
+        vec![face(1)],
+        TransformKind::Move { by: DVec3::X },
+        false,
+        vec![],
+    );
+    assert_eq!(mv(1.0).merge_after(&other), None);
+    let mut moved = mv(1.0);
+    if let Operation::Transform { frame, .. } = &mut moved {
+        frame.origin = DVec3::X;
+    }
+    assert_eq!(mv(1.0).merge_after(&moved), None);
+}
+
+#[test]
+fn typed_transform_values() {
+    let mut f = world_frame();
+    f.scale = 200.0;
+    let p = |tool, text| TransformKind::parse(tool, text, Unit::Millimetre, &f);
+    assert_eq!(
+        p("move", "1; 2; 3"),
+        Ok(TransformKind::Move {
+            by: DVec3::new(1.0, 2.0, 3.0)
+        })
+    );
+    assert_eq!(
+        p("move", "10 %"),
+        Ok(TransformKind::Move {
+            by: DVec3::new(0.0, 0.0, 20.0)
+        })
+    );
+    // V of a zero POV with 200 mm: 200 mm along N.
+    assert_eq!(
+        p("move", " v "),
+        Ok(TransformKind::Move {
+            by: DVec3::new(0.0, 0.0, 200.0)
+        })
+    );
+    assert_eq!(p("move", "POV"), p("move", "v"));
+    assert!(p("move", "1; 2").is_err() && p("move", "a; b; c").is_err());
+    assert_eq!(
+        p("rotate", "45°"),
+        Ok(TransformKind::Rotate {
+            axis: Axis::N,
+            degrees: 45.0
+        })
+    );
+    assert_eq!(
+        p("rotate", "U -22,5"),
+        Ok(TransformKind::Rotate {
+            axis: Axis::U,
+            degrees: -22.5
+        })
+    );
+    assert!(p("rotate", "x 45").is_err());
+    assert_eq!(
+        p("scale", "2"),
+        Ok(TransformKind::Scale {
+            factors: DVec3::splat(2.0)
+        })
+    );
+    assert_eq!(
+        p("scale", "2; 1; 0,5"),
+        Ok(TransformKind::Scale {
+            factors: DVec3::new(2.0, 1.0, 0.5)
+        })
+    );
+    assert!(p("scale", "2; 1").is_err());
+    assert_eq!(p("mirror", "anything"), Ok(TransformKind::Mirror));
+    assert_eq!(
+        p("array", "5; 20 mm"),
+        Ok(TransformKind::LinearArray {
+            axis: Axis::U,
+            count: 5,
+            spacing: 20.0
+        })
+    );
+    assert_eq!(
+        p("array", "n 3; 50 %"),
+        Ok(TransformKind::LinearArray {
+            axis: Axis::N,
+            count: 3,
+            spacing: 100.0
+        })
+    );
+    assert_eq!(
+        p("array", "6; 360°"),
+        Ok(TransformKind::CircularArray {
+            count: 6,
+            angle: 360.0
+        })
+    );
+    assert_eq!(
+        p("array", "6; 90deg"),
+        Ok(TransformKind::CircularArray {
+            count: 6,
+            angle: 90.0
+        })
+    );
+    for bad in ["5", "x; 5 mm", "5; nope", "5; x°"] {
+        assert!(p("array", bad).is_err(), "{bad}");
+    }
+    assert_eq!(p("pen", "1"), Err("Choose a tool"));
+}
+
+#[test]
+fn frames_from_a_source_or_a_direction() {
+    use crate::model::{FrameSource, ToolFrame};
+    let mut st = with_box();
+    st.pov_scale = 250.0;
+    let typed = ToolFrame {
+        source: FrameSource::Typed,
+        origin: DVec3::splat(5.0),
+        pov: Pov::new(0.0, 0.0, 100.0),
+        scale: 40.0,
+        locked: true,
+    };
+    let plane = typed.with_source(&st, FrameSource::Plane);
+    let active = &st.planes[&st.active_plane];
+    assert_eq!(plane.source, FrameSource::Plane);
+    assert_eq!(
+        (plane.origin, plane.pov, plane.scale, plane.locked),
+        (active.origin, active.pov, active.scale, true)
+    );
+    let world = typed.with_source(&st, FrameSource::World);
+    assert_eq!(world.source, FrameSource::World);
+    assert_eq!(
+        (world.origin, world.pov, world.scale),
+        (DVec3::ZERO, Pov::FLOOR_PLAN, 250.0)
+    );
+    let view = typed.with_source(&st, FrameSource::View);
+    assert_eq!(
+        view,
+        ToolFrame {
+            source: FrameSource::View,
+            ..typed
+        }
+    );
+    // Facing the front: the canonical POV of −Y, origin and scale kept.
+    let front = typed.facing(FrameSource::View, -DVec3::Y).unwrap();
+    assert_eq!(front.source, FrameSource::View);
+    assert_eq!(front.pov, Pov::canonical_from_normal(-DVec3::Y).unwrap());
+    assert_eq!((front.origin, front.scale), (typed.origin, typed.scale));
+    assert!(typed.facing(FrameSource::View, DVec3::ZERO).is_err());
+}
+
+#[test]
+fn circular_arrays_and_edges_in_place() {
+    let f = world_frame().frame().unwrap();
+    let circ = TransformKind::CircularArray {
+        count: 4,
+        angle: 360.0,
+    };
+    assert_eq!(circ.transforms(&f).unwrap().len(), 3);
+    let nan = TransformKind::CircularArray {
+        count: 4,
+        angle: f64::NAN,
+    };
+    assert_eq!(nan.transforms(&f), Err(TransformError::NotFinite));
+    let nan = TransformKind::LinearArray {
+        axis: Axis::U,
+        count: 4,
+        spacing: f64::NAN,
+    };
+    assert_eq!(nan.transforms(&f), Err(TransformError::NotFinite));
+    // An edge moves both of its ends and nothing else.
+    let mut st = with_box();
+    let m = st.mesh(BOX).unwrap();
+    let id = |p: DVec3| m.vertices.iter().find(|v| v.pos == p).unwrap().id;
+    let (a, b, c) = (id(DVec3::ZERO), id(DVec3::Z * 10.0), id(DVec3::X * 10.0));
+    transform(
+        vec![ElementRef::edge(BOX, a, b)],
+        TransformKind::Move { by: DVec3::Y },
+        false,
+        vec![],
+    )
+    .apply(&mut st)
+    .unwrap();
+    let m = st.mesh(BOX).unwrap();
+    assert_eq!(m.position(a), Some(DVec3::Y));
+    assert_eq!(m.position(b), Some(DVec3::new(0.0, 1.0, 10.0)));
+    assert_eq!(m.position(c), Some(DVec3::X * 10.0));
+}

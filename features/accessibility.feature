@@ -98,3 +98,32 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale | mode  |
       | en     | Slab  |
       | pl     | X-ray |
+
+  @M3
+  Scenario Outline: The soft selection radii can be typed with a screen reader
+    When the main window opens on the "select" tab in "<locale>"
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be controls labelled "Inner radius", "Outer radius" and "Falloff profile"
+    And there should be controls named "Soft", "Centre" and "Box select"
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
+
+  @M3
+  Scenario Outline: The tool frame widget is reachable with the keyboard and announced
+    When the main window opens on the "modify" tab in "<locale>"
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be controls labelled "Tool frame source", "Tool frame vector", "Tool frame scale of 100 %" and "Tool frame origin"
+    And there should be controls named "Lock"
+    And there should be controls named "Move", "Rotate" and "Scale"
+    And there should be controls named "Mirror", "Array" and "Copy"
+    And the tool frame source should be described as "Frame: Active plane (0 %; 0 %; 0 %; 100 % = 100 mm)"
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |

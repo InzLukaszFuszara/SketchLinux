@@ -19,12 +19,12 @@ use sketch_core::construction::{
 };
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
-    DocError, Document, EditReport, ElementRef, Kind, Operation, Operator, PickMethod, Section,
-    SelectionError,
+    DocError, Document, EditReport, ElementRef, FrameSource, Kind, Operation, Operator, PickMethod,
+    Section, SelectionError, SoftSelection, ToolFrame, TransformKind,
 };
 use sketch_render::{
-    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
-    grid_extent,
+    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
+    Transfer, grid_extent,
 };
 
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
@@ -95,10 +95,23 @@ pub struct ViewState {
     pub gizmo: bool,
     /// The gizmo moves and turns the section slab instead of the plane (Section tab).
     pub slab_gizmo: bool,
+    /// The gizmo moves and turns the tool frame instead of the plane (Modify tab).
+    pub frame_gizmo: bool,
+    /// The active modelling tool ("select" when none).
+    pub tool: String,
     /// The next click in the view sets the origin of the active plane.
     pub pick_origin: bool,
     /// The gizmo handle being dragged, with the plane's frame and the pointer ray at the press.
     gizmo_drag: Option<(GizmoHandle, Frame, Ray)>,
+    /// Weighted points of the soft selection (world position, weight).
+    pub soft_points: Vec<(DVec3, f64)>,
+    /// Draw the soft selection's heat map and radius rings.
+    pub heat_map: bool,
+    /// "Selected elsewhere" points and ghosts of earlier slab positions (ROADMAP §3.15).
+    pub see_through: sketch_doc::overlay::SeeThrough,
+    elsewhere: Vec<DVec3>,
+    /// The radius ring being dragged: 0 inner, 1 outer.
+    ring_drag: Option<usize>,
     /// Display and input unit.
     pub unit: Unit,
     /// UI language (for accessible descriptions).
@@ -132,6 +145,20 @@ pub struct ViewState {
 impl ViewState {
     fn slab(&self) -> Option<Slab> {
         self.doc.state().section.slab()
+    }
+
+    /// The cut drawn: the section slab and mode, or the active section plane in Cut mode while
+    /// no section mode is on (ROADMAP §7 M3.8).
+    fn cut(&self) -> (Option<Slab>, SectionMode) {
+        let st = self.doc.state();
+        match (
+            self.mode,
+            st.active_section_plane
+                .and_then(|id| st.section_planes.get(&id)),
+        ) {
+            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (mode, _) => (self.slab(), mode),
+        }
     }
 
     /// Frames the whole object (or the grid of an empty document).
@@ -184,6 +211,16 @@ impl ViewState {
         self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
         self.slab_height = st.section.height;
         self.slab_depth = st.section.depth;
+        self.soft_points = if st.soft.is_some() {
+            let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+            let bodies = (!items.is_empty()).then(|| st.bodies_of(&items));
+            st.soft_points(bodies.as_ref())
+                .into_iter()
+                .map(|(_, p, w)| (p, w))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let (tri, ver, edg) = self.doc_scene.highlight(self.doc.selection.items());
         let el = |kind, index| Element { kind, index };
         self.selected = tri
@@ -192,6 +229,25 @@ impl ViewState {
             .chain(ver.into_iter().map(|i| el(ElementKind::Vertex, i)))
             .chain(edg.into_iter().map(|i| el(ElementKind::Edge, i)))
             .collect();
+        // While the slab is in use, selected vertices outside it get the "selected
+        // elsewhere" marker instead of the plain one.
+        let slab = sketch_doc::overlay::slab_in_use(self.doc.state(), &self.doc.selection);
+        self.see_through = sketch_doc::overlay::see_through(
+            self.doc.state(),
+            &self.doc.selection,
+            slab.as_ref(),
+            None,
+        );
+        if let Some(slab) = slab {
+            let positions = &self.doc_scene.mesh.positions;
+            self.selected.retain(|e| {
+                e.kind != ElementKind::Vertex
+                    || positions
+                        .get(e.index as usize)
+                        .is_none_or(|p| slab.contains(*p))
+            });
+        }
+        self.elsewhere = self.see_through.elsewhere.iter().map(|m| m.point).collect();
     }
 
     /// Applies an edit (a new undo step and timeline feature).
@@ -200,6 +256,27 @@ impl ViewState {
         let r = self.doc.apply(op);
         self.sync();
         r
+    }
+
+    /// Adds a section plane where the slab's reference plane lies (the active plane when the
+    /// slab has no valid frame) and makes it the active one (ROADMAP §7 M3.8). `name` is given
+    /// the plane's number.
+    pub fn add_section_plane(&mut self, name: &str) -> Result<EditReport, DocError> {
+        let st = self.doc.state();
+        let (origin, pov) = match st.section.frame() {
+            Some(f) => (f.origin, f.pov),
+            None => (self.doc.active_plane().origin, self.doc.active_plane().pov),
+        };
+        let name = format!("{name} {}", st.section_planes.len() + 1);
+        let scale = st.pov_scale;
+        let id = self.doc.fresh_id();
+        self.edit(Operation::AddSectionPlane {
+            id,
+            name,
+            origin,
+            pov,
+            scale,
+        })
     }
 
     /// Applies a continuous edit (slider, typing, drag): merges into the previous undo step
@@ -272,6 +349,11 @@ impl ViewState {
             _ => frame.n,
         };
         let step = sketch_core::nudge_step(self.plane_scale);
+        if self.frame_gizmo {
+            let step = sketch_core::nudge_step(self.doc.state().tool_frame().scale);
+            let origin = frame.origin + dir * step * sign;
+            return self.edit_tool_frame(|f| f.origin = origin, false);
+        }
         if self.slab_gizmo {
             let step = if axis == GizmoHandle::N && self.slab_depth > 0.0 {
                 self.slab_depth
@@ -284,8 +366,86 @@ impl ViewState {
         self.set_plane_origin(frame.origin + dir * step * sign, false)
     }
 
+    /// Changes the tool frame (a recorded step; `merge` joins a drag into one step). A frame
+    /// that followed the active plane becomes a typed one once its values change.
+    pub fn edit_tool_frame(
+        &mut self,
+        f: impl FnOnce(&mut ToolFrame),
+        merge: bool,
+    ) -> Result<(), DocError> {
+        let current = self.doc.state().tool_frame();
+        let mut frame = current;
+        f(&mut frame);
+        if frame.source == FrameSource::Plane
+            && (frame.origin, frame.pov, frame.scale)
+                != (current.origin, current.pov, current.scale)
+        {
+            frame.source = FrameSource::Typed;
+        }
+        self.store_tool_frame(frame, merge)
+    }
+
+    /// Stores a tool frame as one step, unless nothing changes; an unlocked frame of the
+    /// active plane is stored as "follow the plane".
+    pub fn store_tool_frame(&mut self, frame: ToolFrame, merge: bool) -> Result<(), DocError> {
+        let stored = (frame.source != FrameSource::Plane || frame.locked).then_some(frame);
+        if stored == self.doc.state().tool_frame {
+            return Ok(());
+        }
+        let op = Operation::SetToolFrame { frame: stored };
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
+    }
+
+    /// Switches the modelling tool; an unlocked tool frame returns to the active plane
+    /// (ROADMAP §3.13), a locked one is kept with its scale.
+    pub fn set_tool(&mut self, tool: &str) -> Result<(), DocError> {
+        if tool != self.tool && self.doc.state().tool_frame.is_some_and(|f| !f.locked) {
+            self.edit(Operation::SetToolFrame { frame: None })?;
+        }
+        self.tool = tool.to_owned();
+        Ok(())
+    }
+
+    /// Moves, turns, scales, mirrors or arrays the selection in the tool frame as one timeline
+    /// feature; copies become the selection (an array keeps the originals selected too).
+    pub fn transform(&mut self, kind: TransformKind, copy: bool) -> Result<(), String> {
+        let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        if elements.is_empty() {
+            return Err("Select something to transform".into());
+        }
+        let frame = self.doc.state().tool_frame();
+        let (op, tops) = self.doc.plan_transform(elements.clone(), frame, kind, copy);
+        self.edit(op).map_err(|e| e.message_id().to_owned())?;
+        if !tops.is_empty() {
+            let mut selected = if kind.is_array() {
+                elements
+            } else {
+                Vec::new()
+            };
+            selected.extend(tops);
+            self.select(
+                PickMethod::Elements {
+                    elements: selected,
+                    how: "transform".into(),
+                },
+                Some(Operator::Replace),
+            );
+        }
+        Ok(())
+    }
+
     /// The frame the gizmo shows and changes.
     pub fn gizmo_frame(&self) -> Frame {
+        if self.frame_gizmo
+            && let Some(f) = self.doc.state().tool_frame().frame()
+        {
+            return f;
+        }
         if self.slab_gizmo
             && let Some(f) = self.doc.state().section.frame()
         {
@@ -312,6 +472,93 @@ impl ViewState {
             self.edit(op)
         }
         .map(|_| ())
+    }
+
+    /// Changes the soft selection (a recorded step; `merge` joins a drag into one step).
+    pub fn edit_soft(
+        &mut self,
+        f: impl FnOnce(&mut SoftSelection),
+        merge: bool,
+    ) -> Result<(), DocError> {
+        let first = self.doc.state().soft.is_none();
+        let mut soft = self.doc.state().soft.clone().unwrap_or_default();
+        if first && let Some(c) = self.selection_centre() {
+            soft.centre = c;
+        }
+        f(&mut soft);
+        if Some(&soft) == self.doc.state().soft.as_ref() {
+            return Ok(());
+        }
+        let op = Operation::SetSoftSelection { soft };
+        if merge {
+            self.edit_merging(op)
+        } else {
+            self.edit(op)
+        }
+        .map(|_| ())
+    }
+
+    /// Mean world position of the selected vertices.
+    pub fn selection_centre(&self) -> Option<DVec3> {
+        let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        self.doc.state().centre_of(&items)
+    }
+
+    /// The radius rings of the soft selection (inner, outer) in world coordinates.
+    fn soft_rings(&self) -> Vec<Vec<DVec3>> {
+        let Some(soft) = self.doc.state().soft.as_ref().filter(|_| self.heat_map) else {
+            return Vec::new();
+        };
+        let Some(frame) = soft.frame() else {
+            return Vec::new();
+        };
+        [soft.r_in, soft.r_out]
+            .iter()
+            .map(|r| sketch_core::soft_ring(&frame, soft.radii, *r, 96))
+            .collect()
+    }
+
+    /// The radius ring under a logical pointer position (0 inner, 1 outer).
+    fn ring_at(&self, x: f64, y: f64) -> Option<usize> {
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let shapes: Vec<(GizmoHandle, Vec<DVec3>)> = self
+            .soft_rings()
+            .into_iter()
+            .zip([GizmoHandle::U, GizmoHandle::W])
+            .map(|(ring, tag)| (tag, ring))
+            .collect();
+        gizmo_handle_at(
+            &shapes,
+            |p| self.camera.project(p, w, h),
+            x,
+            y,
+            f64::from(PICK_RADIUS),
+        )
+        .map(|tag| usize::from(tag == GizmoHandle::W))
+    }
+
+    /// Drags a radius ring to the pointer: the inner radius stays within the outer one.
+    fn drag_ring(&mut self, ring: usize, x: f64, y: f64) -> Result<(), DocError> {
+        let Some(soft) = self.doc.state().soft.clone() else {
+            return Ok(());
+        };
+        let (Some(frame), ray) = (soft.frame(), self.ray_at(x, y)) else {
+            return Ok(());
+        };
+        let Some(r) = sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir)
+        else {
+            return Ok(());
+        };
+        self.edit_soft(
+            |s| {
+                if ring == 0 {
+                    s.r_in = r.min(s.r_out);
+                } else {
+                    s.r_out = r.max(s.r_in);
+                }
+            },
+            true,
+        )
     }
 
     /// Steps the slab through the model by its depth (`steps` may be negative).
@@ -504,20 +751,38 @@ impl ViewState {
 
     fn scene(&self) -> Scene<'_> {
         let mut scene = Scene::new(&self.doc_scene.mesh, &self.camera);
-        scene.slab = self.slab();
-        scene.mode = self.mode;
+        (scene.slab, scene.mode) = self.cut();
         scene.grid = self.grid;
         scene.grid_spacing = self.unit.grid_spacing_mm();
         scene.plane = Frame::new(self.plane_origin, self.plane_pov).ok();
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
-        scene.gizmo_frame = self.slab_gizmo.then(|| self.gizmo_frame());
+        scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
         scene.selected = &self.selected;
         scene.hovered = self.hovered;
         scene.theme = self.theme;
         scene.horizon = self.horizon;
         scene.silhouettes = self.silhouettes;
         scene.revision = self.revision;
+        scene.see_through = sketch_render::SeeThroughOverlay {
+            elsewhere: &self.elsewhere,
+            moves: &[],
+            ghosts: &self.see_through.ghosts,
+        };
+        scene.soft = self
+            .doc
+            .state()
+            .soft
+            .as_ref()
+            .filter(|_| self.heat_map)
+            .and_then(|s| {
+                Some(SoftOverlay {
+                    points: &self.soft_points,
+                    frame: s.frame()?,
+                    radii: [s.r_in, s.r_out],
+                    axes: s.radii,
+                })
+            });
         scene
     }
 
@@ -588,8 +853,15 @@ impl Viewport {
             plane_grid: true,
             gizmo: false,
             slab_gizmo: false,
+            frame_gizmo: false,
+            tool: "select".into(),
             pick_origin: false,
             gizmo_drag: None,
+            soft_points: Vec::new(),
+            heat_map: true,
+            see_through: sketch_doc::overlay::SeeThrough::default(),
+            elsewhere: Vec::new(),
+            ring_drag: None,
             unit: Unit::Millimetre,
             locale: "en".into(),
             description: String::new(),
@@ -963,6 +1235,8 @@ impl Viewport {
                 let frame = st.gizmo_frame();
                 let ray = st.ray_at(x, y);
                 st.gizmo_drag = Some((handle, frame, ray));
+            } else if g.current_button() == 1 {
+                st.ring_drag = st.ring_at(x, y);
             }
             let start = st.camera.begin_drag(x, y, w, h);
             let band = st.box_select && g.current_button() == 1;
@@ -983,6 +1257,21 @@ impl Viewport {
                 let mut st = this.state.borrow_mut();
                 let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
                 let Some(mut d) = st.drag else { return };
+                if let Some(ring) = st.ring_drag {
+                    // Radius rings: the dragged radius follows the pointer on the ring's plane;
+                    // the whole drag merges into one undo step.
+                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
+                    st.drag = Some(d);
+                    if d.moving
+                        && let Err(e) = st.drag_ring(ring, d.x0 + dx, d.y0 + dy)
+                    {
+                        eprintln!("soft ring: {}", e.message_id());
+                    }
+                    drop(st);
+                    this.refresh();
+                    this.notify_document();
+                    return;
+                }
                 if let Some((handle, frame, press)) = st.gizmo_drag {
                     // Gizmo: arrows move the origin ([MATH-3.2]), rings tilt the plane
                     // ([MATH-3.3]); the whole drag merges into one undo step.
@@ -992,6 +1281,24 @@ impl Viewport {
                         let now = st.ray_at(d.x0 + dx, d.y0 + dy);
                         let plane = st.doc.state().active_plane;
                         let change = gizmo_drag(&frame, handle, press, now);
+                        if st.frame_gizmo {
+                            let r = match change {
+                                Some(GizmoChange::Origin(o)) => {
+                                    st.edit_tool_frame(|f| f.origin = o, true)
+                                }
+                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
+                                    .map_err(DocError::from)
+                                    .and_then(|pov| st.edit_tool_frame(|f| f.pov = pov, true)),
+                                None => Ok(()),
+                            };
+                            if let Err(e) = r {
+                                eprintln!("gizmo: {}", e.message_id());
+                            }
+                            drop(st);
+                            this.refresh();
+                            this.notify_document();
+                            return;
+                        }
                         if st.slab_gizmo {
                             let r = match change {
                                 Some(GizmoChange::Origin(o)) => {
@@ -1071,6 +1378,11 @@ impl Viewport {
         drag.connect_drag_end(move |g, dx, dy| {
             let ended = this.state.borrow_mut().drag.take();
             let gizmo = this.state.borrow_mut().gizmo_drag.take();
+            let ring = this.state.borrow_mut().ring_drag.take();
+            if ring.is_some() && ended.is_some_and(|d| d.moving) {
+                this.state.borrow_mut().doc.end_merge();
+                return;
+            }
             if gizmo.is_some() {
                 this.state.borrow_mut().doc.end_merge();
                 if ended.is_some_and(|d| d.moving) {

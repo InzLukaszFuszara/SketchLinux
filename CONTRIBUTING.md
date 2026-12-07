@@ -22,7 +22,8 @@ sudo apt install libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers
 bundle install
 ```
 
-See [docs/building.md](docs/building.md) for other distributions.
+See [BUILDING.md](BUILDING.md) for other distributions, packages and running the tests without a
+desktop. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Before opening a pull request
 

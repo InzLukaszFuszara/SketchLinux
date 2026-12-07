@@ -159,6 +159,14 @@ module Oracle
 
       1 - profile(name, (d - r_in) / (r_out - r_in))
     end
+
+    # [MATH-8.2] d = ‖Rᵀ(x − c)‖_A with A the ellipsoid factors along (U, W, N)
+    def soft_distance(centre, pov, radii, x)
+      f = Plane.frame(pov)
+      v = Vec.sub(Pov.exact(x), Pov.exact(centre))
+      local = %w[u w n].map { |k| Vec.dot(v, f[k]) }
+      Vec.sqrt(local.zip(radii.map(&:to_r)).sum { |c, a| (c / a)**2 })
+    end
   end
 
   module Bezier
@@ -487,6 +495,71 @@ module Oracle
     def look_at_plane(pov)
       f = Plane.frame(pov)
       Quaternion.from_columns(f["u"], f["w"], f["n"])
+    end
+  end
+end
+
+# Move, Rotate, Scale, Mirror and Array in the tool frame (ROADMAP §3.13, §7 M3.11), written per
+# axis in world coordinates rather than as a conjugated matrix, in 50-digit arithmetic.
+module Oracle
+  module ToolFrame
+    module_function
+
+    def axes(pov)
+      f = Plane.frame(pov)
+      { "u" => Construction.big3(f["u"]), "w" => Construction.big3(f["w"]), "n" => Construction.big3(f["n"]) }
+    end
+
+    def sum(vectors) = vectors.reduce { |a, b| Vec.add(a, b) }
+
+    # [MATH-13.2] x' = x + d_u U + d_w W + d_n N
+    def move(origin, pov, d, point)
+      a = axes(pov)
+      Vec.add(Construction.big3(point), sum(%w[u w n].each_with_index.map { |k, i| Vec.scale(a[k], Vec.big(d[i])) }))
+    end
+
+    # [MATH-13.3] Rodrigues about the world axis a through o:
+    # x' = o + v cos θ + (a × v) sin θ + a (a·v)(1 − cos θ), v = x − o
+    def rotate(origin, pov, axis, degrees, point)
+      a = axes(pov)[axis.to_s]
+      o = Construction.big3(origin)
+      v = Vec.sub(Construction.big3(point), o)
+      th = Vec.big(degrees) * BigMath.PI(DIGITS) / 180
+      c = BigMath.cos(th, DIGITS)
+      s = BigMath.sin(th, DIGITS)
+      Vec.add(o, sum([Vec.scale(v, c), Vec.scale(Vec.cross(a, v), s), Vec.scale(a, Vec.dot(a, v) * (1 - c))]))
+    end
+
+    # [MATH-13.4] x' = o + Σᵢ sᵢ ((x − o)·eᵢ) eᵢ over the axes U, W, N
+    def scale(origin, pov, factors, point)
+      a = axes(pov)
+      o = Construction.big3(origin)
+      v = Vec.sub(Construction.big3(point), o)
+      Vec.add(o, sum(%w[u w n].each_with_index.map { |k, i| Vec.scale(a[k], Vec.big(factors[i]) * Vec.dot(v, a[k])) }))
+    end
+
+    # [MATH-13.5] x' = x − 2 ((x − o)·N) N
+    def mirror(origin, pov, point)
+      n = axes(pov)["n"]
+      x = Construction.big3(point)
+      Vec.sub(x, Vec.scale(n, 2 * Vec.dot(Vec.sub(x, Construction.big3(origin)), n)))
+    end
+
+    # [MATH-13.6] linear: copy k moved by k·spacing along the axis
+    def linear_array(origin, pov, axis, count, spacing, point)
+      d = { "u" => 0, "w" => 1, "n" => 2 }.fetch(axis.to_s)
+      (1...count).map do |k|
+        step = [0, 0, 0]
+        step[d] = Vec.big(spacing) * k
+        move(origin, pov, step, point)
+      end
+    end
+
+    # [MATH-13.6] circular: copy k turned by k·φ about N, φ = angle/count for a full turn,
+    # angle/(count − 1) otherwise
+    def circular_array(origin, pov, count, angle, point)
+      step = Vec.big(angle) / ((angle.abs - 360).abs < 1e-9 ? count : count - 1)
+      (1...count).map { |k| rotate(origin, pov, "n", step * k, point) }
     end
   end
 end

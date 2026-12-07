@@ -10,7 +10,9 @@ use sketch_core::camera::{slerp, view_transition_ms};
 use sketch_core::section::{plane_section, polyline_length};
 use sketch_core::{Camera, CubeView, OrbitMode, Slab};
 use sketch_doc::{Document, ElementRef, Section};
-use sketch_render::{Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, Theme};
+use sketch_render::{
+    Element, ElementKind, OffscreenRenderer, Pick, Scene, SectionMode, SoftOverlay, Theme,
+};
 
 use crate::{DOMAIN_ERROR, invalid_params};
 
@@ -25,11 +27,24 @@ pub(crate) struct View {
     model_revision: Option<u64>,
     revision: u64,
     section: Section,
+    /// The active section plane, which cuts the view while no section mode is on.
+    section_plane: Option<sketch_doc::SectionPlane>,
     selected: Vec<Element>,
     /// The active sketch plane, drawn with its own grid.
     plane: Option<sketch_core::Frame>,
     plane_grid: bool,
     gizmo: bool,
+    /// Soft selection of the document and the weighted points of the selection's bodies.
+    soft: Option<sketch_doc::SoftSelection>,
+    soft_points: Vec<(DVec3, f64)>,
+    /// Draw the soft selection's heat map and radius rings.
+    heat_map: bool,
+    /// A previewed transform (world), not applied to the document.
+    pub(crate) preview: Option<glam::DAffine3>,
+    /// The see-through items of the last sync.
+    pub(crate) see_through: sketch_doc::overlay::SeeThrough,
+    elsewhere: Vec<DVec3>,
+    moves: Vec<(DVec3, DVec3, f64)>,
     pub(crate) renderer: Option<OffscreenRenderer>,
 }
 
@@ -44,10 +59,18 @@ impl Default for View {
             model_revision: None,
             revision: 0,
             section: Section::default(),
+            section_plane: None,
             selected: Vec::new(),
             plane: None,
             plane_grid: true,
             gizmo: false,
+            soft: None,
+            soft_points: Vec::new(),
+            heat_map: true,
+            preview: None,
+            see_through: sketch_doc::overlay::SeeThrough::default(),
+            elsewhere: Vec::new(),
+            moves: Vec::new(),
             renderer: None,
         }
     }
@@ -76,6 +99,8 @@ impl View {
     /// Rebuilds the scene after model changes and refreshes the highlight.
     pub(crate) fn sync(&mut self, doc: &Document) {
         if self.model_revision != Some(doc.model_revision()) {
+            // A previewed move belongs to the model it was started on.
+            self.preview = None;
             self.scene = sketch_doc::Scene::build(doc.state(), None);
             self.model_revision = Some(doc.model_revision());
             // Process-wide, so that a reset document never reuses a revision the shared
@@ -84,7 +109,24 @@ impl View {
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         self.section = doc.state().section.clone();
+        let st = doc.state();
+        self.section_plane = st
+            .active_section_plane
+            .and_then(|id| st.section_planes.get(&id))
+            .cloned();
         self.plane = Some(doc.active_plane().frame());
+        self.soft = doc.state().soft.clone();
+        self.soft_points = if self.soft.is_some() {
+            let items: Vec<_> = doc.selection.items().iter().copied().collect();
+            let bodies = (!items.is_empty()).then(|| doc.state().bodies_of(&items));
+            doc.state()
+                .soft_points(bodies.as_ref())
+                .into_iter()
+                .map(|(_, p, w)| (p, w))
+                .collect()
+        } else {
+            Vec::new()
+        };
         let (tri, ver, edg) = self.scene.highlight(doc.selection.items());
         self.selected = tri
             .into_iter()
@@ -101,6 +143,35 @@ impl View {
                 index,
             }))
             .collect();
+        // See-through items (ROADMAP §3.15 *Rules*): while the slab is in use (a section is
+        // shown or the selection was built with slab picks), selected vertices outside it get
+        // the "selected elsewhere" marker instead of the plain one.
+        let slab = sketch_doc::overlay::slab_in_use(doc.state(), &doc.selection);
+        self.see_through = sketch_doc::overlay::see_through(
+            doc.state(),
+            &doc.selection,
+            slab.as_ref(),
+            self.preview,
+        );
+        if let Some(slab) = slab {
+            let positions = &self.scene.mesh.positions;
+            self.selected.retain(|e| {
+                e.kind != ElementKind::Vertex
+                    || positions
+                        .get(e.index as usize)
+                        .is_none_or(|p| slab.contains(*p))
+            });
+        }
+        self.elsewhere = self.see_through.elsewhere.iter().map(|m| m.point).collect();
+        self.moves = if self.preview.is_some() {
+            self.see_through
+                .affected
+                .iter()
+                .map(|m| (m.point, m.moved, m.weight))
+                .collect()
+        } else {
+            Vec::new()
+        };
     }
 
     /// Frames the whole scene.
@@ -125,8 +196,9 @@ impl View {
 
     fn render_scene(&self) -> Scene<'_> {
         let mut scene = Scene::new(&self.scene.mesh, &self.camera);
-        scene.slab = self.slab();
-        scene.mode = self.mode();
+        let (slab, mode) = self.cut();
+        scene.slab = slab;
+        scene.mode = mode;
         scene.theme = self.theme;
         scene.horizon = self.horizon;
         scene.selected = &self.selected;
@@ -134,6 +206,19 @@ impl View {
         scene.plane = self.plane;
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
+        scene.see_through = sketch_render::SeeThroughOverlay {
+            elsewhere: &self.elsewhere,
+            moves: &self.moves,
+            ghosts: &self.see_through.ghosts,
+        };
+        scene.soft = self.soft.as_ref().filter(|_| self.heat_map).and_then(|s| {
+            Some(SoftOverlay {
+                points: &self.soft_points,
+                frame: s.frame()?,
+                radii: [s.r_in, s.r_out],
+                axes: s.radii,
+            })
+        });
         scene
     }
 
@@ -178,6 +263,15 @@ impl View {
 
     fn slab(&self) -> Option<Slab> {
         self.section.slab()
+    }
+
+    /// What cuts the view: the section display, or else the active section plane (*Cut*
+    /// with a single plane: everything in front of it is removed and the cut is capped).
+    fn cut(&self) -> (Option<Slab>, SectionMode) {
+        match (self.mode(), &self.section_plane) {
+            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (mode, _) => (self.slab(), mode),
+        }
     }
 
     pub(crate) fn state(&self) -> Value {
@@ -323,12 +417,16 @@ impl View {
                 if let Some(g) = p.get("gizmo").and_then(Value::as_bool) {
                     self.gizmo = g;
                 }
+                if let Some(h) = p.get("heat_map").and_then(Value::as_bool) {
+                    self.heat_map = h;
+                }
                 Ok(json!({
                     "theme": if self.theme == Theme::Dark { "dark" } else { "light" },
                     "horizon": self.horizon,
                     "reduced_motion": self.reduced_motion,
                     "plane_grid": self.plane_grid,
                     "gizmo": self.gizmo,
+                    "heat_map": self.heat_map,
                     "background": self.theme.background_rgb8(),
                 }))
             }
@@ -339,7 +437,7 @@ impl View {
                     Some("below") => sketch_render::Region::Below,
                     _ => return Err(bad("region must be above, inside or below")),
                 };
-                Ok(json!(self.mode().style(region).name()))
+                Ok(json!(self.cut().1.style(region).name()))
             }
             "view.section_outline_length" => {
                 // Total outline length from the compute shader the renderer draws with and from

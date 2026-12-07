@@ -189,6 +189,101 @@ impl Construction {
     }
 }
 
+/// A frame picked from geometry (ROADMAP §3.13): origin, unit normal and, for two points, the
+/// span that becomes the scale of 100 %.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PickedFrame {
+    /// Origin (mm).
+    pub origin: DVec3,
+    /// Unit normal `N` (its canonical POV is the frame's vector `[MATH-13.1]`).
+    pub normal: DVec3,
+    /// The distance of two picked points (mm), which sets the scale.
+    pub span: Option<f64>,
+}
+
+/// The frame of picked geometry: a face (centroid, normal), an edge (first end, direction),
+/// two points (the first, the direction to the second, their distance as the span) or three
+/// points (their plane `[MATH-2.4]`).
+pub fn picked_frame(st: &DocumentState, inputs: &[Input]) -> Result<PickedFrame, DocError> {
+    let unit = |v: DVec3| {
+        let n = v.normalize_or_zero();
+        if n == DVec3::ZERO {
+            Err(DocError::Construction(
+                sketch_core::construction::ConstructionError::Degenerate,
+            ))
+        } else {
+            Ok(n)
+        }
+    };
+    let frame = match inputs {
+        [face @ Input::Face { .. }] => {
+            let (origin, n) = face_of(st, face)?;
+            PickedFrame {
+                origin,
+                normal: unit(n)?,
+                span: None,
+            }
+        }
+        [Input::Edge { body, a, b }] => {
+            let (p, q) = (
+                point(st, &Input::Vertex { body: *body, v: *a })?,
+                point(st, &Input::Vertex { body: *body, v: *b })?,
+            );
+            // An edge has no preferred sense: it points up, else to the front, else right,
+            // so that its POV matches the presets.
+            let d = unit(q - p)?;
+            let flip = if d.z != 0.0 {
+                d.z.is_sign_negative()
+            } else if d.y != 0.0 {
+                d.y.is_sign_positive()
+            } else {
+                d.x.is_sign_negative()
+            };
+            PickedFrame {
+                origin: p,
+                normal: if flip { -d } else { d },
+                span: None,
+            }
+        }
+        [a, b] => {
+            let (p, q) = (point(st, a)?, point(st, b)?);
+            PickedFrame {
+                origin: p,
+                normal: unit(q - p)?,
+                span: Some(p.distance(q)),
+            }
+        }
+        [a, b, c] => {
+            let plane = c::three_points(point(st, a)?, point(st, b)?, point(st, c)?)
+                .map_err(DocError::Construction)?;
+            PickedFrame {
+                origin: plane.origin,
+                normal: plane.normal,
+                span: None,
+            }
+        }
+        _ => return Err(DocError::WrongKind),
+    };
+    Ok(frame)
+}
+
+/// The tool frame of picked geometry (ROADMAP §3.13): the picked origin and the canonical POV
+/// of the picked normal `[MATH-13.1]`; two points also set the scale to their distance. The
+/// lock of `current` is kept.
+pub fn picked_tool_frame(
+    st: &DocumentState,
+    current: crate::model::ToolFrame,
+    inputs: &[Input],
+) -> Result<crate::model::ToolFrame, DocError> {
+    let picked = picked_frame(st, inputs)?;
+    let mut f = current.facing(crate::model::FrameSource::Picked, picked.normal)?;
+    f.origin = picked.origin;
+    if let Some(span) = picked.span {
+        f.scale = span;
+    }
+    Ok(f)
+}
+
 /// World position of a point input.
 fn point(st: &DocumentState, input: &Input) -> Result<DVec3, DocError> {
     match *input {

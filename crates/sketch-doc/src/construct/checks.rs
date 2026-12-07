@@ -455,3 +455,79 @@ fn construction_planes_follow_break_and_recover() {
         "An input of the construction plane is missing"
     );
 }
+
+fn e(a: u32, b: u32) -> Input {
+    Input::Edge { body: BOX, a, b }
+}
+
+#[test]
+fn picked_frames() {
+    let st = with_box();
+    let top = picked_frame(&st, &[f(1)]).unwrap();
+    assert!(close(top.origin, DVec3::new(105.0, 5.0, 10.0)));
+    assert!(close(top.normal, DVec3::Z));
+    assert_eq!(top.span, None);
+    assert!(close(picked_frame(&st, &[f(2)]).unwrap().normal, -DVec3::Y));
+    // Edges point up, else to the front, else right, whichever way they were given.
+    for (a, b, n) in [
+        (0, 4, DVec3::Z),
+        (4, 0, DVec3::Z),
+        (0, 1, DVec3::X),
+        (1, 0, DVec3::X),
+        (0, 3, -DVec3::Y),
+        (3, 0, -DVec3::Y),
+    ] {
+        let p = picked_frame(&st, &[e(a, b)]).unwrap();
+        assert!(close(p.normal, n), "{a}-{b}: {:?}", p.normal);
+        assert_eq!(p.span, None);
+        assert!(close(p.origin, DVec3::new(100.0, 0.0, 0.0)) || a != 0);
+    }
+    let two = picked_frame(&st, &[v(0), Input::Point(DVec3::new(100.0, 0.0, 30.0))]).unwrap();
+    assert!(close(two.origin, DVec3::new(100.0, 0.0, 0.0)));
+    assert!(close(two.normal, DVec3::Z));
+    assert_eq!(two.span, Some(30.0));
+    let down = picked_frame(&st, &[v(4), v(0)]).unwrap();
+    assert!(close(down.normal, -DVec3::Z), "two points keep their order");
+    let three = picked_frame(&st, &[v(0), v(1), v(4)]).unwrap();
+    assert!(parallel(three.normal, DVec3::Y));
+    assert_eq!(three.span, None);
+    assert!(close(three.origin, DVec3::new(100.0, 0.0, 0.0)));
+}
+
+#[test]
+fn picked_frames_that_fail() {
+    let st = with_box();
+    assert_eq!(picked_frame(&st, &[]), Err(DocError::WrongKind));
+    assert_eq!(picked_frame(&st, &[v(0)]), Err(DocError::WrongKind));
+    assert_eq!(picked_frame(&st, &[f(1), f(2)]), Err(DocError::WrongKind));
+    assert_eq!(
+        picked_frame(&st, &[v(0), v(0)]),
+        Err(DocError::Construction(ConstructionError::Degenerate))
+    );
+    assert_eq!(
+        picked_frame(&st, &[e(0, 0)]),
+        Err(DocError::Construction(ConstructionError::Degenerate))
+    );
+    assert_eq!(
+        picked_frame(
+            &st,
+            &[v(0), v(1), Input::Point(DVec3::new(120.0, 0.0, 0.0))]
+        ),
+        Err(DocError::Construction(ConstructionError::Collinear))
+    );
+    assert_eq!(
+        picked_frame(&st, &[Input::Face { body: Id(9), f: 1 }]),
+        Err(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        picked_frame(
+            &st,
+            &[Input::Edge {
+                body: BOX,
+                a: 0,
+                b: 99
+            }]
+        ),
+        Err(DocError::NoSuchElement)
+    );
+}

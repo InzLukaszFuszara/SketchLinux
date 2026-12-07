@@ -148,8 +148,52 @@ slab.slice_through                        # one depth further
 slab.select(operator: :subtract)
 ```
 
+## Soft selection
+
+A **soft selection** reaches past the selected elements and fades out with the distance: it is
+at full strength within the **inner radius** of its centre and has no effect beyond the
+**outer radius**. Between the two the strength falls off along a **profile**: Smoothstep (the
+default), Cosine, Gaussian, Linear or Constant. Tools that deform the model with it come in a
+later version; for now you set it up, see it and read its weights from scripts.
+
+![The soft selection on the cylinder: the heat map and the two radius rings](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-soft-heat-en.png)
+
+The **Soft selection** group on the Select tab:
+
+1. Click **Centre** to put the centre at the middle of the selection.
+2. Type the **Inner** and **Outer** radius and press Enter. Any unit works, and so do
+   percentages of the plane's 100 % (`5 %`).
+3. Choose the profile from the list.
+4. **Soft** shows or hides the heat map and the rings.
+
+The **heat map** colours each point of the selected bodies (of every body when nothing is
+selected) by its weight, from dark blue (no effect) to yellow (full strength). The colours get
+lighter as the weight grows, so they read the same with every kind of colour blindness and in
+greyscale; the legend next to the profile list shows the scale. The points are seen through
+the model, so you can judge the back side too.
+
+The inner ring is drawn **solid** and the outer ring **dashed**. Drag a ring in the 3D view to
+change its radius; the inner radius never grows past the outer one. Every change, typed or
+dragged, is one step of undo, appears on the timeline and is saved with the document.
+
+Scripts use `doc.selection.soft`:
+
+```ruby
+soft = doc.selection.soft
+soft.set(center: [20, 0, 50], r_in: "10 mm", r_out: "3 cm", profile: :cosine)
+soft.set(center: :selection)              # the middle of the selection
+soft.set(pov: [0, 0, 100], radii: [1, 1, 3])  # an ellipsoid, three times longer along N
+soft.weights                              # { vertex reference => weight }
+soft.weights(all: true)                   # every body, whatever is selected
+```
+
+`pov` turns the frame the distance is measured in, and `radii` stretch it along its `U`, `W`
+and `N` axes: with `[1, 1, 3]` a point 3 mm along `N` counts as 1 mm away.
+
 ## Coming later
 
+- Moving, rotating and scaling with the soft selection, the geodesic distance and profiles
+  you draw yourself (version 0.9).
 - A slab will also select a band of nodes on a flat sketch once curves arrive (version 0.4).
 - **Lasso, touch and paint** regions, **edge loops and rings**, **faces within an angle** and
   **similar elements** already work from scripts. Tools for them in the window come later.

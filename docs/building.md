@@ -1,30 +1,8 @@
-# Building SketchLinux
+# Developer reference
 
-| Distribution | Packages |
-|---|---|
-| Ubuntu 24.04+, Debian 13+ | `libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext ruby-dev` |
-| Fedora 40+ | `gtk4-devel libadwaita-devel vulkan-loader-devel mesa-vulkan-drivers gettext ruby-devel` |
-| Arch Linux | `gtk4 libadwaita vulkan-icd-loader vulkan-swrast gettext ruby` |
-
-Minimum versions: GTK 4.14, libadwaita 1.5, Vulkan 1.2, Ruby 3.3, Rust stable.
-
-```bash
-cargo run --release -p sketch-app                    # the application
-cargo run -p sketch-app -- --probe-vulkan            # list Vulkan devices
-cargo run -p sketch-app -- --locale=pl               # force Polish
-cargo run -p sketch-app -- --headless --rpc=stdio    # JSON-RPC for scripts and tests
-cargo run -p sketch-app -- table.skl                 # open a document
-cargo run -p sketch-app -- --migrate old.skl new.skl # upgrade a file to the current format
-bundle exec rake native                              # native Ruby extension
-```
-
-## Packages
-
-- **AppImage**: `packaging/appimage/build.sh` (downloads linuxdeploy on first run).
-- **Flatpak**: generate `packaging/flatpak/cargo-sources.json` with
-  [flatpak-cargo-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo), then
-  `flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml`.
-  CI does both automatically. Keep `runtime-version` on a supported GNOME runtime.
+How to build SketchLinux, its packages and the gem, and how to run the tests, is in
+[BUILDING.md](../BUILDING.md). This page describes the JSON-RPC protocol that scripts and tests
+use and the start-up switches for screenshots and tests.
 
 ## JSON-RPC protocol (protocol 2, M0–M3)
 
@@ -89,6 +67,46 @@ selection elements that vanished.
   `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
   `selection.history` lists each step's `slab`; `view.section_outline_length` returns the
   outline's total length from the GPU compute shader (`gpu`) and the CPU reference (`cpu`)
+- **Soft selection** (ROADMAP §3.8): `selection.set_soft` (an undoable document edit) takes
+  `centre` (`[x, y, z]`, a text such as `"0; 0; 3 m"`, or `"selection"`), `r_in` and `r_out`
+  (mm, `"2 cm"` or `"50 %"`), `profile` (`smoothstep`, `cosine`, `gaussian`, `linear`,
+  `constant`), `pov` and `radii` (ellipsoid factors along `U`, `W`, `N`); unset values keep
+  their current setting. `selection.soft` returns the settings or `null`;
+  `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
+  selection's bodies (every body when nothing is selected or with `all: true`).
+  `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings
+- **See-through pass** (ROADMAP §3.15): `view.preview_move` (`along`: `u`, `w`, `n` of the
+  soft selection's frame — the active plane's without one — or `[x, y, z]`; `distance` in mm,
+  `"5 mm"` or `"10 %"`; without `along` the preview ends) previews a move without applying it;
+  `view.see_through` returns `selected`, `elsewhere` (selected outside the slab in use),
+  `affected` (`element`, `point`, `weight`, `inside`, `moved`), `ghosts` (`reference`,
+  `normal`, `range`) and `preview`
+- **Section planes** (ROADMAP §7 M3.8): `section_plane.add` (`name`, `origin` as a point or
+  text, `pov`; defaults from the active plane) adds one and makes it active, returning `id`,
+  `name`, `origin`, `pov`, `scale`, `normal`, `active`; `section_plane.list`,
+  `section_plane.edit` (`plane`, `origin`, `pov`), `section_plane.set_active` (`plane` or
+  `null`), `section_plane.remove`; `section_plane.outline` (`plane`, default the active one)
+  returns polylines with `points`, `plane_points` (U, W in mm), `closed` and `length`;
+  `section_plane.export_svg` (`plane`, `path`) writes them as SVG in millimetres. While a
+  section plane is active and the section mode is off, the view cuts at it as in *Cut* mode
+- **Tool frame** (ROADMAP §3.13, §7 M3.10): `tool_frame.get` returns `source` (`plane`,
+  `typed`, `picked`, `view`, `world`), `origin`, `pov`, `scale`, `locked` and the axes `u`, `w`,
+  `n`; `tool_frame.set` (`source`, `pick` as faces, edges or vertices — implies `picked` —,
+  `pov`, `origin`, `scale` as mm or text, `locked`) changes it as one undo step;
+  `tool_frame.input` (`text`, `origin`) takes what the Measurements box holds (`u; w; n`,
+  `pov 0 0 100`, `100 % = 2 m`, `origin …`) and returns `{frame, point}`;
+  `tool_frame.to_world` and `tool_frame.to_local` (`point`) convert coordinates.
+  `view.set_tool` (`select`, `pen`, `move`, `rotate`, `scale`, `mirror`, `array`, `orbit`)
+  returns an unlocked frame to the active plane when the tool changes
+- **Transforms** (ROADMAP §7 M3.11): `transform.move` (`by` as `[u, w, n]` mm, a text or
+  `"pov"`; or `along` and `distance`), `transform.rotate` (`axis`, default `n`; `angle` in
+  degrees; `snap` rounds it to a multiple of that step), `transform.scale` (`factor`, a number
+  or `[u, w, n]`), `transform.mirror`, `transform.array` (`count`; `kind` `linear` with `axis`
+  and `spacing`, or `circular` with `angle`, default 360). Each also takes `text` (what the
+  Measurements box would hold for the tool), `elements` (default: the selection), `copy`,
+  `frame` (default: the tool frame), `at_ms` (steps of a drag within 500 ms merge into one undo
+  step) and `preview` (sets the see-through preview without changing the model). Each returns
+  `copies` (new object ids), `selection` and `revision`
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

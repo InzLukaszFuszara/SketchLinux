@@ -30,7 +30,6 @@ Feature: Section display modes highlight operations inside the object
     Then the section outline should consist of 2 closed polylines
     And each polyline should have a length within 0.5 % of 125.66 mm
 
-  @pending
   Scenario: The active operation is highlighted inside the object
     Given the section display mode is "x-ray"
     And a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
@@ -38,11 +37,33 @@ Feature: Section display modes highlight operations inside the object
     Then the affected vertices should be drawn in the see-through highlight pass
     And their highlight should show their soft-selection weights
 
-  @pending @undoable
+  Scenario: Ending the move preview leaves the model as it was
+    Given a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
+    And I start moving the selection along the frame's N axis
+    When I end the move preview
+    Then no move should be previewed
+    And the model should be unchanged by the preview
+
+  @undoable
   Scenario: Selections from earlier slab positions stay visible
     Given I select all points in the slab
     When I move the slab to height 80 mm
     Then the points selected at height 50 mm should be drawn with the "selected elsewhere" marker
+    And the slab at height 50 mm should be shown as a ghost
+
+  @render
+  Scenario: The see-through pass draws the moved soft selection
+    Given the section display mode is "x-ray"
+    And a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
+    When I start moving the selection along the frame's N axis
+    Then the viewport should match the reference image "cylinder-see-through-move.png"
+
+  @render
+  Scenario: Selected-elsewhere markers and the ghost of the earlier slab
+    Given the section display mode is "highlight"
+    And I select all points in the slab
+    When I move the slab to height 80 mm
+    Then the viewport should match the reference image "cylinder-selected-elsewhere.png"
 
   Scenario: Picking reaches the inside in Slab mode
     Given the section display mode is "slab"

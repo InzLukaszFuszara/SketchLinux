@@ -234,3 +234,52 @@ fn a_construction_plane_whose_input_goes_is_flagged_in_the_timeline() {
     );
     assert_eq!(doc.timeline().features[2].error, None);
 }
+
+#[test]
+fn a_planned_transform_hands_out_ids_for_every_copied_object() {
+    use crate::ops::TransformKind;
+    let mut doc = Document::new();
+    let (a, b) = (add_box(&mut doc), add_box(&mut doc));
+    let group = doc.fresh_id();
+    doc.apply(Operation::Group {
+        id: group,
+        name: "G".into(),
+        members: vec![a],
+    })
+    .unwrap();
+    let frame = doc.state().tool_frame();
+    let elements = vec![
+        ElementRef::Object(group),
+        ElementRef::Face { body: b, f: 1 },
+        ElementRef::Object(b),
+    ];
+    let array = TransformKind::LinearArray {
+        axis: sketch_core::Axis::U,
+        count: 3,
+        spacing: 20.0,
+    };
+    let start = doc.issued_ids();
+    let (op, tops) = doc.plan_transform(elements.clone(), frame, array, false);
+    // Two copies of the group (2 objects) and of the box (1): 6 ids, 4 top-level copies.
+    let Operation::Transform { ids, .. } = &op else {
+        panic!("{op:?}")
+    };
+    let expected: Vec<Id> = (1..=6).map(|k| Id(start + k)).collect();
+    assert_eq!(ids, &expected);
+    assert_eq!(
+        tops,
+        [1, 3, 4, 6].map(|k| ElementRef::Object(Id(start + k)))
+    );
+    // The face cannot be copied; with the objects alone the copies are made.
+    assert!(doc.apply(op).is_err());
+    let objects = vec![ElementRef::Object(group), ElementRef::Object(b)];
+    let (op, tops) = doc.plan_transform(objects, frame, array, false);
+    doc.apply(op).unwrap();
+    assert_eq!(tops.len(), 4);
+    assert!(tops.iter().all(|t| doc.state().kind_of(t).is_some()));
+    // Without copies, no ids.
+    let mv = TransformKind::Move { by: DVec3::X };
+    let (op, tops) = doc.plan_transform(elements, frame, mv, false);
+    assert!(tops.is_empty());
+    assert!(matches!(op, Operation::Transform { ref ids, copy: false, .. } if ids.is_empty()));
+}

@@ -157,3 +157,104 @@ fn a_section_slab_is_framed_by_its_reference_plane() {
     assert_eq!(frame.origin, DVec3::new(1.0, 2.0, 8.0));
     assert_eq!(frame.n, DVec3::Z);
 }
+
+#[test]
+fn bodies_and_centre_of_elements() {
+    let mut st = with_box();
+    let group = Id(300);
+    st.objects.insert(group, object(ObjectKind::Group, None));
+    let mut inner = object(
+        ObjectKind::Body(Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::ONE))),
+        Some(group),
+    );
+    inner.transform = DAffine3::from_translation(DVec3::new(10.0, 0.0, 0.0));
+    st.objects.insert(Id(301), inner);
+    let m = st.mesh(BOX).unwrap().clone();
+    let id_at = |p: DVec3| m.vertices.iter().find(|v| v.pos == p).unwrap().id;
+    let (o, x) = (id_at(DVec3::ZERO), id_at(DVec3::X));
+    let vertex = ElementRef::Vertex { body: BOX, v: o };
+    let edge = ElementRef::Edge {
+        body: BOX,
+        a: o.min(x),
+        b: o.max(x),
+    };
+    assert_eq!(st.bodies_of(&[vertex]), BTreeSet::from([BOX]));
+    assert_eq!(
+        st.bodies_of(&[ElementRef::Object(group)]),
+        BTreeSet::from([Id(301)])
+    );
+    assert_eq!(
+        st.bodies_of(&[ElementRef::Object(BOX)]),
+        BTreeSet::from([BOX])
+    );
+    assert!(st.bodies_of(&[ElementRef::Tag(Id(5))]).is_empty());
+    assert!(st.bodies_of(&[]).is_empty());
+
+    assert_eq!(st.centre_of(&[vertex]), Some(DVec3::ZERO));
+    assert_eq!(st.centre_of(&[edge]), Some(DVec3::new(0.5, 0.0, 0.0)));
+    assert_eq!(
+        st.centre_of(&[vertex, edge]),
+        Some(DVec3::new(1.0 / 3.0, 0.0, 0.0))
+    );
+    let bottom = m
+        .faces
+        .iter()
+        .find(|f| f.verts.iter().all(|v| m.position(*v).unwrap().z == 0.0))
+        .unwrap();
+    assert_eq!(
+        st.centre_of(&[ElementRef::Face {
+            body: BOX,
+            f: bottom.id
+        }]),
+        Some(DVec3::new(0.5, 0.5, 0.0))
+    );
+    // A group counts every vertex of its bodies, in world coordinates.
+    assert_eq!(
+        st.centre_of(&[ElementRef::Object(group)]),
+        Some(DVec3::new(10.5, 0.5, 0.5))
+    );
+    assert_eq!(st.centre_of(&[ElementRef::Tag(Id(5))]), None);
+    assert_eq!(
+        st.centre_of(&[ElementRef::Vertex { body: BOX, v: 999 }]),
+        None
+    );
+    assert_eq!(
+        st.centre_of(&[ElementRef::Face { body: BOX, f: 999 }]),
+        None
+    );
+}
+
+#[test]
+fn soft_selection_validity_and_weight() {
+    let ok = SoftSelection {
+        r_in: 1.0,
+        r_out: 3.0,
+        profile: Falloff::Linear,
+        ..SoftSelection::default()
+    };
+    assert!(ok.is_valid());
+    assert_eq!(ok.weight(DVec3::new(2.0, 0.0, 0.0)), 0.5);
+    assert_eq!(ok.weight(DVec3::new(0.0, 0.0, 1.0)), 1.0);
+    let squashed = SoftSelection {
+        radii: DVec3::new(1.0, 1.0, 0.5),
+        ..ok.clone()
+    };
+    // Along N the distance doubles: 1 mm counts as 2.
+    assert_eq!(squashed.weight(DVec3::new(0.0, 0.0, 1.0)), 0.5);
+    let bad_pov = SoftSelection {
+        pov: Pov::new(f64::NAN, 0.0, 0.0),
+        ..ok.clone()
+    };
+    assert!(!bad_pov.is_valid());
+    assert_eq!(bad_pov.weight(DVec3::ZERO), 0.0);
+    assert!(bad_pov.frame().is_none());
+    assert_eq!(ok.frame().unwrap().origin, DVec3::ZERO);
+    let d = SoftSelection::default();
+    assert_eq!((d.r_in, d.r_out, d.radii), (0.0, 100.0, DVec3::ONE));
+    assert!(d.is_valid());
+    // Serde fills the radii with ones when a file has none.
+    let json = r#"{"centre":[0,0,0],"r_in":1,"r_out":2}"#;
+    let back: SoftSelection = serde_json::from_str(json).unwrap();
+    assert_eq!(back.radii, DVec3::ONE);
+    assert_eq!(back.profile, Falloff::Smoothstep);
+}

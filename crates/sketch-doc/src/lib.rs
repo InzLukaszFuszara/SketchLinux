@@ -10,6 +10,8 @@ pub mod document;
 pub mod file;
 pub mod model;
 pub mod ops;
+pub mod outline;
+pub mod overlay;
 pub mod pick;
 pub mod polymesh;
 pub mod query;
@@ -21,10 +23,10 @@ pub use construct::{Construction, Distance, Input, Snap};
 pub use document::{Document, EditReport, Feature, Timeline, state_hash};
 pub use file::FileError;
 pub use model::{
-    Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Kind, Object, ObjectKind, Plane,
-    Section, SelectionSet, Tag,
+    Definition, DocumentState, ElementRef, FLOOR_PLAN, FrameSource, Id, Kind, Object, ObjectKind,
+    Plane, Section, SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
 };
-pub use ops::{DocError, Lineage, Operation};
+pub use ops::{DocError, Lineage, Operation, TransformKind};
 pub use pick::Region;
 pub use polymesh::PolyMesh;
 pub use query::QueryError;

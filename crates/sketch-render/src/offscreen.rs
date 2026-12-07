@@ -18,7 +18,9 @@ use sketch_core::{Slab, TriMesh};
 use crate::RenderError;
 
 mod section;
-use crate::geometry::{Adjacency, grid_extent, horizon_line, marker, outline_of_faces};
+use crate::geometry::{
+    Adjacency, dashed, diamond, grid_extent, horizon_line, marker, outline_of_faces, slab_outline,
+};
 use crate::scene::{Element, ElementKind, Pick, Scene, SectionMode};
 use section::{ACCUM_FORMAT, REVEAL_FORMAT, SectionPasses};
 
@@ -948,6 +950,122 @@ impl OffscreenRenderer {
                 5.0,
                 [colour[0], colour[1], colour[2], 0.30],
             );
+        }
+
+        // Soft selection: heat-map markers by weight band (depth-tested, and faintly seen
+        // through the model), the inner radius ring solid and the outer one dashed.
+        if let Some(soft) = scene.soft {
+            // While a move is previewed the markers sit where the points go.
+            let moved: Vec<(DVec3, f64)> = if scene.see_through.moves.is_empty() {
+                soft.points.to_vec()
+            } else {
+                scene
+                    .see_through
+                    .moves
+                    .iter()
+                    .map(|(_, to, w)| (*to, *w))
+                    .collect()
+            };
+            let mut bands: Vec<Vec<DVec3>> = vec![Vec::new(); crate::HEAT_BANDS + 1];
+            for (pos, w) in &moved {
+                if let Some(b) = crate::heat_band(*w) {
+                    bands[b].extend(marker(camera, *pos, f64::from(oh), 7.0));
+                }
+            }
+            for (b, pts) in bands.iter().enumerate().filter(|(_, p)| !p.is_empty()) {
+                let [r, g, bl] = crate::heat_colour(b as f64 / crate::HEAT_BANDS as f64);
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    pts,
+                    p.lines,
+                    4.0,
+                    [r, g, bl, 1.0],
+                );
+                // Hidden parts: dashed and at reduced intensity.
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    &dashed(pts, 1),
+                    p.overlay,
+                    4.0,
+                    [r, g, bl, 0.45],
+                );
+            }
+            let ring = |r: f64| sketch_core::soft_ring(&soft.frame, soft.axes, r, 96);
+            let solid: Vec<DVec3> = ring(soft.radii[0])
+                .windows(2)
+                .flat_map(|w| [w[0], w[1]])
+                .collect();
+            let dashed: Vec<DVec3> = ring(soft.radii[1])
+                .windows(2)
+                .step_by(2)
+                .flat_map(|w| [w[0], w[1]])
+                .collect();
+            let colour = [0.80, 0.33, 0.0, 1.0];
+            add(&mut vertices, &mut draws, &solid, p.overlay, 4.0, colour);
+            add(&mut vertices, &mut draws, &dashed, p.overlay, 4.0, colour);
+        }
+
+        // See-through items: "selected elsewhere" diamonds, the previewed move and ghosts of
+        // earlier slab positions (ROADMAP §3.15 *Rules*). Outlines and shapes, not colour
+        // alone; hidden parts dashed at reduced intensity.
+        {
+            let st = scene.see_through;
+            let diamonds: Vec<DVec3> = st
+                .elsewhere
+                .iter()
+                .flat_map(|p| diamond(camera, *p, f64::from(oh), 11.0))
+                .collect();
+            if !diamonds.is_empty() {
+                add(&mut vertices, &mut draws, &diamonds, p.lines, 4.0, SELECTED);
+                let faint = [SELECTED[0], SELECTED[1], SELECTED[2], 0.35];
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    &dashed(&diamonds, 1),
+                    p.overlay,
+                    4.0,
+                    faint,
+                );
+            }
+            if !st.moves.is_empty() {
+                let paths: Vec<DVec3> = st.moves.iter().flat_map(|(a, b, _)| [*a, *b]).collect();
+                let colour = [0.80, 0.33, 0.0, 1.0];
+                add(&mut vertices, &mut draws, &paths, p.lines, 4.0, colour);
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    &dashed(&paths, 2),
+                    p.overlay,
+                    4.0,
+                    [0.80, 0.33, 0.0, 0.40],
+                );
+                if scene.soft.is_none() {
+                    let ends: Vec<DVec3> = st
+                        .moves
+                        .iter()
+                        .flat_map(|(_, b, _)| marker(camera, *b, f64::from(oh), 7.0))
+                        .collect();
+                    add(&mut vertices, &mut draws, &ends, p.overlay, 4.0, colour);
+                }
+            }
+            if !st.ghosts.is_empty() && !mesh.positions.is_empty() {
+                let (c, r) = mesh.bounding_sphere();
+                let outline: Vec<DVec3> = st
+                    .ghosts
+                    .iter()
+                    .flat_map(|g| slab_outline(g, c, r * 1.1))
+                    .collect();
+                add(
+                    &mut vertices,
+                    &mut draws,
+                    &dashed(&outline, 6),
+                    p.overlay,
+                    4.0,
+                    [0.45, 0.45, 0.50, 0.55],
+                );
+            }
         }
 
         // See-through highlight of the inside and section outlines.

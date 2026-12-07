@@ -16,11 +16,12 @@ pub mod mesh;
 pub mod pov;
 pub mod section;
 pub mod slab;
+pub mod toolframe;
 pub mod units;
 
 pub use bezier::CubicBezier;
 pub use camera::{Camera, CubeView, OrbitMode, StandardView};
-pub use falloff::Falloff;
+pub use falloff::{Falloff, ring_radius_at, ring_radius_on_ray, soft_distance, soft_ring};
 pub use frame::Frame;
 pub use mesh::TriMesh;
 pub use pov::{
@@ -28,6 +29,7 @@ pub use pov::{
     nudge_step, percent_length,
 };
 pub use slab::{Slab, SlabMode};
+pub use toolframe::{Axis, FrameEntry, TransformError};
 pub use units::{Unit, UnitError};
 
 /// Lengths below this value (in model units, millimetres) are treated as zero.

@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use glam::{DVec3, DVec4};
-use sketch_core::{Camera, TriMesh};
+use sketch_core::{Camera, Slab, TriMesh};
 
 /// Mesh edges with their one or two adjacent triangles (`u32::MAX` = boundary).
 #[derive(Debug, Clone, Default)]
@@ -122,6 +122,52 @@ pub fn marker(camera: &Camera, p: DVec3, height: f64, size_px: f64) -> Vec<DVec3
     (0..4).flat_map(|i| [c[i], c[(i + 1) % 4]]).collect()
 }
 
+/// A diamond marker (a square turned by 45°) of `size_px` pixels at `p`, as line segments:
+/// the "selected elsewhere" marker, told apart from vertex squares by its shape.
+pub fn diamond(camera: &Camera, p: DVec3, height: f64, size_px: f64) -> Vec<DVec3> {
+    let s = world_per_pixel(camera, p, height) * size_px / 2.0;
+    let (right, up, _) = camera.axes();
+    let c = [p + right * s, p + up * s, p - right * s, p - up * s];
+    (0..4).flat_map(|i| [c[i], c[(i + 1) % 4]]).collect()
+}
+
+/// Dashes line segments (pairs of points): each is cut into `2·dashes` equal pieces and every
+/// other piece is kept, starting with the first.
+pub fn dashed(segments: &[DVec3], dashes: usize) -> Vec<DVec3> {
+    let n = 2 * dashes.max(1);
+    segments
+        .chunks_exact(2)
+        .flat_map(|w| {
+            (0..n).step_by(2).flat_map(move |i| {
+                let t0 = i as f64 / n as f64;
+                let t1 = (i + 1) as f64 / n as f64;
+                [w[0].lerp(w[1], t0), w[0].lerp(w[1], t1)]
+            })
+        })
+        .collect()
+}
+
+/// The outline of a slab's two bounding planes: a square of half-size `r` about the point of
+/// each plane nearest to `centre`, as line segments.
+pub fn slab_outline(slab: &Slab, centre: DVec3, r: f64) -> Vec<DVec3> {
+    let f = &slab.frame;
+    let (lo, hi) = slab.range();
+    let local = f.to_local(centre);
+    [lo, hi]
+        .into_iter()
+        .flat_map(|offset| {
+            let c = f.to_world(DVec3::new(local.x, local.y, offset));
+            let corners = [
+                c + (f.u + f.w) * r,
+                c + (-f.u + f.w) * r,
+                c + (-f.u - f.w) * r,
+                c + (f.u - f.w) * r,
+            ];
+            (0..4).flat_map(move |i| [corners[i], corners[(i + 1) % 4]])
+        })
+        .collect()
+}
+
 /// The horizon for the background pass: `[a, b, c, kind]` with the line `a·x + b·y + c = 0`
 /// in normalised device coordinates, positive on the sky side, `(a, b)` of unit length.
 /// `kind`: 1 a visible line, 2 only ground (looking down), 3 only sky (looking up).
@@ -209,5 +255,58 @@ mod tests {
         let mesh = TriMesh::torus(40.0, 14.0, 8, 6);
         assert_eq!(outline_of_faces(&mesh, &[0, 1]).len(), 8);
         assert_eq!(outline_of_faces(&mesh, &[0]).len(), 6);
+    }
+
+    #[test]
+    fn dashes_keep_every_other_piece() {
+        let seg = [DVec3::ZERO, DVec3::new(8.0, 0.0, 0.0)];
+        let d = dashed(&seg, 2);
+        assert_eq!(
+            d,
+            vec![
+                DVec3::ZERO,
+                DVec3::new(2.0, 0.0, 0.0),
+                DVec3::new(4.0, 0.0, 0.0),
+                DVec3::new(6.0, 0.0, 0.0)
+            ]
+        );
+        assert_eq!(
+            dashed(&seg, 0),
+            vec![DVec3::ZERO, DVec3::new(4.0, 0.0, 0.0)]
+        );
+        assert_eq!(
+            dashed(&[DVec3::ZERO, DVec3::X, DVec3::Y, DVec3::Z], 3).len(),
+            12
+        );
+    }
+
+    #[test]
+    fn diamonds_point_along_the_screen_axes() {
+        let cam = Camera::default();
+        let (right, up, _) = cam.axes();
+        let p = DVec3::new(1.0, 2.0, 3.0);
+        let d = diamond(&cam, p, 600.0, 10.0);
+        assert_eq!(d.len(), 8);
+        let s = world_per_pixel(&cam, p, 600.0) * 5.0;
+        assert!((d[0] - (p + right * s)).length() < 1e-9);
+        assert!((d[1] - (p + up * s)).length() < 1e-9);
+        assert_eq!(d[7], d[0]);
+    }
+
+    #[test]
+    fn slab_outline_squares_on_both_planes() {
+        let slab = Slab::new(
+            DVec3::new(0.0, 0.0, 50.0),
+            sketch_core::Pov::FLOOR_PLAN,
+            4.0,
+            sketch_core::SlabMode::Centred,
+        )
+        .unwrap();
+        let o = slab_outline(&slab, DVec3::new(5.0, 6.0, 0.0), 10.0);
+        assert_eq!(o.len(), 16);
+        assert!(o[..8].iter().all(|p| (p.z - 48.0).abs() < 1e-12));
+        assert!(o[8..].iter().all(|p| (p.z - 52.0).abs() < 1e-12));
+        assert_eq!(o[0], DVec3::new(15.0, 16.0, 48.0));
+        assert_eq!(o[2], DVec3::new(-5.0, 16.0, 48.0));
     }
 }

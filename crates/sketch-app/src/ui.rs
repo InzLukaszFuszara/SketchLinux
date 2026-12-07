@@ -28,6 +28,9 @@ use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
 use sketch_doc::{Kind, Operator, PickMethod};
 
+mod modify;
+mod soft;
+
 /// Translates a plural pair for a count.
 type Plural = dyn Fn(&str, &str, u64) -> String;
 
@@ -641,6 +644,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         ),
     );
     select_slab.set_action_name(Some("win.select-in-slab"));
+    let add_section_plane = ribbon_button(
+        "⊘",
+        &t("Add section plane"),
+        &t("Keep a cut through the model at the slab; switch it on and off in the outliner"),
+    );
+    add_section_plane.set_action_name(Some("win.add-section-plane"));
     let section_page = page(&[
         group(
             &t("Section view"),
@@ -667,6 +676,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             ],
         ),
         group(&t("Pick"), &[select_slab.upcast_ref()]),
+        group(&t("Section planes"), &[add_section_plane.upcast_ref()]),
     ]);
 
     // ---------------------------------------------------------------- Select tab
@@ -806,6 +816,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
         });
     }
+    let soft_group = {
+        let toasts = toasts.clone();
+        let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
+            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+        });
+        soft::soft_group(&viewport, &tt, comma, error)
+    };
     let select_page = page(&[
         group(
             &t("Pick"),
@@ -823,7 +840,21 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .collect::<Vec<_>>(),
         ),
         group(&t("Region"), &[box_toggle.upcast_ref()]),
+        soft_group,
     ]);
+
+    // ---------------------------------------------------------------- Modify tab
+    let (frame_group, frame_label, tools_group, copy_toggle) = {
+        let toasts = toasts.clone();
+        let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
+            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+        });
+        let (frame, label) = modify::frame_group(&viewport, &tt, comma, error.clone());
+        let (tools, copy) = modify::tools_group(&viewport, &tt, error);
+        (frame, label, tools, copy)
+    };
+    frame_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    let modify_page = page(&[tools_group, frame_group]);
 
     // ---------------------------------------------------------------- ribbon
     let stack = gtk::Stack::builder()
@@ -835,6 +866,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         (plane_page.upcast_ref(), "plane", "_Plane"),
         (section_page.upcast_ref(), "section", "_Section"),
         (select_page.upcast_ref(), "select", "Se_lect"),
+        (modify_page.upcast_ref(), "modify", "_Modify"),
     ] {
         let p = stack.add_titled(child, Some(name), &t(title));
         p.set_use_underline(true);
@@ -986,7 +1018,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     context_bar.append(&selection_label);
     context_bar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
     context_bar.append(&plane_label);
-    for label in [&section_label, &unit_label] {
+    for label in [&frame_label, &section_label, &unit_label] {
         context_bar.append(
             &gtk::Separator::builder()
                 .orientation(gtk::Orientation::Vertical)
@@ -1351,16 +1383,20 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let tab = stack.visible_child_name();
             let on_slab =
                 tab.as_deref() == Some("section") && vp.state.borrow().mode != SectionMode::Off;
-            let show = toggle.is_active() && (tab.as_deref() == Some("plane") || on_slab);
+            // On the Modify tab it moves and turns the tool frame.
+            let on_frame = tab.as_deref() == Some("modify");
+            let show =
+                toggle.is_active() && (tab.as_deref() == Some("plane") || on_slab || on_frame);
             let changed = {
                 let st = vp.state.borrow();
-                st.gizmo != show || st.slab_gizmo != on_slab
+                st.gizmo != show || st.slab_gizmo != on_slab || st.frame_gizmo != on_frame
             };
             if changed {
                 {
                     let mut st = vp.state.borrow_mut();
                     st.gizmo = show;
                     st.slab_gizmo = on_slab;
+                    st.frame_gizmo = on_frame;
                 }
                 vp.refresh();
                 if on_slab {
@@ -1507,16 +1543,83 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // Measurements box: plane vector, or "height; depth" on the Section tab.
     {
-        let (vp, sync, show_error, tt, stack) = (
+        let (vp, sync, show_error, tt, stack, copy_toggle) = (
             viewport.clone(),
             sync.clone(),
             show_error.clone(),
             tt.clone(),
             stack.clone(),
+            copy_toggle.clone(),
         );
         measurements.connect_activate(move |e| {
             let text = e.text().to_string();
             let on_section = stack.visible_child_name().as_deref() == Some("section");
+            let on_modify = stack.visible_child_name().as_deref() == Some("modify");
+            let tool = vp.state.borrow().tool.clone();
+            let for_frame = matches!(
+                sketch_core::FrameEntry::parse(&text, vp.state.borrow().unit, 1.0),
+                Ok(sketch_core::FrameEntry::Pov(_)
+                    | sketch_core::FrameEntry::Scale(_)
+                    | sketch_core::FrameEntry::Origin(_))
+            );
+            if on_modify && tool != "select" && !for_frame {
+                // A transform tool: the value is its amount in the tool frame (ROADMAP §3.13).
+                let (unit, frame) = {
+                    let st = vp.state.borrow();
+                    (st.unit, st.doc.state().tool_frame())
+                };
+                let r = sketch_doc::TransformKind::parse(&tool, &text, unit, &frame)
+                    .map_err(str::to_owned)
+                    .and_then(|kind| {
+                        vp.state
+                            .borrow_mut()
+                            .transform(kind, copy_toggle.is_active())
+                    });
+                if let Err(err) = r {
+                    return show_error(tt(&err));
+                }
+                e.set_text("");
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                return;
+            }
+            if on_modify {
+                // The tool frame: "u; w; n" moves its origin in frame coordinates, "pov 0 0
+                // 100" overrides its vector, "100 % = 2 m" sets its scale (ROADMAP §3.13).
+                let (unit, frame) = {
+                    let st = vp.state.borrow();
+                    (st.unit, st.doc.state().tool_frame())
+                };
+                let entry = match sketch_core::FrameEntry::parse(&text, unit, frame.scale) {
+                    Ok(entry) => entry,
+                    Err(err) => return show_error(tt(&err.to_string())),
+                };
+                let r = vp.state.borrow_mut().edit_tool_frame(
+                    |f| match entry {
+                        sketch_core::FrameEntry::Coords(local) => {
+                            if let Some(fr) = frame.frame() {
+                                f.origin = fr.to_world(local);
+                            }
+                        }
+                        sketch_core::FrameEntry::Pov(pov) => {
+                            f.pov = pov;
+                            f.source = sketch_doc::FrameSource::Typed;
+                        }
+                        sketch_core::FrameEntry::Scale(mm) => f.scale = mm,
+                        sketch_core::FrameEntry::Origin(o) => f.origin = o,
+                    },
+                    false,
+                );
+                if let Err(err) = r {
+                    return show_error(tt(err.message_id()));
+                }
+                e.set_text("");
+                sync();
+                vp.refresh();
+                vp.notify_document();
+                return;
+            }
             if on_section {
                 let (unit, scale) = {
                     let st = vp.state.borrow();
@@ -2203,6 +2306,31 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .position(|m| *m == next)
                     .unwrap_or(0);
                 buttons[i].set_active(true);
+            },
+        );
+    }
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        commands.add(
+            w,
+            "add-section-plane",
+            t("Add section plane"),
+            section("Section"),
+            None,
+            None,
+            move || {
+                let name = tt("Section plane");
+                if let Err(e) = vp.state.borrow_mut().add_section_plane(&name) {
+                    return show_error(tt(e.message_id()));
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
             },
         );
     }

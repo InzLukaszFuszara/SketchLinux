@@ -1029,8 +1029,6 @@ msgstr "History"
 msgid "Find in the document"
 msgstr "Find in the document"
 
-msgid "F2 renames, Space shows or hides a tag, Delete deletes"
-msgstr "F2 renames, Space shows or hides a tag, Delete deletes"
 
 msgid "Rename"
 msgstr "Rename"
@@ -1403,3 +1401,259 @@ msgstr "The slab needs a valid plane vector"
 
 msgid "The slab depth cannot be negative"
 msgstr "The slab depth cannot be negative"
+
+msgid "Change soft selection"
+msgstr "Change soft selection"
+
+msgid "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
+msgstr "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
+
+msgid "Select something to centre the soft selection on"
+msgstr "Select something to centre the soft selection on"
+
+msgid "Smoothstep"
+msgstr "Smoothstep"
+
+msgid "Cosine"
+msgstr "Cosine"
+
+msgid "Gaussian"
+msgstr "Gaussian"
+
+msgid "Linear"
+msgstr "Linear"
+
+msgid "Constant"
+msgstr "Constant"
+
+msgid "No effect"
+msgstr "No effect"
+
+msgid "Full strength"
+msgstr "Full strength"
+
+msgid "Heat map legend"
+msgstr "Heat map legend"
+
+msgid "Soft"
+msgstr "Soft"
+
+msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
+msgstr "Show the soft selection: heat map of the weights and radius rings you can drag"
+
+msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
+msgstr "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
+
+msgid "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
+msgstr "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
+
+msgid "Inner radius"
+msgstr "Inner radius"
+
+msgid "Outer radius"
+msgstr "Outer radius"
+
+msgid "How the strength fades between the radii"
+msgstr "How the strength fades between the radii"
+
+msgid "Falloff profile"
+msgstr "Falloff profile"
+
+msgid "Centre"
+msgstr "Centre"
+
+msgid "Centre the soft selection on the selection"
+msgstr "Centre the soft selection on the selection"
+
+msgid "Inner"
+msgstr "Inner"
+
+msgid "Outer"
+msgstr "Outer"
+
+msgid "Soft selection"
+msgstr "Soft selection"
+
+# Milestone M3.8: section planes.
+
+msgid "Section plane"
+msgstr "Section plane"
+
+msgid "Section planes"
+msgstr "Section planes"
+
+msgid "Add section plane"
+msgstr "Add section plane"
+
+msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
+msgstr "Keep a cut through the model at the slab; switch it on and off in the outliner"
+
+msgid "Cut the view"
+msgstr "Cut the view"
+
+msgid "on"
+msgstr "on"
+
+msgid "off"
+msgstr "off"
+
+msgid "Move section plane"
+msgstr "Move section plane"
+
+msgid "Switch section plane"
+msgstr "Switch section plane"
+
+msgid "Remove section plane"
+msgstr "Remove section plane"
+
+msgid "No section plane is active"
+msgstr "No section plane is active"
+
+msgid "F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"
+msgstr "F2 renames, Space shows or hides a tag or switches a section plane, Delete deletes"
+
+# Milestones M3.10–M3.11: tool frame and transform tools.
+
+msgid "100 % ="
+msgstr "100 % ="
+
+msgid "A scale factor cannot be zero"
+msgstr "A scale factor cannot be zero"
+
+msgid "Active plane"
+msgstr "Active plane"
+
+msgid "An array needs at least two items"
+msgstr "An array needs at least two items"
+
+msgid "Array"
+msgstr "Array"
+
+msgid "Change tool frame"
+msgstr "Change tool frame"
+
+msgid "Choose a tool"
+msgstr "Choose a tool"
+
+msgid "Circular array"
+msgstr "Circular array"
+
+msgid "Copy"
+msgstr "Copy"
+
+msgid "Copy the selection in a row or a circle: type count; spacing or count; angle°"
+msgstr "Copy the selection in a row or a circle: type count; spacing or count; angle°"
+
+msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
+msgstr "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
+
+msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
+msgstr "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
+
+msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
+msgstr "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
+
+msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
+msgstr "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
+
+msgid "Enter frame coordinates as u; w; n, e.g. 50 %; 0; 25 mm"
+msgstr "Enter frame coordinates as u; w; n, e.g. 50 %; 0; 25 mm"
+
+msgid "Frame"
+msgstr "Frame"
+
+msgid "Keep the original and transform a copy with new ids"
+msgstr "Keep the original and transform a copy with new ids"
+
+msgid "Keep the tool frame and its scale when you switch tools"
+msgstr "Keep the tool frame and its scale when you switch tools"
+
+msgid "Linear array"
+msgstr "Linear array"
+
+msgid "Lock"
+msgstr "Lock"
+
+msgid "Mirror"
+msgstr "Mirror"
+
+msgid "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
+msgstr "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
+
+msgid "Modify"
+msgstr "Modify"
+
+msgid "_Modify"
+msgstr "_Modify"
+
+msgid "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
+msgstr "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
+
+msgid "Only whole objects can be copied"
+msgstr "Only whole objects can be copied"
+
+msgid "Picked geometry"
+msgstr "Picked geometry"
+
+msgid "Rotate"
+msgstr "Rotate"
+
+msgid "Rotate the selection about N through the frame's origin: type an angle, or u 45"
+msgstr "Rotate the selection about N through the frame's origin: type an angle, or u 45"
+
+msgid "Scale"
+msgstr "Scale"
+
+msgid "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
+msgstr "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
+
+msgid "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
+msgstr "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
+
+msgid "Select a face, an edge, or two or three vertices to take the frame from"
+msgstr "Select a face, an edge, or two or three vertices to take the frame from"
+
+msgid "Select something to transform"
+msgstr "Select something to transform"
+
+msgid "Source"
+msgstr "Source"
+
+msgid "The values must be finite numbers"
+msgstr "The values must be finite numbers"
+
+msgid "The view has no direction"
+msgstr "The view has no direction"
+
+msgid "Tool frame"
+msgstr "Tool frame"
+
+msgid "Tool frame origin"
+msgstr "Tool frame origin"
+
+msgid "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
+msgstr "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
+
+msgid "Tool frame scale of 100 %"
+msgstr "Tool frame scale of 100 %"
+
+msgid "Tool frame source"
+msgstr "Tool frame source"
+
+msgid "Tool frame vector"
+msgstr "Tool frame vector"
+
+msgid "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
+msgstr "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
+
+msgid "Tools"
+msgstr "Tools"
+
+msgid "Typed"
+msgstr "Typed"
+
+msgid "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
+msgstr "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
+
+msgid "World"
+msgstr "World"

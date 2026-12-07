@@ -9,7 +9,7 @@
 //! and quits. The `sketchlinux` gem reads the file in `SketchLinux::Testing.a11y_report`.
 
 use adw::prelude::*;
-use gtk::AccessibleProperty;
+use gtk::{AccessibleProperty, glib};
 use serde_json::{Value, json};
 
 /// Is the widget a control a user operates (and therefore needs a name and the keyboard)?
@@ -68,6 +68,60 @@ fn reaches_keyboard(w: &gtk::Widget) -> bool {
     false
 }
 
+thread_local! {
+    /// Accessible labels given through [`name`], for the report (GTK has no getter).
+    static LABELS: std::cell::RefCell<Vec<(glib::WeakRef<gtk::Widget>, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Gives a control its accessible label and remembers it for the report.
+pub fn name(w: &impl IsA<gtk::Widget>, label: &str) {
+    w.upcast_ref::<gtk::Widget>()
+        .update_property(&[gtk::accessible::Property::Label(label)]);
+    LABELS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.retain(|(r, _)| r.upgrade().is_some());
+        l.push((w.upcast_ref::<gtk::Widget>().downgrade(), label.to_owned()));
+    });
+}
+
+thread_local! {
+    /// Accessible descriptions given through [`describe`], for the report.
+    static DESCRIPTIONS: std::cell::RefCell<Vec<(glib::WeakRef<gtk::Widget>, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Gives a control its accessible description (what a screen reader says after its name) and
+/// remembers it for the report.
+pub fn describe(w: &impl IsA<gtk::Widget>, text: &str) {
+    let w = w.upcast_ref::<gtk::Widget>();
+    w.update_property(&[gtk::accessible::Property::Description(text)]);
+    DESCRIPTIONS.with(|d| {
+        let mut d = d.borrow_mut();
+        d.retain(|(r, _)| r.upgrade().is_some_and(|x| &x != w));
+        d.push((w.downgrade(), text.to_owned()));
+    });
+}
+
+fn description_of(w: &gtk::Widget) -> Option<String> {
+    DESCRIPTIONS.with(|d| {
+        d.borrow()
+            .iter()
+            .find(|(r, _)| r.upgrade().as_ref() == Some(w))
+            .map(|(_, s)| s.clone())
+    })
+}
+
+/// The label given through [`name`], if any.
+fn label_of(w: &gtk::Widget) -> Option<String> {
+    LABELS.with(|l| {
+        l.borrow()
+            .iter()
+            .find(|(r, _)| r.upgrade().as_ref() == Some(w))
+            .map(|(_, s)| s.clone())
+    })
+}
+
 fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     // Minimise, maximise and close are deliberately not in the focus chain on GNOME (Super+H,
     // Super+Up and Ctrl+Q / Alt+F4 do their work).
@@ -99,6 +153,8 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
             "role": format!("{:?}", w.accessible_role()),
             "name_source": source,
             "text": content_text(w),
+            "label": label_of(w),
+            "description": description_of(w),
             "tooltip": w.tooltip_text().map(|t| t.to_string()),
             "keyboard": reaches_keyboard(w),
         }));

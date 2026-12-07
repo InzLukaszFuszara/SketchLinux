@@ -42,6 +42,7 @@ with `LANGUAGE=en` or `LANGUAGE=pl` in front of the command.
 - [[Undo and timeline]]: undo, redo and the parametric timeline
 - [[Sketch planes]]: the plane vector, the scale of 100 % and named planes
 - [[Selection]]: clicking, box select, the filter, operators, queries, history and sets
+- [[Moving and copying]]: the tool frame, Move, Rotate, Scale, Mirror and Array
 - [[Groups, components and tags]]: the outliner and organising a model
 - [[Keyboard shortcuts]]
 - [[Scripting with Ruby]]

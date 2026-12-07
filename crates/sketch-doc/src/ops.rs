@@ -11,13 +11,14 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use sketch_core::construction::ConstructionError;
+use sketch_core::toolframe::{self as tf, Axis, TransformError};
 use sketch_core::{Pov, PovError, Unit, check_scale};
 
 use crate::construct::Construction;
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
-    SelectionSet, Tag,
+    SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
 };
 use crate::polymesh::PolyMesh;
 use crate::selection::SetRecipe;
@@ -43,6 +44,10 @@ pub enum DocError {
     NotFinite,
     /// The inputs of a construction plane do not give a plane.
     Construction(ConstructionError),
+    /// A transform of the modelling tools cannot be built.
+    Transform(TransformError),
+    /// Copies (and arrays) are made of whole objects only.
+    CopyNeedsObjects,
 }
 
 impl From<PovError> for DocError {
@@ -67,6 +72,8 @@ impl DocError {
             DocError::FloorPlan => "The floor plan cannot be deleted",
             DocError::NotFinite => "The coordinates must be finite numbers",
             DocError::Construction(e) => e.message_id(),
+            DocError::Transform(e) => e.message_id(),
+            DocError::CopyNeedsObjects => "Only whole objects can be copied",
         }
     }
 }
@@ -89,6 +96,202 @@ impl Lineage {
         self.merged.extend(other.merged);
         self.removed.extend(other.removed);
     }
+}
+
+/// What a modelling tool does in the tool frame (ROADMAP §3.13): the amounts are in frame
+/// coordinates — `[MATH-13.2]` … `[MATH-13.6]`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TransformKind {
+    /// Move by `(u, w, n)` mm.
+    Move {
+        /// Displacement in frame coordinates (mm).
+        by: DVec3,
+    },
+    /// Rotate about an axis through the origin.
+    Rotate {
+        /// The axis.
+        axis: Axis,
+        /// Angle in degrees (right hand).
+        degrees: f64,
+    },
+    /// Scale about the origin by factors along `U`, `W`, `N`.
+    Scale {
+        /// The factors.
+        factors: DVec3,
+    },
+    /// Mirror across the `U–W` plane.
+    Mirror,
+    /// Copies along an axis, `spacing` mm apart.
+    LinearArray {
+        /// The axis.
+        axis: Axis,
+        /// Items including the original.
+        count: usize,
+        /// Distance between neighbours (mm).
+        spacing: f64,
+    },
+    /// Copies about `N` through the origin, spread over `angle` degrees.
+    CircularArray {
+        /// Items including the original.
+        count: usize,
+        /// Angle covered (360: a full turn).
+        angle: f64,
+    },
+}
+
+impl TransformKind {
+    /// Parses what is typed in the Measurements box for a transform tool (`move`, `rotate`,
+    /// `scale`, `mirror`, `array`) in `frame`; lengths without a unit are in `unit`, percent is
+    /// of the frame's scale. On failure, the English message id of the expected form.
+    ///
+    /// * move: `u; w; n` (`0; 0; 50 mm`, `50 %; 0; 0`), one length along `N`, or `V` for the
+    ///   frame's POV vector `[MATH-1.3]`;
+    /// * rotate: an angle about `N`, or about an axis: `u 45`, `w -90°`;
+    /// * scale: one factor, or three for `U; W; N`;
+    /// * array: `count; spacing` along `U` (or `w 5; 20 mm`), `count; angle°` about `N`.
+    pub fn parse(
+        tool: &str,
+        text: &str,
+        unit: Unit,
+        frame: &ToolFrame,
+    ) -> Result<Self, &'static str> {
+        let length =
+            |t: &str| sketch_core::units::parse_length_or_percent(t, unit, frame.scale).ok();
+        let parts: Vec<&str> = text.split(';').map(str::trim).collect();
+        match tool {
+            "move" => {
+                const MSG: &str =
+                    "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector";
+                let t = text.trim();
+                if t.eq_ignore_ascii_case("v") || t.eq_ignore_ascii_case("pov") {
+                    let f = frame.frame().ok_or(MSG)?;
+                    let v = frame.pov.vector(frame.scale).map_err(|_| MSG)?;
+                    return Ok(TransformKind::Move {
+                        by: f.matrix().transpose() * v,
+                    });
+                }
+                match parts.as_slice() {
+                    [n] => length(n).map(|n| DVec3::Z * n),
+                    [u, w, n] => length(u)
+                        .zip(length(w))
+                        .zip(length(n))
+                        .map(|((u, w), n)| DVec3::new(u, w, n)),
+                    _ => None,
+                }
+                .map(|by| TransformKind::Move { by })
+                .ok_or(MSG)
+            }
+            "rotate" => {
+                let (axis, rest) = tf::split_axis(text);
+                tf::parse_angle(rest)
+                    .map(|degrees| TransformKind::Rotate {
+                        axis: axis.unwrap_or(Axis::N),
+                        degrees,
+                    })
+                    .ok_or("Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45")
+            }
+            "scale" => match parts
+                .iter()
+                .map(|p| tf::parse_number(p))
+                .collect::<Option<Vec<_>>>()
+                .as_deref()
+            {
+                Some([k]) => Some(DVec3::splat(*k)),
+                Some([u, w, n]) => Some(DVec3::new(*u, *w, *n)),
+                _ => None,
+            }
+            .map(|factors| TransformKind::Scale { factors })
+            .ok_or("Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"),
+            "mirror" => Ok(TransformKind::Mirror),
+            "array" => {
+                const MSG: &str = "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°";
+                let (axis, rest) = tf::split_axis(text);
+                let parts: Vec<&str> = rest.split(';').map(str::trim).collect();
+                let [count, amount] = parts.as_slice() else {
+                    return Err(MSG);
+                };
+                let count = count.parse::<usize>().map_err(|_| MSG)?;
+                if amount.ends_with('°') || amount.ends_with("deg") {
+                    let angle = tf::parse_angle(amount).ok_or(MSG)?;
+                    return Ok(TransformKind::CircularArray { count, angle });
+                }
+                let spacing = length(amount).ok_or(MSG)?;
+                Ok(TransformKind::LinearArray {
+                    axis: axis.unwrap_or(Axis::U),
+                    count,
+                    spacing,
+                })
+            }
+            _ => Err("Choose a tool"),
+        }
+    }
+
+    /// English label (message id) of the tool.
+    pub fn label(&self) -> &'static str {
+        match self {
+            TransformKind::Move { .. } => "Move",
+            TransformKind::Rotate { .. } => "Rotate",
+            TransformKind::Scale { .. } => "Scale",
+            TransformKind::Mirror => "Mirror",
+            TransformKind::LinearArray { .. } => "Linear array",
+            TransformKind::CircularArray { .. } => "Circular array",
+        }
+    }
+
+    /// An array makes copies whatever the copy option says.
+    pub fn is_array(&self) -> bool {
+        matches!(
+            self,
+            TransformKind::LinearArray { .. } | TransformKind::CircularArray { .. }
+        )
+    }
+
+    /// The world transforms in `frame`: one for a single transform, one per copy for arrays.
+    pub fn transforms(&self, frame: &sketch_core::Frame) -> Result<Vec<DAffine3>, TransformError> {
+        Ok(match *self {
+            TransformKind::Move { by } => vec![tf::frame_move(frame, by)?],
+            TransformKind::Rotate { axis, degrees } => {
+                vec![tf::frame_rotate(frame, axis, degrees)?]
+            }
+            TransformKind::Scale { factors } => vec![tf::frame_scale(frame, factors)?],
+            TransformKind::Mirror => vec![tf::frame_mirror(frame)],
+            TransformKind::LinearArray {
+                axis,
+                count,
+                spacing,
+            } => {
+                if !spacing.is_finite() {
+                    return Err(TransformError::NotFinite);
+                }
+                tf::linear_array(frame, axis, count, spacing)?
+            }
+            TransformKind::CircularArray { count, angle } => {
+                if !angle.is_finite() {
+                    return Err(TransformError::NotFinite);
+                }
+                tf::circular_array(frame, count, angle)?
+            }
+        })
+    }
+
+    /// How many copies of each element the transform makes.
+    pub fn copies(&self, copy: bool) -> usize {
+        match *self {
+            TransformKind::LinearArray { count, .. }
+            | TransformKind::CircularArray { count, .. } => count.saturating_sub(1),
+            _ => usize::from(copy),
+        }
+    }
+}
+
+/// The number of objects in the subtree of `id` (itself and, for groups, every descendant).
+pub fn subtree_size(st: &DocumentState, id: Id) -> usize {
+    1 + st
+        .children(Some(id))
+        .into_iter()
+        .map(|c| subtree_size(st, c))
+        .sum::<usize>()
 }
 
 /// One edit of the document.
@@ -304,6 +507,62 @@ pub enum Operation {
         /// The new settings.
         section: Section,
     },
+    /// Adds a section plane (ROADMAP §7 M3.8); it becomes the active one.
+    AddSectionPlane {
+        /// Id of the new section plane.
+        id: Id,
+        /// Display name.
+        name: String,
+        /// A point of the plane (mm).
+        origin: DVec3,
+        /// Orientation.
+        pov: Pov,
+        /// Scale of 100 % (mm).
+        scale: f64,
+    },
+    /// Moves or turns a section plane.
+    EditSectionPlane {
+        /// The section plane.
+        plane: Id,
+        /// New point of the plane (mm).
+        origin: DVec3,
+        /// New orientation.
+        pov: Pov,
+    },
+    /// Makes a section plane the one that cuts the view (`None`: none cuts).
+    SetActiveSectionPlane {
+        /// The section plane, or `None`.
+        plane: Option<Id>,
+    },
+    /// Removes a section plane.
+    RemoveSectionPlane {
+        /// The section plane.
+        plane: Id,
+    },
+    /// Changes the soft-selection falloff.
+    SetSoftSelection {
+        /// The new settings.
+        soft: SoftSelection,
+    },
+    /// Sets the tool frame (ROADMAP §3.13); `None` returns it to the active plane.
+    SetToolFrame {
+        /// The new frame.
+        frame: Option<ToolFrame>,
+    },
+    /// Moves, rotates, scales, mirrors or arrays elements in a tool frame (ROADMAP §3.13).
+    Transform {
+        /// Objects or mesh elements (copies need objects).
+        elements: Vec<ElementRef>,
+        /// The tool frame the amounts are given in.
+        frame: ToolFrame,
+        /// What to do.
+        kind: TransformKind,
+        /// Transform copies and keep the originals (always for arrays).
+        copy: bool,
+        /// Ids of the new objects, used in order: for each copy, for each element, its subtree
+        /// in depth-first order.
+        ids: Vec<Id>,
+    },
 }
 
 impl Operation {
@@ -337,6 +596,13 @@ impl Operation {
             Operation::CreateSet { .. } => "Create selection set",
             Operation::DeleteSet { .. } => "Delete selection set",
             Operation::SetSection { .. } => "Change section",
+            Operation::SetSoftSelection { .. } => "Change soft selection",
+            Operation::SetToolFrame { .. } => "Change tool frame",
+            Operation::Transform { kind, .. } => kind.label(),
+            Operation::AddSectionPlane { .. } => "Add section plane",
+            Operation::EditSectionPlane { .. } => "Move section plane",
+            Operation::SetActiveSectionPlane { .. } => "Switch section plane",
+            Operation::RemoveSectionPlane { .. } => "Remove section plane",
         }
     }
 
@@ -377,6 +643,60 @@ impl Operation {
                 Some(self.clone())
             }
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
+            (Operation::SetSoftSelection { .. }, Operation::SetSoftSelection { .. }) => {
+                Some(self.clone())
+            }
+            (Operation::SetToolFrame { .. }, Operation::SetToolFrame { .. }) => Some(self.clone()),
+            (
+                Operation::Transform {
+                    elements: e0,
+                    frame: f0,
+                    kind: k0,
+                    copy: false,
+                    ids: i0,
+                },
+                Operation::Transform {
+                    elements: e1,
+                    frame: f1,
+                    kind: k1,
+                    copy: false,
+                    ids: i1,
+                },
+            ) if e0 == e1 && f0 == f1 && i0.is_empty() && i1.is_empty() => {
+                let kind = match (k0, k1) {
+                    (TransformKind::Move { by: a }, TransformKind::Move { by: b }) => {
+                        TransformKind::Move { by: *a + *b }
+                    }
+                    (
+                        TransformKind::Rotate {
+                            axis: a,
+                            degrees: d0,
+                        },
+                        TransformKind::Rotate {
+                            axis: b,
+                            degrees: d1,
+                        },
+                    ) if a == b => TransformKind::Rotate {
+                        axis: *a,
+                        degrees: d0 + d1,
+                    },
+                    (TransformKind::Scale { factors: a }, TransformKind::Scale { factors: b }) => {
+                        TransformKind::Scale { factors: *a * *b }
+                    }
+                    _ => return None,
+                };
+                Some(Operation::Transform {
+                    elements: e0.clone(),
+                    frame: *f0,
+                    kind,
+                    copy: false,
+                    ids: Vec::new(),
+                })
+            }
+            (
+                Operation::EditSectionPlane { plane: a, .. },
+                Operation::EditSectionPlane { plane: b, .. },
+            ) if a == b => Some(self.clone()),
             (Operation::Rename { element: a, .. }, Operation::Rename { element: b, .. })
                 if a == b =>
             {
@@ -854,6 +1174,121 @@ impl Operation {
                 }
                 st.section = section.clone();
             }
+            Operation::SetSoftSelection { soft } => {
+                if !soft.is_valid() {
+                    return Err(DocError::WrongKind);
+                }
+                st.soft = Some(soft.clone());
+            }
+            Operation::Transform {
+                elements,
+                frame,
+                kind,
+                copy,
+                ids,
+            } => {
+                if !frame.is_valid() {
+                    return Err(DocError::WrongKind);
+                }
+                let f = frame.frame().ok_or(DocError::WrongKind)?;
+                let transforms = kind.transforms(&f).map_err(DocError::Transform)?;
+                let copies = kind.copies(*copy);
+                if copies == 0 {
+                    transform_in_place(st, elements, transforms[0])?;
+                } else {
+                    let mut objects = Vec::new();
+                    for e in elements {
+                        let ElementRef::Object(id) = *e else {
+                            return Err(DocError::CopyNeedsObjects);
+                        };
+                        if !st.objects.contains_key(&id) {
+                            return Err(DocError::NoSuchElement);
+                        }
+                        objects.push(id);
+                    }
+                    let needed: usize = copies
+                        * objects
+                            .iter()
+                            .map(|id| subtree_size(st, *id))
+                            .sum::<usize>();
+                    if ids.len() != needed || ids.iter().any(|id| st.objects.contains_key(id)) {
+                        return Err(DocError::WrongKind);
+                    }
+                    let mut fresh = ids.iter().copied();
+                    let per_copy: Vec<DAffine3> = if kind.is_array() {
+                        transforms
+                    } else {
+                        vec![transforms[0]]
+                    };
+                    for t in per_copy {
+                        for id in &objects {
+                            let new = copy_subtree(st, *id, None, &mut fresh)?;
+                            transform_object(st, new, t);
+                        }
+                    }
+                }
+            }
+            Operation::SetToolFrame { frame } => {
+                if let Some(f) = frame {
+                    sketch_core::check_scale(f.scale)?;
+                    if !f.is_valid() {
+                        return Err(DocError::WrongKind);
+                    }
+                }
+                st.tool_frame = *frame;
+            }
+            Operation::AddSectionPlane {
+                id,
+                name,
+                origin,
+                pov,
+                scale,
+            } => {
+                pov.plane_normal()?;
+                check_scale(*scale)?;
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                st.reserve(*id);
+                st.section_planes.insert(
+                    *id,
+                    SectionPlane {
+                        name: name.clone(),
+                        origin: *origin,
+                        pov: *pov,
+                        scale: *scale,
+                    },
+                );
+                st.active_section_plane = Some(*id);
+            }
+            Operation::EditSectionPlane { plane, origin, pov } => {
+                pov.plane_normal()?;
+                if !origin.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                let p = st
+                    .section_planes
+                    .get_mut(plane)
+                    .ok_or(DocError::NoSuchElement)?;
+                p.origin = *origin;
+                p.pov = *pov;
+            }
+            Operation::SetActiveSectionPlane { plane } => {
+                if let Some(p) = plane
+                    && !st.section_planes.contains_key(p)
+                {
+                    return Err(DocError::NoSuchElement);
+                }
+                st.active_section_plane = *plane;
+            }
+            Operation::RemoveSectionPlane { plane } => {
+                st.section_planes
+                    .remove(plane)
+                    .ok_or(DocError::NoSuchElement)?;
+                if st.active_section_plane == Some(*plane) {
+                    st.active_section_plane = None;
+                }
+            }
         }
         st.refresh_constructions();
         Ok(lineage)
@@ -900,6 +1335,76 @@ fn common_parent(st: &DocumentState, members: &[Id]) -> Result<Option<Id>, DocEr
         }
     }
     Ok(parent)
+}
+
+/// Applies a world transform to objects (their placement) and mesh elements (their vertices).
+fn transform_in_place(
+    st: &mut DocumentState,
+    elements: &[ElementRef],
+    t: DAffine3,
+) -> Result<(), DocError> {
+    let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+    for e in elements {
+        check_editable(st, e)?;
+        match *e {
+            ElementRef::Object(id) => transform_object(st, id, t),
+            ElementRef::Vertex { body, v } => {
+                verts.entry(body).or_default().insert(v);
+            }
+            ElementRef::Edge { body, a, b } => {
+                verts.entry(body).or_default().extend([a, b]);
+            }
+            ElementRef::Face { body, f } => {
+                let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                let face = m.face(f).ok_or(DocError::NoSuchElement)?;
+                verts.entry(body).or_default().extend(face.verts.iter());
+            }
+            _ => return Err(DocError::WrongKind),
+        }
+    }
+    for (body, ids) in verts {
+        let world = st.world_transform(body);
+        let local = world.inverse() * t * world;
+        let mesh = st.mesh_mut(body).ok_or(DocError::NoSuchElement)?;
+        for v in mesh.vertices.iter_mut().filter(|v| ids.contains(&v.id)) {
+            v.pos = local.transform_point3(v.pos);
+        }
+    }
+    Ok(())
+}
+
+/// Applies a world transform to an object's placement: `L' = P⁻¹·T·P·L`, with `P` the world
+/// transform of its parent.
+fn transform_object(st: &mut DocumentState, id: Id, t: DAffine3) {
+    let parent = st
+        .objects
+        .get(&id)
+        .and_then(|o| o.parent)
+        .map_or(DAffine3::IDENTITY, |p| st.world_transform(p));
+    if let Some(o) = st.objects.get_mut(&id) {
+        o.transform = parent.inverse() * t * parent * o.transform;
+    }
+}
+
+/// Copies an object and its descendants with ids from `fresh` (depth-first); the copy keeps the
+/// parent unless `parent` names a new one. Returns the id of the copy.
+fn copy_subtree(
+    st: &mut DocumentState,
+    id: Id,
+    parent: Option<Id>,
+    fresh: &mut impl Iterator<Item = Id>,
+) -> Result<Id, DocError> {
+    let new = fresh.next().ok_or(DocError::WrongKind)?;
+    let mut object = st.objects.get(&id).ok_or(DocError::NoSuchElement)?.clone();
+    if let Some(p) = parent {
+        object.parent = Some(p);
+    }
+    st.reserve(new);
+    st.objects.insert(new, object);
+    for child in st.children(Some(id)) {
+        copy_subtree(st, child, Some(new), fresh)?;
+    }
+    Ok(new)
 }
 
 fn delete_object(st: &mut DocumentState, id: Id) -> Lineage {

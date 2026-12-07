@@ -120,3 +120,16 @@ fn highlights_of_selected_elements_and_objects() {
         (vec![], vec![9], vec![0])
     );
 }
+
+#[test]
+fn a_mirrored_placement_keeps_its_faces_outwards() {
+    let plain = Scene::build(&doc(), None);
+    let mut st = doc();
+    st.objects.get_mut(&Id(200)).unwrap().transform =
+        DAffine3::from_scale(DVec3::new(1.0, 1.0, -1.0));
+    let mirrored = Scene::build(&st, None);
+    let [a, b, c] = plain.mesh.triangles[0];
+    assert_eq!(mirrored.mesh.triangles[0], [a, c, b]);
+    // The other box is placed normally and keeps its winding.
+    assert_eq!(mirrored.mesh.triangles[12], plain.mesh.triangles[12]);
+}

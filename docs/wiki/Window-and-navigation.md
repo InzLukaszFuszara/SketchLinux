@@ -119,6 +119,37 @@ which side of its plane the slab lies, **Isolate** shows only what is inside it,
 step it through the model, and Ctrl+wheel changes its depth. A screen reader announces the
 mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.
 
+### What stays visible inside
+
+On top of the model SketchLinux draws what you are working on, even where the outer surface
+hides it. Hidden parts are drawn fainter and **dashed**, so you can tell them from the parts
+you see directly:
+
+- the **selection**, and the soft selection's heat map (see [[Selection]]);
+- the preview of a move: each point's path to where it would go;
+- **selected elsewhere**: once you work with the slab, selected points outside it are marked
+  with a blue **diamond** instead of a square, so the points you picked at earlier slab
+  positions stay visible;
+- **ghosts**: earlier slab positions you selected in are drawn as grey dashed outlines.
+
+![The selection from an earlier slab position with diamonds, and the ghost of that slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-selected-elsewhere-en.png)
+
+### Section planes
+
+A **section plane** keeps a cut through the model so you can come back to it. On the
+**Section** tab, **Add section plane** places one where the slab's plane lies (with its height
+and vector) and switches it on. While a section plane is on and the section mode is **Off**,
+everything in front of the plane is hidden and the cut is filled with the blue hatched section
+fill, as in the **Cut** mode.
+
+Section planes are listed in the **Outliner**. The switch next to each one turns it on or off;
+only one is on at a time. With its row focused, **Space** switches it and **Delete** removes it.
+Each change is a step you can undo. From a script you can export the outline of a section
+plane, where it cuts the model, as polylines or as an SVG drawing in millimetres (see
+[[Scripting with Ruby]]).
+
+![Two section planes in the outliner; the tilted one cuts the cylinder](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-planes-en.png)
+
 ![The section modes Off, Highlight, X-ray, Cut and Slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
 
 ## Appearance and preferences

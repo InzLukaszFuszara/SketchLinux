@@ -116,11 +116,52 @@ module SketchLinux
 
     def state = @client.call("selection.get")
 
+    # @return [SoftFalloff] the soft-selection falloff of the document
+    def soft = SoftFalloff.new(@client)
+
     private
 
     def method_pick(method, operator) = call("selection.pick", { method: method, operator: operator&.to_s })
 
     def call(method, params = nil) = @client.call(method, params&.compact)
+  end
+
+  # Soft-selection falloff (ROADMAP §3.8): full strength within the inner radius of the centre,
+  # fading to nothing at the outer radius, in the frame of a POV with optional ellipsoid
+  # factors along U, W and N. Changing it is one undoable step on the timeline.
+  class SoftFalloff
+    PROFILES = %i[smoothstep cosine gaussian linear constant].freeze
+
+    def initialize(client)
+      @client = client
+    end
+
+    # Changes the given settings and keeps the others. Radii are millimetres or texts such as
+    # "2 cm" or "50 %" (of the active plane's 100 %); the centre is a point, a text such as
+    # "0; 0; 3 m", or :selection (the mean of the selected vertices).
+    # @return [Hash] the new settings
+    def set(center: nil, r_in: nil, r_out: nil, profile: nil, pov: nil, radii: nil)
+      centre = center == :selection ? "selection" : center
+      @client.call("selection.set_soft",
+                   { centre: centre, r_in: r_in, r_out: r_out, profile: profile&.to_s, pov: pov, radii: radii }.compact)
+    end
+
+    # @return [Hash, nil] "centre", "r_in", "r_out", "profile", "pov", "radii" (nil until set)
+    def state = @client.call("selection.soft")
+    def set? = !state.nil?
+    def center = state&.fetch("centre")
+    def r_in = state&.fetch("r_in")
+    def r_out = state&.fetch("r_out")
+    def profile = state&.fetch("profile")&.to_sym
+    def pov = state&.fetch("pov")
+    def radii = state&.fetch("radii")
+
+    # Weights of the vertices of the bodies holding the selection (every body when nothing is
+    # selected, or with all: true), zero weights included.
+    # @return [Hash{Hash => Float}] vertex reference → weight
+    def weights(all: false)
+      @client.call("selection.soft_weights", { all: all }).to_h { [_1["element"], _1["weight"]] }
+    end
   end
 
   # A named selection set: static ids or a live recipe (ROADMAP §3.4).
