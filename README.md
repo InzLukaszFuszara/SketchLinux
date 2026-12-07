@@ -101,7 +101,7 @@ flatpak install --user SketchLinux-0.1.0-x86_64.flatpak                         
 flatpak run io.github.inzlukaszfuszara.SketchLinux
 gem install sketchlinux-0.1.0-x86_64-linux.gem                     # Ruby scripting gem
 
-# build (Fedora package names; Debian/Ubuntu in docs/building.md)
+# build (Fedora package names; other distributions in BUILDING.md)
 sudo dnf install rust cargo gtk4-devel libadwaita-devel vulkan-loader-devel \
                  vulkan-validation-layers glslc gettext ruby ruby-devel
 git clone https://github.com/InzLukaszFuszara/SketchLinux.git && cd SketchLinux
