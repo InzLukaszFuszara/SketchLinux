@@ -42,6 +42,8 @@ jobs:
         run: bundle exec rubocop --format github --format progress
       - name: Unit tests of the gem's Ruby API
         run: bundle exec rake spec:gem
+      - name: Unit tests of the scripts
+        run: bundle exec rake spec:scripts
 
   bdd-and-verification:
     runs-on: ubuntu-24.04
@@ -148,20 +150,27 @@ jobs:
             SketchLinux-x86_64.AppImage
             smoke-appimage-*.png
 
+  flatpak-sources:
+    # The crates Cargo.lock pins, as flatpak-builder sources for the offline build. Runs on the
+    # plain runner, which has Ruby; the Flatpak build container below does not.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vendor Cargo sources for the offline build
+        run: ruby scripts/flatpak-cargo-sources.rb Cargo.lock -o cargo-sources.json
+      - uses: actions/upload-artifact@v4
+        with: { name: flatpak-cargo-sources, path: cargo-sources.json }
+
   flatpak:
-    needs: [rust]
+    needs: [rust, flatpak-sources]
     runs-on: ubuntu-24.04
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
       options: --privileged
     steps:
       - uses: actions/checkout@v4
-      - name: Vendor Cargo sources for the offline build
-        run: |
-          pip install --quiet aiohttp tomlkit
-          curl -fsSL -o /tmp/flatpak-cargo-generator.py \
-            https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
-          python3 /tmp/flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+      - uses: actions/download-artifact@v4
+        with: { name: flatpak-cargo-sources, path: packaging/flatpak }
       - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
         with:
           bundle: SketchLinux.flatpak

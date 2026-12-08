@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Flatpak manifest (ROADMAP §5.7): minimal permissions, files via portals, no home access.
-# Offline builds use vendored sources: `flatpak-cargo-generator Cargo.lock -o cargo-sources.json`.
+# Offline builds use vendored sources: `ruby scripts/flatpak-cargo-sources.rb -o packaging/flatpak/cargo-sources.json`.
 app-id: io.github.inzlukaszfuszara.SketchLinux
 runtime: org.gnome.Platform
 runtime-version: "48"

@@ -614,7 +614,7 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 | Native extensions | `magnus` + `rb-sys`, `rake-compiler`, `rb-sys-dock`; links `sketch-core`, `sketch-solver`, `sketch-ops` |
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
 | Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-fuzz`, RuboCop; Mesa lavapipe in CI |
-| Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and **Flatpak** (GNOME runtime, Rust SDK extension, `flatpak-builder`, `flatpak-cargo-generator`; published on Flathub) |
+| Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and **Flatpak** (GNOME runtime, Rust SDK extension, `flatpak-builder`, `scripts/flatpak-cargo-sources.rb`; published on Flathub) |
 | CI | GitHub Actions (incl. `flatpak-github-actions`); `cargo-deny`; REUSE |
 | Design | Penpot (open source) files in `design/`; GNOME Icon Library style symbolic icons |
 | Later | OpenCASCADE (LGPL) for B-rep/STEP; slicer hand-off only via the slicer's own CLI |
