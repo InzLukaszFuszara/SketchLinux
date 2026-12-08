@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Compiles `po/*.po` with `msgfmt` and embeds the catalogues into the binary, so the
-//! native build, the AppImage and the Flatpak all carry their translations.
+//! native build, the AppImage and the Windows installer all carry their translations.
 
 use std::{env, fs, path::PathBuf, process::Command};
 

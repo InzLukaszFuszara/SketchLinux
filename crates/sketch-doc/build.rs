@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Embeds the bundled component library (`data/library/<category>/<name>.skl`) into the crate,
-//! so every build — the application, the AppImage, the Flatpak and the tests — carries it.
+//! so every build — the application, the AppImage, the Windows installer and the tests — carries it.
 
 use std::{env, fs, path::PathBuf};
 

@@ -16,12 +16,15 @@ You need Ruby 3.3 or newer. Download the gem for your computer from the
 gem install sketchlinux-0.2.0-x86_64-linux.gem      # or …-aarch64-linux.gem
 ```
 
-The gem starts the program named `sketchlinux`. If you use the AppImage or the Flatpak, tell it
+The gem starts the program named `sketchlinux`. If you use the AppImage or Windows, tell it
 where the program is:
 
 ```bash
 export SKETCHLINUX_BIN=/path/to/SketchLinux-0.2.0-x86_64.AppImage
 ```
+
+On Windows the program is `bin\sketchlinux.exe` in the installation folder, e.g.
+`%LOCALAPPDATA%\Programs\SketchLinux\bin\sketchlinux.exe` when installed for one user.
 
 ## A first script
 

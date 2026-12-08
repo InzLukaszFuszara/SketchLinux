@@ -14,7 +14,8 @@ print it. It is a native GNOME application, rendered with Vulkan and scriptable 
 
 ## Install
 
-SketchLinux runs on 64-bit Linux (x86_64) with a Vulkan 1.2 driver, on Wayland or X11.
+SketchLinux runs on 64-bit Linux (x86_64), on Wayland or X11, and, from version 0.3, on 64-bit
+Windows 10 and 11. It needs a graphics driver with Vulkan 1.2.
 Download a file from the [releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases).
 
 **AppImage** (runs without installing):
@@ -24,15 +25,13 @@ chmod +x SketchLinux-0.2.0-x86_64.AppImage
 ./SketchLinux-0.2.0-x86_64.AppImage
 ```
 
-**Flatpak** (needs the GNOME runtime from Flathub, which Flatpak installs for you):
-
-```bash
-flatpak install --user SketchLinux-0.2.0-x86_64.flatpak
-flatpak run io.github.inzlukaszfuszara.SketchLinux
-```
+**Windows** (from version 0.3): run `SketchLinux-<version>-x86_64-setup.exe`. It installs for
+you alone or, as administrator, for everyone, adds SketchLinux to the Start menu and opens `.skl`
+documents. Uninstall it in *Settings → Apps*.
 
 The program uses the language of your desktop (English or Polish). To choose one, start it
-with `LANGUAGE=en` or `LANGUAGE=pl` in front of the command.
+with `LANGUAGE=en` or `LANGUAGE=pl` in front of the command (on Windows, set the `LANGUAGE`
+environment variable).
 
 ## Contents
 

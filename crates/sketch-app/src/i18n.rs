@@ -46,6 +46,12 @@ pub fn detect_locale() -> String {
             return normalise(first);
         }
     }
+    // Windows sets none of these: GLib asks the system for the user's language there.
+    if cfg!(windows)
+        && let Some(name) = gtk::glib::language_names().first()
+    {
+        return normalise(name);
+    }
     "en".into()
 }
 

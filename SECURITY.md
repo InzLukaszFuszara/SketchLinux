@@ -28,8 +28,8 @@ Report them privately through GitHub:
 
 A good report says:
 
-- the SketchLinux version, or the commit of `main`, and how it was installed (AppImage, Flatpak,
-  from source, the Ruby gem);
+- the SketchLinux version, or the commit of `main`, and how it was installed (AppImage, Windows
+  installer, from source, the Ruby gem);
 - the distribution, desktop session (Wayland or X11) and GPU driver, when they matter;
 - the steps to reproduce, with the smallest file or script that shows the problem;
 - what an attacker gains: a crash, reading or writing files, running code, and so on.
@@ -62,7 +62,7 @@ and we will try to move faster.
   - or crash in a way that can be exploited.
 - **Ruby, the native gem, packages and dependencies:**
   - the native extension of the `sketchlinux` gem, when it handles untrusted data;
-  - the release packages (AppImage, Flatpak, gems), their checksums and the build pipeline in
+  - the release packages (AppImage, Windows installer, gems), their checksums and the build pipeline in
     `.github/workflows/`;
   - vulnerable Rust or Ruby dependencies that are actually reachable from SketchLinux.
 

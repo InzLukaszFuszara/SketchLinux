@@ -7,13 +7,6 @@ require "tmpdir"
 Given("a second SketchLinux that autosaves after every edit") do
   @state_dir = Dir.mktmpdir("sketchlinux-state")
   command = ENV.fetch("SKETCHLINUX_BIN", File.expand_path("../../target/debug/sketchlinux", __dir__)).split
-  # `flatpak run` sets the app's own XDG_STATE_HOME inside the sandbox, after any --env, so the
-  # program is started through `env` there: `--command=env <app> XDG_STATE_HOME=… sketchlinux`.
-  if command.first == "flatpak" && (i = command.index { _1.start_with?("--command=") })
-    program = command[i].delete_prefix("--command=")
-    command[i] = "--command=env"
-    command += ["XDG_STATE_HOME=#{@state_dir}", program]
-  end
   @second = SketchLinux::Client.new(
     command, env: { "XDG_STATE_HOME" => @state_dir, "SKETCHLINUX_AUTOSAVE_EDITS" => "1" }
   )

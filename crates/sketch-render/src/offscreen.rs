@@ -7,7 +7,6 @@
 //! A second render pass writes an ID buffer for picking (ROADMAP §3.15, §4).
 
 use std::ffi::CStr;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -244,12 +243,44 @@ struct PickTarget {
     framebuffer: vk::Framebuffer,
 }
 
+/// File descriptor of an exported buffer. dma-buf exists on Linux only; elsewhere no slot is
+/// ever made (the extension is not enabled), so the type is a plain number there.
+#[cfg(unix)]
+type SlotFd = std::os::fd::OwnedFd;
+#[cfg(not(unix))]
+type SlotFd = i32;
+
+#[cfg(unix)]
+fn raw_fd(fd: &SlotFd) -> i32 {
+    std::os::fd::AsRawFd::as_raw_fd(fd)
+}
+
+#[cfg(not(unix))]
+fn raw_fd(fd: &SlotFd) -> i32 {
+    *fd
+}
+
+/// Takes ownership of a descriptor returned by `vkGetMemoryFdKHR`.
+///
+/// # Safety
+/// `raw` must be an open descriptor that nothing else owns.
+#[cfg(unix)]
+unsafe fn own_fd(raw: i32) -> SlotFd {
+    // SAFETY: see above.
+    unsafe { std::os::fd::FromRawFd::from_raw_fd(raw) }
+}
+
+#[cfg(not(unix))]
+unsafe fn own_fd(raw: i32) -> SlotFd {
+    raw
+}
+
 struct DmabufSlot {
     width: u32,
     height: u32,
     stride: u32,
     buffer: Buffer,
-    fd: OwnedFd,
+    fd: SlotFd,
     busy: Arc<AtomicBool>,
 }
 
@@ -381,7 +412,8 @@ impl OffscreenRenderer {
                 })
                 .collect();
             let has = |name: &CStr| available.iter().any(|a| a.as_bytes() == name.to_bytes());
-            let dmabuf_supported = has(ash::khr::external_memory_fd::NAME)
+            let dmabuf_supported = cfg!(target_os = "linux")
+                && has(ash::khr::external_memory_fd::NAME)
                 && has(ash::ext::external_memory_dma_buf::NAME);
             let mut extensions = Vec::new();
             if dmabuf_supported {
@@ -1423,7 +1455,7 @@ impl OffscreenRenderer {
                 let s = &self.slots[i];
                 s.busy.store(true, Ordering::Release);
                 return Ok(FrameOutput::Dmabuf(DmabufFrame {
-                    fd: s.fd.as_raw_fd(),
+                    fd: raw_fd(&s.fd),
                     width: s.width,
                     height: s.height,
                     stride: s.stride,
@@ -1525,7 +1557,7 @@ impl OffscreenRenderer {
                     memory,
                     size,
                 },
-                fd: OwnedFd::from_raw_fd(raw),
+                fd: own_fd(raw),
                 busy: Arc::new(AtomicBool::new(false)),
             });
         }

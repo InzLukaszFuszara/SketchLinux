@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
 #
-# Publishes a GitHub Release: runs the full CI and the full nightly suite (mutation testing,
-# fuzzing, fresh-seed property/oracle/BDD runs, benchmark targets, dependency audit) on the chosen
-# commit, and attaches exactly the packages CI built and tested. Nothing is published unless both
-# pass. Run it from Actions → Release → "Run workflow" (version without
+# Publishes a GitHub Release: runs the full check (nightly.yml: the partial CI check, the
+# packages built and tested as users get them, fuzzing, fresh-seed property/oracle/BDD runs,
+# benchmark targets, the dependency licences and audit) on the chosen commit, and attaches
+# exactly the packages it built and tested: the AppImage, the Windows installer and the gems.
+# Nothing is published unless all of it passes. Run it from Actions → Release → "Run workflow" (version without
 # "v"); the notes come from docs/releases/<version>.md. Pushing a tag v<version> works too.
 name: Release
 
@@ -22,16 +23,16 @@ on:
   push:
     tags: ["v*"]
 
-jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
+permissions:
+  contents: read
 
-  nightly:
-    # The nightly quality jobs on the release commit, not on whatever ran last night.
+jobs:
+  full-check:
+    # The full check on the release commit, not on whatever ran last Sunday.
     uses: ./.github/workflows/nightly.yml
 
   publish:
-    needs: [ci, nightly]
+    needs: [full-check]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -51,7 +52,7 @@ jobs:
         run: |
           mkdir dist
           cp raw/SketchLinux-AppImage/SketchLinux-x86_64.AppImage "dist/SketchLinux-$VERSION-x86_64.AppImage"
-          cp raw/flatpak-bundle/SketchLinux.flatpak "dist/SketchLinux-$VERSION-x86_64.flatpak"
+          cp raw/SketchLinux-Windows/SketchLinux-x86_64-setup.exe "dist/SketchLinux-$VERSION-x86_64-setup.exe"
           cp raw/gems-x86_64-linux/sketchlinux-$VERSION.gem dist/
           cp raw/gems-x86_64-linux/sketchlinux-$VERSION-x86_64-linux.gem dist/
           cp raw/gems-aarch64-linux/sketchlinux-$VERSION-aarch64-linux.gem dist/

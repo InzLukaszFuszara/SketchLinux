@@ -1,5 +1,18 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
+#
+# The partial check of every pull request and push to main: the same steps a change goes
+# through before it is committed (CONTRIBUTING.md, "Before you commit"):
+#
+#   cargo fmt --all --check
+#   cargo clippy --workspace --all-targets -- -D warnings
+#   cargo test --workspace
+#   bundle exec rake        # RuboCop, gem specs, translations, BDD (en + pl), verify:math
+#   reuse lint
+#
+# Packages, fuzzing, fresh random seeds, benchmarks and the dependency audit are the full check
+# in nightly.yml, which runs every week and before every release. Mutation testing is not run
+# in CI; it is run by hand (CONTRIBUTING.md).
 name: CI
 
 on:
@@ -7,212 +20,60 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  workflow_call: # reused by release.yml so that a release ships exactly what CI tested
+  workflow_call: # the full check (nightly.yml) starts with this one
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a pull request replaces its running check; main and callers run every commit.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
-  DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
+  DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext xvfb
+  # A slow package mirror fails quickly and is retried instead of hanging the job (CI #44).
+  APT: sudo apt-get -y -o Acquire::Retries=5 -o Acquire::http::Timeout=20
 
 jobs:
   rust:
+    name: cargo fmt, clippy, test
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
         with: { components: "rustfmt, clippy" }
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
-      - name: Rust BDD runner (@core)
-        run: cargo test -p sketch-doc --test bdd
-      - name: Vulkan probe on lavapipe
-        run: cargo run -p sketch-app -- --probe-vulkan
 
-  rubocop:
-    # Style and lint of every Ruby file (the gem, the steps, the oracle and the scripts), and
-    # the gem's unit tests, which need no program.
+  rake:
+    name: bundle exec rake
+    # RuboCop, the gem's specs, complete translations, the BDD suite through the
+    # Ruby API against the real program (en, then the @i18n scenarios in pl; @a11y opens the
+    # window on Xvfb) and the independent mathematical verification.
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3", bundler-cache: true }
-      - name: RuboCop
-        run: bundle exec rubocop --format github --format progress
-      - name: Unit tests of the gem's Ruby API
-        run: bundle exec rake spec:gem
-      - name: Unit tests of the scripts
-        run: bundle exec rake spec:scripts
-
-  bdd-and-verification:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      # xvfb: the @a11y scenarios open the real window (GTK's test AT context) on lavapipe.
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS xvfb
+      - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
-      - name: Translations complete
-        run: bundle exec rake i18n:check
-      - name: BDD through the Ruby API (en + pl)
-        run: bundle exec rake bdd
-      - name: Independent mathematical verification
-        run: bundle exec rake verify:math
+      - run: bundle exec rake
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: bdd-artifacts, path: artifacts/ }
+        with: { name: "bdd-artifacts-${{ github.run_attempt }}", path: artifacts/ }
 
-  gems:
-    # Precompiled native gems (rb-sys-dock) and the source gem, built from the standalone stage.
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [x86_64-linux, aarch64-linux]
+  reuse:
+    name: reuse lint
     runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3", bundler-cache: true }
-      - run: bundle exec rake gem:stage
-      - name: Cross-compile with rb-sys-dock
-        # Several Ruby versions give one binary per version (lib/sketchlinux/3.3/…); with a single
-        # version the cross binary shares the host path and rake-compiler also builds for the
-        # container's own Ruby with the host linker.
-        run: >-
-          bundle exec rb-sys-dock --platform ${{ matrix.platform }} --ruby-versions 3.3,3.4,4.0
-          --directory pkg/gem-stage --build
-      - name: Source gem
-        if: matrix.platform == 'x86_64-linux'
-        working-directory: pkg/gem-stage
-        # The file name follows SketchLinux::VERSION, so a release needs no change here.
-        run: mkdir -p pkg && gem build sketchlinux.gemspec && mv sketchlinux-*.gem pkg/
-      - uses: actions/upload-artifact@v4
-        with: { name: "gems-${{ matrix.platform }}", path: pkg/gem-stage/pkg/*.gem }
-
-  gem-install:
-    needs: gems
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: gems-x86_64-linux, path: gems }
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3" }
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Precompiled gem works without a compiler step
-        run: |
-          gem install --local --no-document --ignore-dependencies --install-dir /tmp/precompiled gems/*-x86_64-linux.gem
-          GEM_HOME=/tmp/precompiled GEM_PATH=/tmp/precompiled ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Plane.frame([0.0, 0.0, 100.0])'
-      - name: Source gem builds with Cargo
-        run: |
-          source_gem=$(ls gems/sketchlinux-*.gem | grep -v -- '-linux\.gem$')
-          gem install --no-document --install-dir /tmp/source "$source_gem"
-          GEM_HOME=/tmp/source GEM_PATH=/tmp/source ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Units.parse("2,5 cm", "mm")'
-
-  licences:
-    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: fsfe/reuse-action@v5
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with: { command: check licenses }
-
-  appimage:
-    if: github.event_name != 'pull_request'
-    needs: [rust, bdd-and-verification]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS file librsvg2-dev xvfb xdotool imagemagick
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3", bundler-cache: true }
-      - run: packaging/appimage/build.sh
-      # The plane steps compare the Ruby API with the gem's native extension.
-      - run: bundle exec rake native
-      - name: Window opens in Polish and English (M0 exit criterion)
-        run: |
-          packaging/smoke-test.sh pl smoke-appimage-pl.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
-          packaging/smoke-test.sh en smoke-appimage-en.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
-      - name: BDD against the AppImage (en + pl)
-        env: { SKETCHLINUX_BIN: "./SketchLinux-x86_64.AppImage --appimage-extract-and-run" }
-        run: |
-          bundle exec cucumber
-          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: SketchLinux-AppImage
-          path: |
-            SketchLinux-x86_64.AppImage
-            smoke-appimage-*.png
-
-  flatpak-sources:
-    # The crates Cargo.lock pins, as flatpak-builder sources for the offline build. Runs on the
-    # plain runner, which has Ruby; the Flatpak build container below does not.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Vendor Cargo sources for the offline build
-        run: ruby scripts/flatpak-cargo-sources.rb Cargo.lock -o cargo-sources.json
-      - uses: actions/upload-artifact@v4
-        with: { name: flatpak-cargo-sources, path: cargo-sources.json }
-
-  flatpak:
-    needs: [rust, flatpak-sources]
-    runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-48
-      options: --privileged
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: flatpak-cargo-sources, path: packaging/flatpak }
-      - uses: flathub-infra/flatpak-github-actions/flatpak-builder@master
-        with:
-          bundle: SketchLinux.flatpak
-          manifest-path: packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml
-          cache-key: flatpak-${{ hashFiles('Cargo.lock') }}
-      - uses: actions/upload-artifact@v4
-        with: { name: flatpak-bundle, path: SketchLinux.flatpak }
-
-  flatpak-test:
-    # The build container has no package manager for test tools, so the bundle is installed on a
-    # plain runner with the GNOME runtime from Flathub — as a user would install it.
-    needs: [flatpak]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: flatpak-bundle }
-      - name: Install Flatpak, the runtime and the bundle
-        run: |
-          sudo apt-get update && sudo apt-get install -y flatpak xvfb xdotool imagemagick
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install -y --noninteractive --user --bundle SketchLinux.flatpak
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3", bundler-cache: true }
-      # The plane steps compare the Ruby API with the gem's native extension.
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: bundle exec rake native
-      - name: Window opens in Polish and English (M0 exit criterion)
-        run: |
-          packaging/smoke-test.sh pl smoke-flatpak-pl.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
-          packaging/smoke-test.sh en smoke-flatpak-en.png flatpak run --user io.github.inzlukaszfuszara.SketchLinux
-      - name: BDD against the Flatpak (en + pl; @render and @a11y need the host GPU stack and a shared /tmp, and run on the other builds)
-        # The sandbox has its own /tmp and no host files: the scenarios' temporary files go to
-        # TMPDIR, which is shared with it, and the reference files are shared read-only.
-        env:
-          TMPDIR: ${{ runner.temp }}/bdd
-          SKETCHLINUX_BIN: "flatpak run --user --filesystem=${{ runner.temp }}/bdd --filesystem=${{ github.workspace }}/features/reference:ro --command=sketchlinux io.github.inzlukaszfuszara.SketchLinux"
-        run: |
-          mkdir -p "$TMPDIR"
-          bundle exec cucumber --tags "not @pending and not @render and not @a11y"
-          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl --tags "not @render and not @a11y"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: flatpak-smoke, path: "smoke-flatpak-*.png" }

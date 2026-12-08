@@ -15,10 +15,10 @@ Pobierz plik ze [strony wydań](https://github.com/InzLukaszFuszara/SketchLinux/
 
 ```bash
 chmod +x SketchLinux-0.2.0-x86_64.AppImage && ./SketchLinux-0.2.0-x86_64.AppImage
-# albo Flatpak:
-flatpak install --user SketchLinux-0.2.0-x86_64.flatpak
-flatpak run io.github.inzlukaszfuszara.SketchLinux
 ```
+
+Na Windows (od wersji 0.3) uruchom instalator `SketchLinux-<wersja>-x86_64-setup.exe`: doda
+SketchLinux do menu Start i będzie otwierał dokumenty `.skl`.
 
 Program mówi po polsku, jeśli pulpit jest po polsku. Aby wymusić język, uruchom go z
 `LANGUAGE=pl` (albo `LANGUAGE=en`) przed poleceniem. Potrzebny jest sterownik grafiki z

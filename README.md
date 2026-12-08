@@ -80,16 +80,17 @@ with Vulkan and scriptable in Ruby.
   typed values everywhere, undo instead of confirmations, adaptive layout for tablets and pens,
   full keyboard and screen-reader support, usability-tested with real users every milestone.
 - **Ruby scripting** accelerated by native Rust extensions; **English and Polish** UI;
-  **AppImage** and **Flatpak** (Flathub).
+  **AppImage** for Linux and an **installer for Windows**.
 
 ## Technology
 
 Rust · GTK 4 + libadwaita · Vulkan (`ash`) · Ruby (JSON-RPC, native extensions via `magnus` +
-`rb-sys`) · gettext · AppImage · Flatpak. Details: [ROADMAP § 4](ROADMAP.md#4-architecture-and-technology),
+`rb-sys`) · gettext · AppImage · Inno Setup (Windows). Details: [ROADMAP § 4](ROADMAP.md#4-architecture-and-technology),
 UI and UX rules: [ROADMAP § 5](ROADMAP.md#5-user-interface-and-experience).
 
 **Requirements (target):** x86_64 Linux, glibc ≥ 2.35, Vulkan 1.2 driver, Wayland or X11
-(GNOME 45+ recommended), Ruby ≥ 3.3 (bundled in the full AppImage).
+(GNOME 45+ recommended), Ruby ≥ 3.3 (bundled in the full AppImage); or 64-bit Windows 10/11
+with a Vulkan driver.
 
 ## Getting started
 
@@ -97,8 +98,7 @@ UI and UX rules: [ROADMAP § 5](ROADMAP.md#5-user-interface-and-experience).
 # run a release from https://github.com/InzLukaszFuszara/SketchLinux/releases
 # (LANGUAGE=pl or LANGUAGE=en forces the UI language)
 chmod +x SketchLinux-0.1.0-x86_64.AppImage && ./SketchLinux-0.1.0-x86_64.AppImage   # AppImage
-flatpak install --user SketchLinux-0.1.0-x86_64.flatpak                            # or Flatpak bundle
-flatpak run io.github.inzlukaszfuszara.SketchLinux
+# Windows: run SketchLinux-<version>-x86_64-setup.exe
 gem install sketchlinux-0.1.0-x86_64-linux.gem                     # Ruby scripting gem
 
 # build (Fedora package names; other distributions in BUILDING.md)
@@ -129,8 +129,7 @@ cd fuzz && cargo +nightly fuzz run parse_pov   # also parse_length, plane_sectio
 
 # package
 ./packaging/appimage/build.sh
-flatpak-builder --user --install --force-clean build-flatpak \
-    packaging/flatpak/io.github.inzlukaszfuszara.SketchLinux.yml
+./packaging/windows/build.sh      # Windows installer, in an MSYS2 UCRT64 shell (packaging/windows/README.md)
 ```
 
 ## Scripting

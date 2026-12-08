@@ -28,8 +28,10 @@ SketchLinux follows the language of your desktop. To choose English or Polish fo
 
 ```bash
 LANGUAGE=en sketchlinux
-LANGUAGE=pl flatpak run io.github.inzlukaszfuszara.SketchLinux
+LANGUAGE=pl ./SketchLinux-0.2.0-x86_64.AppImage
 ```
+
+On Windows, set the environment variable `LANGUAGE` to `en` or `pl`.
 
 ## A document does not open
 
@@ -43,7 +45,7 @@ LANGUAGE=pl flatpak run io.github.inzlukaszfuszara.SketchLinux
 
 Start it again. If it saved a copy of your work, it asks **Recover unsaved work?**. Choose
 **Recover**, then save the document. The copies are in `~/.local/state/sketchlinux/autosave`
-(Flatpak: `~/.var/app/io.github.inzlukaszfuszara.SketchLinux/.local/state/sketchlinux/autosave`).
+(Windows: `%LOCALAPPDATA%\sketchlinux\autosave`).
 
 ## A key does nothing
 
@@ -61,9 +63,8 @@ focus. Click the view and try again.
 
 ## Settings
 
-Settings are stored in `~/.config/sketchlinux/settings.ini` (Flatpak:
-`~/.var/app/io.github.inzlukaszfuszara.SketchLinux/config/sketchlinux/settings.ini`). Delete the
-file to go back to the defaults.
+Settings are stored in `~/.config/sketchlinux/settings.ini` (Windows:
+`%LOCALAPPDATA%\sketchlinux\settings.ini`). Delete the file to go back to the defaults.
 
 ## Reporting a problem
 

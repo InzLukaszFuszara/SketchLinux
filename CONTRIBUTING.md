@@ -27,21 +27,33 @@ desktop. Report security problems privately, as described in [SECURITY.md](SECUR
 
 ## Before opening a pull request
 
+These are the checks of every pull request in CI (`.github/workflows/ci.yml`); run them before
+you commit:
+
 ```bash
-cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace                 # unit, property and Rust BDD (@core) tests
-bundle exec rubocop                    # Ruby style and lint; `rubocop -a` fixes the safe ones
-bundle exec rake spec:gem              # unit tests of the gem's Ruby API
-bundle exec rake bdd                   # BDD through the Ruby API, English and Polish
-bundle exec rake verify:math           # independent mathematical verification
-bundle exec rake bench                 # when touching geometry hot paths
+bundle exec rake                       # RuboCop, gem specs, translations, BDD (en + pl), verify:math
 reuse lint
 ```
+
+`bundle exec rubocop -a` fixes the safe style findings. When touching geometry hot paths, also
+run `bundle exec rake bench`.
+
+The weekly **full check** (`.github/workflows/nightly.yml`) adds the packages (AppImage, Windows
+installer, gems), fuzzing, fresh random seeds, benchmarks, Clippy for Windows and the
+dependency audit; it also runs before every release.
+
+## Mutation testing
+
+`cargo mutants` is not run in CI (it takes hours). Run it by hand on the crate you changed,
+e.g. `cargo mutants -p sketch-doc`, and add tests that catch the mutants it reports as missed.
 
 ## Fuzzing
 
 Fuzz targets live in `fuzz/` (`cargo +nightly fuzz run <target>`); a crash found there becomes a
-regression test. The Nightly workflow fuzzes every target for ten minutes.
+regression test. The weekly full check fuzzes every target for ten minutes.
 
 ## Translations
 
@@ -60,8 +72,9 @@ Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
    `docs/wiki/` so that it covers everything the release adds (ROADMAP §5.8). The Wiki is
    published from there after the merge to `main`; do not edit it directly.
 3. Actions → **Release** → *Run workflow* with the version (or push a tag `v<version>`). The
-   workflow runs the full CI **and the full Nightly suite** (fuzzing, property
-   tests and verification with fresh seeds, scenarios in random order, strict benchmarks,
-   dependency audit) on that commit. Only when both pass does it attach exactly the packages
-   it tested (AppImage, Flatpak bundle, precompiled and source gems, `SHA256SUMS`). The
-   Nightly part takes about an hour.
+   workflow runs the **full check** on that commit (the CI checks, the packages built,
+   installed and tested, fuzzing, property tests and verification with fresh seeds, scenarios
+   in random order, strict benchmarks, dependency licences and audit). Only when it passes does
+   it attach exactly the packages it tested (AppImage, Windows installer
+   `SketchLinux-<version>-x86_64-setup.exe`, precompiled and source gems, `SHA256SUMS`). It
+   takes about an hour.
