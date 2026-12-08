@@ -1492,8 +1492,8 @@ msgstr "Płaszczyzny przekroju"
 msgid "Add section plane"
 msgstr "Dodaj płaszczyznę przekroju"
 
-msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
-msgstr "Zachowaj przekrój modelu w miejscu warstwy; włączaj go i wyłączaj w strukturze"
+msgid "Keep a cut through the model at the slab, or at the active plane while the slab is off; switch it on and off in the outliner"
+msgstr "Zachowaj przekrój modelu w miejscu warstwy, a gdy warstwa jest wyłączona – na aktywnej płaszczyźnie; włączaj go i wyłączaj w strukturze"
 
 msgid "Cut the view"
 msgstr "Przetnij widok"
@@ -2203,3 +2203,9 @@ msgstr "Wybierz kartę wstążki"
 
 msgid "Ribbon tabs"
 msgstr "Karty wstążki"
+
+msgid "Delete plane"
+msgstr "Usuń płaszczyznę"
+
+msgid "Delete the active named plane; the floor plan stays"
+msgstr "Usuń aktywną nazwaną płaszczyznę; plan podłogi zostaje"

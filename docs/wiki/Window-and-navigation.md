@@ -154,8 +154,9 @@ you see directly:
 ### Section planes
 
 A **section plane** keeps a cut through the model so you can come back to it. On the
-**Section** tab, **Add section plane** places one where the slab's plane lies (with its height
-and vector) and switches it on. While a section plane is on and the section mode is **Off**,
+**Section** tab, **Add section plane** places one on the active plane, the one chosen on the
+**Plane** tab, and switches it on. While a section mode shows the slab, the section plane goes
+where the slab's plane lies instead (with its height and vector). While a section plane is on and the section mode is **Off**,
 everything in front of the plane is hidden and the cut is filled with the blue hatched section
 fill, as in the **Cut** mode.
 

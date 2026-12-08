@@ -79,10 +79,12 @@ plane from behind, so U points left.
 
 **Save plane** on the Plane tab keeps the active plane under the name typed next to it. The
 drop-down on the Plane tab lists every plane; choosing one makes it active. The outliner lists
-the planes too: press Enter on a plane, or double-click it, to make it active. Scripts can
-add, rename, move, activate and delete planes. Every change is one step of undo and is saved
-with the document. The floor plan cannot be deleted. When you delete the active plane, the
-floor plan becomes active.
+the planes too: press Enter on a plane, or double-click it, to make it active. To delete a
+plane, make it active and click **Delete plane** on the Plane tab (also in the command palette,
+Ctrl+K), or focus its row in the outliner and press **Delete**. Scripts can add, rename,
+move, activate and delete planes. Every change is one step of undo and is saved with the
+document. The floor plan cannot be deleted, so **Delete plane** is greyed out while it is
+active. When you delete the active plane, the floor plan becomes active.
 
 ```ruby
 doc = SketchLinux.active_document

@@ -292,7 +292,13 @@ impl Outliner {
                     }
                 }
                 gdk::Key::Delete => {
-                    if let ElementRef::Object(_) = e {
+                    // Objects and named planes; the floor plan always stays.
+                    let deletable = match e {
+                        ElementRef::Object(_) => true,
+                        ElementRef::Plane(id) => id != sketch_doc::FLOOR_PLAN,
+                        _ => false,
+                    };
+                    if deletable {
                         this.edit(Operation::Delete { elements: vec![e] });
                     }
                     glib::Propagation::Stop

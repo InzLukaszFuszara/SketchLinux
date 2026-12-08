@@ -532,6 +532,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &t("Save plane"),
         &t("Save the active plane under the name"),
     );
+    let delete_plane = ribbon_button(
+        "－",
+        &t("Delete plane"),
+        &t("Delete the active named plane; the floor plan stays"),
+    );
+    // Not an action name: the button greys out on the floor plan, which the action cannot.
+    delete_plane.connect_clicked(|b| {
+        let _ = b.activate_action("win.delete-plane", None);
+    });
     let origin_box = labelled_entry(&t("Origin"), &origin_entry);
     let planes_box = gtk::Box::builder().spacing(2).build();
     planes_box.append(&planes_drop);
@@ -557,7 +566,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             ),
             group(
                 &t("Named planes"),
-                &[planes_box.upcast_ref(), save_plane.upcast_ref()],
+                &[
+                    planes_box.upcast_ref(),
+                    save_plane.upcast_ref(),
+                    delete_plane.upcast_ref(),
+                ],
             ),
             group(
                 &t("Presets"),
@@ -652,7 +665,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let add_section_plane = ribbon_button(
         "⊘",
         &t("Add section plane"),
-        &t("Keep a cut through the model at the slab; switch it on and off in the outliner"),
+        &t(
+            "Keep a cut through the model at the slab, or at the active plane while the slab is off; switch it on and off in the outliner",
+        ),
     );
     add_section_plane.set_action_name(Some("win.add-section-plane"));
     let section_page = page(
@@ -1179,6 +1194,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             in_front_toggle.clone(),
             isolate_toggle.clone(),
         );
+        let delete_plane = delete_plane.clone();
         let (origin_entry, planes_model, planes_drop, plane_ids) = (
             origin_entry.clone(),
             planes_model.clone(),
@@ -1220,6 +1236,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 *plane_ids.borrow_mut() = planes.iter().map(|p| p.0).collect();
             }
             let active = st.doc.state().active_plane;
+            delete_plane.set_sensitive(active != sketch_doc::FLOOR_PLAN);
             if let Some(i) = plane_ids.borrow().iter().position(|id| *id == active)
                 && planes_drop.selected() != i as u32
             {
@@ -2361,6 +2378,29 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             None,
             move || vp.look_at_plane(),
         );
+        let (vp2, sync2, show_error2, tt2) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        commands.add(
+            w,
+            "delete-plane",
+            t("Delete plane"),
+            section("Plane"),
+            None,
+            None,
+            move || {
+                let r = vp2.state.borrow_mut().delete_active_plane();
+                if let Err(e) = r {
+                    return show_error2(tt2(e.message_id()));
+                }
+                sync2();
+                vp2.refresh();
+                vp2.notify_document();
+            },
+        );
         let b = pick_origin.clone();
         commands.add(
             w,
@@ -2855,11 +2895,26 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
         let vp = viewport.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-            let (view, tool) = {
+            let (view, tool, planes) = {
                 let st = vp.state.borrow();
-                (st.description.clone(), st.tool.to_string())
+                let doc = st.doc.state();
+                let named = |name: &str, origin: glam::DVec3, pov: sketch_core::Pov| {
+                    serde_json::json!({
+                        "name": name,
+                        "origin": [origin.x, origin.y, origin.z],
+                        "pov": [pov.x, pov.y, pov.z],
+                    })
+                };
+                let planes = serde_json::json!({
+                    "active": doc.planes.get(&doc.active_plane).map(|p| p.name.clone()),
+                    "planes": doc.planes.values()
+                        .map(|p| named(&p.name, p.origin, p.pov)).collect::<Vec<_>>(),
+                    "section_planes": doc.section_planes.values()
+                        .map(|p| named(&p.name, p.origin, p.pov)).collect::<Vec<_>>(),
+                });
+                (st.description.clone(), st.tool.to_string(), planes)
             };
-            crate::a11y::write_report(&win, &path, &locale, &view, &tool);
+            crate::a11y::write_report(&win, &path, &locale, &view, &tool, planes);
             app.quit();
         });
     }

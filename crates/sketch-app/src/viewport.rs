@@ -266,17 +266,17 @@ impl ViewState {
         r
     }
 
-    /// Adds a section plane where the slab's reference plane lies (the active plane when the
-    /// slab has no valid frame) and makes it the active one (ROADMAP §7 M3.8). `name` is given
-    /// the plane's number.
+    /// Adds a section plane and makes it the active one (ROADMAP §7 M3.8): on the slab's
+    /// reference plane while a slab is shown, otherwise on the active plane — the one chosen on
+    /// the Plane tab. `name` is given the plane's number.
     pub fn add_section_plane(&mut self, name: &str) -> Result<EditReport, DocError> {
         let st = self.doc.state();
-        let (origin, pov) = match st.section.frame() {
-            Some(f) => (f.origin, f.pov),
-            None => (self.doc.active_plane().origin, self.doc.active_plane().pov),
+        let plane = self.doc.active_plane();
+        let (origin, pov, scale) = match st.section.frame() {
+            Some(f) if self.mode != SectionMode::Off => (f.origin, f.pov, st.pov_scale),
+            _ => (plane.origin, plane.pov, plane.scale),
         };
         let name = format!("{name} {}", st.section_planes.len() + 1);
-        let scale = st.pov_scale;
         let id = self.doc.fresh_id();
         self.edit(Operation::AddSectionPlane {
             id,
@@ -621,6 +621,15 @@ impl ViewState {
         })?;
         self.edit(Operation::SetActivePlane { plane: id })?;
         Ok(id)
+    }
+
+    /// Deletes the active named plane; the floor plan becomes the active plane again. The
+    /// floor plan itself cannot be deleted.
+    pub fn delete_active_plane(&mut self) -> Result<EditReport, DocError> {
+        let plane = self.doc.state().active_plane;
+        self.edit(Operation::Delete {
+            elements: vec![ElementRef::Plane(plane)],
+        })
     }
 
     /// The pointer ray at a logical position.

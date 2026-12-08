@@ -1481,7 +1481,7 @@ msgstr ""
 msgid "Add section plane"
 msgstr ""
 
-msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
+msgid "Keep a cut through the model at the slab, or at the active plane while the slab is off; switch it on and off in the outliner"
 msgstr ""
 
 msgid "Cut the view"
@@ -2191,4 +2191,10 @@ msgid "Choose a ribbon tab"
 msgstr ""
 
 msgid "Ribbon tabs"
+msgstr ""
+
+msgid "Delete plane"
+msgstr ""
+
+msgid "Delete the active named plane; the floor plan stays"
 msgstr ""

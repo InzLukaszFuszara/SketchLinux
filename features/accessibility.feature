@@ -151,6 +151,29 @@ Feature: Every control can be used with a screen reader and the keyboard
       | move, select                  | select |
 
   @M3
+  Scenario Outline: A named plane is deleted from the Plane tab and the floor plan stays
+    When the main window opens on the "plane" tab with the plane "<plane>" and the actions "<actions>"
+    Then the planes should be "<planes>" with "<active>" active
+    And there should be controls named "Delete plane"
+
+    Examples:
+      | plane          | actions                                        | planes               | active     |
+      | -100; -100; 0  | save-plane, delete-plane                       | Floor plan           | Floor plan |
+      | -100; -100; 0  | save-plane, delete-plane, delete-plane         | Floor plan           | Floor plan |
+      | -100; -100; 0  | save-plane, delete-plane, undo                 | Floor plan, Plane 1  | Plane 1    |
+
+  @M3
+  Scenario Outline: A section plane is added on the plane chosen on the Plane tab
+    # The slab is off, so the cut lies on the active plane rather than the slab's default.
+    When the main window opens on the "section" tab with the plane "<plane>" and the actions "<actions>"
+    Then the section plane "Section plane 1" should have the vector "<vector>"
+
+    Examples:
+      | plane         | actions                       | vector        |
+      | -100; -100; 0 | save-plane, add-section-plane | -100; -100; 0 |
+      | 0; 0; 50      | add-section-plane             | 0; 0; 50      |
+
+  @M3
   Scenario Outline: The open group or component and its breadcrumbs are announced
     When the main window opens the "table" sample in "<locale>" with the object 202 open
     Then every control should have an accessible name
