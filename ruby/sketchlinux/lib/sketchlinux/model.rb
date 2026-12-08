@@ -215,7 +215,9 @@ module SketchLinux
     # Moves the roll-back marker so that `count` features are active.
     def rollback_to(count) = @client.call("timeline.rollback_to", { count: count })
 
-    def suppress(feature, suppressed: true) = @client.call("timeline.suppress", { feature: id_of(feature), suppressed: suppressed })
+    def suppress(feature, suppressed: true)
+      @client.call("timeline.suppress", { feature: id_of(feature), suppressed: suppressed })
+    end
 
     # Changes parameters of a feature, e.g. `edit(move, delta: [0, 0, 5])`.
     def edit(feature, **params) = @client.call("timeline.edit", { feature: id_of(feature), params: params })
@@ -304,6 +306,12 @@ module SketchLinux
   class Component < Element
     def definition = data["definition"]
 
+    # Id of the library part this component was inserted from ("furniture/chair"), or nil.
+    def library = data["library"]
+
+    # World bounding box: { "min" => [x, y, z], "max" => [x, y, z] } in mm.
+    def bounds = data["bounds"]
+
     # @return [Array<Component>] every instance of the same definition
     def instances
       @client.call("component.instances", { definition: definition })["instances"].map { |i| Component.new(@client, i) }
@@ -311,7 +319,8 @@ module SketchLinux
 
     # Bodies of the shared definition (editing one edits every instance).
     def bodies
-      @client.call("component.instances", { definition: definition })["children"].map { |c| Element.new(@client, c["id"]) }
+      children = @client.call("component.instances", { definition: definition })["children"]
+      children.map { |c| Element.new(@client, c["id"]) }
     end
 
     # Splits this instance off into its own definition.
@@ -322,7 +331,8 @@ module SketchLinux
 
     # Places another instance of the definition.
     def place(translation: [0, 0, 0])
-      Component.new(@client, @client.call("component.place", { definition: definition, translation: translation })["id"])
+      id = @client.call("component.place", { definition: definition, translation: translation })["id"]
+      Component.new(@client, id)
     end
   end
 end

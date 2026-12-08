@@ -24,6 +24,14 @@ selection elements that vanished.
 - **Components and tags**: `component.make`, `component.place`, `component.instances`,
   `component.make_unique`; `tag.create`, `tag.list`, `tag.assign`, `tag.set_visible`,
   `tag.set_locked`
+- **Component library**: `library.list` (`query`, `category`; returns `items` with `id`, `name`,
+  the translated `label`, `category`, `category_label`, `source` `"bundled"` or `"file"` and
+  `path`, and the `categories`), `library.folders`, `library.add_folder`,
+  `library.remove_folder` (`path`), `library.insert` (`item`: an id or a `.skl` path; `at`: a
+  point or a text, default the active plane's origin; `name`: the component's name the first
+  time a part is inserted, by default its translated name). An inserted part stands on the
+  active plane, is selected, and reuses the definition of an earlier insert of the same part.
+  Instances from `document.find` also report `library` and their world `bounds`.
 - **Timeline**: `timeline.features`, `timeline.rollback_to`, `timeline.suppress`,
   `timeline.edit`, `timeline.delete`, `timeline.set_parametric`
 - **Selection**: `selection.get`, `selection.pick` (`elements` or a `method`: all, none, invert,

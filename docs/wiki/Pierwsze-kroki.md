@@ -79,6 +79,9 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   wycofać model do miejsca po niej, wyłączyć ją albo usunąć.
 - Strona **Struktura** pokazuje grupy, komponenty, bryły, tagi i zestawy zaznaczenia. F2
   zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa.
+- Strona **Biblioteka** zawiera 100 gotowych części (licencja CC BY-SA 4.0) i części z Twoich
+  folderów. Przeciągnij część do widoku 3D, a stanie na aktywnej płaszczyźnie; Enter wstawia ją
+  w początku płaszczyzny.
 
 ## Gdzie szukać dalej
 

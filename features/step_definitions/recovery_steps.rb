@@ -14,7 +14,9 @@ Given("a second SketchLinux that autosaves after every edit") do
     command[i] = "--command=env"
     command += ["XDG_STATE_HOME=#{@state_dir}", program]
   end
-  @second = SketchLinux::Client.new(command, env: { "XDG_STATE_HOME" => @state_dir, "SKETCHLINUX_AUTOSAVE_EDITS" => "1" })
+  @second = SketchLinux::Client.new(
+    command, env: { "XDG_STATE_HOME" => @state_dir, "SKETCHLINUX_AUTOSAVE_EDITS" => "1" }
+  )
   @second_doc = SketchLinux::Document.new(@second)
 end
 

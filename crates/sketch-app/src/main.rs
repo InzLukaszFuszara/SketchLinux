@@ -17,6 +17,7 @@ mod dialogs;
 mod files;
 mod i18n;
 mod inspector;
+mod library_panel;
 mod navcube;
 mod panels;
 mod render_cli;

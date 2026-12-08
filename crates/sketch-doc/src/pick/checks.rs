@@ -514,7 +514,13 @@ fn only_bodies_outside_definitions_are_addressable() {
         .insert(group, object("G", ObjectKind::Group, None));
     body(&mut st, in_group, cube(DVec3::ZERO, 1.0), Some(group));
     let (def, in_def, inst) = (Id(400), Id(401), Id(402));
-    st.definitions.insert(def, Definition { name: "D".into() });
+    st.definitions.insert(
+        def,
+        Definition {
+            name: "D".into(),
+            library: None,
+        },
+    );
     body(&mut st, in_def, cube(DVec3::ZERO, 1.0), Some(def));
     let (sub, in_sub) = (Id(403), Id(404));
     st.objects
@@ -649,8 +655,13 @@ fn polygons_of_nested_instances_stop_at_32_levels() {
     let build = |levels: u64| {
         let mut st = DocumentState::default();
         for k in 0..levels {
-            st.definitions
-                .insert(Id(2000 + k), Definition { name: "D".into() });
+            st.definitions.insert(
+                Id(2000 + k),
+                Definition {
+                    name: "D".into(),
+                    library: None,
+                },
+            );
         }
         for k in 0..levels - 1 {
             st.objects.insert(
@@ -700,7 +711,13 @@ fn polygons_follow_the_placements() {
     body(&mut st, A, cube(DVec3::ZERO, 10.0), Some(group));
     st.objects.get_mut(&A).unwrap().transform =
         DAffine3::from_translation(DVec3::new(0.0, 20.0, 0.0));
-    st.definitions.insert(def, Definition { name: "D".into() });
+    st.definitions.insert(
+        def,
+        Definition {
+            name: "D".into(),
+            library: None,
+        },
+    );
     body(&mut st, Id(402), cube(DVec3::ZERO, 10.0), Some(def));
     st.objects.get_mut(&Id(402)).unwrap().transform =
         DAffine3::from_translation(DVec3::new(0.0, 0.0, 5.0));
@@ -802,7 +819,13 @@ fn similar_elements() {
     // By definition: instances only.
     assert_eq!(similar(&st, &seed, Similarity::Definition, 0.0, &any), None);
     let def = Id(400);
-    st.definitions.insert(def, Definition { name: "D".into() });
+    st.definitions.insert(
+        def,
+        Definition {
+            name: "D".into(),
+            library: None,
+        },
+    );
     for i in [401, 402] {
         st.objects.insert(
             Id(i),

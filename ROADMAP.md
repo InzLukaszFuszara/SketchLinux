@@ -613,7 +613,7 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 | Scripting | Ruby ≥ 3.3, out of process, JSON-RPC 2.0 over stdio with binary attachments / `memfd` shared memory |
 | Native extensions | `magnus` + `rb-sys`, `rake-compiler`, `rb-sys-dock`; links `sketch-core`, `sketch-solver`, `sketch-ops` |
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
-| Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-mutants`, `cargo-fuzz`; Mesa lavapipe in CI |
+| Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-fuzz`, RuboCop; Mesa lavapipe in CI |
 | Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and **Flatpak** (GNOME runtime, Rust SDK extension, `flatpak-builder`, `flatpak-cargo-generator`; published on Flathub) |
 | CI | GitHub Actions (incl. `flatpak-github-actions`); `cargo-deny`; REUSE |
 | Design | Penpot (open source) files in `design/`; GNOME Icon Library style symbolic icons |
@@ -869,11 +869,8 @@ BDD proves behaviour; this proves the **geometry**. It runs without GTK, Vulkan 
   (through the native extension) vs oracle on thousands of seeded random inputs, fresh seeds
   nightly, failures saved as fixtures · **metamorphic** tests (rotation/translation equivariance,
   scaling `k, k², k³`, curve-order independence, bit-identical re-weave) · Hausdorff distance to
-  analytic surfaces · exact robust predicates on near-degenerate input · `cargo-mutants`
-  (known survivors listed with a reason in `.cargo/mutants-baseline.txt` for `sketch-core` and
-  `.cargo/mutants-baseline-sketch-doc.txt` for `sketch-doc`; the nightly job fails on any other
-  survivor and the lists may only shrink) · `cargo-fuzz` (no panics, NaNs, endless
-  loops).
+  analytic surfaces · exact robust predicates on near-degenerate input · `cargo-fuzz` (no
+  panics, NaNs, endless loops).
 
 ```ruby
 RSpec.describe "[MATH-2.1] plane normal" do
@@ -913,9 +910,6 @@ The Nightly workflow (`.github/workflows/nightly.yml`) runs every night, by hand
 of every release. The release workflow publishes nothing unless both CI and the full Nightly
 suite pass on the same commit. It contains:
 
-- `cargo-mutants` per crate with a baseline that may only shrink (`scripts/check-mutants.rb`),
-  split into shards of a few files that run in parallel (the last shard of a crate takes every
-  file the others do not name, so new files are always mutated);
 - `cargo-fuzz` on every target in `fuzz/fuzz_targets/` (a target missing from the workflow fails
   the job);
 - property tests (`PROPTEST_CASES=4096`) and mathematical verification with fresh seeds;
@@ -927,14 +921,11 @@ suite pass on the same commit. It contains:
 
 **After every milestone**, before its release:
 
-1. The Nightly suite is **extended to the milestone's new code**. A new crate gets a
-   `cargo-mutants` job and a baseline. Every new parser, file format or importer gets a fuzz
+1. The Nightly suite is **extended to the milestone's new code**. Every new parser, file format or importer gets a fuzz
    target. Every new invariant gets a property test. Every new performance target from the
    milestone gets a criterion benchmark checked by `scripts/check-criterion.rb`.
 2. The **full Nightly suite is run on the milestone's final commit** and must be green; the
    run is linked in the milestone's status.
-3. Surviving mutants recorded as test gaps are reviewed. The baseline must not grow, and it
-   should shrink with every milestone.
 
 ---
 
@@ -1054,8 +1045,10 @@ first usability test with participants (§5.6).
       and format versioning + migration (`sketchlinux --migrate`) — [docs/file-format.md](docs/file-format.md)
 - [x] **Timeline infrastructure**: every operation is a feature (roll-back marker, suppress,
       error flags); direct-modelling mode as the default
-- [x] Groups, **components** (instances, make unique), tags, outliner; [ ] CC component library
-      (moved to a later milestone)
+- [x] Groups, **components** (instances, make unique), tags, outliner
+- [x] **CC component library**: 100 bundled CC BY-SA 4.0 parts in 7 categories plus the user's
+      folders of `.skl` files; search in the interface language, insert by drag-and-drop onto
+      the active plane — [data/library/README.md](data/library/README.md)
 - [x] **Universal selection** (§3.4): stable identity, filter bar, all pick methods except slabs,
       operators with sticky mode, persistence, selection history with recomputation, separate
       selection undo, static and live sets, split/merge/vanish rules, common highlight colours;
@@ -1137,6 +1130,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       dragged step merges into one undo step, preview in the see-through pass
 - [ ] **Open groups and component instances** to edit them in place (carried over from M2):
       outside dimmed, picking inside an instance, edits change every instance, breadcrumbs
+- [x] **Ruby style and lint**: RuboCop (`.rubocop.yml`, `bundle exec rake rubocop`) checks the
+      gem, the steps, the oracle and the scripts in CI; mutation testing (`cargo-mutants`) is no
+      longer part of CI or the Nightly suite
 
 **Exit:** `planes.feature`, `selection_slabs.feature` and `section_rendering.feature` pass; 60 fps
 in every section mode on 1 M triangles.

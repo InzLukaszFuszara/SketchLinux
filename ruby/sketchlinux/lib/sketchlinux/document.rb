@@ -46,7 +46,9 @@ module SketchLinux
       len = Math.sqrt(m.sum { _1 * _1 })
       raise ArgumentError, "The vector has zero length" if len.zero?
 
-      nx, ny, nz = m[2] / len, m[1] / len, -m[0] / len
+      nx = m[2] / len
+      ny = m[1] / len
+      nz = -m[0] / len
       nx >= 0.5 ? new(0, 100 * ny / nx, 100 * nz / nx) : new(100 * (nx - 1), 100 * ny, 100 * nz)
     end
 
@@ -70,7 +72,11 @@ module SketchLinux
       m = normal
       projected = [1 - (m[0] * m[0]), -m[0] * m[1], -m[0] * m[2]]
       len = Math.sqrt(projected.sum { _1 * _1 })
-      u = len < 1e-12 ? [0.0, m[0].positive? ? 1.0 : -1.0, 0.0] : projected.map { _1 / len }
+      u = if len < 1e-12
+            [0.0, m[0].positive? ? 1.0 : -1.0, 0.0]
+          else
+            projected.map { _1 / len }
+          end
       w = [(m[1] * u[2]) - (m[2] * u[1]), (m[2] * u[0]) - (m[0] * u[2]), (m[0] * u[1]) - (m[1] * u[0])]
       { "u" => u, "w" => w, "n" => m }
     end
@@ -105,9 +111,10 @@ module SketchLinux
     def hash = [*to_a, scale].hash
 
     def to_s
-      text = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix('.0')} %" }.join("; ")
-      scale ? "#{text}; #{(scale.round(6) + 0.0).to_s.delete_suffix('.0')} mm" : text
+      text = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix(".0")} %" }.join("; ")
+      scale ? "#{text}; #{(scale.round(6) + 0.0).to_s.delete_suffix(".0")} mm" : text
     end
+
     def inspect = "#<SketchLinux::Pov #{self}>"
   end
 
@@ -128,6 +135,7 @@ module SketchLinux
     def origin = data["origin"]
     # Percent-offset vector `[x, y, z]` (zero = floor plan); see also #to_pov.
     def pov = data["pov"]
+
     # @return [Pov] with the plane's scale
     def to_pov
       d = data
@@ -145,6 +153,7 @@ module SketchLinux
       params = value.is_a?(String) ? { text: value } : { scale: Float(value) }
       @client.call("plane.set_scale", target.merge(params))
     end
+
     # Plane normal `N` (ROADMAP [MATH-2.1]).
     def normal = data["normal"]
     def u = data["u"]
@@ -254,6 +263,65 @@ module SketchLinux
   end
 
   # The document's sketch planes (the floor plan first).
+  # One part of the component library.
+  LibraryItem = Struct.new(:id, :name, :label, :category, :category_label, :source, :path, keyword_init: true) do
+    def bundled? = source == "bundled"
+  end
+
+  # The component library (ROADMAP §7 M2): a bundled CC BY-SA set and the user's folders of
+  # `.skl` files. Inserting a part places an instance of a component; a part inserted again
+  # reuses its definition.
+  class Library
+    include Enumerable
+
+    def initialize(client)
+      @client = client
+    end
+
+    # Parts whose name or category matches `query` (in English or the UI language), optionally
+    # only from the category `category` (a key, e.g. "furniture").
+    # @return [Array<LibraryItem>]
+    def items(query: "", category: nil)
+      @client.call("library.list", { query: query, category: category }.compact)["items"].map do |i|
+        LibraryItem.new(**i.transform_keys(&:to_sym))
+      end
+    end
+    alias search items
+
+    def each(&) = items.each(&)
+
+    def size = items.size
+
+    # The part with the id or (translated) name `key`, or nil.
+    def [](key) = items.find { |i| i.id == key || i.name == key || i.label == key }
+
+    # Category key → label in the UI language.
+    def categories = @client.call("library.list")["categories"].to_h { [_1["key"], _1["label"]] }
+
+    # The user's library folders.
+    # @return [Array<String>]
+    def folders = @client.call("library.folders").map { _1["path"] }
+
+    def add_folder(path)
+      @client.call("library.add_folder", { path: path.to_s })
+      self
+    end
+
+    def remove_folder(path)
+      @client.call("library.remove_folder", { path: path.to_s })
+      self
+    end
+
+    # Inserts `item` (a {LibraryItem}, its id or a path to a `.skl` file) standing on the active
+    # plane at `at` (default: the plane's origin), and selects it. `name` names the component
+    # the first time a part is inserted; later instances carry the component's name.
+    # @return [Component]
+    def insert(item, at: nil, name: nil)
+      id = item.respond_to?(:id) ? item.id : item.to_s
+      Component.new(@client, @client.call("library.insert", { item: id, at: at, name: name }.compact)["id"])
+    end
+  end
+
   class Planes
     include Enumerable
 
@@ -516,7 +584,8 @@ module SketchLinux
     # `pov` (default: the active plane's) and makes it the active one.
     # @return [SectionPlane]
     def add_section_plane(name: nil, origin: nil, pov: nil)
-      SectionPlane.new(@client, @client.call("section_plane.add", { name: name, origin: origin, pov: pov }.compact)["id"])
+      id = @client.call("section_plane.add", { name: name, origin: origin, pov: pov }.compact)["id"]
+      SectionPlane.new(@client, id)
     end
 
     # @return [SectionPlane, nil]
@@ -527,6 +596,9 @@ module SketchLinux
 
     # @return [View]
     def view = View.new(@client)
+
+    # @return [Library] the component library: bundled parts and the user's folders
+    def library = Library.new(@client)
 
     # @return [Selection]
     def selection = Selection.new(@client)
@@ -608,7 +680,9 @@ module SketchLinux
     # @return [Array<SelectionSet>]
     def selection_sets = @client.call("set.list").map { |s| SelectionSet.new(@client, s["id"]) }
 
-    def create_selection_set(name, live: false, query: nil) = SelectionSet.create(name, live: live, query: query, client: @client)
+    def create_selection_set(name, live: false, query: nil)
+      SelectionSet.create(name, live: live, query: query, client: @client)
+    end
 
     # Model undo; returns "label" (the undone action) and "vanished".
     def undo = @client.call("document.undo")

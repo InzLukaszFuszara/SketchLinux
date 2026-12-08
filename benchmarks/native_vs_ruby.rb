@@ -36,8 +36,13 @@ end
 # Cylinder: 63 columns × 51 rows, as in the BDD scenarios.
 COLS = 63
 ROWS = 51
-POS = (0...ROWS).flat_map { |i| (0...COLS).map { |j| a = 2 * Math::PI * j / COLS; [20 * Math.cos(a), 20 * Math.sin(a), 2.0 * i] } }
-TRIS = (0...ROWS - 1).flat_map do |i|
+POS = (0...ROWS).flat_map do |i|
+  (0...COLS).map do |j|
+    a = 2 * Math::PI * j / COLS
+    [20 * Math.cos(a), 20 * Math.sin(a), 2.0 * i]
+  end
+end
+TRIS = (0...(ROWS - 1)).flat_map do |i|
   (0...COLS).flat_map do |j|
     a = i * COLS + j
     b = i * COLS + (j + 1) % COLS
@@ -65,6 +70,7 @@ ruby_points = ruby_sample_many(CURVES, EPS).flatten
 native_points = SketchLinux::Native::Bezier.sample_many_packed(CURVES, EPS).unpack("E*")
 raise "sampling differs" unless ruby_points.size == native_points.size &&
                                 ruby_points.zip(native_points).all? { |a, b| (a - b).abs < 1e-9 }
+
 ruby_len = ruby_section_length(POS, TRIS, 51.0)
 native_len = SketchLinux::Native::Section.total_length_packed(POS_PACKED, TRIS_PACKED, [0.0, 0.0, 1.0], 51.0)
 raise "section differs: #{ruby_len} vs #{native_len}" unless (ruby_len - native_len).abs < 1e-9

@@ -70,6 +70,12 @@ DocumentFile(
   spacing: …) | circular_array(count: …, angle: …), copy: …, ids: […])` is a timeline feature;
   `ids` are the ids of the copies (every object of each copied subtree, depth first), so a
   replay creates the same ids.
+- **Component library** (version 1, optional): a definition inserted from the library stores
+  the part's id, e.g. `Definition(name: "Chair", library: Some("furniture/chair"))`; the field
+  is left out for other definitions. The timeline feature
+  `insert_component(definition: …, instance: …, name: …, library: …, bodies: [(id: …, name: …,
+  mesh: "meshes/….cbor", transform: …)], transform: …)` makes the definition, its bodies and
+  the first instance; later inserts of the same part are `place_instance` features.
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.

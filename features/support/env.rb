@@ -17,7 +17,7 @@ at_exit do
   next unless SketchLinux.client
 
   uncalled = SketchLinux.client.call("rpc.coverage")["uncalled"]
-  warn "API coverage: not exercised by any scenario: #{uncalled.join(', ')}" unless uncalled.empty?
+  warn "API coverage: not exercised by any scenario: #{uncalled.join(", ")}" unless uncalled.empty?
   abort "API coverage gaps" if ENV["SKETCHLINUX_STRICT_API_COVERAGE"] && !uncalled.empty?
 rescue SketchLinux::Error
   nil

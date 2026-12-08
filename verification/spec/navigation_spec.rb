@@ -28,7 +28,8 @@ RSpec.describe "[MATH-14.6] navigation cube views" do
     CUBE.each do |d|
       expected = Oracle::Camera.cube_view(*d)
       actual = SketchLinux::Native::Camera.cube_view(*d)
-      expect((Oracle::Quaternion.dot(actual.map { Oracle::Vec.big(_1) }, expected).abs - 1).abs).to be <= BigDecimal("1e-14")
+      dot = Oracle::Quaternion.dot(actual.map { Oracle::Vec.big(_1) }, expected)
+      expect((dot.abs - 1).abs).to be <= BigDecimal("1e-14")
     end
   end
 end
@@ -59,7 +60,10 @@ RSpec.describe "[MATH-14.7] orbit about the point under the cursor" do
       pivot = v[8, 3].map { _1 / 10.0 }
       centre = v[11, 3].map { _1 / 10.0 }
       expected = Oracle::Camera.pivot_after_orbit(qa, qb, pivot, centre)
-      nq = ->(q) { l = Math.sqrt(q.sum { _1 * _1 }); q.map { _1 / l } }
+      nq = lambda { |q|
+        l = Math.sqrt(q.sum { _1 * _1 })
+        q.map { _1 / l }
+      }
       actual = SketchLinux::Native::Camera.pivot_after_orbit(nq.call(qa), nq.call(qb), pivot, centre)
       expect_close(actual, expected, BigDecimal("1e-9"))
     end

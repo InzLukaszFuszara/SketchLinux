@@ -30,22 +30,18 @@ desktop. Report security problems privately, as described in [SECURITY.md](SECUR
 ```bash
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace                 # unit, property and Rust BDD (@core) tests
+bundle exec rubocop                    # Ruby style and lint; `rubocop -a` fixes the safe ones
+bundle exec rake spec:gem              # unit tests of the gem's Ruby API
 bundle exec rake bdd                   # BDD through the Ruby API, English and Polish
 bundle exec rake verify:math           # independent mathematical verification
 bundle exec rake bench                 # when touching geometry hot paths
 reuse lint
 ```
 
-## Mutation testing and fuzzing
+## Fuzzing
 
-`cargo mutants -p sketch-core` and `cargo mutants -p sketch-doc` must not report survivors
-that are missing from `.cargo/mutants-baseline.txt` and `.cargo/mutants-baseline-sketch-doc.txt`
-(check with `ruby scripts/check-mutants.rb mutants.out/missed.txt <baseline>`; one file is
-quicker with `-f <path>`). If your change kills a listed mutant, delete its line; never add a
-line without a reason (equivalent mutant, or an issue number). The Nightly workflow runs the
-crates in parallel shards of a few files each (`.github/workflows/nightly.yml`); a file split
-off into a new shard must be excluded from its crate's last shard. Fuzz targets live in `fuzz/`
-(`cargo +nightly fuzz run <target>`); a crash found there becomes a regression test.
+Fuzz targets live in `fuzz/` (`cargo +nightly fuzz run <target>`); a crash found there becomes a
+regression test. The Nightly workflow fuzzes every target for ten minutes.
 
 ## Translations
 
@@ -64,8 +60,8 @@ Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
    `docs/wiki/` so that it covers everything the release adds (ROADMAP §5.8). The Wiki is
    published from there after the merge to `main`; do not edit it directly.
 3. Actions → **Release** → *Run workflow* with the version (or push a tag `v<version>`). The
-   workflow runs the full CI **and the full Nightly suite** (mutation tests, fuzzing, property
+   workflow runs the full CI **and the full Nightly suite** (fuzzing, property
    tests and verification with fresh seeds, scenarios in random order, strict benchmarks,
    dependency audit) on that commit. Only when both pass does it attach exactly the packages
    it tested (AppImage, Flatpak bundle, precompiled and source gems, `SHA256SUMS`). The
-   Nightly part takes a few hours, mostly for `cargo-mutants`.
+   Nightly part takes about an hour.

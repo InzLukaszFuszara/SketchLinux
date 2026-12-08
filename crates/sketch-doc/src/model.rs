@@ -197,6 +197,10 @@ pub struct Object {
 pub struct Definition {
     /// Display name.
     pub name: String,
+    /// The library item it was inserted from (ROADMAP §7 M2); a later insert of the same item
+    /// places another instance of this definition.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<String>,
 }
 
 /// A tag (SketchUp-style layer).

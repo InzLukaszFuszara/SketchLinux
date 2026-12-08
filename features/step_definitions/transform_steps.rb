@@ -151,8 +151,8 @@ Then("the faces of the copy should face outwards") do
                 normal[2] + (a[0] - b[0]) * (a[1] + b[1])]
     end
     mid = pts.transpose.map { _1.sum / _1.length }
-    out = mid.zip(centre).map { _1 - _2 }
-    expect(normal.zip(out).sum { _1 * _2 }).to be > 0, "face #{f['id']} faces inwards"
+    out = mid.zip(centre).map { |m, c| m - c }
+    expect(normal.zip(out).sum { |a, b| a * b }).to be_positive, "face #{f["id"]} faces inwards"
   end
 end
 

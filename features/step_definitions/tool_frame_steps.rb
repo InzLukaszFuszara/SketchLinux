@@ -17,7 +17,7 @@ end
 Given("a box of {int} by {int} by {int} mm whose top face is tilted 45° rising towards +X") do |x, y, z|
   @box = doc.add_box(size: [x, y, z], name: "Wedge")
   near = ->(a, b) { (a - b).abs < 1e-9 }
-  top_left = vertex_ids(@box) { |p| near.(p[0], 0) && near.(p[2], z) }
+  top_left = vertex_ids(@box) { |p| near.call(p[0], 0) && near.call(p[2], z) }
   doc.move([0, 0, -x], elements: top_left.map { SketchLinux::Ref.vertex(@box.id, _1) })
 end
 
@@ -25,9 +25,9 @@ def frame_pick(element)
   near = ->(a, b) { (a - b).abs < 1e-9 }
   case element
   when "tilted top face" then [face_where(@box) { |p| p[2] >= 10 - 1e-9 }]
-  when "front face" then [face_where(@box) { |p| near.(p[1], 0) }]
+  when "front face" then [face_where(@box) { |p| near.call(p[1], 0) }]
   when "vertical edge at x = 0"
-    ids = vertex_ids(@box) { |p| near.(p[0], 0) && near.(p[1], 0) }
+    ids = vertex_ids(@box) { |p| near.call(p[0], 0) && near.call(p[1], 0) }
     [SketchLinux::Ref.edge(@box.id, *ids)]
   when "three points of the slope" then [[0, 0, 10], [10, 0, 20], [0, 10, 10]]
   else raise ArgumentError, element

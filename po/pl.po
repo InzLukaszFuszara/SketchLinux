@@ -1664,3 +1664,380 @@ msgstr "Skąd pochodzi układ narzędzia: aktywna płaszczyzna, wpisany wektor, 
 
 msgid "World"
 msgstr "Świat"
+
+# Milestone M2.6: the component library.
+
+msgid "Furniture"
+msgstr "Meble"
+
+msgid "Kitchen"
+msgstr "Kuchnia"
+
+msgid "Food"
+msgstr "Jedzenie"
+
+msgid "Household"
+msgstr "Artykuły domowe"
+
+msgid "Garden and nature"
+msgstr "Ogród i przyroda"
+
+msgid "Vehicles"
+msgstr "Pojazdy"
+
+msgid "Buildings and street"
+msgstr "Budynki i ulica"
+
+msgid "Brick"
+msgstr "Cegła"
+
+msgid "Bridge"
+msgstr "Most"
+
+msgid "Door"
+msgstr "Drzwi"
+
+msgid "Fence"
+msgstr "Płot"
+
+msgid "Fire hydrant"
+msgstr "Hydrant"
+
+msgid "House"
+msgstr "Dom jednorodzinny"
+
+msgid "Ladder"
+msgstr "Drabina"
+
+msgid "Mailbox"
+msgstr "Skrzynka pocztowa"
+
+msgid "Stairs"
+msgstr "Schody"
+
+msgid "Street light"
+msgstr "Latarnia uliczna"
+
+msgid "Tower"
+msgstr "Wieża"
+
+msgid "Traffic cone"
+msgstr "Pachołek drogowy"
+
+msgid "Apple"
+msgstr "Jabłko"
+
+msgid "Banana"
+msgstr "Banan"
+
+msgid "Carrot"
+msgstr "Marchew"
+
+msgid "Cherry"
+msgstr "Wiśnia"
+
+msgid "Egg"
+msgstr "Jajko"
+
+msgid "Grapes"
+msgstr "Winogrona"
+
+msgid "Lemon"
+msgstr "Cytryna"
+
+msgid "Mushroom"
+msgstr "Grzyb"
+
+msgid "Onion"
+msgstr "Cebula"
+
+msgid "Orange"
+msgstr "Pomarańcza"
+
+msgid "Pear"
+msgstr "Gruszka"
+
+msgid "Pineapple"
+msgstr "Ananas"
+
+msgid "Pumpkin"
+msgstr "Dynia"
+
+msgid "Strawberry"
+msgstr "Truskawka"
+
+msgid "Watermelon"
+msgstr "Arbuz"
+
+msgid "Armchair"
+msgstr "Fotel"
+
+msgid "Bed"
+msgstr "Łóżko"
+
+msgid "Bench"
+msgstr "Ławka"
+
+msgid "Bookshelf"
+msgstr "Regał na książki"
+
+msgid "Cabinet"
+msgstr "Szafka"
+
+msgid "Chair"
+msgstr "Krzesło"
+
+msgid "Clock"
+msgstr "Zegar"
+
+msgid "Crate"
+msgstr "Skrzynka"
+
+msgid "Desk lamp"
+msgstr "Lampka biurkowa"
+
+msgid "Mattress"
+msgstr "Materac"
+
+msgid "Nightstand"
+msgstr "Szafka nocna"
+
+msgid "Picture frame"
+msgstr "Ramka na zdjęcie"
+
+msgid "Pillow"
+msgstr "Poduszka"
+
+msgid "Sofa"
+msgstr "Kanapa"
+
+msgid "Stool"
+msgstr "Taboret"
+
+msgid "Table"
+msgstr "Stół"
+
+msgid "Wall mirror"
+msgstr "Lustro ścienne"
+
+msgid "Wardrobe"
+msgstr "Szafa"
+
+msgid "Cactus"
+msgstr "Kaktus"
+
+msgid "Flower"
+msgstr "Kwiat"
+
+msgid "Flower pot"
+msgstr "Doniczka"
+
+msgid "Pine tree"
+msgstr "Sosna"
+
+msgid "Rake"
+msgstr "Grabie"
+
+msgid "Rock"
+msgstr "Kamień"
+
+msgid "Shell"
+msgstr "Muszla"
+
+msgid "Shovel"
+msgstr "Łopata"
+
+msgid "Snowman"
+msgstr "Bałwan"
+
+msgid "Starfish"
+msgstr "Rozgwiazda"
+
+msgid "Tree"
+msgstr "Drzewo"
+
+msgid "Watering can"
+msgstr "Konewka"
+
+msgid "Basket"
+msgstr "Koszyk"
+
+msgid "Book"
+msgstr "Książka"
+
+msgid "Broom"
+msgstr "Miotła"
+
+msgid "Bucket"
+msgstr "Wiadro"
+
+msgid "Comb"
+msgstr "Grzebień"
+
+msgid "Dumbbell"
+msgstr "Hantla"
+
+msgid "Dustpan"
+msgstr "Szufelka"
+
+msgid "Eraser"
+msgstr "Gumka do mazania"
+
+msgid "Hairbrush"
+msgstr "Szczotka do włosów"
+
+msgid "Pencil"
+msgstr "Ołówek"
+
+msgid "Soap bar"
+msgstr "Kostka mydła"
+
+msgid "Toothbrush"
+msgstr "Szczoteczka do zębów"
+
+msgid "Towel"
+msgstr "Ręcznik"
+
+msgid "Bottle"
+msgstr "Butelka"
+
+msgid "Bowl"
+msgstr "Miska"
+
+msgid "Chopsticks"
+msgstr "Pałeczki"
+
+msgid "Colander"
+msgstr "Durszlak"
+
+msgid "Cup"
+msgstr "Filiżanka"
+
+msgid "Cutting board"
+msgstr "Deska do krojenia"
+
+msgid "Fork"
+msgstr "Widelec"
+
+msgid "Funnel"
+msgstr "Lejek"
+
+msgid "Jar"
+msgstr "Słoik"
+
+msgid "Kettle"
+msgstr "Czajnik"
+
+msgid "Ladle"
+msgstr "Chochla"
+
+msgid "Mug"
+msgstr "Kubek"
+
+msgid "Plate"
+msgstr "Talerz"
+
+msgid "Rolling pin"
+msgstr "Wałek do ciasta"
+
+msgid "Saucer"
+msgstr "Spodek"
+
+msgid "Spatula"
+msgstr "Łopatka kuchenna"
+
+msgid "Spoon"
+msgstr "Łyżka"
+
+msgid "Teapot"
+msgstr "Dzbanek do herbaty"
+
+msgid "Tin can"
+msgstr "Puszka"
+
+msgid "Airplane"
+msgstr "Samolot"
+
+msgid "Boat"
+msgstr "Łódka"
+
+msgid "Bus"
+msgstr "Autobus"
+
+msgid "Helicopter"
+msgstr "Helikopter"
+
+msgid "Sailboat"
+msgstr "Żaglówka"
+
+msgid "Toy car"
+msgstr "Samochodzik"
+
+msgid "Train"
+msgstr "Pociąg"
+
+msgid "Truck"
+msgstr "Ciężarówka"
+
+msgid "Wheel"
+msgstr "Koło"
+
+msgid "Library"
+msgstr "Biblioteka"
+
+msgid "Component library"
+msgstr "Biblioteka komponentów"
+
+msgid "Find a part"
+msgstr "Znajdź część"
+
+msgid "All categories"
+msgstr "Wszystkie kategorie"
+
+msgid "Your folders"
+msgstr "Twoje foldery"
+
+msgid "Category"
+msgstr "Kategoria"
+
+msgid "Insert"
+msgstr "Wstaw"
+
+msgid "Insert the chosen part at the origin of the active plane"
+msgstr "Wstaw wybraną część w początku aktywnej płaszczyzny"
+
+msgid "Add folder…"
+msgstr "Dodaj folder…"
+
+msgid "Add a folder of .skl files to the library"
+msgstr "Dodaj do biblioteki folder z plikami .skl"
+
+msgid "Library folders"
+msgstr "Foldery biblioteki"
+
+msgid "Drag a part into the 3D view to stand it on the active plane, or press Enter to insert it at the plane's origin"
+msgstr "Przeciągnij część do widoku 3D, aby postawić ją na aktywnej płaszczyźnie, albo naciśnij Enter, aby wstawić ją w początku płaszczyzny"
+
+msgid "{n} parts"
+msgstr "Części: {n}"
+
+msgid "Choose a part to insert"
+msgstr "Wybierz część do wstawienia"
+
+msgid "Add a library folder"
+msgstr "Dodaj folder biblioteki"
+
+msgid "Remove the folder from the library"
+msgstr "Usuń folder z biblioteki"
+
+msgid "Insert component"
+msgstr "Wstaw komponent"
+
+msgid "The folder does not exist"
+msgstr "Folder nie istnieje"
+
+msgid "There is no such part in the library"
+msgstr "W bibliotece nie ma takiej części"
+
+msgid "The library file has no bodies to insert"
+msgstr "Plik biblioteki nie zawiera brył do wstawienia"

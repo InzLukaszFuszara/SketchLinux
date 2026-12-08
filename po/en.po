@@ -1657,3 +1657,380 @@ msgstr "Where the tool frame comes from: the active plane, a typed vector, the s
 
 msgid "World"
 msgstr "World"
+
+# Milestone M2.6: the component library.
+
+msgid "Furniture"
+msgstr "Furniture"
+
+msgid "Kitchen"
+msgstr "Kitchen"
+
+msgid "Food"
+msgstr "Food"
+
+msgid "Household"
+msgstr "Household"
+
+msgid "Garden and nature"
+msgstr "Garden and nature"
+
+msgid "Vehicles"
+msgstr "Vehicles"
+
+msgid "Buildings and street"
+msgstr "Buildings and street"
+
+msgid "Brick"
+msgstr "Brick"
+
+msgid "Bridge"
+msgstr "Bridge"
+
+msgid "Door"
+msgstr "Door"
+
+msgid "Fence"
+msgstr "Fence"
+
+msgid "Fire hydrant"
+msgstr "Fire hydrant"
+
+msgid "House"
+msgstr "House"
+
+msgid "Ladder"
+msgstr "Ladder"
+
+msgid "Mailbox"
+msgstr "Mailbox"
+
+msgid "Stairs"
+msgstr "Stairs"
+
+msgid "Street light"
+msgstr "Street light"
+
+msgid "Tower"
+msgstr "Tower"
+
+msgid "Traffic cone"
+msgstr "Traffic cone"
+
+msgid "Apple"
+msgstr "Apple"
+
+msgid "Banana"
+msgstr "Banana"
+
+msgid "Carrot"
+msgstr "Carrot"
+
+msgid "Cherry"
+msgstr "Cherry"
+
+msgid "Egg"
+msgstr "Egg"
+
+msgid "Grapes"
+msgstr "Grapes"
+
+msgid "Lemon"
+msgstr "Lemon"
+
+msgid "Mushroom"
+msgstr "Mushroom"
+
+msgid "Onion"
+msgstr "Onion"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Pear"
+msgstr "Pear"
+
+msgid "Pineapple"
+msgstr "Pineapple"
+
+msgid "Pumpkin"
+msgstr "Pumpkin"
+
+msgid "Strawberry"
+msgstr "Strawberry"
+
+msgid "Watermelon"
+msgstr "Watermelon"
+
+msgid "Armchair"
+msgstr "Armchair"
+
+msgid "Bed"
+msgstr "Bed"
+
+msgid "Bench"
+msgstr "Bench"
+
+msgid "Bookshelf"
+msgstr "Bookshelf"
+
+msgid "Cabinet"
+msgstr "Cabinet"
+
+msgid "Chair"
+msgstr "Chair"
+
+msgid "Clock"
+msgstr "Clock"
+
+msgid "Crate"
+msgstr "Crate"
+
+msgid "Desk lamp"
+msgstr "Desk lamp"
+
+msgid "Mattress"
+msgstr "Mattress"
+
+msgid "Nightstand"
+msgstr "Nightstand"
+
+msgid "Picture frame"
+msgstr "Picture frame"
+
+msgid "Pillow"
+msgstr "Pillow"
+
+msgid "Sofa"
+msgstr "Sofa"
+
+msgid "Stool"
+msgstr "Stool"
+
+msgid "Table"
+msgstr "Table"
+
+msgid "Wall mirror"
+msgstr "Wall mirror"
+
+msgid "Wardrobe"
+msgstr "Wardrobe"
+
+msgid "Cactus"
+msgstr "Cactus"
+
+msgid "Flower"
+msgstr "Flower"
+
+msgid "Flower pot"
+msgstr "Flower pot"
+
+msgid "Pine tree"
+msgstr "Pine tree"
+
+msgid "Rake"
+msgstr "Rake"
+
+msgid "Rock"
+msgstr "Rock"
+
+msgid "Shell"
+msgstr "Shell"
+
+msgid "Shovel"
+msgstr "Shovel"
+
+msgid "Snowman"
+msgstr "Snowman"
+
+msgid "Starfish"
+msgstr "Starfish"
+
+msgid "Tree"
+msgstr "Tree"
+
+msgid "Watering can"
+msgstr "Watering can"
+
+msgid "Basket"
+msgstr "Basket"
+
+msgid "Book"
+msgstr "Book"
+
+msgid "Broom"
+msgstr "Broom"
+
+msgid "Bucket"
+msgstr "Bucket"
+
+msgid "Comb"
+msgstr "Comb"
+
+msgid "Dumbbell"
+msgstr "Dumbbell"
+
+msgid "Dustpan"
+msgstr "Dustpan"
+
+msgid "Eraser"
+msgstr "Eraser"
+
+msgid "Hairbrush"
+msgstr "Hairbrush"
+
+msgid "Pencil"
+msgstr "Pencil"
+
+msgid "Soap bar"
+msgstr "Soap bar"
+
+msgid "Toothbrush"
+msgstr "Toothbrush"
+
+msgid "Towel"
+msgstr "Towel"
+
+msgid "Bottle"
+msgstr "Bottle"
+
+msgid "Bowl"
+msgstr "Bowl"
+
+msgid "Chopsticks"
+msgstr "Chopsticks"
+
+msgid "Colander"
+msgstr "Colander"
+
+msgid "Cup"
+msgstr "Cup"
+
+msgid "Cutting board"
+msgstr "Cutting board"
+
+msgid "Fork"
+msgstr "Fork"
+
+msgid "Funnel"
+msgstr "Funnel"
+
+msgid "Jar"
+msgstr "Jar"
+
+msgid "Kettle"
+msgstr "Kettle"
+
+msgid "Ladle"
+msgstr "Ladle"
+
+msgid "Mug"
+msgstr "Mug"
+
+msgid "Plate"
+msgstr "Plate"
+
+msgid "Rolling pin"
+msgstr "Rolling pin"
+
+msgid "Saucer"
+msgstr "Saucer"
+
+msgid "Spatula"
+msgstr "Spatula"
+
+msgid "Spoon"
+msgstr "Spoon"
+
+msgid "Teapot"
+msgstr "Teapot"
+
+msgid "Tin can"
+msgstr "Tin can"
+
+msgid "Airplane"
+msgstr "Airplane"
+
+msgid "Boat"
+msgstr "Boat"
+
+msgid "Bus"
+msgstr "Bus"
+
+msgid "Helicopter"
+msgstr "Helicopter"
+
+msgid "Sailboat"
+msgstr "Sailboat"
+
+msgid "Toy car"
+msgstr "Toy car"
+
+msgid "Train"
+msgstr "Train"
+
+msgid "Truck"
+msgstr "Truck"
+
+msgid "Wheel"
+msgstr "Wheel"
+
+msgid "Library"
+msgstr "Library"
+
+msgid "Component library"
+msgstr "Component library"
+
+msgid "Find a part"
+msgstr "Find a part"
+
+msgid "All categories"
+msgstr "All categories"
+
+msgid "Your folders"
+msgstr "Your folders"
+
+msgid "Category"
+msgstr "Category"
+
+msgid "Insert"
+msgstr "Insert"
+
+msgid "Insert the chosen part at the origin of the active plane"
+msgstr "Insert the chosen part at the origin of the active plane"
+
+msgid "Add folder…"
+msgstr "Add folder…"
+
+msgid "Add a folder of .skl files to the library"
+msgstr "Add a folder of .skl files to the library"
+
+msgid "Library folders"
+msgstr "Library folders"
+
+msgid "Drag a part into the 3D view to stand it on the active plane, or press Enter to insert it at the plane's origin"
+msgstr "Drag a part into the 3D view to stand it on the active plane, or press Enter to insert it at the plane's origin"
+
+msgid "{n} parts"
+msgstr "{n} parts"
+
+msgid "Choose a part to insert"
+msgstr "Choose a part to insert"
+
+msgid "Add a library folder"
+msgstr "Add a library folder"
+
+msgid "Remove the folder from the library"
+msgstr "Remove the folder from the library"
+
+msgid "Insert component"
+msgstr "Insert component"
+
+msgid "The folder does not exist"
+msgstr "The folder does not exist"
+
+msgid "There is no such part in the library"
+msgstr "There is no such part in the library"
+
+msgid "The library file has no bodies to insert"
+msgstr "The library file has no bodies to insert"

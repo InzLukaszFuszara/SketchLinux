@@ -91,7 +91,9 @@ bundle exec rake i18n:check        # every message translated
 bundle exec rake bdd               # BDD scenarios through the Ruby gem, in English and Polish
 bundle exec rake verify:math       # independent mathematical verification
 reuse lint                         # licence headers (pip install reuse)
-bundle exec rake                   # i18n:check, bdd and verify:math together
+bundle exec rake rubocop           # Ruby style and lint (.rubocop.yml)
+bundle exec rake spec:gem          # unit tests of the gem's Ruby API (no program needed)
+bundle exec rake                   # rubocop, spec:gem, i18n:check, bdd and verify:math together
 ```
 
 `rake bdd` starts the real program, and some scenarios open its window. Without a desktop or
@@ -108,7 +110,6 @@ Slower checks, run nightly in CI:
 
 ```bash
 bundle exec rake bench                        # benchmarks with targets
-cargo mutants -p sketch-core                  # mutation testing (see CONTRIBUTING.md)
 cd fuzz && cargo +nightly fuzz run skl_loader # fuzzing (cargo install cargo-fuzz)
 ```
 

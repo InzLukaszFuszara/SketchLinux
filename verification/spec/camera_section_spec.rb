@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 require "spec_helper"
 
-def same_rotation(a, b, tol)
+def same_rotation?(a, b, tol)
   (Oracle::Quaternion.dot(a.map { Oracle::Vec.big(_1) }, b.map { Oracle::Vec.big(_1) }).abs - 1).abs <= tol
 end
 
@@ -40,9 +40,9 @@ RSpec.describe "[MATH-14.2] [MATH-14.3] drag quaternion and orientation update" 
       p1 = Oracle::Camera.sphere_point(c, d % 600, 800, 600, Rational(9, 10))
       expected = Oracle::Camera.orientation_after_drag(q_press, p0, p1)
       actual = SketchLinux::Native::Camera.orientation_after_drag(q_press.map(&:to_f), p0.map(&:to_f), p1.map(&:to_f))
-      expect(same_rotation(actual, expected, BigDecimal("1e-12"))).to be(true)
-      expect(same_rotation(SketchLinux::Native::Camera.drag_quaternion(p0.map(&:to_f), p1.map(&:to_f)),
-                           Oracle::Camera.drag_quaternion(p0, p1), BigDecimal("1e-12"))).to be(true)
+      expect(same_rotation?(actual, expected, BigDecimal("1e-12"))).to be(true)
+      expect(same_rotation?(SketchLinux::Native::Camera.drag_quaternion(p0.map(&:to_f), p1.map(&:to_f)),
+                            Oracle::Camera.drag_quaternion(p0, p1), BigDecimal("1e-12"))).to be(true)
     end
   end
 end
@@ -63,7 +63,7 @@ RSpec.describe "[MATH-14.4] slerp" do
       qb = Oracle::Camera.standard(b)
       expected = Oracle::Camera.slerp(qa, qb, Rational(ti, 1000))
       actual = SketchLinux::Native::Camera.slerp(qa.map(&:to_f), qb.map(&:to_f), ti / 1000.0)
-      expect(same_rotation(actual, expected, BigDecimal("1e-10"))).to be(true)
+      expect(same_rotation?(actual, expected, BigDecimal("1e-10"))).to be(true)
     end
   end
 end
@@ -72,8 +72,17 @@ RSpec.describe "[MATH-15.1] [MATH-15.2] section outline and clip distances" do
   # A 63-sided prism, radius 20: every horizontal cut is a regular 63-gon.
   let(:prism) do
     n = 63
-    pts = (0..1).flat_map { |ring| (0...n).map { |j| a = 2 * Math::PI * j / n; [20 * Math.cos(a), 20 * Math.sin(a), 10.0 * ring] } }
-    tris = (0...n).flat_map { |j| a = j; b = (j + 1) % n; [[a, b, b + n], [a, b + n, a + n]] }
+    pts = (0..1).flat_map do |ring|
+      (0...n).map do |j|
+        a = 2 * Math::PI * j / n
+        [20 * Math.cos(a), 20 * Math.sin(a), 10.0 * ring]
+      end
+    end
+    tris = (0...n).flat_map do |j|
+      a = j
+      b = (j + 1) % n
+      [[a, b, b + n], [a, b + n, a + n]]
+    end
     [pts, tris]
   end
 
@@ -93,7 +102,9 @@ RSpec.describe "[MATH-15.1] [MATH-15.2] section outline and clip distances" do
     native!
     property_of { [Array.new(3) { range(-50, 50) }, range(1, 20), boolean] }.check(1_000) do |point, depth, centred|
       expected = Oracle::Section.clip_distances([0, 0, 0], [0, 0, 100], depth, centred, point)
-      actual = SketchLinux::Native::Section.clip_distances([0.0, 0, 0], [0.0, 0, 100], depth.to_f, centred, point.map(&:to_f))
+      actual = SketchLinux::Native::Section.clip_distances(
+        [0.0, 0, 0], [0.0, 0, 100], depth.to_f, centred, point.map(&:to_f)
+      )
       expect_close(actual, expected, BigDecimal("1e-9"))
       inside = Oracle::Slab.contains?([0, 0, 0], [0, 0, 100], depth, centred, point)
       expect(expected.min >= 0).to eq(inside)

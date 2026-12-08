@@ -4,8 +4,8 @@
 # Universal selection (ROADMAP §3.4). Elements are stable references (SketchLinux::Ref).
 Ref = SketchLinux::Ref
 
-TOP_FACE = "face.normal.z > 0.9"
-BOTTOM_FACE = "face.normal.z < -0.9"
+TOP_FACE = "face.normal.z > 0.9".freeze
+BOTTOM_FACE = "face.normal.z < -0.9".freeze
 
 # "1 to 4, 7 to 8" → [1, 2, 3, 4, 7, 8]
 def numbers(text)

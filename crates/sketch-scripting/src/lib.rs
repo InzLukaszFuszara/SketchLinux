@@ -69,6 +69,11 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "component.place",
     "component.instances",
     "component.make_unique",
+    "library.list",
+    "library.folders",
+    "library.add_folder",
+    "library.remove_folder",
+    "library.insert",
     "tag.create",
     "tag.list",
     "tag.assign",
@@ -179,6 +184,8 @@ pub struct Host {
     called: BTreeSet<String>,
     /// What the last clicked plane origin snapped to (vertex, face or plane).
     last_snap: &'static str,
+    /// The user's component library folders (ROADMAP §7 M2).
+    library_folders: Vec<std::path::PathBuf>,
 }
 
 pub(crate) fn invalid_params(message: &str) -> Value {
@@ -412,6 +419,7 @@ impl Host {
             translate,
             called: BTreeSet::new(),
             last_snap: "plane",
+            library_folders: sketch_doc::library::default_folders(),
         }
     }
 
@@ -543,6 +551,16 @@ impl Host {
         Ok(p)
     }
 
+    /// The user's library folders, as `library.folders` reports them.
+    fn library_folders_json(&self) -> Value {
+        json!(
+            self.library_folders
+                .iter()
+                .map(|f| json!({"path": f.display().to_string(), "exists": f.is_dir()}))
+                .collect::<Vec<_>>()
+        )
+    }
+
     fn st(&self) -> &DocumentState {
         self.document.state()
     }
@@ -563,7 +581,10 @@ impl Host {
             ObjectKind::Instance { definition } => (
                 "instance",
                 json!({"definition": definition,
-                       "definition_name": st.definitions.get(definition).map(|d| d.name.clone())}),
+                       "definition_name": st.definitions.get(definition).map(|d| d.name.clone()),
+                       "library": st.definitions.get(definition).and_then(|d| d.library.clone()),
+                       "bounds": sketch_doc::library::world_bounds(st, id)
+                           .map(|(lo, hi)| json!({"min": lo.to_array(), "max": hi.to_array()}))}),
             ),
         };
         let mut v = json!({
@@ -1155,6 +1176,7 @@ impl Host {
             "timeline.",
             "selection.",
             "set.",
+            "library.",
         ];
         if doc_ns.iter().any(|ns| method.starts_with(ns)) {
             return self.dispatch_document(method, p);
@@ -1172,6 +1194,7 @@ impl Host {
                 let renderer = self.view.renderer.take();
                 self.view = View::default();
                 self.view.renderer = renderer;
+                self.library_folders = sketch_doc::library::default_folders();
                 Ok(json!({"locale": self.locale}))
             }
             "plane.active" => Ok(self.active_plane_json()),
@@ -2063,6 +2086,115 @@ impl Host {
                 )?;
                 Ok(self.object_json(id))
             }
+            // The component library (ROADMAP §7 M2).
+            "library.list" => {
+                use sketch_doc::library;
+                let items = library::items(&self.library_folders);
+                let tr = |id: &str| (self.translate)(&self.locale, id);
+                let query = p.get("query").and_then(Value::as_str).unwrap_or("");
+                let category = p.get("category").and_then(Value::as_str);
+                let found: Vec<Value> = library::search(&items, query, &tr)
+                    .into_iter()
+                    .filter(|i| category.is_none_or(|c| i.category == c))
+                    .map(|i| {
+                        let (source, path) = match &i.source {
+                            library::Source::Bundled => ("bundled", None),
+                            library::Source::File(p) => ("file", Some(p.display().to_string())),
+                        };
+                        json!({
+                            "id": i.id, "name": i.name, "label": tr(&i.name),
+                            "category": i.category,
+                            "category_label": tr(&library::category_label(&i.category)),
+                            "source": source, "path": path,
+                        })
+                    })
+                    .collect();
+                let categories: Vec<Value> = library::CATEGORIES
+                    .iter()
+                    .map(|(k, l)| json!({"key": k, "label": tr(l)}))
+                    .collect();
+                Ok(json!({"items": found, "categories": categories}))
+            }
+            "library.folders" => Ok(self.library_folders_json()),
+            "library.add_folder" => {
+                let path = std::path::PathBuf::from(param::<String>(p, "path")?);
+                if !path.is_dir() {
+                    return Err(self.message_error("The folder does not exist"));
+                }
+                if !self.library_folders.contains(&path) {
+                    self.library_folders.push(path);
+                }
+                Ok(self.library_folders_json())
+            }
+            "library.remove_folder" => {
+                let path = std::path::PathBuf::from(param::<String>(p, "path")?);
+                self.library_folders.retain(|f| *f != path);
+                Ok(self.library_folders_json())
+            }
+            "library.insert" => {
+                use sketch_doc::library;
+                // `item`: an id from library.list (or a path to a `.skl` file); `at`: a point,
+                // default the active plane's origin; the part stands on the active plane.
+                let id: String = param(p, "item")?;
+                let items = library::items(&self.library_folders);
+                let item = match library::find(&items, &id) {
+                    Some(i) => i.clone(),
+                    None if id.ends_with(".skl") && std::path::Path::new(&id).is_file() => {
+                        library::LibraryItem {
+                            id: id.clone(),
+                            name: library::display_name(
+                                &std::path::Path::new(&id)
+                                    .file_stem()
+                                    .unwrap_or_default()
+                                    .to_string_lossy(),
+                            ),
+                            category: String::new(),
+                            source: library::Source::File(id.clone().into()),
+                        }
+                    }
+                    None => {
+                        return Err(self.message_error(library::LibraryError::NoSuchItem.message_id()));
+                    }
+                };
+                let part = library::load(&item).map_err(|e| self.message_error(e.message_id()))?;
+                let plane = self.document.active_plane().clone();
+                let frame = plane.frame();
+                let at = match p.get("at") {
+                    None | Some(Value::Null) => plane.origin,
+                    Some(v) => match construction_input(v, self.st().unit)? {
+                        Input::Point(x) => x,
+                        _ => return Err(invalid_params("at: [x, y, z] or a text")),
+                    },
+                };
+                let name = match p.get("name").and_then(Value::as_str) {
+                    Some(n) => n.to_owned(),
+                    None => (self.translate)(&self.locale, &item.name),
+                };
+                let (op, instance) = self.document.plan_library_insert(
+                    &item,
+                    &part,
+                    &name,
+                    library::placement(&frame, at),
+                );
+                let reused = matches!(op, Operation::PlaceInstance { .. });
+                self.edit(op, p)?;
+                self.pick(
+                    PickMethod::Elements {
+                        elements: vec![ElementRef::Object(instance)],
+                        how: "library".into(),
+                    },
+                    &json!({"operator": "replace"}),
+                )?;
+                let definition = match self.st().objects.get(&instance).map(|o| &o.kind) {
+                    Some(sketch_doc::ObjectKind::Instance { definition }) => *definition,
+                    _ => Id(0),
+                };
+                let mut v = self.object_json(instance);
+                v["definition"] = json!(definition);
+                v["reused"] = json!(reused);
+                v["size"] = json!(part.size.to_array());
+                Ok(v)
+            }
             "component.instances" => {
                 let definition: Id = param(p, "definition")?;
                 if !self.st().definitions.contains_key(&definition) {
@@ -2548,5 +2680,201 @@ mod tests {
         let text = String::from_utf8(out).unwrap();
         assert_eq!(text.lines().count(), 2);
         assert!(text.contains("\"called\":[\"version\"]"));
+    }
+
+    /// A temporary folder with one `.skl` part: a 10 × 20 × 30 mm box at (5, 5, 5).
+    fn part_folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("skl-rpc-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("garden")).unwrap();
+        let mut doc = Document::new();
+        let id = doc.fresh_id();
+        doc.apply(Operation::AddBody {
+            id,
+            name: "House".into(),
+            mesh: Arc::new(sketch_doc::PolyMesh::cuboid(
+                DVec3::splat(5.0),
+                DVec3::new(10.0, 20.0, 30.0),
+            )),
+            parent: None,
+        })
+        .unwrap();
+        file::save(&doc, &dir.join("garden/bird_house.skl"), None).unwrap();
+        std::fs::write(dir.join("broken.skl"), "not a zip").unwrap();
+        dir
+    }
+
+    #[test]
+    fn library_lists_filters_and_translates() {
+        let mut h = Host::new(
+            "pl",
+            Box::new(|_, id| match id {
+                "Chair" => "Krzesło".into(),
+                "Furniture" => "Meble".into(),
+                other => other.into(),
+            }),
+        );
+        let r = call(&mut h, "library.list", json!({}))["result"].clone();
+        let bundled = r["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["source"] == json!("bundled"))
+            .count();
+        assert_eq!(bundled, 100);
+        assert_eq!(r["categories"].as_array().unwrap().len(), 7);
+        assert_eq!(
+            r["categories"][0],
+            json!({"key": "furniture", "label": "Meble"})
+        );
+        let r = call(&mut h, "library.list", json!({"query": "krzes"}))["result"].clone();
+        assert_eq!(
+            r["items"],
+            json!([{"id": "furniture/chair", "name": "Chair", "label": "Krzesło",
+                    "category": "furniture", "category_label": "Meble",
+                    "source": "bundled", "path": null}])
+        );
+        let r = call(&mut h, "library.list", json!({"category": "vehicles"}))["result"].clone();
+        assert_eq!(r["items"].as_array().unwrap().len(), 9);
+        let r = call(
+            &mut h,
+            "library.list",
+            json!({"query": "chair", "category": "food"}),
+        );
+        assert_eq!(r["result"]["items"], json!([]));
+    }
+
+    #[test]
+    fn library_insert_places_selects_and_reuses() {
+        let mut h = host();
+        // At a typed point; the part stands on the floor plan.
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "furniture/chair", "at": "100; 50; 0"}),
+        )["result"]
+            .clone();
+        assert_eq!(r["kind"], json!("instance"));
+        assert_eq!(r["name"], json!("Chair"));
+        assert_eq!(r["library"], json!("furniture/chair"));
+        assert_eq!(r["reused"], json!(false));
+        assert_eq!(r["translation"], json!([100.0, 50.0, 0.0]));
+        let (min, max) = (&r["bounds"]["min"], &r["bounds"]["max"]);
+        assert_eq!(min[2], json!(0.0));
+        let size: Vec<f64> = (0..3)
+            .map(|i| max[i].as_f64().unwrap() - min[i].as_f64().unwrap())
+            .collect();
+        assert_eq!(json!(size), r["size"]);
+        let first = r["id"].clone();
+        let definition = r["definition"].clone();
+        assert_eq!(
+            call(&mut h, "selection.get", json!({}))["result"]["items"],
+            json!([{"object": first}])
+        );
+        // Again, at the plane's origin: the same definition. `name` names a new component
+        // only; another instance carries the component's name, as with `component.place`.
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "furniture/chair", "name": "Second", "at": null}),
+        )["result"]
+            .clone();
+        assert_eq!(r["reused"], json!(true));
+        assert_eq!(r["definition"], definition);
+        assert_eq!(r["name"], json!("Chair"));
+        assert_eq!(r["translation"], json!([0.0, 0.0, 0.0]));
+        let undo = call(&mut h, "document.undo", json!({}));
+        assert_eq!(undo["result"]["label"], json!("Place instance"));
+        let undo = call(&mut h, "document.undo", json!({}));
+        assert_eq!(undo["result"]["label"], json!("Insert component"));
+        assert_eq!(h.st().objects.len(), 0);
+        assert!(h.st().definitions.is_empty());
+    }
+
+    #[test]
+    fn library_insert_refuses_bad_items_and_points() {
+        let mut h = host();
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "furniture/unicorn"}),
+        );
+        assert_eq!(
+            r["error"]["message"],
+            json!("There is no such part in the library")
+        );
+        let r = call(&mut h, "library.insert", json!({}));
+        assert_eq!(r["error"]["code"], json!(-32602));
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "kitchen/mug", "at": {"x": 1}}),
+        );
+        assert_eq!(r["error"]["code"], json!(-32602));
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "/no/such/part.skl"}),
+        );
+        assert_eq!(
+            r["error"]["message"],
+            json!("There is no such part in the library")
+        );
+        assert!(h.st().objects.is_empty());
+    }
+
+    #[test]
+    fn library_folders_add_insert_and_remove() {
+        let dir = part_folder("folders");
+        let mut h = host();
+        let before = call(&mut h, "library.folders", json!({}))["result"]
+            .as_array()
+            .unwrap()
+            .len();
+        let r = call(
+            &mut h,
+            "library.add_folder",
+            json!({"path": dir.join("missing").display().to_string()}),
+        );
+        assert_eq!(r["error"]["message"], json!("The folder does not exist"));
+        let path = dir.display().to_string();
+        let r = call(&mut h, "library.add_folder", json!({"path": path}));
+        let folders = r["result"].as_array().unwrap();
+        assert_eq!(folders.len(), before + 1);
+        assert_eq!(folders[before], json!({"path": path, "exists": true}));
+        // Adding it twice keeps one entry.
+        let r = call(&mut h, "library.add_folder", json!({"path": path}));
+        assert_eq!(r["result"].as_array().unwrap().len(), before + 1);
+        let r = call(&mut h, "library.list", json!({"query": "bird"}))["result"].clone();
+        let part = dir.join("garden/bird_house.skl").display().to_string();
+        assert_eq!(r["items"][0]["source"], json!("file"));
+        assert_eq!(r["items"][0]["path"], json!(part));
+        assert_eq!(r["items"][0]["category_label"], json!("Garden and nature"));
+        // A user part stands on its bottom centre, whatever the file holds.
+        let r = call(&mut h, "library.insert", json!({"item": part}))["result"].clone();
+        assert_eq!(r["name"], json!("Bird house"));
+        assert_eq!(
+            r["bounds"],
+            json!({"min": [-5.0, -10.0, 0.0], "max": [5.0, 10.0, 30.0]})
+        );
+        let broken = dir.join("broken.skl").display().to_string();
+        let r = call(&mut h, "library.insert", json!({"item": broken}));
+        assert_eq!(
+            r["error"]["message"],
+            json!("The file is not a SketchLinux document")
+        );
+        let r = call(&mut h, "library.remove_folder", json!({"path": path}));
+        assert_eq!(r["result"].as_array().unwrap().len(), before);
+        let r = call(&mut h, "library.list", json!({"query": "bird"}));
+        assert_eq!(r["result"]["items"], json!([]));
+        // A path to a `.skl` file still inserts, outside any library folder.
+        let r = call(&mut h, "library.insert", json!({"item": part}));
+        assert_eq!(r["result"]["reused"], json!(true));
+        // `reset` forgets the folders added.
+        call(&mut h, "library.add_folder", json!({"path": path}));
+        call(&mut h, "reset", json!({}));
+        let r = call(&mut h, "library.folders", json!({}));
+        assert_eq!(r["result"].as_array().unwrap().len(), before);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -4,7 +4,6 @@
 # Selection operators and region picks (ROADMAP §3.4), checked against the program through the
 # Ruby API (the selection lives in the GPL document crate, so there is no native binding).
 require "spec_helper"
-require "set"
 require "sketchlinux"
 
 PROGRAM = File.expand_path("../../target/debug/sketchlinux", __dir__)
@@ -37,7 +36,7 @@ module RegionOracle
   def orient(a, b, c) = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
   def cross?(a, b, c, d)
-    orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0
+    (orient(a, b, c) * orient(a, b, d)).negative? && (orient(c, d, a) * orient(c, d, b)).negative?
   end
 
   def edges(poly) = poly.each_index.map { |i| [poly[i], poly[(i + 1) % poly.size]] }

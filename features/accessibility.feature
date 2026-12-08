@@ -51,7 +51,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     And there should be controls named "Vase", "Torus" and "Cylinder"
 
   @M2
-  Scenario Outline: The outliner, the selection history and the timeline are accessible
+  Scenario Outline: The outliner, the selection history, the library and the timeline are accessible
     When the main window opens the reference file "v0-table.skl" on the "<panel>" panel with the timeline
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
@@ -62,6 +62,7 @@ Feature: Every control can be used with a screen reader and the keyboard
       | panel    | control       |
       | outliner | Leg           |
       | history  | All           |
+      | library  | Chair         |
 
   @M2
   Scenario Outline: A document named on the command line opens with its title

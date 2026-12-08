@@ -61,7 +61,7 @@ module SketchLinux
 
     private
 
-    def client! = @client or raise ConnectionError, "call SketchLinux.connect first"
+    def client! = @client || raise(ConnectionError, "call SketchLinux.connect first")
 
     def rpc(method, params = nil) = client!.call(method, params)
   end

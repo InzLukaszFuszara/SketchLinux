@@ -37,6 +37,8 @@ leg = doc.add_box(size: [5, 5, 72], name: "Leg")
 leg_component = doc.make_component([leg], name: "Leg")
 [[115, 0], [0, 75], [115, 75]].each { |x, y| leg_component.place(translation: [x, y, 0]) }
 
+doc.library.insert("furniture/chair", at: [60, -40, 0])   # a part from the component library
+
 furniture = doc.create_tag("Furniture")
 top.tags = [furniture]
 
