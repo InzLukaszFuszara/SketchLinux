@@ -590,6 +590,8 @@ pub enum Operation {
         /// The new settings.
         soft: SoftSelection,
     },
+    /// Turns the soft selection off: moves are rigid again.
+    ClearSoftSelection,
     /// Sets an object's physics tags for MuJoCo; `None` (or empty tags) removes them.
     SetMjcf {
         /// The body, group or instance.
@@ -659,6 +661,7 @@ impl Operation {
             Operation::DeleteSet { .. } => "Delete selection set",
             Operation::SetSection { .. } => "Change section",
             Operation::SetSoftSelection { .. } => "Change soft selection",
+            Operation::ClearSoftSelection => "Turn off soft selection",
             Operation::SetToolFrame { .. } => "Change tool frame",
             Operation::SetMjcf { .. } => "Change physics",
             Operation::SetMjcfModel { .. } => "Change simulation settings",
@@ -1330,6 +1333,11 @@ impl Operation {
                     return Err(DocError::WrongKind);
                 }
                 st.soft = Some(soft.clone());
+            }
+            Operation::ClearSoftSelection => {
+                if st.soft.take().is_none() {
+                    return Err(DocError::NoSuchElement);
+                }
             }
             Operation::Transform {
                 elements,

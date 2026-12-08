@@ -237,9 +237,14 @@ impl ViewState {
             .chain(ver.into_iter().map(|i| el(ElementKind::Vertex, i)))
             .chain(edg.into_iter().map(|i| el(ElementKind::Edge, i)))
             .collect();
-        // While the slab is in use, selected vertices outside it get the "selected
-        // elsewhere" marker instead of the plain one.
-        let slab = sketch_doc::overlay::slab_in_use(self.doc.state(), &self.doc.selection);
+        // While the slab is shown, selected vertices outside it get the "selected elsewhere"
+        // marker instead of the plain one. A hidden slab marks nothing: diamonds about an
+        // invisible slab read as stray copies of the model.
+        let slab =
+            sketch_doc::overlay::slab_in_use(self.doc.state(), &self.doc.selection).filter(|_| {
+                SectionMode::parse(&self.doc.state().section.mode)
+                    .is_some_and(|m| m != SectionMode::Off)
+            });
         self.see_through = sketch_doc::overlay::see_through(
             self.doc.state(),
             &self.doc.selection,
@@ -571,13 +576,25 @@ impl ViewState {
 
     /// Steps the slab through the model by its depth (`steps` may be negative).
     pub fn slice_through(&mut self, steps: f64) -> Result<(), DocError> {
-        self.edit_section(|s| s.height += steps * s.depth, false)
+        self.edit_section(
+            |s| {
+                show_slab(s);
+                s.height += steps * s.depth;
+            },
+            false,
+        )
     }
 
     /// Turns the slab about its reference point to face the camera.
     pub fn slab_follow_view(&mut self) -> Result<(), DocError> {
         let pov = Pov::canonical_from_normal(self.camera.axes().2)?;
-        self.edit_section(|s| turn_slab(s, pov), false)
+        self.edit_section(
+            |s| {
+                show_slab(s);
+                turn_slab(s, pov);
+            },
+            false,
+        )
     }
 
     /// Picks every element inside the slab with the selection filter; without an operator the
@@ -586,6 +603,10 @@ impl ViewState {
         let Some(slab) = sketch_doc::pick::SlabPick::of_section(&self.doc.state().section) else {
             return Err(SelectionError::BadSeed);
         };
+        // The slab is shown, so the picked elements and the ones left outside can be told apart.
+        if self.mode == SectionMode::Off {
+            let _ = self.edit_section(show_slab, false);
+        }
         let st = self.doc.state().clone();
         self.doc.selection.pick(
             &st,
@@ -1869,6 +1890,14 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
 fn place_slab(s: &mut Section, point: DVec3) {
     s.origin = point;
     s.height = 0.0;
+}
+
+/// Shows the slab (the Highlight mode) when no section mode shows it: moving or picking with
+/// an invisible slab would show nothing.
+fn show_slab(s: &mut Section) {
+    if SectionMode::effective(&s.mode, s.isolate) == SectionMode::Off {
+        s.mode = SectionMode::Highlight.name().to_lowercase();
+    }
 }
 
 /// Turns the slab to `pov` about its reference point.

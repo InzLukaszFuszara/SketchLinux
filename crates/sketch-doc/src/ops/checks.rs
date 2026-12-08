@@ -881,6 +881,13 @@ fn soft_selection_settings_are_checked() {
         .apply(&mut st)
         .unwrap();
     assert_eq!(st.soft, Some(ok));
+    let clear = Operation::ClearSoftSelection;
+    clear.apply(&mut st).unwrap();
+    assert_eq!(st.soft, None);
+    assert_eq!(clear.apply(&mut st), Err(DocError::NoSuchElement));
+    assert_eq!(clear.label(), "Turn off soft selection");
+    assert_eq!(clear.name(), "clear_soft_selection");
+    assert_eq!(clear.merge_after(&clear), None);
 }
 
 #[test]

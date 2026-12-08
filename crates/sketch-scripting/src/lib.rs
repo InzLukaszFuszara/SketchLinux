@@ -108,6 +108,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.set_soft",
     "selection.soft",
     "selection.soft_weights",
+    "selection.clear_soft",
     "set.create",
     "set.list",
     "set.elements",
@@ -2414,6 +2415,12 @@ impl Host {
                     self.edit(Operation::SetSoftSelection { soft }, p)?;
                 }
                 Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json))
+            }
+            "selection.clear_soft" => {
+                if self.st().soft.is_some() {
+                    self.edit(Operation::ClearSoftSelection, p)?;
+                }
+                Ok(Value::Null)
             }
             "selection.soft_weights" => {
                 let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);

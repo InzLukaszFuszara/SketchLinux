@@ -1445,8 +1445,8 @@ msgstr "Legenda mapy cieplnej"
 msgid "Soft"
 msgstr "Miękkie"
 
-msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
-msgstr "Pokaż miękkie zaznaczenie: mapę cieplną wag i pierścienie promieni do przeciągania"
+msgid "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
+msgstr "Włącz lub wyłącz miękkie zaznaczenie: przesunięcia słabną wraz z odległością od środka; mapa cieplna pokazuje wagi, a pierścienie promieni można przeciągać"
 
 msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
 msgstr "Promień wewnętrzny: pełna siła w środku, np. 10 mm lub 5 % (Enter)"
@@ -2209,3 +2209,6 @@ msgstr "Usuń płaszczyznę"
 
 msgid "Delete the active named plane; the floor plan stays"
 msgstr "Usuń aktywną nazwaną płaszczyznę; plan podłogi zostaje"
+
+msgid "Turn off soft selection"
+msgstr "Wyłącz miękkie zaznaczenie"

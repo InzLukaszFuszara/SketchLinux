@@ -189,3 +189,16 @@ Then("the slab at height {float} mm should be shown as a ghost") do |h|
   expect(ghosts.first["reference"][2]).to be_within(1e-9).of(h)
   expect(ghosts.first["normal"]).to be_close_to_vector([0, 0, 1], 1e-12)
 end
+
+When("I turn the soft selection off") do
+  soft.clear
+end
+
+Then("there should be no soft selection") do
+  expect(soft.set?).to be(false)
+  expect(soft.state).to be_nil
+end
+
+Then("the soft selection should have outer radius {float} mm") do |r|
+  expect(soft.r_out).to be_within(1e-9).of(r)
+end

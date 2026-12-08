@@ -1438,8 +1438,8 @@ msgstr "Heat map legend"
 msgid "Soft"
 msgstr "Soft"
 
-msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
-msgstr "Show the soft selection: heat map of the weights and radius rings you can drag"
+msgid "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
+msgstr "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
 
 msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
 msgstr "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
@@ -2202,3 +2202,6 @@ msgstr "Delete plane"
 
 msgid "Delete the active named plane; the floor plan stays"
 msgstr "Delete the active named plane; the floor plan stays"
+
+msgid "Turn off soft selection"
+msgstr "Turn off soft selection"
