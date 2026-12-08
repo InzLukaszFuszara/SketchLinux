@@ -92,7 +92,8 @@ bundle exec rake bdd               # BDD scenarios through the Ruby gem, in Engl
 bundle exec rake verify:math       # independent mathematical verification
 reuse lint                         # licence headers (pip install reuse)
 bundle exec rake rubocop           # Ruby style and lint (.rubocop.yml)
-bundle exec rake                   # rubocop, i18n:check, bdd and verify:math together
+bundle exec rake spec:gem          # unit tests of the gem's Ruby API (no program needed)
+bundle exec rake                   # rubocop, spec:gem, i18n:check, bdd and verify:math together
 ```
 
 `rake bdd` starts the real program, and some scenarios open its window. Without a desktop or

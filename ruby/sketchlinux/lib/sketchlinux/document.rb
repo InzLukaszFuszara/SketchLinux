@@ -313,7 +313,8 @@ module SketchLinux
     end
 
     # Inserts `item` (a {LibraryItem}, its id or a path to a `.skl` file) standing on the active
-    # plane at `at` (default: the plane's origin), and selects it.
+    # plane at `at` (default: the plane's origin), and selects it. `name` names the component
+    # the first time a part is inserted; later instances carry the component's name.
     # @return [Component]
     def insert(item, at: nil, name: nil)
       id = item.respond_to?(:id) ? item.id : item.to_s

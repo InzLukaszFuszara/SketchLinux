@@ -31,7 +31,8 @@ jobs:
         run: cargo run -p sketch-app -- --probe-vulkan
 
   rubocop:
-    # Style and lint of every Ruby file: the gem, the steps, the oracle and the scripts.
+    # Style and lint of every Ruby file (the gem, the steps, the oracle and the scripts), and
+    # the gem's unit tests, which need no program.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +40,8 @@ jobs:
         with: { ruby-version: "3.3", bundler-cache: true }
       - name: RuboCop
         run: bundle exec rubocop --format github --format progress
+      - name: Unit tests of the gem's Ruby API
+        run: bundle exec rake spec:gem
 
   bdd-and-verification:
     runs-on: ubuntu-24.04

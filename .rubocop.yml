@@ -46,11 +46,12 @@ Metrics/BlockLength:
     - "**/Rakefile"
     - "**/*.gemspec"
 
-# Complexity limits apply to the gem and the build scripts. The test steps, the independent
-# mathematical oracle and the benchmarks spell formulas out on purpose, so they are exempt.
+# Complexity limits apply to the gem and the build scripts. The test steps, the gem's unit
+# tests, the independent mathematical oracle and the benchmarks are exempt.
 Metrics:
   Exclude:
     - "features/**/*"
+    - "ruby/sketchlinux/spec/**/*"
     - "verification/**/*"
     - "benchmarks/**/*"
 Metrics/AbcSize:

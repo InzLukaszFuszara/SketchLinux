@@ -2681,4 +2681,200 @@ mod tests {
         assert_eq!(text.lines().count(), 2);
         assert!(text.contains("\"called\":[\"version\"]"));
     }
+
+    /// A temporary folder with one `.skl` part: a 10 × 20 × 30 mm box at (5, 5, 5).
+    fn part_folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("skl-rpc-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("garden")).unwrap();
+        let mut doc = Document::new();
+        let id = doc.fresh_id();
+        doc.apply(Operation::AddBody {
+            id,
+            name: "House".into(),
+            mesh: Arc::new(sketch_doc::PolyMesh::cuboid(
+                DVec3::splat(5.0),
+                DVec3::new(10.0, 20.0, 30.0),
+            )),
+            parent: None,
+        })
+        .unwrap();
+        file::save(&doc, &dir.join("garden/bird_house.skl"), None).unwrap();
+        std::fs::write(dir.join("broken.skl"), "not a zip").unwrap();
+        dir
+    }
+
+    #[test]
+    fn library_lists_filters_and_translates() {
+        let mut h = Host::new(
+            "pl",
+            Box::new(|_, id| match id {
+                "Chair" => "Krzesło".into(),
+                "Furniture" => "Meble".into(),
+                other => other.into(),
+            }),
+        );
+        let r = call(&mut h, "library.list", json!({}))["result"].clone();
+        let bundled = r["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["source"] == json!("bundled"))
+            .count();
+        assert_eq!(bundled, 100);
+        assert_eq!(r["categories"].as_array().unwrap().len(), 7);
+        assert_eq!(
+            r["categories"][0],
+            json!({"key": "furniture", "label": "Meble"})
+        );
+        let r = call(&mut h, "library.list", json!({"query": "krzes"}))["result"].clone();
+        assert_eq!(
+            r["items"],
+            json!([{"id": "furniture/chair", "name": "Chair", "label": "Krzesło",
+                    "category": "furniture", "category_label": "Meble",
+                    "source": "bundled", "path": null}])
+        );
+        let r = call(&mut h, "library.list", json!({"category": "vehicles"}))["result"].clone();
+        assert_eq!(r["items"].as_array().unwrap().len(), 9);
+        let r = call(
+            &mut h,
+            "library.list",
+            json!({"query": "chair", "category": "food"}),
+        );
+        assert_eq!(r["result"]["items"], json!([]));
+    }
+
+    #[test]
+    fn library_insert_places_selects_and_reuses() {
+        let mut h = host();
+        // At a typed point; the part stands on the floor plan.
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "furniture/chair", "at": "100; 50; 0"}),
+        )["result"]
+            .clone();
+        assert_eq!(r["kind"], json!("instance"));
+        assert_eq!(r["name"], json!("Chair"));
+        assert_eq!(r["library"], json!("furniture/chair"));
+        assert_eq!(r["reused"], json!(false));
+        assert_eq!(r["translation"], json!([100.0, 50.0, 0.0]));
+        let (min, max) = (&r["bounds"]["min"], &r["bounds"]["max"]);
+        assert_eq!(min[2], json!(0.0));
+        let size: Vec<f64> = (0..3)
+            .map(|i| max[i].as_f64().unwrap() - min[i].as_f64().unwrap())
+            .collect();
+        assert_eq!(json!(size), r["size"]);
+        let first = r["id"].clone();
+        let definition = r["definition"].clone();
+        assert_eq!(
+            call(&mut h, "selection.get", json!({}))["result"]["items"],
+            json!([{"object": first}])
+        );
+        // Again, at the plane's origin: the same definition. `name` names a new component
+        // only; another instance carries the component's name, as with `component.place`.
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "furniture/chair", "name": "Second", "at": null}),
+        )["result"]
+            .clone();
+        assert_eq!(r["reused"], json!(true));
+        assert_eq!(r["definition"], definition);
+        assert_eq!(r["name"], json!("Chair"));
+        assert_eq!(r["translation"], json!([0.0, 0.0, 0.0]));
+        let undo = call(&mut h, "document.undo", json!({}));
+        assert_eq!(undo["result"]["label"], json!("Place instance"));
+        let undo = call(&mut h, "document.undo", json!({}));
+        assert_eq!(undo["result"]["label"], json!("Insert component"));
+        assert_eq!(h.st().objects.len(), 0);
+        assert!(h.st().definitions.is_empty());
+    }
+
+    #[test]
+    fn library_insert_refuses_bad_items_and_points() {
+        let mut h = host();
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "furniture/unicorn"}),
+        );
+        assert_eq!(
+            r["error"]["message"],
+            json!("There is no such part in the library")
+        );
+        let r = call(&mut h, "library.insert", json!({}));
+        assert_eq!(r["error"]["code"], json!(-32602));
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "kitchen/mug", "at": {"x": 1}}),
+        );
+        assert_eq!(r["error"]["code"], json!(-32602));
+        let r = call(
+            &mut h,
+            "library.insert",
+            json!({"item": "/no/such/part.skl"}),
+        );
+        assert_eq!(
+            r["error"]["message"],
+            json!("There is no such part in the library")
+        );
+        assert!(h.st().objects.is_empty());
+    }
+
+    #[test]
+    fn library_folders_add_insert_and_remove() {
+        let dir = part_folder("folders");
+        let mut h = host();
+        let before = call(&mut h, "library.folders", json!({}))["result"]
+            .as_array()
+            .unwrap()
+            .len();
+        let r = call(
+            &mut h,
+            "library.add_folder",
+            json!({"path": dir.join("missing").display().to_string()}),
+        );
+        assert_eq!(r["error"]["message"], json!("The folder does not exist"));
+        let path = dir.display().to_string();
+        let r = call(&mut h, "library.add_folder", json!({"path": path}));
+        let folders = r["result"].as_array().unwrap();
+        assert_eq!(folders.len(), before + 1);
+        assert_eq!(folders[before], json!({"path": path, "exists": true}));
+        // Adding it twice keeps one entry.
+        let r = call(&mut h, "library.add_folder", json!({"path": path}));
+        assert_eq!(r["result"].as_array().unwrap().len(), before + 1);
+        let r = call(&mut h, "library.list", json!({"query": "bird"}))["result"].clone();
+        let part = dir.join("garden/bird_house.skl").display().to_string();
+        assert_eq!(r["items"][0]["source"], json!("file"));
+        assert_eq!(r["items"][0]["path"], json!(part));
+        assert_eq!(r["items"][0]["category_label"], json!("Garden and nature"));
+        // A user part stands on its bottom centre, whatever the file holds.
+        let r = call(&mut h, "library.insert", json!({"item": part}))["result"].clone();
+        assert_eq!(r["name"], json!("Bird house"));
+        assert_eq!(
+            r["bounds"],
+            json!({"min": [-5.0, -10.0, 0.0], "max": [5.0, 10.0, 30.0]})
+        );
+        let broken = dir.join("broken.skl").display().to_string();
+        let r = call(&mut h, "library.insert", json!({"item": broken}));
+        assert_eq!(
+            r["error"]["message"],
+            json!("The file is not a SketchLinux document")
+        );
+        let r = call(&mut h, "library.remove_folder", json!({"path": path}));
+        assert_eq!(r["result"].as_array().unwrap().len(), before);
+        let r = call(&mut h, "library.list", json!({"query": "bird"}));
+        assert_eq!(r["result"]["items"], json!([]));
+        // A path to a `.skl` file still inserts, outside any library folder.
+        let r = call(&mut h, "library.insert", json!({"item": part}));
+        assert_eq!(r["result"]["reused"], json!(true));
+        // `reset` forgets the folders added.
+        call(&mut h, "library.add_folder", json!({"path": path}));
+        call(&mut h, "reset", json!({}));
+        let r = call(&mut h, "library.folders", json!({}));
+        assert_eq!(r["result"].as_array().unwrap().len(), before);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

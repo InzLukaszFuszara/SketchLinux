@@ -42,6 +42,13 @@ namespace :gem do
   end
 end
 
+namespace :spec do
+  desc "Unit tests of the gem's Ruby API against a fake RPC client (no program needed)"
+  task :gem do
+    sh "bundle exec rspec --default-path ruby/sketchlinux/spec -I ruby/sketchlinux/spec"
+  end
+end
+
 namespace :verify do
   desc "Independent mathematical verification (oracle, properties, differential tests)"
   task math: :native do
@@ -85,4 +92,4 @@ rescue LoadError
   task(:rubocop) { abort "RuboCop is not installed: run bundle install" }
 end
 
-task default: %i[rubocop i18n:check bdd verify:math]
+task default: %i[rubocop spec:gem i18n:check bdd verify:math]

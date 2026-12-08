@@ -31,6 +31,7 @@ desktop. Report security problems privately, as described in [SECURITY.md](SECUR
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace                 # unit, property and Rust BDD (@core) tests
 bundle exec rubocop                    # Ruby style and lint; `rubocop -a` fixes the safe ones
+bundle exec rake spec:gem              # unit tests of the gem's Ruby API
 bundle exec rake bdd                   # BDD through the Ruby API, English and Polish
 bundle exec rake verify:math           # independent mathematical verification
 bundle exec rake bench                 # when touching geometry hot paths

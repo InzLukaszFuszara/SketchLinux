@@ -83,12 +83,14 @@ fn path() -> PathBuf {
 impl Settings {
     /// Loads the settings; missing or invalid keys keep their defaults.
     pub fn load() -> Self {
+        Self::load_from(&path())
+    }
+
+    /// Loads the settings from a key file.
+    fn load_from(path: &std::path::Path) -> Self {
         let mut s = Self::default();
         let file = glib::KeyFile::new();
-        if file
-            .load_from_file(path(), glib::KeyFileFlags::NONE)
-            .is_err()
-        {
+        if file.load_from_file(path, glib::KeyFileFlags::NONE).is_err() {
             return s;
         }
         let string = |k: &str| file.string(GROUP, k).ok().map(|v| v.to_string());
@@ -117,6 +119,11 @@ impl Settings {
 
     /// Saves the settings (errors are reported on stderr, never fatal).
     pub fn save(&self) {
+        self.save_to(&path());
+    }
+
+    /// Saves the settings to a key file.
+    fn save_to(&self, p: &std::path::Path) {
         let file = glib::KeyFile::new();
         file.set_string(GROUP, "unit", self.unit.symbol());
         file.set_string(
@@ -143,12 +150,72 @@ impl Settings {
             })
             .collect();
         file.set_value(GROUP, "library-folders", &folders);
-        let p = path();
         if let Some(dir) = p.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if let Err(e) = file.save_to_file(&p) {
+        if let Err(e) = file.save_to_file(p) {
             eprintln!("cannot save settings to {}: {e}", p.display());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_file(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("skl-settings-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.join("nested").join("settings.ini")
+    }
+
+    #[test]
+    fn settings_round_trip_with_library_folders() {
+        let file = temp_file("round-trip");
+        let s = Settings {
+            unit: Unit::Centimetre,
+            orbit_mode: OrbitMode::Turntable,
+            orbit_about_cursor: false,
+            style: StylePreference::Dark,
+            horizon: false,
+            silhouettes: false,
+            grid: false,
+            welcome_shown: true,
+            library_folders: vec![
+                PathBuf::from("/home/u/Parts"),
+                // Separators and escapes of the key-file list syntax survive.
+                PathBuf::from("/home/u/a;b"),
+                PathBuf::from("/home/u/back\\slash"),
+                PathBuf::from("/home/u/zażółć gęślą"),
+            ],
+        };
+        s.save_to(&file);
+        assert_eq!(Settings::load_from(&file), s);
+        std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn missing_or_empty_settings_keep_the_defaults() {
+        let file = temp_file("missing");
+        assert_eq!(Settings::load_from(&file), Settings::default());
+        Settings::default().save_to(&file);
+        let loaded = Settings::load_from(&file);
+        assert_eq!(loaded, Settings::default());
+        assert!(loaded.library_folders.is_empty());
+        // Unknown values fall back to the defaults, one key at a time.
+        std::fs::write(
+            &file,
+            "[sketchlinux]\nunit=furlong\nstyle=neon\ngrid=false\nlibrary-folders=/a;/b;\n",
+        )
+        .unwrap();
+        let loaded = Settings::load_from(&file);
+        assert_eq!(loaded.unit, Unit::Millimetre);
+        assert_eq!(loaded.style, StylePreference::System);
+        assert!(!loaded.grid);
+        assert_eq!(
+            loaded.library_folders,
+            [PathBuf::from("/a"), PathBuf::from("/b")]
+        );
+        std::fs::remove_dir_all(file.parent().unwrap().parent().unwrap()).unwrap();
     }
 }
