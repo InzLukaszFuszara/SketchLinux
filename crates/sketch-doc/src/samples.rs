@@ -20,14 +20,28 @@ pub const NAMES: [&str; 4] = ["vase", "torus", "cylinder", "box"];
 /// Id of the sample's body.
 pub const BODY: Id = Id(101);
 
-/// Ids in the `table` sample: the top, the leg's body, the leg's definition, its two
-/// instances and the group that holds them all.
-pub const TABLE: [Id; 6] = [Id(101), Id(102), Id(201), Id(202), Id(203), Id(300)];
+/// Ids in the `table` sample: the top, the leg's body, the leg's definition, its four
+/// instances (one in each corner) and the group that holds them all.
+pub const TABLE: [Id; 8] = [
+    Id(101),
+    Id(102),
+    Id(201),
+    Id(202),
+    Id(203),
+    Id(204),
+    Id(205),
+    Id(300),
+];
 
 /// A table for editing groups and components in place (ROADMAP §7 M3.12): a *Table* group
-/// holding a top and two instances of a *Leg* component. Not offered on the empty state.
+/// holding a top and four instances of a *Leg* component. Not offered on the empty state.
 fn table() -> Option<Document> {
-    let [top, leg, def, first, second, group] = TABLE;
+    let [top, leg, def, first, second, third, fourth, group] = TABLE;
+    let place = |id, x, y| Operation::PlaceInstance {
+        id,
+        definition: def,
+        transform: DAffine3::from_translation(DVec3::new(x, y, 0.0)),
+    };
     let mut base = DocumentState::default();
     let ops = [
         Operation::AddBody {
@@ -51,15 +65,13 @@ fn table() -> Option<Document> {
             name: "Leg".into(),
             members: vec![leg],
         },
-        Operation::PlaceInstance {
-            id: second,
-            definition: def,
-            transform: DAffine3::from_translation(DVec3::new(115.0, 55.0, 0.0)),
-        },
+        place(second, 115.0, 0.0),
+        place(third, 115.0, 55.0),
+        place(fourth, 0.0, 55.0),
         Operation::Group {
             id: group,
             name: "Table".into(),
-            members: vec![top, first, second],
+            members: vec![top, first, second, third, fourth],
         },
     ];
     for op in ops {
