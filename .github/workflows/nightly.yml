@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS gcc-mingw-w64-x86-64
       - uses: dtolnay/rust-toolchain@stable
         with: { components: clippy, targets: x86_64-pc-windows-gnu }
@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: EmbarkStudios/cargo-deny-action@v2
         with: { command: check licenses }
       - run: $APT update && $APT install $DEPS
@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@nightly
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-fuzz }
@@ -82,7 +82,7 @@ jobs:
         working-directory: fuzz
         # cargo-fuzz from install-action is a musl binary and would default to the musl target.
         run: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu ${{ matrix.target }} -- -max_total_time=600
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: "fuzz-${{ matrix.target }}", path: fuzz/artifacts }
 
@@ -91,14 +91,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Property tests, 4096 cases each
         env: { PROPTEST_CASES: "4096" }
         run: cargo test --release -p sketch-core -p sketch-doc
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: proptest-regressions
@@ -108,7 +108,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -124,7 +124,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS xvfb
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -138,7 +138,7 @@ jobs:
       - name: Scenarios in random order (pl)
         env: { SKETCHLINUX_LOCALE: pl }
         run: bundle exec cucumber --profile pl --order random
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: bdd-random-order, path: artifacts/ }
 
@@ -146,7 +146,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -157,7 +157,7 @@ jobs:
         # CPU targets fail only above 1.5 × the roadmap target and report anything over it.
         env: { BENCH_STRICT: "1", CRITERION_CI_FACTOR: "1.5" }
         run: bundle exec rake bench
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: benchmarks
@@ -170,7 +170,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-audit }
       - name: Workspace

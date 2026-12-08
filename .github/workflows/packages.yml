@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS file librsvg2-dev xvfb xdotool imagemagick
       - uses: dtolnay/rust-toolchain@stable
       - uses: ruby/setup-ruby@v1
@@ -40,7 +40,7 @@ jobs:
         run: |
           bundle exec cucumber
           SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: SketchLinux-AppImage
@@ -55,7 +55,7 @@ jobs:
     defaults:
       run: { shell: "msys2 {0}" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -88,7 +88,7 @@ jobs:
         run: |
           packaging/windows/window-test.ps1 -Program $env:SKETCHLINUX_EXE -Language pl -Screenshot smoke-windows-pl.png
           packaging/windows/window-test.ps1 -Program $env:SKETCHLINUX_EXE -Language en -Screenshot smoke-windows-en.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: SketchLinux-Windows
@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: $APT update && $APT install $DEPS
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
@@ -124,7 +124,7 @@ jobs:
         working-directory: pkg/gem-stage
         # The file name follows SketchLinux::VERSION, so a release needs no change here.
         run: mkdir -p pkg && gem build sketchlinux.gemspec && mv sketchlinux-*.gem pkg/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with: { name: "gems-${{ matrix.platform }}", path: pkg/gem-stage/pkg/*.gem }
 
   gem-install:
@@ -132,7 +132,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with: { name: gems-x86_64-linux, path: gems }
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3" }

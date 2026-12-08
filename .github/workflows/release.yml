@@ -40,13 +40,13 @@ jobs:
       VERSION: ${{ inputs.version || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Version matches the sources
         run: |
           VERSION="${VERSION#v}"; echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           grep -q "^version = \"$VERSION\"" Cargo.toml || { echo "Cargo.toml is not at $VERSION"; exit 1; }
           test -f "docs/releases/$VERSION.md" || { echo "missing docs/releases/$VERSION.md"; exit 1; }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with: { path: raw }
       - name: Collect the packages
         run: |
