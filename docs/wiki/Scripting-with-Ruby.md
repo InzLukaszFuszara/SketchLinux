@@ -3,7 +3,7 @@
 SketchLinux can be driven from Ruby with the **`sketchlinux` gem**. Every feature of the program
 is also available to scripts. In fact, the program's own tests use the same gem.
 
-> In version 0.2 a script starts its own SketchLinux **without a window** and works on its
+> In version 0.3 a script starts its own SketchLinux **without a window** and works on its
 > own document. Save the result and open it in the window. Scripts that add menu items and run
 > inside the open window (extensions) arrive in version 0.11.
 
@@ -13,14 +13,14 @@ You need Ruby 3.3 or newer. Download the gem for your computer from the
 [releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases) and install it:
 
 ```bash
-gem install sketchlinux-0.2.0-x86_64-linux.gem      # or …-aarch64-linux.gem
+gem install sketchlinux-0.3.0-x86_64-linux.gem      # or …-aarch64-linux.gem
 ```
 
 The gem starts the program named `sketchlinux`. If you use the AppImage or Windows, tell it
 where the program is:
 
 ```bash
-export SKETCHLINUX_BIN=/path/to/SketchLinux-0.2.0-x86_64.AppImage
+export SKETCHLINUX_BIN=/path/to/SketchLinux-0.3.0-x86_64.AppImage
 ```
 
 On Windows the program is `bin\sketchlinux.exe` in the installation folder, e.g.

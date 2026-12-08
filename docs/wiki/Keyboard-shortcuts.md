@@ -1,7 +1,7 @@
 # Keyboard shortcuts
 
 The window **Keyboard Shortcuts** (Ctrl+?) always lists the shortcuts of the version you run.
-This page lists them for version 0.2. *Ctrl* is the Control key.
+This page lists them for version 0.3. *Ctrl* is the Control key.
 
 ## Documents
 
@@ -74,7 +74,7 @@ keyboard focus. Click the view first if you were typing elsewhere.
 | Ctrl+, | Preferences |
 | F9 | Show or hide the side panel |
 | Ctrl+F1 | Collapse or expand the ribbon |
-| Alt+V, Alt+P, Alt+S, Alt+L | Ribbon tabs View, Plane, Section, Select |
+| Alt+V, Alt+P, Alt+S, Alt+L, Alt+M | Ribbon tabs View, Plane, Section, Select, Modify |
 
 ## Outliner
 

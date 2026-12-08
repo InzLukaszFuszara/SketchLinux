@@ -50,8 +50,8 @@ its mesh).
 ## Actuators, sites and more from Ruby
 
 Actuators (motors and servos that drive joints), sites, several joints per object, the
-inertia given by hand, damping and stiffness are set from a script (see [[Scripting with
-Ruby]]):
+inertia given by hand, damping and stiffness are set from a script (see
+[[Scripting with Ruby]]):
 
 ```ruby
 doc = SketchLinux.active_document

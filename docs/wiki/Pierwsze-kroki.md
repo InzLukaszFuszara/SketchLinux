@@ -1,11 +1,17 @@
 # Pierwsze kroki
 
-*Krótki przewodnik po polsku, dla wersji 0.2. Pełny podręcznik jest po angielsku: [[Home]].*
+*Krótki przewodnik po polsku, dla wersji 0.3. Pełny podręcznik jest po angielsku: [[Home]].*
 
 SketchLinux to wolny program do szkicowania w 3D dla Linuksa, oparty na krzywych Béziera.
-Program jest we wczesnej fazie rozwoju. W wersji 0.2 można oglądać modele, otwierać i zapisywać
-dokumenty, cofać każdą zmianę i zaznaczać elementy na wiele sposobów. **Narzędzi do rysowania
-jeszcze nie ma**: krzywe pojawią się w wersji 0.4.
+Program jest we wczesnej fazie rozwoju. W wersji 0.3 można:
+
+- oglądać modele, otwierać i zapisywać dokumenty i cofać każdą zmianę;
+- zaznaczać elementy na wiele sposobów, także warstwa po warstwie w przekroju;
+- ustawiać płaszczyzny szkicu;
+- przesuwać, obracać, skalować, odbijać i kopiować obiekty;
+- eksportować model do MuJoCo.
+
+**Narzędzi do rysowania jeszcze nie ma**: krzywe pojawią się w wersji 0.4.
 
 ![Okno SketchLinux po polsku, z kartą Zaznaczanie, historią zaznaczenia i zapytaniem](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-select-history-query-pl.png)
 
@@ -14,7 +20,7 @@ jeszcze nie ma**: krzywe pojawią się w wersji 0.4.
 Pobierz plik ze [strony wydań](https://github.com/InzLukaszFuszara/SketchLinux/releases):
 
 ```bash
-chmod +x SketchLinux-0.2.0-x86_64.AppImage && ./SketchLinux-0.2.0-x86_64.AppImage
+chmod +x SketchLinux-0.3.0-x86_64.AppImage && ./SketchLinux-0.3.0-x86_64.AppImage
 ```
 
 Na Windows (od wersji 0.3) uruchom instalator `SketchLinux-<wersja>-x86_64-setup.exe`: doda
@@ -28,13 +34,14 @@ obsługą Vulkan 1.2.
 
 - **Pasek nagłówka** u góry: przyciski cofania i ponawiania, nazwa dokumentu (• oznacza
   niezapisane zmiany) i **Menu główne** ☰.
-- **Wstążka** z kartami **Widok**, **Płaszczyzna**, **Przekrój** i **Zaznaczanie**. Kartę
-  otwiera Alt i podkreślona litera: Alt+W, Alt+P, Alt+R, Alt+Z. Ctrl+F1 zwija wstążkę. Gdy
+- **Wstążka** z kartami **Widok**, **Płaszczyzna**, **Przekrój**, **Zaznaczanie** i
+  **Modyfikuj**. Kartę otwiera Alt i podkreślona litera: Alt+W, Alt+P, Alt+R, Alt+Z, Alt+M. Ctrl+F1 zwija wstążkę. Gdy
   karta jest szersza od okna, na jej brzegu pojawia się strzałka: wskaż ją, a wstążka się
   przewinie. W wąskim oknie karty są w menu ☰ pod paskiem nagłówka.
 - Pole **Wymiary** pod wstążką służy do wpisywania wartości.
 - **Widok 3D** z **kostką nawigacyjną** w prawym górnym rogu.
-- **Panel boczny** (F9) ze stronami **Właściwości**, **Struktura** i **Historia**.
+- **Panel boczny** (F9) ze stronami **Właściwości**, **Struktura**, **Historia** i
+  **Biblioteka**.
 
 Przy pierwszym uruchomieniu pojawia się **Przewodnik powitalny**. Pusty dokument proponuje
 przykłady: **Wazon**, **Torus**, **Walec** i **Prostopadłościan**. Później są dostępne w ☰ →
@@ -70,6 +77,19 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   a zaznaczenie przelicza się od nowa. Kroki zaznaczania cofa Ctrl+Alt+Z, niezależnie od
   cofania zmian w modelu.
 
+## Płaszczyzny, przekroje i przekształcenia
+
+- Karta **Płaszczyzna** pochyla płaszczyznę szkicu trzema procentami (wektor płaszczyzny);
+  `0 %; 0 %; 0 %` to rzut poziomy. Pole **100 % =** mówi, jakiej długości odpowiada 100 %.
+  Więcej: [[Sketch planes]].
+- Karta **Przekrój** przecina model warstwą. Ctrl+M zmienia tryb (Wyłączony, Podświetlenie,
+  Prześwietlenie, Cięcie, Warstwa). **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
+  środku, a `[` i `]` przesuwają warstwę przez model.
+- Karta **Modyfikuj**: wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**, **Odbij**,
+  **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
+  **Kopia** przekształca kopię zamiast oryginału. Więcej: [[Moving and copying]].
+- Dwukrotne kliknięcie grupy albo komponentu otwiera go do edycji; Esc zamyka.
+
 ## Dokumenty, cofanie i oś czasu
 
 - Dokumenty to pliki `.skl`: **Otwórz** (Ctrl+O), **Zapisz** (Ctrl+S), **Zapisz jako…**
@@ -90,6 +110,7 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
 - **Paleta poleceń** (Ctrl+K): wpisz, co chcesz zrobić.
 - **Skróty klawiszowe** (Ctrl+?): wszystkie skróty.
 - Pełny podręcznik (po angielsku): [[Window and navigation]], [[Documents and files]],
-  [[Undo and timeline]], [[Selection]], [[Groups, components and tags]],
-  [[Keyboard shortcuts]], [[Troubleshooting]].
+  [[Undo and timeline]], [[Sketch planes]], [[Selection]], [[Moving and copying]],
+  [[Groups, components and tags]], [[Simulation in MuJoCo]], [[Keyboard shortcuts]],
+  [[Troubleshooting]].
 - Problemy zgłaszaj w [Issues](https://github.com/InzLukaszFuszara/SketchLinux/issues).

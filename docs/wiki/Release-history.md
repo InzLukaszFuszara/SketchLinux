@@ -6,6 +6,7 @@ Downloads are on the [releases page](https://github.com/InzLukaszFuszara/SketchL
 
 | Version | Milestone | Highlights | Notes |
 |---|---|---|---|
+| 0.3.0 | M3: planes, POV, section slabs and soft falloff | Sketch planes with the plane vector and the scale of 100 %, construction planes, section slabs and section planes, the tool frame with Move, Rotate, Scale, Mirror and Array, soft selection, editing groups and components in place, the component library, export to MuJoCo, an installer for Windows | [0.3.0](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.3.0.md) |
 | 0.2.0 | M2: document, undo, timeline and universal selection | `.skl` documents with autosave and crash recovery, undo of every change, the parametric timeline, the Select tab with operators, box select and queries, the selection history, groups, components, tags and the outliner | [0.2.0](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.2.0.md) |
 | 0.1.0 | M1: application shell and Vulkan viewport | The ribbon, the navigation cube with 26 views, orbiting about the point under the pointer, click selection, the inspector, the command palette, preferences, the dark theme | [0.1.0](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.1.0.md) |
 | 0.0.1 | M0: foundation | The first window, test harness and packages | [0.0.1](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/releases/0.0.1.md) |
@@ -14,7 +15,6 @@ Downloads are on the [releases page](https://github.com/InzLukaszFuszara/SketchL
 
 | Version | What it brings |
 |---|---|
-| 0.3 | Planes and section slabs as selection, soft falloff, transforms, export to MuJoCo (MJCF), an installer for Windows |
 | 0.4 | Bézier curve tools, the first drawing tools |
 | 0.5 | Advanced editing of curves, inspired by Inkscape |
 | 0.6 | Constraints and user parameters |

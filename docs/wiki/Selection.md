@@ -110,7 +110,7 @@ A **selection set** is a named selection stored in the document:
 - a **live** set keeps a recipe or a query and computes it again each time it is used, so it
   also finds elements that were added later.
 
-Sets are shown in the [[outliner|Groups, components and tags]]. In version 0.2 you create and
+Sets are shown in the [[outliner|Groups, components and tags]]. In version 0.3 you create and
 use them from scripts (`SketchLinux::SelectionSet`, see [[Scripting with Ruby]]). Buttons
 for sets in the window come in a later version.
 
@@ -197,5 +197,3 @@ and `N` axes: with `[1, 1, 3]` a point 3 mm along `N` counts as 1 mm away.
 - A slab will also select a band of nodes on a flat sketch once curves arrive (version 0.4).
 - **Lasso, touch and paint** regions, **edge loops and rings**, **faces within an angle** and
   **similar elements** already work from scripts. Tools for them in the window come later.
-- Faces, edges and vertices inside a component instance cannot be picked yet. A click picks
-  the whole instance until components can be opened for editing (version 0.3).

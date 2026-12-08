@@ -102,13 +102,11 @@ Objects also get the tags of the groups they are in.
 - A **locked** tag keeps everything that carries it from being selected or changed.
 - Queries can use tags: `tag == "Furniture"` (see [[Selection]]).
 
-## What the window can do in version 0.2
+## What the window can do in version 0.3
 
-*Version 0.3 adds editing in place (see above).*
-
-
-In version 0.2 you **see, select, rename, show, hide and delete** groups, components and tags
-in the window. You **create** them, place instances and use *Make unique* from scripts
+In version 0.3 you **see, select, rename, show, hide and delete** groups, components and tags
+in the window, **open** groups and components to edit them in place, and **insert** parts from
+the library. You **create** them, place instances and use *Make unique* from scripts
 (`Document#group`, `Document#make_component`, `Document#create_tag`; see
 [[Scripting with Ruby]]). Commands for them in the window come with the modelling tools.
 
