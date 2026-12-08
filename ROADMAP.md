@@ -472,12 +472,15 @@ q = normalize(q_press ⊗ q_drag⁻¹)                                          
 eye = c + q ⊗ (0, 0, d) ⊗ q*,   view matrix = rotation(q*) · translation(−eye)
 ```
 
-**Look at plane** turns the camera straight onto a plane: its axes become the plane's frame, so
-the camera looks along `−m`, `U` points right and `W` up, and the pivot moves to the plane's
-origin (shortcut `Shift+V`, command palette, Plane tab, Ruby `Camera#look_at_plane`):
+**Look at plane** turns the camera straight onto a plane from the side the camera is on (it
+never jumps behind the plane), with `W` up, and moves the pivot to the plane's origin
+(shortcut `Shift+V`, command palette, Plane tab, Ruby `Camera#look_at_plane`). With `b₀` the
+camera's back axis before the turn:
 
 ```
-q = quat([ u  w  m ])      columns: right = u, up = w, back = m                      [MATH-14.9]
+q = quat([  u  w  m ])   if b₀·m ≥ 0   (in front of the plane or edge-on)
+q = quat([ −u  w −m ])   otherwise     (behind it: U points left)
+                         columns: right, up, back                                    [MATH-14.9]
 ```
 
 **Animated transitions** (standard views, *look at plane*, navigation cube, zoom extents) use

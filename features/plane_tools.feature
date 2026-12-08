@@ -85,6 +85,16 @@ Feature: Placing, viewing and saving sketch planes
     And the camera's right axis should be the U axis of the plane "Roof"
     And the camera should turn in an animation
 
+  Scenario: Looking at a plane from behind keeps the camera behind it
+    # The camera never jumps to the other side of the plane; W stays up.
+    Given a new empty document
+    And a plane "Wall" with vector -100 % X, -100 % Y, 0 % Z
+    And the camera looks from the "Back"
+    When I look at the plane "Wall"
+    Then the camera's back axis should be opposite to the normal of the plane "Wall"
+    And the camera's up axis should be the W axis of the plane "Wall"
+    And the camera's right axis should point against the U axis of the plane "Wall"
+
   # Named planes
 
   @undoable @persist

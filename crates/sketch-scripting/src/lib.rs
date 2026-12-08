@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde_json::{Value, json};
-use sketch_core::camera::look_at_plane;
+use sketch_core::camera::look_at_plane_from;
 use sketch_core::construction::{GizmoChange, GizmoHandle, gizmo_drag};
 use sketch_core::units::{format_length, parse_length, parse_length_or_percent};
 use sketch_core::{Pov, PovEntry, PovParseError, Unit};
@@ -1435,7 +1435,10 @@ impl Host {
                     .unwrap_or(1.0)
                     .clamp(0.0, 1.0);
                 self.view.sync(&self.document);
-                let mut state = self.view.look_at(look_at_plane(&frame), frame.origin, t);
+                let back = self.view.camera.orientation * DVec3::Z;
+                let mut state =
+                    self.view
+                        .look_at(look_at_plane_from(&frame, back), frame.origin, t);
                 state["plane"] = json!(plane);
                 Ok(state)
             }

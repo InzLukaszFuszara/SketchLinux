@@ -27,8 +27,10 @@ module SketchLinux
       @client.call("camera.set_view", { view: name.to_s, progress: progress })
     end
 
-    # Looks straight at a plane (the active one by default): the camera's back axis becomes the
-    # plane normal, U points right and the plane's origin is centred ([MATH-14.9]). The result
+    # Looks straight at a plane (the active one by default) from the side the camera is on: in
+    # front of the plane the back axis becomes the plane normal and U points right; behind it,
+    # the camera stays behind (back axis = −normal, U to the left). W points up and the plane's
+    # origin is centred ([MATH-14.9]). The result
     # has `transition_ms`, as for #set_view.
     def look_at_plane(plane = nil, progress: 1.0)
       params = { progress: progress }

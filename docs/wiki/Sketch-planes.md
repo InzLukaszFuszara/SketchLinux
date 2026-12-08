@@ -71,7 +71,9 @@ Every plane passes through its **origin**. To move it:
 
 The grid of the active plane is drawn at its origin. **Plane grid** on the Plane tab hides it.
 **Look at plane** (`Shift+V`, also in the command palette) turns the camera straight onto
-the plane, with U to the right, and centres the origin.
+the plane and centres the origin. W points up. The camera stays on the side of the plane it is
+on. From the front (the side the normal N points to), U points right. From behind, you see the
+plane from behind, so U points left.
 
 ## Named planes
 
@@ -105,7 +107,7 @@ Scripts place, view and save planes like this:
 plane = doc.active_plane
 plane.origin_text = "0; 0; 3 m"
 plane.nudge(:u)                       # 10 % of the scale along U
-doc.camera.look_at_plane              # back axis = normal, U to the right
+doc.camera.look_at_plane              # from the camera's side, W up
 plane.save_as("Roof")                 # a named copy, now active
 ```
 

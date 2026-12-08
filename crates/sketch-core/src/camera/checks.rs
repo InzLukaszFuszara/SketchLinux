@@ -91,3 +91,33 @@ fn levelling_leaves_a_view_straight_down_alone_up_to_the_tolerance() {
     cam.level_horizon();
     assert_ne!(cam.orientation, more);
 }
+
+#[test]
+fn looking_at_a_plane_keeps_the_side_the_camera_is_on() {
+    let f = Frame::new(DVec3::new(5.0, 6.0, 7.0), Pov::new(0.0, 0.0, 100.0)).unwrap();
+    // In front (and edge-on): the front view.
+    for back in [f.n, f.n + f.u * 3.0, f.u] {
+        let q = look_at_plane_from(&f, back);
+        assert_abs_diff_eq!(q * DVec3::Z, f.n, epsilon = 1e-12);
+        assert_abs_diff_eq!(q * DVec3::X, f.u, epsilon = 1e-12);
+    }
+    // Behind: the camera stays behind, W up and U to the left, still a rotation.
+    for back in [-f.n, -f.n + f.w * 3.0] {
+        let q = look_at_plane_from(&f, back);
+        assert_abs_diff_eq!(q * DVec3::Z, -f.n, epsilon = 1e-12);
+        assert_abs_diff_eq!(q * DVec3::Y, f.w, epsilon = 1e-12);
+        assert_abs_diff_eq!(q * DVec3::X, -f.u, epsilon = 1e-12);
+        assert_abs_diff_eq!(q.length(), 1.0, epsilon = 1e-12);
+    }
+    // Just past edge-on on either side.
+    assert_abs_diff_eq!(
+        look_at_plane_from(&f, f.u - f.n * 1e-6) * DVec3::Z,
+        -f.n,
+        epsilon = 1e-12
+    );
+    assert_abs_diff_eq!(
+        look_at_plane_from(&f, f.u - f.n * 1e-12) * DVec3::Z,
+        f.n,
+        epsilon = 1e-12
+    );
+}

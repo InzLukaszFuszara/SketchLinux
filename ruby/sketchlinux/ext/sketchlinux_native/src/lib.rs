@@ -517,11 +517,15 @@ fn gizmo_ring_angle(
     ))
 }
 
-/// `Camera.look_at_plane(pov) → [w, x, y, z]` — `[MATH-14.9]`.
-fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>) -> Result<Vec<f64>, Error> {
+/// `Camera.look_at_plane(pov, back_now) → [w, x, y, z]` — `[MATH-14.9]`: the view onto the
+/// plane from the side of the camera's current back axis `back_now`.
+fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>, back_now: Vec<f64>) -> Result<Vec<f64>, Error> {
     let frame =
         Frame::new(DVec3::ZERO, pov(ruby, p)?).map_err(|e| arg_error(ruby, e.to_string()))?;
-    Ok(quat_out(sketch_core::camera::look_at_plane(&frame)))
+    Ok(quat_out(sketch_core::camera::look_at_plane_from(
+        &frame,
+        vec3(ruby, back_now)?,
+    )))
 }
 
 /// `ToolFrame.transform(origin, pov, kind, args, point) → [[x, y, z], …]` — the point moved by a
@@ -600,7 +604,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     cam.define_singleton_method("zoom_at", function!(camera_zoom_at, 7))?;
     cam.define_singleton_method("cube_view", function!(camera_cube_view, 3))?;
     cam.define_singleton_method("pivot_after_orbit", function!(camera_pivot_after_orbit, 4))?;
-    cam.define_singleton_method("look_at_plane", function!(camera_look_at_plane, 1))?;
+    cam.define_singleton_method("look_at_plane", function!(camera_look_at_plane, 2))?;
     let con = native.define_module("Construction")?;
     con.define_singleton_method("three_points", function!(construction_three_points, 3))?;
     con.define_singleton_method("tangent", function!(construction_tangent, 2))?;

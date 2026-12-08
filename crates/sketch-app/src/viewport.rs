@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use glam::{DQuat, DVec3};
 use gtk::{gdk, glib};
-use sketch_core::camera::{DragStart, look_at_plane, slerp, view_transition_ms};
+use sketch_core::camera::{DragStart, look_at_plane_from, slerp, view_transition_ms};
 use sketch_core::construction::{
     GizmoChange, GizmoHandle, Ray, gizmo_drag, gizmo_handle_at, gizmo_shapes, gizmo_size,
 };
@@ -1126,11 +1126,17 @@ impl Viewport {
         self.turn_to(view.orientation(), None);
     }
 
-    /// *Look at plane* (`[MATH-14.9]`): turns the camera straight onto the active plane, `U`
-    /// to the right, and centres its origin.
+    /// *Look at plane* (`[MATH-14.9]`): turns the camera straight onto the active plane from
+    /// the side it is on, `W` up, and centres the plane's origin.
     pub fn look_at_plane(&self) {
-        let frame = self.state.borrow().doc.active_plane().frame();
-        self.turn_to(look_at_plane(&frame), Some(frame.origin));
+        let (frame, back) = {
+            let st = self.state.borrow();
+            (
+                st.doc.active_plane().frame(),
+                st.camera.orientation * DVec3::Z,
+            )
+        };
+        self.turn_to(look_at_plane_from(&frame, back), Some(frame.origin));
         self.announce_plane();
     }
 
