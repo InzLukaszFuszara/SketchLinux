@@ -128,3 +128,15 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale |
       | en     |
       | pl     |
+
+  @M3
+  Scenario Outline: The open group or component and its breadcrumbs are announced
+    When the main window opens the "table" sample in "<locale>" with the object 202 open
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And the 3D view should announce that "Table › Leg" is open and how to close it
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |

@@ -128,3 +128,15 @@ Then("the tool frame source should be described as {string}") do |text|
   words = head.split(": ").map { SketchLinux.t(_1) }.join(": ")
   expect(control["description"]).to eq("#{words} (#{numbers}")
 end
+
+When("the main window opens the {string} sample in {string} with the object {int} open") do |sample, locale, id|
+  open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => sample, "SKETCHLINUX_OPEN" => id.to_s })
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("the 3D view should announce that {string} is open and how to close it") do |crumbs|
+  t = ->(id) { SketchLinux.t(id) }
+  description = @report["view_description"]
+  expect(description).to include("#{t.call("Editing")}: #{crumbs}")
+  expect(description).to include(t.call("Everything else is dimmed and cannot be picked; Esc closes it"))
+end

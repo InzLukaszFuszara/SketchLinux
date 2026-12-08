@@ -34,6 +34,36 @@ stays small.
 **Make unique** splits one instance off into its own definition, so that you can change it
 without changing the others.
 
+## Editing a group or component in place
+
+*Since version 0.3.*
+
+To change what is inside a group or a component, **open** it:
+
+- double-click it in the 3D view,
+- press **Enter** on it (or double-click it) in the outliner, or
+- select it and run **Open the selected group or component** from the command palette.
+
+Everything outside is dimmed and cannot be picked, and the context bar shows where you are, e.g.
+**Table › Leg**. Inside, you pick and change faces, edges and vertices as usual. Inside a
+component instance, every change goes to the definition, so **every instance changes**; moves
+are measured in the placement of the instance you opened, even when it is turned. To change only
+one instance, use *Make unique* first.
+
+Press **Esc** or click outside to close one level; *Close every open group and component* in the
+palette closes them all. When you close a group or instance, it is selected.
+
+Screen readers announce what is open and how to close it. From Ruby:
+
+```ruby
+leg = doc.find(202)      # an instance of "Leg" in the group "Table"
+leg.open                 # opens "Table" and then "Leg"
+doc.breadcrumbs          # => "Table › Leg"
+doc.editing.map(&:name)  # => ["Table", "Leg"]
+doc.close_editing        # closes "Leg" and returns it
+doc.close_editing(all: true)
+```
+
 ## Component library
 
 *Since version 0.3.*
@@ -73,6 +103,9 @@ Objects also get the tags of the groups they are in.
 - Queries can use tags: `tag == "Furniture"` (see [[Selection]]).
 
 ## What the window can do in version 0.2
+
+*Version 0.3 adds editing in place (see above).*
+
 
 In version 0.2 you **see, select, rename, show, hide and delete** groups, components and tags
 in the window. You **create** them, place instances and use *Make unique* from scripts

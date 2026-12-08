@@ -46,6 +46,9 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "document.find",
     "document.query",
     "document.mesh",
+    "editing.open",
+    "editing.close",
+    "editing.get",
     "document.undo",
     "document.redo",
     "document.undo_stack",
@@ -565,6 +568,19 @@ impl Host {
         self.document.state()
     }
 
+    /// The open groups and instances (ROADMAP §7 M3.12): the path, outermost first, and the
+    /// breadcrumbs as the context bar shows them (*Table › Leg*).
+    fn editing_json(&self) -> Value {
+        let path = self.document.editing();
+        let names = sketch_doc::editing::names(self.st(), path);
+        json!({
+            "path": path.iter().map(|id| self.object_json(*id)).collect::<Vec<_>>(),
+            "names": names,
+            "breadcrumbs": names.join(" › "),
+            "open": !path.is_empty(),
+        })
+    }
+
     fn object_json(&self, id: Id) -> Value {
         let st = self.st();
         let Some(o) = st.objects.get(&id) else {
@@ -591,6 +607,7 @@ impl Host {
             "id": id, "name": o.name, "kind": kind, "parent": o.parent,
             "tags": o.tags, "translation": o.transform.translation.to_array(),
             "visible": st.is_visible(id), "locked": st.is_locked(id),
+            "open": self.document.editing().contains(&id),
         });
         if let (Value::Object(m), Value::Object(e)) = (&mut v, extra) {
             m.extend(e);
@@ -980,12 +997,10 @@ impl Host {
 
     fn pick(&mut self, method: PickMethod, p: &Value) -> Result<Value, Value> {
         let operator = operator_param(p)?;
-        let st = self.document.state().clone();
+        // Kept to the open group or component (ROADMAP §7 M3.12).
         self.document
-            .selection
-            .pick(&st, method, operator)
+            .pick(method, operator)
             .map_err(|e| self.selection_error(&e))?;
-        self.document.selection_changed();
         Ok(self.selection_json())
     }
 
@@ -1177,6 +1192,7 @@ impl Host {
             "selection.",
             "set.",
             "library.",
+            "editing.",
         ];
         if doc_ns.iter().any(|ns| method.starts_with(ns)) {
             return self.dispatch_document(method, p);
@@ -1522,8 +1538,19 @@ impl Host {
                             .view
                             .element_of(&hit)
                             .map_or((Value::Null, Value::Null), |(e, o)| (json!(e), json!(o)));
+                        // `inside`: within the open group or component; what a click there
+                        // picks with the current filter (`null` outside, ROADMAP §7 M3.12).
+                        let target = crate::view::picked_kind(hit.element.kind).and_then(|k| {
+                            self.view.scene.click_target(
+                                self.document.state(),
+                                &self.document.selection.filter,
+                                k,
+                                hit.element.index as usize,
+                            )
+                        });
                         json!({"kind": hit.element.kind.name(), "element": element,
-                               "object": object, "point": hit.point.to_array()})
+                               "object": object, "point": hit.point.to_array(),
+                               "inside": self.view.is_inside(&hit), "target": target})
                     }
                 })
             }
@@ -1863,7 +1890,8 @@ impl Host {
                     .st()
                     .mesh(id)
                     .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
-                let t = self.st().world_transform(id);
+                // Seen through the open instances, if any (ROADMAP §7 M3.12).
+                let t = self.st().world_transform_via(id, self.document.editing());
                 Ok(json!({
                     "vertices": m.vertices.iter().map(|v| json!({"id": v.id,
                         "position": t.transform_point3(v.pos).to_array()})).collect::<Vec<_>>(),
@@ -1878,6 +1906,19 @@ impl Host {
                     }).collect::<Vec<_>>(),
                 }))
             }
+            "editing.open" => {
+                let id: Id = param(p, "id")?;
+                self.document.open(id).map_err(|e| self.domain(&e))?;
+                Ok(self.editing_json())
+            }
+            "editing.close" => {
+                let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
+                let closed = self.document.close(all);
+                let mut v = self.editing_json();
+                v["closed"] = json!(closed);
+                Ok(v)
+            }
+            "editing.get" => Ok(self.editing_json()),
             "document.query" => {
                 let text: String = param(p, "text")?;
                 let filter = Filter::default();
@@ -1942,7 +1983,7 @@ impl Host {
                     None => self.document.selection.items().iter().copied().collect(),
                 };
                 let delta = vec3(p, "delta")?;
-                let r = self.edit(Operation::Move { elements, delta }, p)?;
+                let r = self.edit(Operation::Move { elements, delta, via: Vec::new() }, p)?;
                 Ok(self.report(r))
             }
             "document.end_drag" => {

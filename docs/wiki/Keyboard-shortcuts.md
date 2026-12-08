@@ -30,7 +30,7 @@ This page lists them for version 0.2. *Ctrl* is the Control key.
 | Ctrl+click | Toggle |
 | Ctrl+Shift+click | Subtract from the selection |
 | Alt+click | Intersect with the selection |
-| Esc | Select none |
+| Esc | Close the open group or component; with none open, select none |
 | Ctrl+A | Select all that the filter allows |
 | Ctrl+I | Invert the selection |
 | Ctrl+] | Grow the selection |

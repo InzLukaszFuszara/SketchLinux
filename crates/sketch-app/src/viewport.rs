@@ -19,7 +19,7 @@ use sketch_core::construction::{
 };
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
-    DocError, Document, EditReport, ElementRef, FrameSource, Kind, Operation, Operator, PickMethod,
+    DocError, Document, EditReport, ElementRef, FrameSource, Operation, Operator, PickMethod,
     Section, SelectionError, SoftSelection, ToolFrame, TransformKind,
 };
 use sketch_render::{
@@ -74,6 +74,10 @@ pub struct ViewState {
     /// Its drawable scene with the maps to stable ids.
     pub doc_scene: sketch_doc::Scene,
     model_revision: Option<u64>,
+    /// The editing path the scene was built for (ROADMAP §7 M3.12).
+    editing: Vec<sketch_doc::Id>,
+    /// Triangles outside the open group or component, drawn dimmed.
+    dimmed: Vec<u32>,
     /// Display name of the document (file name or sample name; empty when untitled).
     pub name: String,
     /// Its file, once saved or opened.
@@ -195,8 +199,12 @@ impl ViewState {
     /// Brings the drawable scene, the highlight and the mirrored settings up to date with
     /// the document.
     pub fn sync(&mut self) {
-        if self.model_revision != Some(self.doc.model_revision()) {
-            self.doc_scene = sketch_doc::Scene::build(self.doc.state(), None);
+        if self.model_revision != Some(self.doc.model_revision())
+            || self.editing != self.doc.editing()
+        {
+            self.doc_scene = sketch_doc::Scene::build(self.doc.state(), self.doc.editing());
+            self.editing = self.doc.editing().to_vec();
+            self.dimmed = self.doc_scene.dimmed();
             self.model_revision = Some(self.doc.model_revision());
             // Process-wide, so that the renderer never reuses a cache of another mesh.
             static REVISIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -648,7 +656,10 @@ impl ViewState {
         let hit = self.pick(x, y);
         let element = hit
             .as_ref()
-            .and_then(|h| self.raw_element(h))
+            .and_then(|h| {
+                self.doc_scene
+                    .element_at(picked_kind(h.element.kind)?, h.element.index as usize)
+            })
             .map(|(e, _)| e);
         let ray = self.ray_at(x, y);
         let plane = self.doc.state().active_plane;
@@ -689,7 +700,10 @@ impl ViewState {
         let hit = self.pick(x, y);
         let element = hit
             .as_ref()
-            .and_then(|h| self.raw_element(h))
+            .and_then(|h| {
+                self.doc_scene
+                    .element_at(picked_kind(h.element.kind)?, h.element.index as usize)
+            })
             .map(|(e, _)| e);
         let ray = self.ray_at(x, y);
         let plane = self.doc.state().active_plane;
@@ -735,47 +749,68 @@ impl ViewState {
 
     /// Picks with a selection method and operator (`None`: sticky or replace).
     pub fn select(&mut self, method: PickMethod, operator: Option<Operator>) {
-        let st = self.doc.state().clone();
-        if let Err(e) = self.doc.selection.pick(&st, method, operator) {
+        // Kept to the open group or component (ROADMAP §7 M3.12).
+        if let Err(e) = self.doc.pick(method, operator) {
             eprintln!("selection failed: {}", e.message_id());
         }
-        self.doc.selection_changed();
         self.sync();
     }
 
-    /// The stable element of a GPU pick; an element whose kind the filter excludes stands
-    /// for its object.
-    pub fn element_of(&self, pick: &sketch_render::Pick) -> Option<ElementRef> {
-        let (element, object) = self.raw_element(pick)?;
-        let filter = &self.doc.selection.filter;
-        let kind = self.doc.state().kind_of(&element)?;
-        // Elements inside a component instance are edited by opening it (M3); until then a
-        // click picks the instance.
-        let inside_instance = element.body().is_some_and(|b| b != object)
-            && self.doc.state().kind_of(&ElementRef::Object(object)) == Some(Kind::Instance);
-        if filter.allows(kind) && !inside_instance {
-            Some(element)
-        } else {
-            let object_kind = self.doc.state().kind_of(&ElementRef::Object(object))?;
-            filter
-                .allows(object_kind)
-                .then_some(ElementRef::Object(object))
+    /// Opens a group or instance to edit it in place (ROADMAP §7 M3.12).
+    pub fn open_editing(&mut self, id: sketch_doc::Id) -> Result<(), DocError> {
+        let r = self.doc.open(id);
+        self.sync();
+        r
+    }
+
+    /// Closes the innermost open group or instance (or all of them) and selects it.
+    pub fn close_editing(&mut self, all: bool) -> Option<sketch_doc::Id> {
+        let closed = self.doc.close(all);
+        self.sync();
+        closed
+    }
+
+    /// The group or instance a double-click at a logical position opens: the object under
+    /// the pointer inside the open context, if it can be opened.
+    pub fn openable_at(&mut self, x: f64, y: f64) -> Option<sketch_doc::Id> {
+        let hit = self.pick(x, y)?;
+        let object = self.object_of(&hit)?;
+        self.doc.state().container_of(object).map(|_| object)
+    }
+
+    /// Whether a click at a logical position lands outside the open group or component (on
+    /// dimmed geometry or the background); always false while nothing is open.
+    pub fn click_is_outside(&mut self, x: f64, y: f64) -> bool {
+        if self.doc.editing().is_empty() {
+            return false;
+        }
+        match self.pick(x, y) {
+            None => true,
+            Some(hit) => self.object_of(&hit).is_none(),
         }
     }
 
-    /// The mesh element of a GPU pick and its top-level object, whatever the filter.
-    fn raw_element(&self, pick: &sketch_render::Pick) -> Option<(ElementRef, sketch_doc::Id)> {
-        let i = pick.element.index as usize;
-        let sc = &self.doc_scene;
-        Some(match pick.element.kind {
-            ElementKind::Face => (*sc.triangle_faces.get(i)?, *sc.triangle_objects.get(i)?),
-            ElementKind::Vertex => (*sc.vertices.get(i)?, *sc.vertex_objects.get(i)?),
-            ElementKind::Edge => {
-                let first = sc.mesh.edges.get(i)?[0] as usize;
-                (*sc.edges.get(i)?, *sc.vertex_objects.get(first)?)
-            }
-            ElementKind::Curve => return None,
-        })
+    /// What a click on a GPU pick selects (see `Scene::click_target`): an element whose kind
+    /// the filter excludes stands for its object, a closed instance for its contents, and
+    /// nothing outside an open group or component is picked (ROADMAP §7 M3.12).
+    pub fn element_of(&self, pick: &sketch_render::Pick) -> Option<ElementRef> {
+        self.doc_scene.click_target(
+            self.doc.state(),
+            &self.doc.selection.filter,
+            picked_kind(pick.element.kind)?,
+            pick.element.index as usize,
+        )
+    }
+
+    /// The object (in the open context) under a GPU pick, whatever the filter, if it lies
+    /// inside the open group or component.
+    fn object_of(&self, pick: &sketch_render::Pick) -> Option<sketch_doc::Id> {
+        let kind = picked_kind(pick.element.kind)?;
+        let index = pick.element.index as usize;
+        self.doc_scene
+            .is_inside(kind, index)
+            .then(|| self.doc_scene.element_at(kind, index).map(|(_, o)| o))
+            .flatten()
     }
 
     /// Diagnostics of the renderer, if Vulkan is available.
@@ -801,6 +836,7 @@ impl ViewState {
         scene.gizmo = self.gizmo;
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
         scene.selected = &self.selected;
+        scene.dimmed = &self.dimmed;
         scene.hovered = self.hovered;
         scene.theme = self.theme;
         scene.horizon = self.horizon;
@@ -860,6 +896,9 @@ pub struct Viewport {
     on_change: Rc<RefCell<Vec<Callback>>>,
     on_document: Rc<RefCell<Vec<Callback>>>,
     hover_pending: Rc<Cell<bool>>,
+    /// Set by a double-click that opened a group or instance, so its release does not also
+    /// select what lies under the pointer.
+    opened_by_click: Rc<Cell<bool>>,
     animation: Rc<Cell<Option<gtk::TickCallbackId>>>,
 }
 
@@ -882,6 +921,8 @@ impl Viewport {
             doc: Document::new(),
             doc_scene: sketch_doc::Scene::default(),
             model_revision: None,
+            editing: Vec::new(),
+            dimmed: Vec::new(),
             name: String::new(),
             path: None,
             revision: 0,
@@ -954,6 +995,7 @@ impl Viewport {
             on_change: Rc::default(),
             on_document: Rc::default(),
             hover_pending: Rc::default(),
+            opened_by_click: Rc::default(),
             animation: Rc::default(),
         };
         vp.connect();
@@ -1131,6 +1173,59 @@ impl Viewport {
         self.animation.set(Some(id));
     }
 
+    /// Opens a group or instance to edit it in place and tells screen readers (ROADMAP §7
+    /// M3.12). Returns the error's message id when it cannot be opened.
+    pub fn open_editing(&self, id: sketch_doc::Id) -> Result<(), &'static str> {
+        let r = self.state.borrow_mut().open_editing(id);
+        self.refresh();
+        self.notify_document();
+        self.announce_editing();
+        r.map_err(|e| e.message_id())
+    }
+
+    /// Closes the innermost open group or instance (or all of them); false if nothing was
+    /// open.
+    pub fn close_editing(&self, all: bool) -> bool {
+        let closed = self.state.borrow_mut().close_editing(all);
+        if closed.is_none() {
+            return false;
+        }
+        self.refresh();
+        self.notify_document();
+        self.announce_editing();
+        true
+    }
+
+    /// The breadcrumbs of the open groups and instances (*Table › Leg*), empty when nothing
+    /// is open.
+    pub fn breadcrumbs(&self) -> String {
+        let st = self.state.borrow();
+        sketch_doc::editing::names(st.doc.state(), st.doc.editing()).join(" › ")
+    }
+
+    /// Tells screen readers what is open, or that the model is back at the top level, and
+    /// keeps it as the 3D view's accessible description.
+    pub fn announce_editing(&self) {
+        let locale = self.state.borrow().locale.clone();
+        let t = |id: &str| crate::i18n::tr(&locale, id);
+        let crumbs = self.breadcrumbs();
+        let text = if crumbs.is_empty() {
+            t("Editing the whole model")
+        } else {
+            format!(
+                "{}: {}. {}",
+                t("Editing"),
+                crumbs,
+                t("Everything else is dimmed and cannot be picked; Esc closes it")
+            )
+        };
+        self.widget
+            .update_property(&[gtk::accessible::Property::Description(&text)]);
+        self.widget
+            .announce(&text, gtk::AccessibleAnnouncementPriority::Medium);
+        self.state.borrow_mut().description = text;
+    }
+
     /// Clears the selection (a recorded step of the selection history).
     pub fn clear_selection(&self) {
         self.state
@@ -1153,7 +1248,12 @@ impl Viewport {
                     return;
                 }
                 let (x, y) = st.pointer;
-                let hovered = st.pick(x, y).map(|p| p.element);
+                // Nothing outside an open group or component can be picked, so it is not
+                // pre-highlighted either.
+                let hovered = st
+                    .pick(x, y)
+                    .filter(|p| st.object_of(p).is_some())
+                    .map(|p| p.element);
                 let changed = hovered != st.hovered;
                 st.hovered = hovered;
                 changed
@@ -1177,6 +1277,11 @@ impl Viewport {
             self.refresh();
             self.notify_document();
             self.announce_plane();
+            return;
+        }
+        if operator_of(modifiers).is_none() && self.state.borrow_mut().click_is_outside(x, y) {
+            // A click outside the open group or component closes it (ROADMAP §7 M3.12).
+            self.close_editing(false);
             return;
         }
         {
@@ -1435,12 +1540,28 @@ impl Viewport {
             if let Some(d) = ended {
                 if d.band && d.moving {
                     this.finish_band((d.x0, d.y0), (d.x0 + dx, d.y0 + dy), d.modifiers);
-                } else if !d.moving && g.current_button() == 1 {
+                } else if !d.moving && g.current_button() == 1 && !this.opened_by_click.take() {
                     this.click(d.x0, d.y0, d.modifiers);
                 }
             }
         });
         self.widget.add_controller(drag);
+
+        // Double-click: open the group or instance under the pointer (ROADMAP §7 M3.12).
+        let double = gtk::GestureClick::builder().button(1).build();
+        let this = self.clone();
+        double.connect_pressed(move |_, n, x, y| {
+            if n != 2 {
+                return;
+            }
+            let target = this.state.borrow_mut().openable_at(x, y);
+            if let Some(id) = target
+                && this.open_editing(id).is_ok()
+            {
+                this.opened_by_click.set(true);
+            }
+        });
+        self.widget.add_controller(double);
 
         let motion = gtk::EventControllerMotion::new();
         let this = self.clone();
@@ -1556,7 +1677,10 @@ impl Viewport {
                     glib::Propagation::Stop
                 }
                 gdk::Key::Escape => {
-                    this.clear_selection();
+                    // Esc closes the open group or component first, then clears the selection.
+                    if !this.close_editing(false) {
+                        this.clear_selection();
+                    }
                     glib::Propagation::Stop
                 }
                 gdk::Key::bracketleft | gdk::Key::bracketright => {
@@ -1785,4 +1909,14 @@ pub fn slab_description(
         }
     }
     text
+}
+
+/// The document's name for a renderer element kind (curves are not document elements yet).
+fn picked_kind(kind: ElementKind) -> Option<sketch_doc::PickedKind> {
+    match kind {
+        ElementKind::Face => Some(sketch_doc::PickedKind::Face),
+        ElementKind::Vertex => Some(sketch_doc::PickedKind::Vertex),
+        ElementKind::Edge => Some(sketch_doc::PickedKind::Edge),
+        ElementKind::Curve => None,
+    }
 }

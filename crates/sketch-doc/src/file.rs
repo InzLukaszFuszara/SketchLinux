@@ -502,6 +502,7 @@ mod tests {
         doc.apply(Operation::Move {
             elements: vec![ElementRef::Object(inst)],
             delta: DVec3::Y * 3.5,
+            via: Vec::new(),
         })
         .unwrap();
         let _unused = doc.fresh_id();

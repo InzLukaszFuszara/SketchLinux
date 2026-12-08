@@ -637,6 +637,22 @@ module SketchLinux
     # Elements matching a query, without changing the selection.
     def query(text) = @client.call("document.query", { text: text })
 
+    # The open groups and instances, outermost first; empty when nothing is open
+    # (ROADMAP §7 M3.12).
+    # @return [Array<Element, Component>]
+    def editing = @client.call("editing.get")["path"].map { |o| element(o) }
+
+    # The breadcrumbs of the context bar, e.g. "Table › Leg" ("" when nothing is open).
+    def breadcrumbs = @client.call("editing.get")["breadcrumbs"]
+
+    # Closes the innermost open group or instance and selects it (Esc); with `all: true`
+    # closes everything open and selects the outermost. Returns the closed element, or nil
+    # when nothing was open.
+    def close_editing(all: false)
+      closed = @client.call("editing.close", { all: all })["closed"]
+      closed && find(closed)
+    end
+
     # Adds a box body; returns it.
     def add_box(size:, min: [0, 0, 0], name: "Box", parent: nil)
       element(@client.call("document.add_box", { size: size, min: min, name: name, parent: parent }.compact))

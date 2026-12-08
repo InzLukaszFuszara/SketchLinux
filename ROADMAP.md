@@ -5,7 +5,7 @@ changes are made by pull requests that edit this file.
 
 | | |
 |---|---|
-| **Status** | M0 (foundation) nearly done; M1 (application shell and Vulkan viewport) implemented and released as 0.1.0 (pre-release), waiting for the iGPU performance check and the first usability test; first parts of M3 (section display modes) running — see the checklists |
+| **Status** | M0 (foundation) nearly done; M1 (application shell and Vulkan viewport) implemented and released as 0.1.0 (pre-release), waiting for the iGPU performance check; the first usability test with participants took place during M2; first parts of M3 (section display modes) running — see the checklists |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
@@ -990,7 +990,8 @@ milestone added (§5.8).
       Polish) in `design/mockups/m1/`
 - [x] Usability recruitment kit: quotas, channels and privacy rules, screener and consent
       (English, Polish), anonymised register, M1 test plan, SUS (English, Polish)
-- [ ] Recruit the first five participants (people, not code: organised by the maintainers)
+- [x] Recruit the first five participants (people, not code: organised by the maintainers;
+      the first test with them took place during M2)
 
 **Exit:** the AppImage and the Flatpak open a libadwaita window titled "SketchLinux" in English
 and in Polish (window smoke test with screenshots in CI), and the test suites run in CI against
@@ -1036,8 +1037,8 @@ iGPU; `@render` and `@a11y` scenarios work on lavapipe; first usability test of 
 
 Status of the exit criteria: `viewport_navigation.feature` passes (no `@pending` left);
 `@render` and `@a11y` (`accessibility.feature`, GTK's test AT context under Xvfb) run on lavapipe
-in CI. Still open: measuring 60 fps on a real mid-range iGPU (lavapipe cannot show it) and the
-first usability test with participants (§5.6).
+in CI. The first usability test with participants (§5.6) took place during M2. Still open:
+measuring 60 fps on a real mid-range iGPU (lavapipe cannot show it).
 
 ### M2 — Document, undo, timeline and universal selection
 
@@ -1069,7 +1070,7 @@ Status of the exit criteria: `selection_rules.feature` passes; its curve rows ar
 `@undoable`: after the scenario, undoing every step restores the starting state hash and
 redoing restores the final one; the timeline records each edit (`timeline.feature`). The
 JSON-RPC coverage report lists no uncalled methods. Translations are complete
-(`rake i18n:check`).
+(`rake i18n:check`). The usability test with participants (§5.6) was carried out in M2.
 
 ### M3 — Planes, POV, section slabs and soft falloff
 
@@ -1128,8 +1129,12 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
       `[MATH-13.2]`–`[MATH-13.6]`: typed values, copies with new ids, timeline features, a
       dragged step merges into one undo step, preview in the see-through pass
-- [ ] **Open groups and component instances** to edit them in place (carried over from M2):
-      outside dimmed, picking inside an instance, edits change every instance, breadcrumbs
+- [x] **Open groups and component instances** to edit them in place (carried over from M2):
+      double-click, Enter in the outliner or the palette opens, Esc or a click outside closes;
+      the outside is dimmed and cannot be picked; faces, edges and vertices inside an instance
+      are picked and edited in the instance's placement, so every instance changes; breadcrumbs
+      (*Table › Leg*) in the context bar, announced to screen readers; Ruby `Element#open`,
+      `Document#editing`, `Document#close_editing`; `components.feature`
 - [x] **Ruby style and lint**: RuboCop (`.rubocop.yml`, `bundle exec rake rubocop`) checks the
       gem, the steps, the oracle and the scripts in CI; mutation testing (`cargo-mutants`) is no
       longer part of CI or the Nightly suite

@@ -101,6 +101,7 @@ fn apply(doc: &mut Document, e: &Edit) -> bool {
             let _ = doc.apply(Operation::Move {
                 elements: vec![ElementRef::Object(pick(*i))],
                 delta: DVec3::new(*d, -*d, 0.5 * *d),
+                via: Vec::new(),
             });
             false
         }

@@ -40,7 +40,7 @@ fn doc() -> DocumentState {
 
 #[test]
 fn buffers_map_back_to_elements() {
-    let scene = Scene::build(&doc(), None);
+    let scene = Scene::build(&doc(), &[]);
     assert_eq!(scene.mesh.positions.len(), 16);
     assert_eq!(scene.mesh.triangles.len(), 24);
     assert_eq!(scene.mesh.edges.len(), 24);
@@ -71,7 +71,7 @@ fn buffers_map_back_to_elements() {
 
 #[test]
 fn an_open_group_reports_its_children() {
-    let scene = Scene::build(&doc(), Some(Id(300)));
+    let scene = Scene::build(&doc(), &[Id(300)]);
     assert_eq!(scene.triangle_objects[12], Id(301));
     assert_eq!(scene.vertex_objects[8], Id(301));
     // Outside the open group objects report themselves.
@@ -90,14 +90,14 @@ fn hidden_objects_are_left_out() {
         },
     );
     st.objects.get_mut(&Id(300)).unwrap().tags.insert(Id(500));
-    let scene = Scene::build(&st, None);
+    let scene = Scene::build(&st, &[]);
     assert_eq!(scene.mesh.triangles.len(), 12);
     assert!(scene.triangle_objects.iter().all(|o| *o == Id(200)));
 }
 
 #[test]
 fn highlights_of_selected_elements_and_objects() {
-    let scene = Scene::build(&doc(), None);
+    let scene = Scene::build(&doc(), &[]);
     let sel = |e: &[ElementRef]| scene.highlight(&e.iter().copied().collect());
     assert_eq!(sel(&[]), (vec![], vec![], vec![]));
     assert_eq!(
@@ -123,11 +123,11 @@ fn highlights_of_selected_elements_and_objects() {
 
 #[test]
 fn a_mirrored_placement_keeps_its_faces_outwards() {
-    let plain = Scene::build(&doc(), None);
+    let plain = Scene::build(&doc(), &[]);
     let mut st = doc();
     st.objects.get_mut(&Id(200)).unwrap().transform =
         DAffine3::from_scale(DVec3::new(1.0, 1.0, -1.0));
-    let mirrored = Scene::build(&st, None);
+    let mirrored = Scene::build(&st, &[]);
     let [a, b, c] = plain.mesh.triangles[0];
     assert_eq!(mirrored.mesh.triangles[0], [a, c, b]);
     // The other box is placed normally and keeps its winding.

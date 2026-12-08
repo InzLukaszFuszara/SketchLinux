@@ -320,6 +320,11 @@ impl Selection {
         Ok(self.items.len())
     }
 
+    /// Keeps only the selected elements for which `keep` holds (not a recorded step).
+    pub fn retain(&mut self, keep: impl Fn(&ElementRef) -> bool) {
+        self.items.retain(|e| keep(e));
+    }
+
     /// Clears the selection (a recorded step).
     pub fn clear(&mut self, st: &DocumentState) {
         let _ = self.pick(st, PickMethod::None, Some(Operator::Replace));

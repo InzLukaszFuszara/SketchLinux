@@ -136,3 +136,99 @@ end
 Then("{string} should not have moved") do |name|
   expect(@named.fetch(name).translation).to eq(@before)
 end
+
+# --- Editing in place (ROADMAP §7 M3.12) ---------------------------------------------------
+
+EDIT_VIEWPORT = [800, 600].freeze
+
+Given("{int} more instance of {string} is placed") do |n, name|
+  step("#{n} more instances of \"#{name}\" are placed")
+end
+
+Given("both instances are grouped as {string}") do |name|
+  @groups ||= {}
+  @groups[name] = doc.group(@instances, name: name)
+end
+
+Given("the view looks down on the legs") do
+  doc.camera.set_view("Top")
+end
+
+def instance_named(which)
+  { "first" => @instances.first, "second" => @instances[1], "last" => @instances.last }.fetch(which)
+end
+
+When("I open the {word} instance") do |which|
+  instance_named(which).open
+end
+
+# The leg's top face, found in the definition of the open instance (or of the first one).
+def leg_top_face
+  holder = doc.editing.last || @instances.first
+  body = SketchLinux::Component.new(SketchLinux.client, holder.id).bodies.first
+  mesh = body.mesh
+  z = mesh["vertices"].to_h { |v| [v["id"], v["position"][2]] }
+  top = mesh["faces"].max_by { |f| f["vertices"].sum { |v| z[v] } / f["vertices"].size }
+  SketchLinux::Ref.face(body.id, top["id"])
+end
+
+When("I move the top face of the open leg by {int} mm along Z") do |mm|
+  doc.selection.pick([leg_top_face]) unless doc.selection.items == [leg_top_face]
+  doc.move([0, 0, mm])
+end
+
+Then("the breadcrumbs should read {string}") do |text|
+  expect(doc.breadcrumbs).to eq(text)
+end
+
+When("I close the open instance") do
+  @closed = doc.close_editing
+end
+
+When("I close everything that is open") do
+  @closed = doc.close_editing(all: true)
+end
+
+Then("nothing should be open") do
+  expect(doc.editing).to be_empty
+  expect(doc.breadcrumbs).to eq("")
+end
+
+Then("the {word} instance should be selected") do |which|
+  expect(doc.selection.items).to eq([instance_named(which).ref])
+end
+
+Then("the group {string} should be selected") do |name|
+  expect(doc.selection.items).to eq([@groups.fetch(name).ref])
+end
+
+Then("the editing path should be {string}, {string}") do |a, b|
+  expect(doc.editing.map(&:name)).to eq([a, b])
+  expect(doc.editing.last).to be_open
+end
+
+# Clicks the middle of an instance's top in the 3D view and selects what the click picks.
+When("I click the top of the {word} instance") do |which|
+  bounds = instance_named(which).bounds
+  centre = [0, 1].map { |i| (bounds["min"][i] + bounds["max"][i]) / 2.0 } + [bounds["max"][2]]
+  pixel = doc.camera.project(centre, viewport: EDIT_VIEWPORT)
+  @picked = doc.view.pick(pixel.map(&:round), viewport: EDIT_VIEWPORT, radius: 0)
+  expect(@picked).not_to be_nil, "nothing under the top of the #{which} instance"
+  target = @picked["target"]
+  target ? doc.selection.pick([target]) : doc.selection.clear
+end
+
+Then("the top face of the leg should be selected") do
+  expect(@picked["inside"]).to be(true)
+  expect(doc.selection.items).to eq([leg_top_face])
+end
+
+Then("the click should pick nothing, because the second instance is outside") do
+  expect(@picked["inside"]).to be(false)
+  expect(@picked["target"]).to be_nil
+  expect(doc.selection.items).to be_empty
+end
+
+When("I try to open the leg body") do
+  @error = capture_api_error { SketchLinux::Element.new(SketchLinux.client, @leg.id).open }
+end

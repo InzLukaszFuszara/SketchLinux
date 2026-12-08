@@ -734,6 +734,67 @@ impl DocumentState {
         t
     }
 
+    /// Where the children of a group or instance are stored: a group's own id, an instance's
+    /// definition. `None` for a body or a missing object.
+    pub fn container_of(&self, id: Id) -> Option<Id> {
+        match self.objects.get(&id)?.kind {
+            ObjectKind::Group => Some(id),
+            ObjectKind::Instance { definition } => Some(definition),
+            ObjectKind::Body(_) => None,
+        }
+    }
+
+    /// World placement of an object seen through the open instances `via` (outermost first,
+    /// as in an editing path, ROADMAP §7 M3.12). Where the chain of parents reaches a component
+    /// definition, it continues through the innermost instance in `via` that places it. Without
+    /// one, the placement stays in the definition's frame, like [`Self::world_transform`].
+    pub fn world_transform_via(&self, id: Id, via: &[Id]) -> DAffine3 {
+        let Some(obj) = self.objects.get(&id) else {
+            return DAffine3::IDENTITY;
+        };
+        let mut t = obj.transform;
+        let mut seen = vec![id];
+        let mut cur = obj.parent;
+        while let Some(p) = cur {
+            if let Some(o) = self.objects.get(&p) {
+                if seen.contains(&p) {
+                    break;
+                }
+                seen.push(p);
+                t = o.transform * t;
+                cur = o.parent;
+                continue;
+            }
+            let placed_by = via.iter().rposition(|i| {
+                matches!(self.objects.get(i).map(|o| &o.kind),
+                         Some(ObjectKind::Instance { definition }) if *definition == p)
+            });
+            if let Some(k) = placed_by {
+                return self.world_transform_via(via[k], &via[..k]) * t;
+            }
+            break;
+        }
+        t
+    }
+
+    /// World placement of the frame an object's own placement is given in (its parent's),
+    /// seen through the open instances `via` (see [`Self::world_transform_via`]).
+    pub fn parent_transform_via(&self, id: Id, via: &[Id]) -> DAffine3 {
+        match self.objects.get(&id).and_then(|o| o.parent) {
+            None => DAffine3::IDENTITY,
+            Some(p) if self.objects.contains_key(&p) => self.world_transform_via(p, via),
+            Some(definition) => via
+                .iter()
+                .rposition(|i| {
+                    matches!(self.objects.get(i).map(|o| &o.kind),
+                             Some(ObjectKind::Instance { definition: d }) if *d == definition)
+                })
+                .map_or(DAffine3::IDENTITY, |k| {
+                    self.world_transform_via(via[k], &via[..k])
+                }),
+        }
+    }
+
     /// The effective tags of an object: its own and those of its ancestors.
     pub fn effective_tags(&self, id: Id) -> BTreeSet<Id> {
         let mut tags = self

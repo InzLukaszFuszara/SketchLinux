@@ -2041,3 +2041,27 @@ msgstr "W bibliotece nie ma takiej części"
 
 msgid "The library file has no bodies to insert"
 msgstr "Plik biblioteki nie zawiera brył do wstawienia"
+
+msgid "Editing the whole model"
+msgstr "Edycja całego modelu"
+
+msgid "Editing"
+msgstr "Edycja"
+
+msgid "Everything else is dimmed and cannot be picked; Esc closes it"
+msgstr "Reszta jest przyciemniona i nie można jej wskazać; Esc zamyka edycję"
+
+msgid "Open the selected group or component"
+msgstr "Otwórz zaznaczoną grupę lub komponent"
+
+msgid "Close the open group or component"
+msgstr "Zamknij otwartą grupę lub komponent"
+
+msgid "Close every open group and component"
+msgstr "Zamknij wszystkie otwarte grupy i komponenty"
+
+msgid "Editing in place: Esc or a click outside closes it"
+msgstr "Edycja w miejscu: Esc lub kliknięcie na zewnątrz ją zamyka"
+
+msgid "Open the group or component that holds the element first"
+msgstr "Najpierw otwórz grupę lub komponent, który zawiera element"

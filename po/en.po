@@ -2034,3 +2034,27 @@ msgstr "There is no such part in the library"
 
 msgid "The library file has no bodies to insert"
 msgstr "The library file has no bodies to insert"
+
+msgid "Editing the whole model"
+msgstr "Editing the whole model"
+
+msgid "Editing"
+msgstr "Editing"
+
+msgid "Everything else is dimmed and cannot be picked; Esc closes it"
+msgstr "Everything else is dimmed and cannot be picked; Esc closes it"
+
+msgid "Open the selected group or component"
+msgstr "Open the selected group or component"
+
+msgid "Close the open group or component"
+msgstr "Close the open group or component"
+
+msgid "Close every open group and component"
+msgstr "Close every open group and component"
+
+msgid "Editing in place: Esc or a click outside closes it"
+msgstr "Editing in place: Esc or a click outside closes it"
+
+msgid "Open the group or component that holds the element first"
+msgstr "Open the group or component that holds the element first"

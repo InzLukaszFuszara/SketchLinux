@@ -182,6 +182,9 @@ pub struct Diagnostics {
     pub dmabuf_error: Option<String>,
 }
 
+/// Opacity of the background colour laid over what lies outside an open group or component.
+const DIMMED_ALPHA: f32 = 0.6;
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Vertex {
@@ -882,6 +885,27 @@ impl OffscreenRenderer {
         // X-ray: translucent outside
         if scene.mode == SectionMode::XRay {
             draws.push(Draw::XRay);
+        }
+
+        // Outside an open group or component (ROADMAP §7 M3.12): faded towards the background,
+        // so that what is being edited stands out.
+        let dimmed: Vec<u32> = scene
+            .dimmed
+            .iter()
+            .copied()
+            .filter(|i| (*i as usize) < mesh.triangles.len())
+            .collect();
+        if !dimmed.is_empty() {
+            let first = face_indices.len() as u32;
+            for f in &dimmed {
+                face_indices.extend(mesh.triangles[*f as usize]);
+            }
+            let [r, g, b] = scene.theme.background();
+            draws.push(Draw::Faces {
+                first,
+                count: (dimmed.len() * 3) as u32,
+                color: [r, g, b, DIMMED_ALPHA],
+            });
         }
 
         // Selection and hover: tint, outline (depth-tested and faintly see-through), markers.

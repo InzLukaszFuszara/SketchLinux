@@ -25,6 +25,10 @@ pub(crate) struct View {
     reduced_motion: bool,
     pub(crate) scene: sketch_doc::Scene,
     model_revision: Option<u64>,
+    /// The editing path the scene was built for (ROADMAP §7 M3.12).
+    editing: Vec<sketch_doc::Id>,
+    /// Triangles outside the open context.
+    dimmed: Vec<u32>,
     revision: u64,
     section: Section,
     /// The active section plane, which cuts the view while no section mode is on.
@@ -57,6 +61,8 @@ impl Default for View {
             reduced_motion: false,
             scene: sketch_doc::Scene::default(),
             model_revision: None,
+            editing: Vec::new(),
+            dimmed: Vec::new(),
             revision: 0,
             section: Section::default(),
             section_plane: None,
@@ -98,10 +104,12 @@ pub(crate) fn render_error(message: &str) -> Value {
 impl View {
     /// Rebuilds the scene after model changes and refreshes the highlight.
     pub(crate) fn sync(&mut self, doc: &Document) {
-        if self.model_revision != Some(doc.model_revision()) {
+        if self.model_revision != Some(doc.model_revision()) || self.editing != doc.editing() {
             // A previewed move belongs to the model it was started on.
             self.preview = None;
-            self.scene = sketch_doc::Scene::build(doc.state(), None);
+            self.scene = sketch_doc::Scene::build(doc.state(), doc.editing());
+            self.editing = doc.editing().to_vec();
+            self.dimmed = self.scene.dimmed();
             self.model_revision = Some(doc.model_revision());
             // Process-wide, so that a reset document never reuses a revision the shared
             // renderer still has cached for an earlier mesh.
@@ -202,6 +210,7 @@ impl View {
         scene.theme = self.theme;
         scene.horizon = self.horizon;
         scene.selected = &self.selected;
+        scene.dimmed = &self.dimmed;
         scene.revision = self.revision;
         scene.plane = self.plane;
         scene.plane_grid = self.plane_grid;
@@ -242,23 +251,14 @@ impl View {
 
     /// The stable element and object of a GPU pick.
     pub(crate) fn element_of(&self, pick: &Pick) -> Option<(ElementRef, sketch_doc::Id)> {
-        let i = pick.element.index as usize;
-        match pick.element.kind {
-            ElementKind::Face => Some((
-                *self.scene.triangle_faces.get(i)?,
-                *self.scene.triangle_objects.get(i)?,
-            )),
-            ElementKind::Vertex => Some((
-                *self.scene.vertices.get(i)?,
-                *self.scene.vertex_objects.get(i)?,
-            )),
-            ElementKind::Edge => {
-                let e = *self.scene.edges.get(i)?;
-                let first = self.scene.mesh.edges.get(i)?[0] as usize;
-                Some((e, *self.scene.vertex_objects.get(first)?))
-            }
-            ElementKind::Curve => None,
-        }
+        self.scene
+            .element_at(picked_kind(pick.element.kind)?, pick.element.index as usize)
+    }
+
+    /// Whether a GPU pick lies inside the open group or component.
+    pub(crate) fn is_inside(&self, pick: &Pick) -> bool {
+        picked_kind(pick.element.kind)
+            .is_some_and(|k| self.scene.is_inside(k, pick.element.index as usize))
     }
 
     fn slab(&self) -> Option<Slab> {
@@ -501,5 +501,15 @@ impl View {
             }
             _ => Err(json!({"code": -32601, "message": format!("Method not found: {method}")})),
         }
+    }
+}
+
+/// The document's name for a renderer element kind (curves are not document elements yet).
+pub(crate) fn picked_kind(kind: ElementKind) -> Option<sketch_doc::PickedKind> {
+    match kind {
+        ElementKind::Face => Some(sketch_doc::PickedKind::Face),
+        ElementKind::Vertex => Some(sketch_doc::PickedKind::Vertex),
+        ElementKind::Edge => Some(sketch_doc::PickedKind::Edge),
+        ElementKind::Curve => None,
     }
 }
