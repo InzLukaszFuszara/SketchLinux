@@ -21,6 +21,11 @@
 - Collapse the ribbon to its tabs with **Ctrl+F1** or by double-clicking a tab. Do the same
   again to expand it.
 - Hover over a button to see a tooltip with its shortcut.
+- When a tab is wider than the window, an arrow appears at the left or right edge of the
+  ribbon wherever there is more to see. Point at the arrow and the ribbon scrolls that way; a
+  click moves it by most of its width. The mouse wheel over the ribbon scrolls it sideways too.
+
+![The View tab scrolled to its end, with the arrow at the left edge](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-ribbon-arrows-pl.png)
 
 ### The side panel
 
@@ -31,8 +36,19 @@ Press **F9** to show or hide it. It has three pages:
 - **Outliner**: everything in the document (see [[Groups, components and tags]]).
 - **History**: the selection history (see [[Selection]]).
 
-On a narrow window (below about 640 px) the side panel opens as a separate sheet, and the
-ribbon shows fewer captions. SketchLinux works down to a width of 360 px.
+On a narrower window (below about 1000 px) the ribbon hides the captions under its buttons.
+On a narrow window (below about 640 px):
+
+- the side panel opens as a separate sheet;
+- the tabs become a menu: the button ☰ under the header bar names the current tab and opens
+  the list of all tabs;
+- the header bar keeps only undo, redo and the main menu: **Open**, **Save**, the
+  **Command palette** and the **Inspector** are in the main menu ☰.
+
+![A window 360 px wide: the tabs in a menu, the arrow at the right edge of the ribbon](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-narrow-tabs-menu-en.png)
+
+SketchLinux works down to a width of 360 px. On a low screen, a menu that does not fit scrolls up
+and down (with the wheel or its scroll bar).
 
 ### Command palette
 

@@ -45,6 +45,14 @@ Feature: Every control can be used with a screen reader and the keyboard
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
 
+  @i18n
+  Scenario: A phone-sized window has the tabs as a menu and a ribbon that scrolls with arrows
+    When the main window opens at 360 × 640 px
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And the ribbon tabs should be a menu naming the "View" tab
+    And the ribbon should offer the arrow "Scroll the ribbon right" but not "Scroll the ribbon left"
+
   Scenario: The empty document offers the samples
     When the main window opens without a document
     Then every control should have an accessible name

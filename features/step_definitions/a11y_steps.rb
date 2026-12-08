@@ -13,6 +13,10 @@ When("the main window opens in {string} at {int} × {int} px") do |locale, w, h|
   open_window(locale: locale, size: [w, h])
 end
 
+When("the main window opens at {int} × {int} px") do |w, h|
+  open_window(size: [w, h])
+end
+
 When("the main window opens on the {string} tab") do |tab|
   open_window(env: { "SKETCHLINUX_TAB" => tab })
 end
@@ -117,6 +121,21 @@ end
 Then("there should be controls named {string}") do |name|
   texts = @report["controls"].map { _1["text"] }
   expect(texts).to include(a_string_including(SketchLinux.t(name)))
+end
+
+Then("the ribbon tabs should be a menu naming the {string} tab") do |tab|
+  menu = @report["controls"].find { _1["tooltip"] == SketchLinux.t("Choose a ribbon tab") }
+  expect(menu).not_to be_nil, "no menu of ribbon tabs"
+  expect(menu["type"]).to eq("GtkMenuButton")
+  expect(menu["text"]).to start_with(SketchLinux.t("_#{tab}").delete("_"))
+  # The tabs side by side are hidden; only the menu offers them.
+  expect(@report["controls"].map { _1["type"] }).not_to include("GtkStackSwitcher")
+end
+
+Then("the ribbon should offer the arrow {string} but not {string}") do |shown, hidden|
+  tips = @report["controls"].map { _1["tooltip"].to_s }
+  expect(tips).to include(a_string_starting_with(SketchLinux.t(shown)))
+  expect(tips).not_to include(a_string_starting_with(SketchLinux.t(hidden)))
 end
 
 # A description such as "Frame: Active plane (0 %; …)" is compared after translating the words

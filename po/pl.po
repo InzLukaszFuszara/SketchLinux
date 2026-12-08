@@ -2188,3 +2188,18 @@ msgstr "Wpisz liczby oddzielone spacjami"
 
 msgid "No joint"
 msgstr "Bez przegubu"
+
+msgid "Scroll the ribbon left"
+msgstr "Przewiń wstążkę w lewo"
+
+msgid "Scroll the ribbon right"
+msgstr "Przewiń wstążkę w prawo"
+
+msgid "point at the arrow to scroll, click to jump"
+msgstr "wskaż strzałkę, aby przewijać, kliknij, aby przeskoczyć"
+
+msgid "Choose a ribbon tab"
+msgstr "Wybierz kartę wstążki"
+
+msgid "Ribbon tabs"
+msgstr "Karty wstążki"

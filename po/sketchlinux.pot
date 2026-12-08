@@ -2177,3 +2177,18 @@ msgstr ""
 
 msgid "No joint"
 msgstr ""
+
+msgid "Scroll the ribbon left"
+msgstr ""
+
+msgid "Scroll the ribbon right"
+msgstr ""
+
+msgid "point at the arrow to scroll, click to jump"
+msgstr ""
+
+msgid "Choose a ribbon tab"
+msgstr ""
+
+msgid "Ribbon tabs"
+msgstr ""

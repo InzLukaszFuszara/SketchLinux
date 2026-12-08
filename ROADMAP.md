@@ -734,7 +734,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
 
 - Breakpoints (`AdwBreakpoint`): wide — all panels; medium — inspector as overlay, ribbon
   captions hidden; narrow (≥ 360 px, tablets, convertibles) — ribbon collapsed to tabs with a
-  scrollable row of symbols, inspector as a bottom sheet.
+  scrollable row of symbols, inspector as a bottom sheet. *(M3: a ribbon wider than the window
+  shows arrows at its edges that scroll it while pointed at; below 640 sp the tabs become a menu
+  and the header bar moves Open, Save, the palette and the inspector into the main menu.)*
 - Touch and pen: targets ≥ 44 × 44 px in touch mode, two-finger orbit/zoom, pen pressure for
   pencil and sculpt brushes, palm rejection while drawing.
 - HiDPI and fractional scaling; light, dark and high-contrast styles; system accent colour.

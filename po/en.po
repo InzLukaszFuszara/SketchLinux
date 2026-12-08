@@ -2181,3 +2181,18 @@ msgstr "Type numbers separated by spaces"
 
 msgid "No joint"
 msgstr "No joint"
+
+msgid "Scroll the ribbon left"
+msgstr "Scroll the ribbon left"
+
+msgid "Scroll the ribbon right"
+msgstr "Scroll the ribbon right"
+
+msgid "point at the arrow to scroll, click to jump"
+msgstr "point at the arrow to scroll, click to jump"
+
+msgid "Choose a ribbon tab"
+msgstr "Choose a ribbon tab"
+
+msgid "Ribbon tabs"
+msgstr "Ribbon tabs"
