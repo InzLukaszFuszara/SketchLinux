@@ -28,7 +28,7 @@ pub fn clip_distances(slab: &Slab, x: DVec3) -> (f64, f64) {
 pub fn plane_section(mesh: &TriMesh, n: DVec3, offset: f64) -> Vec<Vec<DVec3>> {
     let dist: Vec<f64> = mesh.positions.iter().map(|p| n.dot(*p) - offset).collect();
     let above = |i: u32| dist[i as usize] >= 0.0;
-    let key = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
+    let key = |a: u32, b: u32| (a.min(b), a.max(b));
     let point = |a: u32, b: u32| {
         let (pa, pb) = (mesh.positions[a as usize], mesh.positions[b as usize]);
         let (da, db) = (dist[a as usize], dist[b as usize]);

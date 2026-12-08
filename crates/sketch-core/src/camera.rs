@@ -265,6 +265,13 @@ pub fn view_transition_ms(reduced_motion: bool) -> u32 {
     if reduced_motion { 0 } else { 250 }
 }
 
+/// Whether two orientations are so close (`ω < 10⁻⁶`) that `slerp` interpolates them
+/// linearly. `.cargo/mutants.toml` skips `<` → `<=` here: both ways agree to the last bit
+/// at such angles.
+fn nearly_equal_angle(omega: f64) -> bool {
+    omega < 1e-6
+}
+
 /// Spherical linear interpolation along the shortest arc — `[MATH-14.4]`.
 pub fn slerp(q0: DQuat, q1: DQuat, t: f64) -> DQuat {
     let mut q1 = q1;
@@ -274,7 +281,7 @@ pub fn slerp(q0: DQuat, q1: DQuat, t: f64) -> DQuat {
         dot = -dot;
     }
     let omega = dot.clamp(-1.0, 1.0).acos();
-    if omega < 1e-6 {
+    if nearly_equal_angle(omega) {
         return (q0 * (1.0 - t) + q1 * t).normalize();
     }
     let s = omega.sin();

@@ -283,20 +283,21 @@ fn bundled_bytes(id: &str) -> Option<&'static [u8]> {
         .map(|(_, _, b)| *b)
 }
 
-/// The bodies under `parent` (through groups and component instances), placed by `at`.
+/// How many groups and instances deep bodies are placed.
+const MAX_NESTING: usize = 32;
+
+/// The bodies under `parent` (through groups and component instances), placed by `at`;
+/// `levels` more groups or instances are entered below it.
 fn walk_bodies(
     st: &DocumentState,
     parent: Option<Id>,
     at: DAffine3,
-    depth: usize,
+    levels: usize,
     out: &mut Vec<(String, Arc<PolyMesh>, DAffine3)>,
 ) {
-    if depth > 32 {
-        return;
-    }
     for id in st.children(parent) {
         let o = &st.objects[&id];
-        place_body(st, id, at * o.transform, depth, out);
+        place_body(st, id, at * o.transform, levels, out);
     }
 }
 
@@ -305,16 +306,18 @@ fn place_body(
     st: &DocumentState,
     id: Id,
     t: DAffine3,
-    depth: usize,
+    levels: usize,
     out: &mut Vec<(String, Arc<PolyMesh>, DAffine3)>,
 ) {
     let o = &st.objects[&id];
-    match &o.kind {
-        ObjectKind::Body(mesh) => out.push((o.name.clone(), mesh.clone(), t)),
-        ObjectKind::Group => walk_bodies(st, Some(id), t, depth + 1, out),
-        ObjectKind::Instance { definition } => {
-            walk_bodies(st, Some(*definition), t, depth + 1, out)
-        }
+    let container = match &o.kind {
+        ObjectKind::Body(mesh) => return out.push((o.name.clone(), mesh.clone(), t)),
+        ObjectKind::Group => id,
+        ObjectKind::Instance { definition } => *definition,
+    };
+    // Deeper than MAX_NESTING levels (or a cycle) is not placed.
+    if let Some(left) = levels.checked_sub(1) {
+        walk_bodies(st, Some(container), t, left, out);
     }
 }
 
@@ -322,7 +325,7 @@ fn place_body(
 /// component instances (definitions are not placed on their own).
 pub fn world_bodies(st: &DocumentState) -> Vec<(String, Arc<PolyMesh>, DAffine3)> {
     let mut out = Vec::new();
-    walk_bodies(st, None, DAffine3::IDENTITY, 0, &mut out);
+    walk_bodies(st, None, DAffine3::IDENTITY, MAX_NESTING, &mut out);
     out
 }
 
@@ -337,7 +340,7 @@ pub fn world_bounds(st: &DocumentState, id: Id) -> Option<(DVec3, DVec3)> {
         parent = p.parent;
     }
     let mut out = Vec::new();
-    place_body(st, id, t, 0, &mut out);
+    place_body(st, id, t, MAX_NESTING, &mut out);
     bounds_of(&out)
 }
 

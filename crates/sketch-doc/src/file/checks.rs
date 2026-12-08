@@ -106,6 +106,31 @@ fn a_thumbnail_is_not_a_mesh() {
 }
 
 #[test]
+fn only_cbor_entries_in_the_meshes_folder_are_meshes() {
+    let doc = with_box();
+    let bytes = to_bytes(&doc, None).unwrap();
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut source = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    for i in 0..source.len() {
+        let mut f = source.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        let mut data = Vec::new();
+        f.read_to_end(&mut data).unwrap();
+        zip.start_file(&name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(&data).unwrap();
+    }
+    // Neither is a mesh, so neither is read as one.
+    for name in ["meshes/notes.txt", "previews/box.cbor"] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(b"not cbor").unwrap();
+    }
+    let extra = zip.finish().unwrap().into_inner();
+    assert_eq!(from_bytes(&extra).unwrap().state_hash(), doc.state_hash());
+}
+
+#[test]
 fn files_open_and_migrate_from_disk() {
     let dir = scratch("open");
     let path = dir.join("box.skl");

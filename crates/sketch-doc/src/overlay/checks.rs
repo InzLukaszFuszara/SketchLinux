@@ -214,6 +214,12 @@ fn a_move_without_soft_selection_moves_the_selected_vertices() {
     let s = see_through(&st, &sel, None, Some(DAffine3::from_translation(delta)));
     assert_eq!(s.affected.len(), 1);
     assert_eq!(s.affected[0].moved, delta);
+    // A face alone brings its four corners.
+    let mut sel = Selection::default();
+    select(&st, &mut sel, vec![face]);
+    let s = see_through(&st, &sel, None, Some(DAffine3::from_translation(delta)));
+    assert_eq!(s.affected.len(), 4);
+    assert!(s.affected.iter().all(|m| m.point.z == 0.0));
     // A face that no longer exists brings nothing.
     let mut sel = Selection::default();
     select(&st, &mut sel, vec![ElementRef::Face { body: BOX, f: 999 }]);

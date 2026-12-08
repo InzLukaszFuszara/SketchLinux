@@ -501,13 +501,20 @@ fn cross(o: P2, a: P2, b: P2) -> f64 {
     (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 }
 
+/// Whether two signed areas have strictly opposite signs (zero is on neither side).
+///
+/// `.cargo/mutants.toml` skips turning `>`/`<` into `>=`/`<=` here: a zero area means an end
+/// lies on the other segment's line, which `segments_intersect` decides with `on` all the
+/// same, so no input can tell those mutants apart.
+fn strictly_opposite(a: f64, b: f64) -> bool {
+    (a > 0.0 && b < 0.0) || (a < 0.0 && b > 0.0)
+}
+
 /// Whether two closed segments intersect.
 pub fn segments_intersect(p1: P2, p2: P2, q1: P2, q2: P2) -> bool {
     let (d1, d2) = (cross(q1, q2, p1), cross(q1, q2, p2));
     let (d3, d4) = (cross(p1, p2, q1), cross(p1, p2, q2));
-    if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0))
-        && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0))
-    {
+    if strictly_opposite(d1, d2) && strictly_opposite(d3, d4) {
         return true;
     }
     let on = |a: P2, b: P2, p: P2, d: f64| {

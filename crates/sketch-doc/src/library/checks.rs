@@ -174,7 +174,15 @@ fn default_folders_follow_xdg_and_the_environment() {
         [PathBuf::from("/x")]
     );
     assert!(default_folders_in(None, None, None).is_empty());
-    assert!(!default_folders().is_empty() || std::env::var_os("HOME").is_none());
+    // The real environment goes through the same rules.
+    assert_eq!(
+        default_folders(),
+        default_folders_in(
+            std::env::var_os("XDG_DATA_HOME"),
+            std::env::var_os("HOME"),
+            std::env::var_os("SKETCHLINUX_LIBRARY"),
+        )
+    );
 }
 
 #[test]
@@ -429,4 +437,49 @@ fn names_sort_in_polish_alphabetical_order() {
     assert_eq!(sort_key("Ąćę"), "a~c~e~");
     assert_eq!(sort_key("ńóś"), "n~o~s~");
     assert_eq!(sort_key("Bed"), "bed");
+    // "ź" right after "z", "ż" right after "ź".
+    assert_eq!(sort_key("Źdźbło żaba"), "z~dz~bl~o z~~aba");
+}
+
+/// A body inside `levels` nested groups.
+fn nested(levels: u64) -> DocumentState {
+    let mut st = DocumentState::default();
+    let mut parent = None;
+    for i in 0..levels {
+        st.objects.insert(
+            Id(1000 + i),
+            Object {
+                name: format!("Group {i}"),
+                kind: ObjectKind::Group,
+                parent,
+                transform: DAffine3::from_translation(DVec3::X),
+                tags: BTreeSet::new(),
+            },
+        );
+        parent = Some(Id(1000 + i));
+    }
+    st.objects.insert(
+        Id(1),
+        Object {
+            name: "Deep".into(),
+            kind: ObjectKind::Body(Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::ONE))),
+            parent,
+            transform: DAffine3::IDENTITY,
+            tags: BTreeSet::new(),
+        },
+    );
+    st
+}
+
+#[test]
+fn bodies_are_placed_up_to_32_groups_deep() {
+    let placed = world_bodies(&nested(32));
+    assert_eq!(placed.len(), 1);
+    // Each group moves it by 1 mm along X.
+    assert_eq!(placed[0].2.translation, DVec3::new(32.0, 0.0, 0.0));
+    assert!(world_bodies(&nested(33)).is_empty());
+    assert!(world_bodies(&nested(40)).is_empty());
+    // The bounds of the outermost group follow the same limit.
+    assert!(world_bounds(&nested(32), Id(1000)).is_some());
+    assert!(world_bounds(&nested(33), Id(1000)).is_none());
 }

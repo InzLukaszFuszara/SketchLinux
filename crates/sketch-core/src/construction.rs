@@ -186,6 +186,12 @@ pub struct Ray {
     pub dir: DVec3,
 }
 
+/// Whether the ray runs along the axis (`1 − (a·d)²/(d·d) < 10⁻⁹`). `.cargo/mutants.toml`
+/// skips `<` → `<=` here: `1 − y` with `y` near 1 is a multiple of 2⁻⁵³, never 10⁻⁹ itself.
+fn runs_along_axis(denom: f64) -> bool {
+    denom < 1e-9
+}
+
 /// Gizmo axis drag: the parameter `t` of the point on the axis line `o + t·a` (unit `a`)
 /// closest to the pointer ray `r(s) = p + s·d`:
 /// `t = ((p − o)·a − ((p − o)·d)(a·d)/(d·d)) / (1 − (a·d)²/(d·d))`; `None` when the ray runs
@@ -200,7 +206,7 @@ pub fn axis_parameter(origin: DVec3, axis: DVec3, ray: Ray) -> Option<f64> {
     let w = ray.origin - origin;
     let ad = a.dot(ray.dir);
     let denom = 1.0 - ad * ad / dd;
-    if denom < 1e-9 {
+    if runs_along_axis(denom) {
         return None;
     }
     let t = (w.dot(a) - w.dot(ray.dir) * ad / dd) / denom;

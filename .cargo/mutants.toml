@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# cargo-mutants settings (https://mutants.rs). Only mutants that no input can tell apart from
+# the original code are excluded here, each with the reason next to the code.
+exclude_re = [
+    # pick.rs: a zero area is decided by `on` in segments_intersect either way.
+    'replace > with >= in strictly_opposite',
+    'replace < with <= in strictly_opposite',
+    # camera.rs: linear and spherical interpolation agree at angles below 10⁻⁶.
+    'replace < with <= in nearly_equal_angle',
+    # construction.rs: the denominator is never exactly 10⁻⁹.
+    'replace < with <= in runs_along_axis',
+    # pov.rs: the factor is the sign (±1), so multiplying and dividing agree.
+    'replace \* with / in Pov::tilt',
+    # section.rs: only whether two ends lie on different sides counts, so swapping above and
+    # below cuts the same edges.
+    'replace >= with < in plane_section',
+]
