@@ -47,6 +47,11 @@ namespace :spec do
   task :gem do
     sh "bundle exec rspec --default-path ruby/sketchlinux/spec -I ruby/sketchlinux/spec"
   end
+
+  desc "Unit tests of the scripts in scripts/"
+  task :scripts do
+    sh "bundle exec rspec --default-path scripts/spec"
+  end
 end
 
 namespace :verify do
@@ -92,4 +97,4 @@ rescue LoadError
   task(:rubocop) { abort "RuboCop is not installed: run bundle install" }
 end
 
-task default: %i[rubocop spec:gem i18n:check bdd verify:math]
+task default: %i[rubocop spec:gem spec:scripts i18n:check bdd verify:math]

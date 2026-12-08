@@ -120,11 +120,10 @@ cd fuzz && cargo +nightly fuzz run skl_loader # fuzzing (cargo install cargo-fuz
     `SketchLinux-x86_64.AppImage`.
   - The Vulkan loader and the GPU drivers come from the host system.
 - **Flatpak**:
-  1. Generate the vendored crate list with
-     [flatpak-cargo-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo):
+  1. Generate the vendored crate list (every crate Cargo.lock pins, with its checksum):
 
      ```bash
-     python3 flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+     ruby scripts/flatpak-cargo-sources.rb Cargo.lock -o packaging/flatpak/cargo-sources.json
      ```
 
   2. Build and install with flatpak-builder:
