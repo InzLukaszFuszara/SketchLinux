@@ -46,7 +46,9 @@ module SketchLinux
       len = Math.sqrt(m.sum { _1 * _1 })
       raise ArgumentError, "The vector has zero length" if len.zero?
 
-      nx, ny, nz = m[2] / len, m[1] / len, -m[0] / len
+      nx = m[2] / len
+      ny = m[1] / len
+      nz = -m[0] / len
       nx >= 0.5 ? new(0, 100 * ny / nx, 100 * nz / nx) : new(100 * (nx - 1), 100 * ny, 100 * nz)
     end
 
@@ -70,7 +72,11 @@ module SketchLinux
       m = normal
       projected = [1 - (m[0] * m[0]), -m[0] * m[1], -m[0] * m[2]]
       len = Math.sqrt(projected.sum { _1 * _1 })
-      u = len < 1e-12 ? [0.0, m[0].positive? ? 1.0 : -1.0, 0.0] : projected.map { _1 / len }
+      u = if len < 1e-12
+            [0.0, m[0].positive? ? 1.0 : -1.0, 0.0]
+          else
+            projected.map { _1 / len }
+          end
       w = [(m[1] * u[2]) - (m[2] * u[1]), (m[2] * u[0]) - (m[0] * u[2]), (m[0] * u[1]) - (m[1] * u[0])]
       { "u" => u, "w" => w, "n" => m }
     end
@@ -105,9 +111,10 @@ module SketchLinux
     def hash = [*to_a, scale].hash
 
     def to_s
-      text = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix('.0')} %" }.join("; ")
-      scale ? "#{text}; #{(scale.round(6) + 0.0).to_s.delete_suffix('.0')} mm" : text
+      text = to_a.map { |v| "#{(v.round(6) + 0.0).to_s.delete_suffix(".0")} %" }.join("; ")
+      scale ? "#{text}; #{(scale.round(6) + 0.0).to_s.delete_suffix(".0")} mm" : text
     end
+
     def inspect = "#<SketchLinux::Pov #{self}>"
   end
 
@@ -128,6 +135,7 @@ module SketchLinux
     def origin = data["origin"]
     # Percent-offset vector `[x, y, z]` (zero = floor plan); see also #to_pov.
     def pov = data["pov"]
+
     # @return [Pov] with the plane's scale
     def to_pov
       d = data
@@ -145,6 +153,7 @@ module SketchLinux
       params = value.is_a?(String) ? { text: value } : { scale: Float(value) }
       @client.call("plane.set_scale", target.merge(params))
     end
+
     # Plane normal `N` (ROADMAP [MATH-2.1]).
     def normal = data["normal"]
     def u = data["u"]
@@ -574,7 +583,8 @@ module SketchLinux
     # `pov` (default: the active plane's) and makes it the active one.
     # @return [SectionPlane]
     def add_section_plane(name: nil, origin: nil, pov: nil)
-      SectionPlane.new(@client, @client.call("section_plane.add", { name: name, origin: origin, pov: pov }.compact)["id"])
+      id = @client.call("section_plane.add", { name: name, origin: origin, pov: pov }.compact)["id"]
+      SectionPlane.new(@client, id)
     end
 
     # @return [SectionPlane, nil]
@@ -669,7 +679,9 @@ module SketchLinux
     # @return [Array<SelectionSet>]
     def selection_sets = @client.call("set.list").map { |s| SelectionSet.new(@client, s["id"]) }
 
-    def create_selection_set(name, live: false, query: nil) = SelectionSet.create(name, live: live, query: query, client: @client)
+    def create_selection_set(name, live: false, query: nil)
+      SelectionSet.create(name, live: live, query: query, client: @client)
+    end
 
     # Model undo; returns "label" (the undone action) and "vanished".
     def undo = @client.call("document.undo")

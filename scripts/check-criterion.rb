@@ -33,7 +33,9 @@ puts format("CPU targets on this runner: roadmap target × %.2f", ci_factor) if 
 device_file = File.join(dir, "frame-device.json")
 device = File.exist?(device_file) ? JSON.parse(File.read(device_file)) : nil
 software = device.nil? || device["kind"] == "CPU"
-puts "frame times measured on #{device ? device['device'] : 'no Vulkan device'}#{software ? ' (software: reported, not held to the GPU target)' : ''}"
+measured_on = device ? device["device"] : "no Vulkan device"
+measured_on += " (software: reported, not held to the GPU target)" if software
+puts "frame times measured on #{measured_on}"
 failed = TARGETS.merge(FRAME_TARGETS).map do |name, (max_ms, source)|
   frame = FRAME_TARGETS.key?(name)
   file = File.join(dir, name, "new", "estimates.json")

@@ -3,13 +3,13 @@
 require "fileutils"
 require "rbconfig"
 
-NATIVE_DIR = "ruby/sketchlinux/lib/sketchlinux"
+NATIVE_DIR = "ruby/sketchlinux/lib/sketchlinux".freeze
 
 desc "Build the native Rust extension of the gem for development"
 task :native do
   sh "cargo build --release -p sketchlinux_native"
   FileUtils.cp("target/release/libsketchlinux_native.so",
-               File.join(NATIVE_DIR, "sketchlinux_native.#{RbConfig::CONFIG['DLEXT']}"))
+               File.join(NATIVE_DIR, "sketchlinux_native.#{RbConfig::CONFIG["DLEXT"]}"))
 end
 
 desc "Build the program used by the BDD suite"
@@ -55,7 +55,7 @@ namespace :i18n do
   task :check do
     File.read("po/LINGUAS").split.each do |lang|
       stats = `msgfmt --check --statistics -o /dev/null po/#{lang}.po 2>&1`
-      abort "msgfmt failed for #{lang}: #{stats}" unless $?.success?
+      abort "msgfmt failed for #{lang}: #{stats}" unless Process.last_status.success?
       abort "po/#{lang}.po is incomplete: #{stats}" if stats =~ /untranslated|fuzzy/
       puts "#{lang}: #{stats.strip}"
     end
@@ -76,4 +76,13 @@ task bench: :native do
   end
 end
 
-task default: %i[i18n:check bdd verify:math]
+begin
+  require "rubocop/rake_task"
+  desc "Check the style of every Ruby file (configured in .rubocop.yml)"
+  RuboCop::RakeTask.new
+rescue LoadError
+  desc "Check the style of every Ruby file (needs the development gems: bundle install)"
+  task(:rubocop) { abort "RuboCop is not installed: run bundle install" }
+end
+
+task default: %i[rubocop i18n:check bdd verify:math]

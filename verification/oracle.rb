@@ -128,7 +128,7 @@ module Oracle
     def contains?(origin, pov, depth, centred, point)
       d = Vec.dot(Plane.normal(pov), Vec.sub(Pov.exact(point), Pov.exact(origin)))
       depth = depth.to_r
-      centred ? d.abs <= depth / 2 : d >= 0 && d <= depth
+      centred ? d.abs <= depth / 2 : d.between?(0, depth)
     end
   end
 
@@ -377,7 +377,10 @@ module Oracle
       half = Vec.big(distance) * BigMath.tan(Vec.big(fov_deg) * BigMath.PI(DIGITS) / 360, DIGITS)
       xn = Rational(2 * px, w) - 1
       yn = 1 - Rational(2 * py, h)
-      p = (0..2).map { |i| Vec.big(pivot[i]) + Vec.big(right[i]) * Vec.big(xn) * half * Vec.big(Rational(w, h)) + Vec.big(up[i]) * Vec.big(yn) * half }
+      p = (0..2).map do |i|
+        Vec.big(pivot[i]) + Vec.big(right[i]) * Vec.big(xn) * half * Vec.big(Rational(w, h)) +
+          Vec.big(up[i]) * Vec.big(yn) * half
+      end
       f = Vec.big(factor)
       [(0..2).map { |i| p[i] + (Vec.big(pivot[i]) - p[i]) / f }, Vec.big(distance) / f]
     end
@@ -433,7 +436,8 @@ module Oracle
 
     # [MATH-2.7] two points: o = (a + b)/2, m = normalize(b − a)
     def mid_points(a, b)
-      { "origin" => Vec.scale(Vec.add(big3(a), big3(b)), BigDecimal("0.5")), "normal" => unit(Vec.sub(big3(b), big3(a))) }
+      { "origin" => Vec.scale(Vec.add(big3(a), big3(b)), BigDecimal("0.5")),
+        "normal" => unit(Vec.sub(big3(b), big3(a))) }
     end
 
     # [MATH-2.7] two parallel faces: m = n₁, o = p₁ + ((p₂ − p₁)·m / 2) m
@@ -513,7 +517,7 @@ module Oracle
     def sum(vectors) = vectors.reduce { |a, b| Vec.add(a, b) }
 
     # [MATH-13.2] x' = x + d_u U + d_w W + d_n N
-    def move(origin, pov, d, point)
+    def move(_origin, pov, d, point)
       a = axes(pov)
       Vec.add(Construction.big3(point), sum(%w[u w n].each_with_index.map { |k, i| Vec.scale(a[k], Vec.big(d[i])) }))
     end

@@ -5,7 +5,7 @@
 # 800 × 600 view, as the picking scenarios do.
 PLANE_VIEWPORT = [800, 600].freeze
 
-def add_v(a, b) = a.zip(b).map { _1 + _2 }
+def add_v(a, b) = a.zip(b).map { |x, y| x + y }
 def scale_v(a, k) = a.map { _1 * k }
 def px(point) = doc.camera.project(point, viewport: PLANE_VIEWPORT)
 
@@ -92,7 +92,7 @@ Then("the camera's right axis should be the U axis of the plane {string}") do |n
 end
 
 Then("the camera should turn in an animation") do
-  expect(@look["transition_ms"]).to be > 0
+  expect(@look["transition_ms"]).to be_positive
   expect(doc.camera.state["pivot"]).to be_close_to_vector(@looked_at.origin, 1e-9)
 end
 

@@ -30,6 +30,16 @@ jobs:
       - name: Vulkan probe on lavapipe
         run: cargo run -p sketch-app -- --probe-vulkan
 
+  rubocop:
+    # Style and lint of every Ruby file: the gem, the steps, the oracle and the scripts.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - name: RuboCop
+        run: bundle exec rubocop --format github --format progress
+
   bdd-and-verification:
     runs-on: ubuntu-24.04
     steps:

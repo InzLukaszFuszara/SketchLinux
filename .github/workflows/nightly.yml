@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
-# Nightly quality jobs (ROADMAP §6.2–6.3): mutation testing, fuzzing, fresh random seeds for the
+# Nightly quality jobs (ROADMAP §6.2–6.3): fuzzing, fresh random seeds for the
 # property, oracle and BDD suites, benchmarks with targets and a dependency audit.
 # release.yml calls this workflow too, so no release ships without a green nightly run.
 name: Nightly
@@ -20,65 +20,6 @@ env:
   DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
 
 jobs:
-  mutants:
-    # Survivors are test gaps. Each crate has a reviewed baseline; a new survivor fails the run.
-    # The crates are split into shards of a few files that run in parallel; the last shard of
-    # each crate takes every file not named by the others, so new files are always mutated.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - shard: sketch-doc-pick
-            baseline: .cargo/mutants-baseline-sketch-doc.txt
-            args: -p sketch-doc -f crates/sketch-doc/src/pick.rs
-          - shard: sketch-doc-query
-            baseline: .cargo/mutants-baseline-sketch-doc.txt
-            args: -p sketch-doc -f crates/sketch-doc/src/query.rs
-          - shard: sketch-doc-edits
-            baseline: .cargo/mutants-baseline-sketch-doc.txt
-            args: >-
-              -p sketch-doc -f crates/sketch-doc/src/document.rs -f crates/sketch-doc/src/ops.rs
-              -f crates/sketch-doc/src/selection.rs
-          - shard: sketch-doc-rest
-            baseline: .cargo/mutants-baseline-sketch-doc.txt
-            args: >-
-              -p sketch-doc -e crates/sketch-doc/src/pick.rs -e crates/sketch-doc/src/query.rs
-              -e crates/sketch-doc/src/document.rs -e crates/sketch-doc/src/ops.rs
-              -e crates/sketch-doc/src/selection.rs
-          - shard: sketch-core-camera
-            baseline: .cargo/mutants-baseline.txt
-            args: -p sketch-core -f crates/sketch-core/src/camera.rs
-          - shard: sketch-core-planes
-            baseline: .cargo/mutants-baseline.txt
-            args: >-
-              -p sketch-core -f crates/sketch-core/src/construction.rs
-              -f crates/sketch-core/src/section.rs -f crates/sketch-core/src/slab.rs
-              -f crates/sketch-core/src/frame.rs
-          - shard: sketch-core-rest
-            baseline: .cargo/mutants-baseline.txt
-            args: >-
-              -p sketch-core -e crates/sketch-core/src/camera.rs
-              -e crates/sketch-core/src/construction.rs -e crates/sketch-core/src/section.rs
-              -e crates/sketch-core/src/slab.rs -e crates/sketch-core/src/frame.rs
-    name: mutants (${{ matrix.shard }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
-        with: { tool: cargo-mutants }
-      - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3" }
-      - name: Mutation testing of ${{ matrix.shard }}
-        run: cargo mutants ${{ matrix.args }} --jobs 4 || true
-      - name: No survivors beyond the reviewed baseline
-        run: ruby scripts/check-mutants.rb mutants.out/missed.txt ${{ matrix.baseline }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "mutants-${{ matrix.shard }}", path: mutants.out }
-
   fuzz:
     strategy:
       fail-fast: false

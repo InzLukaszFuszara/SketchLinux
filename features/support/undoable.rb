@@ -43,7 +43,7 @@ After("@undoable") do |scenario|
   after_hash = doc.state_hash
   after_timeline = timeline_snapshot
   count = doc.undo_stack["undo"].length - before[:steps]
-  expect(count).to be > 0, "@undoable scenario made no undoable change"
+  expect(count).to be_positive, "@undoable scenario made no undoable change"
   if before[:timeline]
     expect(after_timeline).not_to eq(before[:timeline]), "@undoable edits were not recorded on the timeline"
   end

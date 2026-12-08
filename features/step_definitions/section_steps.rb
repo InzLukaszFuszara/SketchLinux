@@ -49,6 +49,6 @@ end
 
 Then("the GPU and CPU section outlines should agree within {float} % in length") do |pct|
   lengths = doc.view.section_outline_length
-  expect(lengths["cpu"]).to be > 0
+  expect(lengths["cpu"]).to be_positive
   expect((lengths["gpu"] - lengths["cpu"]).abs / lengths["cpu"] * 100).to be <= pct
 end

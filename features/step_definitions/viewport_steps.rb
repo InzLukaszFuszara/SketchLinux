@@ -35,7 +35,10 @@ end
 
 When("I drag in a circle and release at the point where I pressed") do
   start = [300.0, 260.0]
-  circle = (0..48).map { |i| a = 2 * Math::PI * i / 48; [400 + 150 * Math.cos(a), 300 + 150 * Math.sin(a)] }
+  circle = (0..48).map do |i|
+    a = 2 * Math::PI * i / 48
+    [400 + 150 * Math.cos(a), 300 + 150 * Math.sin(a)]
+  end
   doc.camera.drag([start, *circle, start], viewport: VIEWPORT)
 end
 
@@ -183,7 +186,7 @@ Then("the camera should look along {vector}") do |direction|
 end
 
 Then("the view's up axis should be upright") do
-  expect(doc.camera.up[2]).to be > 0
+  expect(doc.camera.up[2]).to be_positive
   expect(doc.camera.right[2].abs).to be <= 1e-9
 end
 

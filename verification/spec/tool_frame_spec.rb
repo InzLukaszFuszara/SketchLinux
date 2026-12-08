@@ -22,7 +22,9 @@ RSpec.describe "[MATH-13.2] move in the tool frame" do
     property_of { frame_inputs + [Array.new(3) { range(-500, 500) }] }.check(300) do |origin, pov, point, d|
       next if Oracle::Pov.degenerate?(pov)
 
-      got = SketchLinux::Native::ToolFrame.transform(origin.map(&:to_f), pov.map(&:to_f), "move", d.map(&:to_f), point.map(&:to_f))
+      got = SketchLinux::Native::ToolFrame.transform(
+        origin.map(&:to_f), pov.map(&:to_f), "move", d.map(&:to_f), point.map(&:to_f)
+      )
       expect_close(got.first, Oracle::ToolFrame.move(origin, pov, d, point), 1e-9)
     end
   end
@@ -38,7 +40,9 @@ RSpec.describe "[MATH-13.3] rotate about an axis of the tool frame" do
     property_of { frame_inputs + [range(0, 2), range(-720, 720)] }.check(300) do |origin, pov, point, axis, deg|
       next if Oracle::Pov.degenerate?(pov)
 
-      got = SketchLinux::Native::ToolFrame.transform(origin.map(&:to_f), pov.map(&:to_f), "rotate", [axis.to_f, deg.to_f], point.map(&:to_f))
+      got = SketchLinux::Native::ToolFrame.transform(
+        origin.map(&:to_f), pov.map(&:to_f), "rotate", [axis.to_f, deg.to_f], point.map(&:to_f)
+      )
       expect_close(got.first, Oracle::ToolFrame.rotate(origin, pov, %w[u w n][axis], deg, point), 1e-9)
     end
   end
@@ -51,10 +55,13 @@ RSpec.describe "[MATH-13.4] scale in the tool frame" do
 
   it "agrees with native on random non-uniform factors" do
     native!
-    property_of { frame_inputs + [Array.new(3) { choose(-3, -0.5, 0.25, 1, 2, 5) }] }.check(300) do |origin, pov, point, s|
+    property_of { frame_inputs + [Array.new(3) { choose(-3, -0.5, 0.25, 1, 2, 5) }] }
+      .check(300) do |origin, pov, point, s|
       next if Oracle::Pov.degenerate?(pov)
 
-      got = SketchLinux::Native::ToolFrame.transform(origin.map(&:to_f), pov.map(&:to_f), "scale", s.map(&:to_f), point.map(&:to_f))
+      got = SketchLinux::Native::ToolFrame.transform(
+        origin.map(&:to_f), pov.map(&:to_f), "scale", s.map(&:to_f), point.map(&:to_f)
+      )
       expect_close(got.first, Oracle::ToolFrame.scale(origin, pov, s, point), 1e-9)
     end
   end
@@ -76,7 +83,9 @@ RSpec.describe "[MATH-13.5] mirror across the U–W plane" do
     property_of { frame_inputs }.check(300) do |origin, pov, point|
       next if Oracle::Pov.degenerate?(pov)
 
-      got = SketchLinux::Native::ToolFrame.transform(origin.map(&:to_f), pov.map(&:to_f), "mirror", [], point.map(&:to_f))
+      got = SketchLinux::Native::ToolFrame.transform(
+        origin.map(&:to_f), pov.map(&:to_f), "mirror", [], point.map(&:to_f)
+      )
       expect_close(got.first, Oracle::ToolFrame.mirror(origin, pov, point), 1e-9)
     end
   end

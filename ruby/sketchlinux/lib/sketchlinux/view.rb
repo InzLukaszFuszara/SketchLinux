@@ -151,7 +151,7 @@ module SketchLinux
     # soft selection's frame (the tool frame's without one) or a direction [x, y, z];
     # `distance` is mm or a text such as "5 mm" or "10 %". Returns {#see_through}.
     def preview_move(along:, distance: 1.0)
-      along = along.is_a?(Symbol) ? along.to_s : along
+      along = along.to_s if along.is_a?(Symbol)
       @client.call("view.preview_move", { along: along, distance: distance })
     end
 
@@ -182,12 +182,14 @@ module SketchLinux
 
     # The point the slab's plane passes through before the height offset ([x, y, z] mm).
     def origin = state["origin"]
+
     def origin=(xyz)
       @client.call("view.set_section", { origin: xyz })
     end
 
     # Offset of the slab's plane from #origin along its normal (mm).
     def height = state["height"]
+
     def height=(value)
       @client.call("view.set_section", { height: value })
     end
@@ -198,24 +200,28 @@ module SketchLinux
 
     # The plane vector as a {Pov}; setting it turns the slab about #reference.
     def pov = Pov.new(*state["pov"])
+
     def pov=(value)
       params = value.is_a?(String) ? { text: value } : { pov: value.to_a }
       @client.call("view.set_section", params)
     end
 
     def depth = state["depth"]
+
     def depth=(value)
       @client.call("view.set_section", { depth: value })
     end
 
     # :centred (−D/2 … D/2 about the plane) or :in_front (0 … D).
     def mode = state["placement"].to_sym
+
     def mode=(value)
       @client.call("view.set_section", { placement: value.to_s })
     end
 
     # Isolate: draw only what is inside the slab.
     def isolate? = state["isolate"]
+
     def isolate=(on)
       @client.call("view.set_section", { isolate: on })
     end

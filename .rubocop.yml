@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC0-1.0
+# Ruby style and lint checks (CI job `rubocop`; locally `bundle exec rake rubocop`).
+plugins:
+  - rubocop-rake
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "target/**/*"
+    - "pkg/**/*"
+    - "vendor/**/*"
+    - "tmp/**/*"
+    - "ruby/sketchlinux/tmp/**/*"
+    - "ruby/sketchlinux/ext/**/target/**/*"
+    - "fuzz/**/*"
+
+# The project's house style.
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+Layout/LineLength:
+  Max: 120
+  AutoCorrect: false
+  # A step definition's text is one line, as it appears in the feature files.
+  AllowedPatterns:
+    - '\A\s*(Given|When|Then)\('
+
+# Classes and modules are explained where it helps; the API is documented in the wiki.
+Style/Documentation:
+  Enabled: false
+# Scripts and steps build strings; frozen literals would add noise without a benefit here.
+Style/FrozenStringLiteralComment:
+  Enabled: false
+# Geometry uses the mathematical names (x, y, z, u, w, n, a, b).
+Naming/MethodParameterName:
+  MinNameLength: 1
+# Step definitions and verification code are long by nature; keep the limits for the gem.
+Metrics/BlockLength:
+  Exclude:
+    - "features/**/*"
+    - "verification/**/*"
+    - "**/Rakefile"
+    - "**/*.gemspec"
+
+# Complexity limits apply to the gem and the build scripts. The test steps, the independent
+# mathematical oracle and the benchmarks spell formulas out on purpose, so they are exempt.
+Metrics:
+  Exclude:
+    - "features/**/*"
+    - "verification/**/*"
+    - "benchmarks/**/*"
+Metrics/AbcSize:
+  Max: 45
+Metrics/MethodLength:
+  Max: 20
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+# Property tests chain `property_of { … }.check { … }` (rantly).
+Style/MultilineBlockChain:
+  Exclude:
+    - "verification/**/*"
+# The oracle keeps small helper modules next to the code that uses them.
+Style/OneClassPerFile:
+  Exclude:
+    - "verification/**/*"
+# Scripts are commands, named like the other files in scripts/.
+Naming/FileName:
+  Exclude:
+    - "scripts/**/*"
+# Benchmark and report tables use printf-style columns.
+Style/FormatStringToken:
+  EnforcedStyle: unannotated
+# Formulas follow the usual precedence of * over + (a * b + c * d); extra parentheses would
+# make them harder to compare with the ROADMAP.
+Lint/AmbiguousOperatorPrecedence:
+  Enabled: false
+# `$1`–`$3` read better than `Regexp.last_match(3)` in the query tokenizer.
+Style/PerlBackrefs:
+  Enabled: false
+# `be > 0` in RSpec expectations must not become `be.positive?`; numbers read as comparisons.
+Style/NumericPredicate:
+  Enabled: false

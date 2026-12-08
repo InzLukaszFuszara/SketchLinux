@@ -42,10 +42,18 @@ module Oracle
         when /\A(-?\d+(?:[.,]\d+)?)/
           rest = $'
           out << [:num, Rational($1.tr(",", "."))]
-        when /\A(and|or|not)\b/i then rest = $'; out << [$1.downcase.to_sym]
-        when /\A(<=|>=|==|!=|<|>)/ then rest = $'; out << [:cmp, $1]
-        when /\A([a-z_][\w.]*)/i then rest = $'; out << [:prop, $1.downcase.delete_prefix("face.")]
-        when /\A([()])/ then rest = $'; out << [$1.to_sym]
+        when /\A(and|or|not)\b/i
+          rest = $'
+          out << [$1.downcase.to_sym]
+        when /\A(<=|>=|==|!=|<|>)/
+          rest = $'
+          out << [:cmp, $1]
+        when /\A([a-z_][\w.]*)/i
+          rest = $'
+          out << [:prop, $1.downcase.delete_prefix("face.")]
+        when /\A([()])/
+          rest = $'
+          out << [$1.to_sym]
         else raise ArgumentError, "cannot read #{s}"
         end
         s = rest

@@ -7,6 +7,8 @@ gem "sketchlinux", path: "ruby/sketchlinux"
 group :development do
   gem "rake-compiler", "~> 1.2"
   gem "rb_sys", "~> 0.9"
+  gem "rubocop", "~> 1.81", require: false
+  gem "rubocop-rake", "~> 0.7", require: false
 end
 
 group :test do

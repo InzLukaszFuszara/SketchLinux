@@ -97,10 +97,10 @@ RSpec.describe "[MATH-3.1] [MATH-13.1] rotating the scene and the frame together
       rot = rotation(q)
       f = Oracle::Plane.frame(pov)
       before = local(f, origin, x)
-      turned = %w[u w n].to_h { [_1, rot.(f[_1])] }
-      expect_close(local(turned, rot.(origin), rot.(x)), before, tol)
+      turned = %w[u w n].to_h { [_1, rot.call(f[_1])] }
+      expect_close(local(turned, rot.call(origin), rot.call(x)), before, tol)
 
-      after = local(Oracle::Plane.frame(Oracle::Pov.canonical(turned["n"])), rot.(origin), rot.(x))
+      after = local(Oracle::Plane.frame(Oracle::Pov.canonical(turned["n"])), rot.call(origin), rot.call(x))
       expect((after[2] - before[2]).abs).to be <= tol
       expect(((after[0]**2) + (after[1]**2) - (before[0]**2) - (before[1]**2)).abs).to be <= tol
     end
@@ -111,11 +111,11 @@ RSpec.describe "[MATH-3.1] [MATH-13.1] rotating the scene and the frame together
     case_gen.check(2_000) do |pov, q, origin, x|
       next if Oracle::Pov.degenerate?(pov) || q.all?(&:zero?)
 
-      rot = ->(v) { rotation(q).(v).map(&:to_f) }
+      rot = ->(v) { rotation(q).call(v).map(&:to_f) }
       before = local(SketchLinux::Native::Plane.frame(pov.map(&:to_f)), origin, x)
-      m = rot.(SketchLinux::Native::Plane.frame(pov.map(&:to_f))["n"])
+      m = rot.call(SketchLinux::Native::Plane.frame(pov.map(&:to_f))["n"])
       frame = SketchLinux::Native::Plane.frame(SketchLinux::Native::Pov.canonical(m))
-      after = local(frame, rot.(origin), rot.(x))
+      after = local(frame, rot.call(origin), rot.call(x))
       expect((after[2] - before[2]).abs).to be <= 1e-7
       expect(Math.hypot(after[0], after[1])).to be_within(1e-7).of(Math.hypot(before[0], before[1]))
     end

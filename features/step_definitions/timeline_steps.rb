@@ -42,7 +42,7 @@ When("I make each of these edits, each one is recorded on the timeline:") do |ta
   table.hashes.each do |row|
     count = timeline.features.length
     make_edit(row["edit"])
-    expect(timeline.features.length).to eq(count + 1), "#{row['edit']} was not recorded"
+    expect(timeline.features.length).to eq(count + 1), "#{row["edit"]} was not recorded"
     expect(last_feature.name).to eq(row["feature"])
   end
 end

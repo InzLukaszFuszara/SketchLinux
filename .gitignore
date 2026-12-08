@@ -14,4 +14,3 @@ ruby/**/Gemfile.lock
 /artifacts/
 /pkg/
 ruby/sketchlinux/pkg/
-/mutants.out*/

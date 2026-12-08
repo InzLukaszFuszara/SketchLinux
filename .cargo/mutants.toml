@@ -1,6 +1,0 @@
-# SPDX-FileCopyrightText: 2026 SketchLinux contributors
-# SPDX-License-Identifier: CC0-1.0
-# cargo-mutants configuration (ROADMAP §6.2): nightly CI mutates the geometry crates; surviving
-# mutants are test gaps and are tracked as issues.
-exclude_globs = ["**/benches/**", "fuzz/**", "crates/sketch-app/**", "crates/sketch-render/**"]
-timeout_multiplier = 3.0

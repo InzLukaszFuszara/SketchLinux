@@ -74,7 +74,8 @@ RSpec.describe "[MATH-2.6] plane at an angle to an edge" do
 
   it "matches native" do
     native!
-    property_of { Array.new(9) { range(-1000, 1000) + rand.round(2) } + [range(-360, 360) + rand.round(3)] }.check(500) do |v|
+    property_of { Array.new(9) { range(-1000, 1000) + rand.round(2) } + [range(-360, 360) + rand.round(3)] }
+      .check(500) do |v|
       a = v[0, 3]
       b = v[3, 3]
       m0 = v[6, 3]

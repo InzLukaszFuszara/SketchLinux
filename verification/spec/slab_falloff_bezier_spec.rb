@@ -15,7 +15,7 @@ RSpec.describe "[MATH-4.1] [MATH-4.2] section slab membership" do
       next if Oracle::Pov.degenerate?(pov)
 
       d = Oracle::Vec.dot(Oracle::Plane.normal(pov), point.map(&:to_r))
-      edges = centred ? [depth / 2r, -depth / 2r] : [0, depth]
+      edges = centred ? [depth/2r, -depth/2r] : [0, depth]
       next if edges.any? { |e| (d - e).abs < BigDecimal("1e-6") }
 
       expect(SketchLinux::Native::Slab.contains?([0.0, 0, 0], pov.map(&:to_f), depth.to_f, centred, point.map(&:to_f)))
@@ -24,11 +24,11 @@ RSpec.describe "[MATH-4.1] [MATH-4.2] section slab membership" do
   end
 end
 
-RSpec.describe "[MATH-8.1] falloff weight" do
-  PROFILES = %w[smoothstep cosine gaussian linear constant].freeze
+FALLOFF_PROFILES = %w[smoothstep cosine gaussian linear constant].freeze
 
+RSpec.describe "[MATH-8.1] falloff weight" do
   it "is 1 inside r_in, 0 beyond r_out, monotone in between" do
-    PROFILES.each do |p|
+    FALLOFF_PROFILES.each do |p|
       weights = (0..80).map { |i| Oracle::Falloff.weight(p, Rational(i, 10), 2, 6) }
       expect(weights.first(21)).to all(eq(1))
       expect(weights.last(19)).to all(eq(0))
@@ -38,7 +38,7 @@ RSpec.describe "[MATH-8.1] falloff weight" do
 
   it "matches native" do
     native!
-    PROFILES.each do |p|
+    FALLOFF_PROFILES.each do |p|
       property_of { range(0, 8_000) / 1000.0 }.check(300) do |d|
         expect((SketchLinux::Native::Falloff.weight(p, d, 2.0, 6.0) - Oracle::Falloff.weight(p, d, 2, 6)).abs)
           .to be <= 1e-12
@@ -59,7 +59,7 @@ RSpec.describe "[MATH-8.2] soft-selection distance in the POV frame" do
       next if Oracle::Pov.degenerate?(pov)
 
       f = Oracle::Plane.frame(pov)
-      world = %w[u w n].each_with_index.map { |k, i| Oracle::Vec.scale(f[k], local[i]) }.reduce { Oracle::Vec.add(_1, _2) }
+      world = %w[u w n].each_with_index.map { |k, i| Oracle::Vec.scale(f[k], local[i]) }.reduce { |a, b| Oracle::Vec.add(a, b) }
       expected = Oracle::Vec.sqrt(local.zip(radii).sum { |c, a| Rational(c, a)**2 })
       expect((Oracle::Falloff.soft_distance([0, 0, 0], pov, radii, world) - expected).abs).to be < BigDecimal("1e-40")
     end
@@ -67,11 +67,15 @@ RSpec.describe "[MATH-8.2] soft-selection distance in the POV frame" do
 
   it "matches native" do
     native!
-    property_of { [Array.new(3) { range(-200, 200) }, Array.new(3) { range(-50, 50) }, Array.new(3) { range(1, 40) / 10r }] }
+    property_of do
+      [Array.new(3) { range(-200, 200) }, Array.new(3) { range(-50, 50) }, Array.new(3) { Rational(range(1, 40), 10) }]
+    end
       .check(500) do |pov, point, radii|
       next if Oracle::Pov.degenerate?(pov)
 
-      native = SketchLinux::Native::Falloff.soft_distance([1.0, -2.0, 3.0], pov.map(&:to_f), radii.map(&:to_f), point.map(&:to_f))
+      native = SketchLinux::Native::Falloff.soft_distance(
+        [1.0, -2.0, 3.0], pov.map(&:to_f), radii.map(&:to_f), point.map(&:to_f)
+      )
       expect((native - Oracle::Falloff.soft_distance([1, -2, 3], pov, radii, point)).abs).to be <= 1e-9
     end
   end
@@ -79,7 +83,8 @@ end
 
 RSpec.describe "[MATH-5.1] [MATH-6.3] Bézier split and chordal bound" do
   it "split reproduces the curve exactly (Rational)" do
-    property_of { [Array.new(4) { [range(-100, 100), range(-100, 100)] }, range(1, 99), range(0, 100)] }.check(300) do |pts, ti, si|
+    property_of { [Array.new(4) { [range(-100, 100), range(-100, 100)] }, range(1, 99), range(0, 100)] }
+      .check(300) do |pts, ti, si|
       t = Rational(ti, 100)
       s = Rational(si, 100)
       left, right = Oracle::Bezier.split(pts, t)

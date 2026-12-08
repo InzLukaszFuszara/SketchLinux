@@ -11,7 +11,9 @@ RSpec.describe "[MATH-14.5] zoom towards the pointer" do
     up = Oracle::Quaternion.mul(Oracle::Quaternion.mul(q, [0, 0, 1, 0]), Oracle::Quaternion.conj(q))[1..]
     property_of { [range(0, 800), range(0, 600), range(20, 400) / 100.0] }.check(500) do |px, py, f|
       exp_pivot, exp_d = Oracle::Camera.zoom_at([1, 2, 3], right, up, 200, 35, f.to_r, px, py, 800, 600)
-      pivot, d = SketchLinux::Native::Camera.zoom_at([1.0, 2.0, 3.0], qf, 200.0, 35.0, f, [px.to_f, py.to_f], [800.0, 600.0])
+      pivot, d = SketchLinux::Native::Camera.zoom_at(
+        [1.0, 2.0, 3.0], qf, 200.0, 35.0, f, [px.to_f, py.to_f], [800.0, 600.0]
+      )
       expect_close(pivot, exp_pivot, BigDecimal("1e-9"))
       expect((Oracle::Vec.big(d) - exp_d).abs).to be <= BigDecimal("1e-9")
     end
@@ -28,7 +30,8 @@ RSpec.describe "[MATH-16.1] unit definitions" do
 
   it "parses what it formats (metric and US, both decimal separators)" do
     native!
-    property_of { [range(-100_000, 100_000) / 10.0, choose("mm", "cm", "m", "in", "ft"), boolean] }.check(2_000) do |mm, unit, comma|
+    property_of { [range(-100_000, 100_000) / 10.0, choose("mm", "cm", "m", "in", "ft"), boolean] }
+      .check(2_000) do |mm, unit, comma|
       text = SketchLinux::Native::Units.format(mm, unit, 6, comma)
       back = SketchLinux::Native::Units.parse(text, unit)
       expect((back - mm).abs).to be <= 1e-6 * Oracle::Units.mm_per_unit(unit)

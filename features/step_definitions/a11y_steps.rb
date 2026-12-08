@@ -36,23 +36,23 @@ When("the main window opens without a document") do
   open_window(locale: "en", env: { "SKETCHLINUX_SAMPLE" => "" })
 end
 
-def describe_control(c) = "#{c['type']} #{c['text'].inspect} (tooltip #{c['tooltip'].inspect})"
+def describe_control(c) = "#{c["type"]} #{c["text"].inspect} (tooltip #{c["tooltip"].inspect})"
 
 Then("every control should have an accessible name") do
   unnamed = @report["controls"].select { %w[none placeholder].include?(_1["name_source"]) }
-  expect(unnamed).to be_empty, "controls without a name: #{unnamed.map { describe_control(_1) }.join('; ')}"
+  expect(unnamed).to be_empty, "controls without a name: #{unnamed.map { describe_control(_1) }.join("; ")}"
 end
 
 Then("every control should be reachable with the keyboard") do
   unreachable = @report["controls"].reject { _1["keyboard"] }
-  expect(unreachable).to be_empty, "not reachable with Tab: #{unreachable.map { describe_control(_1) }.join('; ')}"
+  expect(unreachable).to be_empty, "not reachable with Tab: #{unreachable.map { describe_control(_1) }.join("; ")}"
 end
 
 Then("every ribbon button should have a tooltip") do
   buttons = @report["controls"].select { _1["role"] == "Button" && _1["text"] != "" && _1["type"] == "GtkButton" }
-  without = buttons.reject { _1["tooltip"].to_s.strip != "" }
+  without = buttons.select { _1["tooltip"].to_s.strip == "" }
   # The stack switcher's tabs name themselves; every other text button explains itself.
-  expect(without).to be_empty, "buttons without a tooltip: #{without.map { describe_control(_1) }.join('; ')}"
+  expect(without).to be_empty, "buttons without a tooltip: #{without.map { describe_control(_1) }.join("; ")}"
 end
 
 Then("there should be controls named {string}, {string} and {string}") do |*names|
@@ -62,7 +62,9 @@ end
 
 Then("there should be controls labelled {string}, {string} and {string}") do |*names|
   labels = @report["controls"].map { _1["label"] }
-  names.each { |n| expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}" }
+  names.each do |n|
+    expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}"
+  end
 end
 
 Then("the window title should name the document {string}") do |name|
@@ -83,8 +85,9 @@ end
 Then("the 3D view should describe the plane gizmo and its keyboard keys") do
   t = ->(id) { SketchLinux.t(id) }
   description = @report["view_description"]
-  expect(description).to include(t.call("Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"))
-  %w[Move\ origin\ along\ U Move\ origin\ along\ W Tilt\ about\ U Tilt\ about\ W].each do |id|
+  gizmo_keys = "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
+  expect(description).to include(t.call(gizmo_keys))
+  ["Move origin along U", "Move origin along W", "Tilt about U", "Tilt about W"].each do |id|
     expect(description).to include(t.call(id))
   end
 end
@@ -98,14 +101,17 @@ end
 Then("the 3D view should announce the section mode {string} and the slab keys") do |mode|
   t = ->(id) { SketchLinux.t(id) }
   description = @report["view_description"]
-  expect(description).to include("#{t.call('Section view')}: #{t.call(mode)}")
+  expect(description).to include("#{t.call("Section view")}: #{t.call(mode)}")
   expect(description).to include(t.call("[ and ] step the slab through the model, Ctrl+wheel changes its depth"))
-  expect(description).to include(t.call("Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"))
+  gizmo_keys = "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+  expect(description).to include(t.call(gizmo_keys))
 end
 
 Then("there should be controls labelled {string}, {string}, {string} and {string}") do |*names|
   labels = @report["controls"].map { _1["label"] }
-  names.each { |n| expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}" }
+  names.each do |n|
+    expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}"
+  end
 end
 
 Then("there should be controls named {string}") do |name|

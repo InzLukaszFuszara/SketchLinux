@@ -22,7 +22,7 @@ module SketchLinux
     # Writes the RPC log of a failed scenario to `artifacts/`.
     def collect_artifacts(name)
       FileUtils.mkdir_p("artifacts")
-      file = File.join("artifacts", "#{name.gsub(/[^\w.-]+/, '_')}.rpc.json")
+      file = File.join("artifacts", "#{name.gsub(/[^\w.-]+/, "_")}.rpc.json")
       File.write(file, JSON.pretty_generate(SketchLinux.client.log.last(200)))
       file
     end
@@ -43,7 +43,9 @@ module SketchLinux
         command = [*binary.split, "--locale=#{locale}", *args]
         command = ["xvfb-run", "-a", *command] unless ENV["DISPLAY"] || ENV["WAYLAND_DISPLAY"]
         system(vars, *command, out: File::NULL, err: File::NULL, exception: false)
-        raise Error, "the window wrote no accessibility report (is a display or xvfb-run available?)" unless File.exist?(report)
+        unless File.exist?(report)
+          raise Error, "the window wrote no accessibility report (is a display or xvfb-run available?)"
+        end
 
         JSON.parse(File.read(report))
       end

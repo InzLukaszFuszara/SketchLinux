@@ -100,7 +100,8 @@ end
 # --- Tags ---------------------------------------------------------------------------------------
 
 Given("two boxes {string} and {string}") do |a, b|
-  @named = { a => doc.add_box(size: [10, 10, 10], name: a), b => doc.add_box(min: [0, 0, 20], size: [10, 10, 5], name: b) }
+  @named = { a => doc.add_box(size: [10, 10, 10], name: a),
+             b => doc.add_box(min: [0, 0, 20], size: [10, 10, 5], name: b) }
 end
 
 Given("a tag {string} on {string}") do |tag, name|
