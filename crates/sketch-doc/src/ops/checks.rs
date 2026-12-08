@@ -147,7 +147,13 @@ fn bodies_go_into_groups_and_definitions_only() {
         Ok(Lineage::default())
     );
     assert_eq!(st.objects[&Id(400)].parent, Some(group));
-    st.definitions.insert(def, Definition { name: "D".into() });
+    st.definitions.insert(
+        def,
+        Definition {
+            name: "D".into(),
+            library: None,
+        },
+    );
     assert!(add_body(&mut st, Id(401), Some(def)).is_ok());
     assert_eq!(
         add_body(&mut st, Id(402), Some(BOX)),
@@ -936,8 +942,13 @@ fn soft_weights_follow_placement_and_skip_definitions() {
     add_body(&mut st, Id(201), None).unwrap();
     st.objects.get_mut(&Id(201)).unwrap().transform =
         glam::DAffine3::from_translation(DVec3::new(100.0, 0.0, 0.0));
-    st.definitions
-        .insert(Id(400), crate::model::Definition { name: "D".into() });
+    st.definitions.insert(
+        Id(400),
+        crate::model::Definition {
+            name: "D".into(),
+            library: None,
+        },
+    );
     add_body(&mut st, Id(202), Some(Id(400))).unwrap();
     let w = st.soft_weights(None);
     // Body 201 is moved away, so all its weights are 0; body 202 is in a definition.
@@ -1644,4 +1655,89 @@ fn circular_arrays_and_edges_in_place() {
     assert_eq!(m.position(a), Some(DVec3::Y));
     assert_eq!(m.position(b), Some(DVec3::new(0.0, 1.0, 10.0)));
     assert_eq!(m.position(c), Some(DVec3::X * 10.0));
+}
+
+fn insert_component(definition: Id, instance: Id, body: Id) -> Operation {
+    Operation::InsertComponent {
+        definition,
+        instance,
+        name: "Chair".into(),
+        library: "furniture/chair".into(),
+        bodies: vec![LibraryBody {
+            id: body,
+            name: "Seat".into(),
+            mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::ONE)),
+            transform: DAffine3::from_translation(DVec3::X),
+        }],
+        transform: DAffine3::from_translation(DVec3::Z * 5.0),
+    }
+}
+
+#[test]
+fn insert_component_makes_a_library_definition_and_one_instance() {
+    let mut st = with_box();
+    let op = insert_component(Id(300), Id(301), Id(302));
+    assert_eq!(op.label(), "Insert component");
+    op.apply(&mut st).unwrap();
+    let d = &st.definitions[&Id(300)];
+    assert_eq!(
+        (d.name.as_str(), d.library.as_deref()),
+        ("Chair", Some("furniture/chair"))
+    );
+    let body = &st.objects[&Id(302)];
+    assert_eq!((body.name.as_str(), body.parent), ("Seat", Some(Id(300))));
+    assert_eq!(body.transform.translation, DVec3::X);
+    let inst = &st.objects[&Id(301)];
+    assert_eq!(
+        inst.kind,
+        ObjectKind::Instance {
+            definition: Id(300)
+        }
+    );
+    assert_eq!((inst.name.as_str(), inst.parent), ("Chair", None));
+    assert_eq!(inst.transform.translation, DVec3::Z * 5.0);
+    // The ids are reserved: the highest one is the last id in use.
+    assert!(st.next_id == 302);
+}
+
+#[test]
+fn insert_component_refuses_bad_ids_bodies_and_transforms() {
+    let refused = |op: Operation| {
+        let mut st = with_box();
+        let before = st.clone();
+        assert_eq!(op.apply(&mut st), Err(DocError::WrongKind));
+        assert_eq!(st, before);
+    };
+    // Ids used already (an object, a definition) or twice.
+    refused(insert_component(BOX, Id(301), Id(302)));
+    refused(insert_component(Id(300), BOX, Id(302)));
+    refused(insert_component(Id(300), Id(301), BOX));
+    refused(insert_component(Id(300), Id(300), Id(302)));
+    refused(insert_component(Id(300), Id(301), Id(301)));
+    let mut st = with_box();
+    insert_component(Id(300), Id(301), Id(302))
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(
+        insert_component(Id(300), Id(401), Id(402)).apply(&mut st),
+        Err(DocError::WrongKind)
+    );
+    // No bodies, a transform that is not finite, a broken mesh.
+    let mut op = insert_component(Id(300), Id(301), Id(302));
+    if let Operation::InsertComponent { bodies, .. } = &mut op {
+        bodies.clear();
+    }
+    refused(op);
+    let mut op = insert_component(Id(300), Id(301), Id(302));
+    if let Operation::InsertComponent { transform, .. } = &mut op {
+        transform.translation.x = f64::NAN;
+    }
+    refused(op);
+    let mut op = insert_component(Id(300), Id(301), Id(302));
+    if let Operation::InsertComponent { bodies, .. } = &mut op {
+        let mut mesh = PolyMesh::cuboid(DVec3::ZERO, DVec3::ONE);
+        mesh.faces[0].verts.push(9999);
+        bodies[0].mesh = Arc::new(mesh);
+    }
+    refused(op);
 }

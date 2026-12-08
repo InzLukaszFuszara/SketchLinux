@@ -254,6 +254,64 @@ module SketchLinux
   end
 
   # The document's sketch planes (the floor plan first).
+  # One part of the component library.
+  LibraryItem = Struct.new(:id, :name, :label, :category, :category_label, :source, :path, keyword_init: true) do
+    def bundled? = source == "bundled"
+  end
+
+  # The component library (ROADMAP §7 M2): a bundled CC BY-SA set and the user's folders of
+  # `.skl` files. Inserting a part places an instance of a component; a part inserted again
+  # reuses its definition.
+  class Library
+    include Enumerable
+
+    def initialize(client)
+      @client = client
+    end
+
+    # Parts whose name or category matches `query` (in English or the UI language), optionally
+    # only from the category `category` (a key, e.g. "furniture").
+    # @return [Array<LibraryItem>]
+    def items(query: "", category: nil)
+      @client.call("library.list", { query: query, category: category }.compact)["items"].map do |i|
+        LibraryItem.new(**i.transform_keys(&:to_sym))
+      end
+    end
+    alias search items
+
+    def each(&) = items.each(&)
+
+    def size = items.size
+
+    # The part with the id or (translated) name `key`, or nil.
+    def [](key) = items.find { |i| i.id == key || i.name == key || i.label == key }
+
+    # Category key → label in the UI language.
+    def categories = @client.call("library.list")["categories"].to_h { [_1["key"], _1["label"]] }
+
+    # The user's library folders.
+    # @return [Array<String>]
+    def folders = @client.call("library.folders").map { _1["path"] }
+
+    def add_folder(path)
+      @client.call("library.add_folder", { path: path.to_s })
+      self
+    end
+
+    def remove_folder(path)
+      @client.call("library.remove_folder", { path: path.to_s })
+      self
+    end
+
+    # Inserts `item` (a {LibraryItem}, its id or a path to a `.skl` file) standing on the active
+    # plane at `at` (default: the plane's origin), and selects it.
+    # @return [Component]
+    def insert(item, at: nil, name: nil)
+      id = item.respond_to?(:id) ? item.id : item.to_s
+      Component.new(@client, @client.call("library.insert", { item: id, at: at, name: name }.compact)["id"])
+    end
+  end
+
   class Planes
     include Enumerable
 
@@ -527,6 +585,9 @@ module SketchLinux
 
     # @return [View]
     def view = View.new(@client)
+
+    # @return [Library] the component library: bundled parts and the user's folders
+    def library = Library.new(@client)
 
     # @return [Selection]
     def selection = Selection.new(@client)

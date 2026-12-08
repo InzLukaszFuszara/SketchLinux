@@ -1054,8 +1054,10 @@ first usability test with participants (§5.6).
       and format versioning + migration (`sketchlinux --migrate`) — [docs/file-format.md](docs/file-format.md)
 - [x] **Timeline infrastructure**: every operation is a feature (roll-back marker, suppress,
       error flags); direct-modelling mode as the default
-- [x] Groups, **components** (instances, make unique), tags, outliner; [ ] CC component library
-      (moved to a later milestone)
+- [x] Groups, **components** (instances, make unique), tags, outliner
+- [x] **CC component library**: 100 bundled CC BY-SA 4.0 parts in 7 categories plus the user's
+      folders of `.skl` files; search in the interface language, insert by drag-and-drop onto
+      the active plane — [data/library/README.md](data/library/README.md)
 - [x] **Universal selection** (§3.4): stable identity, filter bar, all pick methods except slabs,
       operators with sticky mode, persistence, selection history with recomputation, separate
       selection undo, static and live sets, split/merge/vanish rules, common highlight colours;

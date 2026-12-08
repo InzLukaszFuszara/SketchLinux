@@ -294,6 +294,20 @@ pub fn subtree_size(st: &DocumentState, id: Id) -> usize {
         .sum::<usize>()
 }
 
+/// A body of a library part, as stored by [`Operation::InsertComponent`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LibraryBody {
+    /// Id of the body.
+    pub id: Id,
+    /// Display name.
+    pub name: String,
+    /// The mesh.
+    #[serde(with = "crate::file::mesh_ref")]
+    pub mesh: Arc<PolyMesh>,
+    /// Placement in the definition.
+    pub transform: DAffine3,
+}
+
 /// One edit of the document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -374,6 +388,22 @@ pub enum Operation {
         /// The definition.
         definition: Id,
         /// Placement.
+        transform: DAffine3,
+    },
+    /// Inserts a part of the component library (ROADMAP §7 M2): a new definition holding the
+    /// part's bodies and one instance of it.
+    InsertComponent {
+        /// Id of the new definition.
+        definition: Id,
+        /// Id of the instance.
+        instance: Id,
+        /// Display name of the definition and the instance.
+        name: String,
+        /// The library item's id.
+        library: String,
+        /// The bodies, placed in the definition.
+        bodies: Vec<LibraryBody>,
+        /// Placement of the instance.
         transform: DAffine3,
     },
     /// Gives an instance its own copy of the definition.
@@ -578,6 +608,7 @@ impl Operation {
             Operation::Ungroup { .. } => "Ungroup",
             Operation::MakeComponent { .. } => "Make component",
             Operation::PlaceInstance { .. } => "Place instance",
+            Operation::InsertComponent { .. } => "Insert component",
             Operation::MakeUnique { .. } => "Make unique",
             Operation::Rename { .. } => "Rename",
             Operation::CreateTag { .. } => "Create tag",
@@ -951,8 +982,13 @@ impl Operation {
                 }
                 st.reserve(*definition);
                 st.reserve(*instance);
-                st.definitions
-                    .insert(*definition, Definition { name: name.clone() });
+                st.definitions.insert(
+                    *definition,
+                    Definition {
+                        name: name.clone(),
+                        library: None,
+                    },
+                );
                 for m in members {
                     st.objects.get_mut(m).expect("checked").parent = Some(*definition);
                 }
@@ -993,6 +1029,65 @@ impl Operation {
                     },
                 );
             }
+            Operation::InsertComponent {
+                definition,
+                instance,
+                name,
+                library,
+                bodies,
+                transform,
+            } => {
+                let mut ids = vec![*definition, *instance];
+                ids.extend(bodies.iter().map(|b| b.id));
+                let unique: BTreeSet<Id> = ids.iter().copied().collect();
+                if unique.len() != ids.len()
+                    || ids
+                        .iter()
+                        .any(|id| st.objects.contains_key(id) || st.definitions.contains_key(id))
+                {
+                    return Err(DocError::WrongKind);
+                }
+                if bodies.is_empty() || !transform.is_finite() {
+                    return Err(DocError::WrongKind);
+                }
+                for b in bodies {
+                    b.mesh.validate().map_err(|_| DocError::WrongKind)?;
+                }
+                for id in &ids {
+                    st.reserve(*id);
+                }
+                st.definitions.insert(
+                    *definition,
+                    Definition {
+                        name: name.clone(),
+                        library: Some(library.clone()),
+                    },
+                );
+                for b in bodies {
+                    st.objects.insert(
+                        b.id,
+                        Object {
+                            name: b.name.clone(),
+                            kind: ObjectKind::Body(b.mesh.clone()),
+                            parent: Some(*definition),
+                            transform: b.transform,
+                            tags: BTreeSet::new(),
+                        },
+                    );
+                }
+                st.objects.insert(
+                    *instance,
+                    Object {
+                        name: name.clone(),
+                        kind: ObjectKind::Instance {
+                            definition: *definition,
+                        },
+                        parent: None,
+                        transform: *transform,
+                        tags: BTreeSet::new(),
+                    },
+                );
+            }
             Operation::MakeUnique {
                 instance,
                 definition,
@@ -1005,7 +1100,13 @@ impl Operation {
                 };
                 let name = st.definitions[&old].name.clone();
                 st.reserve(*definition);
-                st.definitions.insert(*definition, Definition { name });
+                st.definitions.insert(
+                    *definition,
+                    Definition {
+                        name,
+                        library: None,
+                    },
+                );
                 let mut ids = copies.clone().into_iter();
                 copy_children(st, Some(old), Some(*definition), &mut ids);
                 if let Some(o) = st.objects.get_mut(instance) {

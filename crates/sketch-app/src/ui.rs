@@ -1041,6 +1041,20 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let outliner = panels::Outliner::new(&viewport, tt.clone(), panels_changed.clone());
     let history = panels::HistoryPanel::new(&viewport, tt.clone(), panels_changed.clone());
     let timeline = panels::TimelineStrip::new(&viewport, tt.clone(), panels_changed.clone());
+    let library = {
+        let toasts = toasts.clone();
+        let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
+            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+        });
+        crate::library_panel::LibraryPanel::new(
+            &viewport,
+            tt.clone(),
+            settings.clone(),
+            panels_changed.clone(),
+            error,
+        )
+    };
+    library.connect_drop(&viewport.widget);
     let side_stack = adw::ViewStack::builder().vexpand(true).build();
     for (widget, name, title, icon) in [
         (
@@ -1060,6 +1074,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             "history",
             "History",
             "document-open-recent-symbolic",
+        ),
+        (
+            library.widget.upcast_ref(),
+            "library",
+            "Library",
+            "package-x-generic-symbolic",
         ),
     ] {
         side_stack.add_titled_with_icon(widget, Some(name), &t(title), icon);

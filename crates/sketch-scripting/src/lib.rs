@@ -69,6 +69,11 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "component.place",
     "component.instances",
     "component.make_unique",
+    "library.list",
+    "library.folders",
+    "library.add_folder",
+    "library.remove_folder",
+    "library.insert",
     "tag.create",
     "tag.list",
     "tag.assign",
@@ -179,6 +184,8 @@ pub struct Host {
     called: BTreeSet<String>,
     /// What the last clicked plane origin snapped to (vertex, face or plane).
     last_snap: &'static str,
+    /// The user's component library folders (ROADMAP §7 M2).
+    library_folders: Vec<std::path::PathBuf>,
 }
 
 pub(crate) fn invalid_params(message: &str) -> Value {
@@ -412,6 +419,7 @@ impl Host {
             translate,
             called: BTreeSet::new(),
             last_snap: "plane",
+            library_folders: sketch_doc::library::default_folders(),
         }
     }
 
@@ -543,6 +551,16 @@ impl Host {
         Ok(p)
     }
 
+    /// The user's library folders, as `library.folders` reports them.
+    fn library_folders_json(&self) -> Value {
+        json!(
+            self.library_folders
+                .iter()
+                .map(|f| json!({"path": f.display().to_string(), "exists": f.is_dir()}))
+                .collect::<Vec<_>>()
+        )
+    }
+
     fn st(&self) -> &DocumentState {
         self.document.state()
     }
@@ -563,7 +581,10 @@ impl Host {
             ObjectKind::Instance { definition } => (
                 "instance",
                 json!({"definition": definition,
-                       "definition_name": st.definitions.get(definition).map(|d| d.name.clone())}),
+                       "definition_name": st.definitions.get(definition).map(|d| d.name.clone()),
+                       "library": st.definitions.get(definition).and_then(|d| d.library.clone()),
+                       "bounds": sketch_doc::library::world_bounds(st, id)
+                           .map(|(lo, hi)| json!({"min": lo.to_array(), "max": hi.to_array()}))}),
             ),
         };
         let mut v = json!({
@@ -1155,6 +1176,7 @@ impl Host {
             "timeline.",
             "selection.",
             "set.",
+            "library.",
         ];
         if doc_ns.iter().any(|ns| method.starts_with(ns)) {
             return self.dispatch_document(method, p);
@@ -1172,6 +1194,7 @@ impl Host {
                 let renderer = self.view.renderer.take();
                 self.view = View::default();
                 self.view.renderer = renderer;
+                self.library_folders = sketch_doc::library::default_folders();
                 Ok(json!({"locale": self.locale}))
             }
             "plane.active" => Ok(self.active_plane_json()),
@@ -2062,6 +2085,115 @@ impl Host {
                     p,
                 )?;
                 Ok(self.object_json(id))
+            }
+            // The component library (ROADMAP §7 M2).
+            "library.list" => {
+                use sketch_doc::library;
+                let items = library::items(&self.library_folders);
+                let tr = |id: &str| (self.translate)(&self.locale, id);
+                let query = p.get("query").and_then(Value::as_str).unwrap_or("");
+                let category = p.get("category").and_then(Value::as_str);
+                let found: Vec<Value> = library::search(&items, query, &tr)
+                    .into_iter()
+                    .filter(|i| category.is_none_or(|c| i.category == c))
+                    .map(|i| {
+                        let (source, path) = match &i.source {
+                            library::Source::Bundled => ("bundled", None),
+                            library::Source::File(p) => ("file", Some(p.display().to_string())),
+                        };
+                        json!({
+                            "id": i.id, "name": i.name, "label": tr(&i.name),
+                            "category": i.category,
+                            "category_label": tr(&library::category_label(&i.category)),
+                            "source": source, "path": path,
+                        })
+                    })
+                    .collect();
+                let categories: Vec<Value> = library::CATEGORIES
+                    .iter()
+                    .map(|(k, l)| json!({"key": k, "label": tr(l)}))
+                    .collect();
+                Ok(json!({"items": found, "categories": categories}))
+            }
+            "library.folders" => Ok(self.library_folders_json()),
+            "library.add_folder" => {
+                let path = std::path::PathBuf::from(param::<String>(p, "path")?);
+                if !path.is_dir() {
+                    return Err(self.message_error("The folder does not exist"));
+                }
+                if !self.library_folders.contains(&path) {
+                    self.library_folders.push(path);
+                }
+                Ok(self.library_folders_json())
+            }
+            "library.remove_folder" => {
+                let path = std::path::PathBuf::from(param::<String>(p, "path")?);
+                self.library_folders.retain(|f| *f != path);
+                Ok(self.library_folders_json())
+            }
+            "library.insert" => {
+                use sketch_doc::library;
+                // `item`: an id from library.list (or a path to a `.skl` file); `at`: a point,
+                // default the active plane's origin; the part stands on the active plane.
+                let id: String = param(p, "item")?;
+                let items = library::items(&self.library_folders);
+                let item = match library::find(&items, &id) {
+                    Some(i) => i.clone(),
+                    None if id.ends_with(".skl") && std::path::Path::new(&id).is_file() => {
+                        library::LibraryItem {
+                            id: id.clone(),
+                            name: library::display_name(
+                                &std::path::Path::new(&id)
+                                    .file_stem()
+                                    .unwrap_or_default()
+                                    .to_string_lossy(),
+                            ),
+                            category: String::new(),
+                            source: library::Source::File(id.clone().into()),
+                        }
+                    }
+                    None => {
+                        return Err(self.message_error(library::LibraryError::NoSuchItem.message_id()));
+                    }
+                };
+                let part = library::load(&item).map_err(|e| self.message_error(e.message_id()))?;
+                let plane = self.document.active_plane().clone();
+                let frame = plane.frame();
+                let at = match p.get("at") {
+                    None | Some(Value::Null) => plane.origin,
+                    Some(v) => match construction_input(v, self.st().unit)? {
+                        Input::Point(x) => x,
+                        _ => return Err(invalid_params("at: [x, y, z] or a text")),
+                    },
+                };
+                let name = match p.get("name").and_then(Value::as_str) {
+                    Some(n) => n.to_owned(),
+                    None => (self.translate)(&self.locale, &item.name),
+                };
+                let (op, instance) = self.document.plan_library_insert(
+                    &item,
+                    &part,
+                    &name,
+                    library::placement(&frame, at),
+                );
+                let reused = matches!(op, Operation::PlaceInstance { .. });
+                self.edit(op, p)?;
+                self.pick(
+                    PickMethod::Elements {
+                        elements: vec![ElementRef::Object(instance)],
+                        how: "library".into(),
+                    },
+                    &json!({"operator": "replace"}),
+                )?;
+                let definition = match self.st().objects.get(&instance).map(|o| &o.kind) {
+                    Some(sketch_doc::ObjectKind::Instance { definition }) => *definition,
+                    _ => Id(0),
+                };
+                let mut v = self.object_json(instance);
+                v["definition"] = json!(definition);
+                v["reused"] = json!(reused);
+                v["size"] = json!(part.size.to_array());
+                Ok(v)
             }
             "component.instances" => {
                 let definition: Id = param(p, "definition")?;

@@ -1653,3 +1653,380 @@ msgstr ""
 
 msgid "World"
 msgstr ""
+
+# Milestone M2.6: the component library.
+
+msgid "Furniture"
+msgstr ""
+
+msgid "Kitchen"
+msgstr ""
+
+msgid "Food"
+msgstr ""
+
+msgid "Household"
+msgstr ""
+
+msgid "Garden and nature"
+msgstr ""
+
+msgid "Vehicles"
+msgstr ""
+
+msgid "Buildings and street"
+msgstr ""
+
+msgid "Brick"
+msgstr ""
+
+msgid "Bridge"
+msgstr ""
+
+msgid "Door"
+msgstr ""
+
+msgid "Fence"
+msgstr ""
+
+msgid "Fire hydrant"
+msgstr ""
+
+msgid "House"
+msgstr ""
+
+msgid "Ladder"
+msgstr ""
+
+msgid "Mailbox"
+msgstr ""
+
+msgid "Stairs"
+msgstr ""
+
+msgid "Street light"
+msgstr ""
+
+msgid "Tower"
+msgstr ""
+
+msgid "Traffic cone"
+msgstr ""
+
+msgid "Apple"
+msgstr ""
+
+msgid "Banana"
+msgstr ""
+
+msgid "Carrot"
+msgstr ""
+
+msgid "Cherry"
+msgstr ""
+
+msgid "Egg"
+msgstr ""
+
+msgid "Grapes"
+msgstr ""
+
+msgid "Lemon"
+msgstr ""
+
+msgid "Mushroom"
+msgstr ""
+
+msgid "Onion"
+msgstr ""
+
+msgid "Orange"
+msgstr ""
+
+msgid "Pear"
+msgstr ""
+
+msgid "Pineapple"
+msgstr ""
+
+msgid "Pumpkin"
+msgstr ""
+
+msgid "Strawberry"
+msgstr ""
+
+msgid "Watermelon"
+msgstr ""
+
+msgid "Armchair"
+msgstr ""
+
+msgid "Bed"
+msgstr ""
+
+msgid "Bench"
+msgstr ""
+
+msgid "Bookshelf"
+msgstr ""
+
+msgid "Cabinet"
+msgstr ""
+
+msgid "Chair"
+msgstr ""
+
+msgid "Clock"
+msgstr ""
+
+msgid "Crate"
+msgstr ""
+
+msgid "Desk lamp"
+msgstr ""
+
+msgid "Mattress"
+msgstr ""
+
+msgid "Nightstand"
+msgstr ""
+
+msgid "Picture frame"
+msgstr ""
+
+msgid "Pillow"
+msgstr ""
+
+msgid "Sofa"
+msgstr ""
+
+msgid "Stool"
+msgstr ""
+
+msgid "Table"
+msgstr ""
+
+msgid "Wall mirror"
+msgstr ""
+
+msgid "Wardrobe"
+msgstr ""
+
+msgid "Cactus"
+msgstr ""
+
+msgid "Flower"
+msgstr ""
+
+msgid "Flower pot"
+msgstr ""
+
+msgid "Pine tree"
+msgstr ""
+
+msgid "Rake"
+msgstr ""
+
+msgid "Rock"
+msgstr ""
+
+msgid "Shell"
+msgstr ""
+
+msgid "Shovel"
+msgstr ""
+
+msgid "Snowman"
+msgstr ""
+
+msgid "Starfish"
+msgstr ""
+
+msgid "Tree"
+msgstr ""
+
+msgid "Watering can"
+msgstr ""
+
+msgid "Basket"
+msgstr ""
+
+msgid "Book"
+msgstr ""
+
+msgid "Broom"
+msgstr ""
+
+msgid "Bucket"
+msgstr ""
+
+msgid "Comb"
+msgstr ""
+
+msgid "Dumbbell"
+msgstr ""
+
+msgid "Dustpan"
+msgstr ""
+
+msgid "Eraser"
+msgstr ""
+
+msgid "Hairbrush"
+msgstr ""
+
+msgid "Pencil"
+msgstr ""
+
+msgid "Soap bar"
+msgstr ""
+
+msgid "Toothbrush"
+msgstr ""
+
+msgid "Towel"
+msgstr ""
+
+msgid "Bottle"
+msgstr ""
+
+msgid "Bowl"
+msgstr ""
+
+msgid "Chopsticks"
+msgstr ""
+
+msgid "Colander"
+msgstr ""
+
+msgid "Cup"
+msgstr ""
+
+msgid "Cutting board"
+msgstr ""
+
+msgid "Fork"
+msgstr ""
+
+msgid "Funnel"
+msgstr ""
+
+msgid "Jar"
+msgstr ""
+
+msgid "Kettle"
+msgstr ""
+
+msgid "Ladle"
+msgstr ""
+
+msgid "Mug"
+msgstr ""
+
+msgid "Plate"
+msgstr ""
+
+msgid "Rolling pin"
+msgstr ""
+
+msgid "Saucer"
+msgstr ""
+
+msgid "Spatula"
+msgstr ""
+
+msgid "Spoon"
+msgstr ""
+
+msgid "Teapot"
+msgstr ""
+
+msgid "Tin can"
+msgstr ""
+
+msgid "Airplane"
+msgstr ""
+
+msgid "Boat"
+msgstr ""
+
+msgid "Bus"
+msgstr ""
+
+msgid "Helicopter"
+msgstr ""
+
+msgid "Sailboat"
+msgstr ""
+
+msgid "Toy car"
+msgstr ""
+
+msgid "Train"
+msgstr ""
+
+msgid "Truck"
+msgstr ""
+
+msgid "Wheel"
+msgstr ""
+
+msgid "Library"
+msgstr ""
+
+msgid "Component library"
+msgstr ""
+
+msgid "Find a part"
+msgstr ""
+
+msgid "All categories"
+msgstr ""
+
+msgid "Your folders"
+msgstr ""
+
+msgid "Category"
+msgstr ""
+
+msgid "Insert"
+msgstr ""
+
+msgid "Insert the chosen part at the origin of the active plane"
+msgstr ""
+
+msgid "Add folder…"
+msgstr ""
+
+msgid "Add a folder of .skl files to the library"
+msgstr ""
+
+msgid "Library folders"
+msgstr ""
+
+msgid "Drag a part into the 3D view to stand it on the active plane, or press Enter to insert it at the plane's origin"
+msgstr ""
+
+msgid "{n} parts"
+msgstr ""
+
+msgid "Choose a part to insert"
+msgstr ""
+
+msgid "Add a library folder"
+msgstr ""
+
+msgid "Remove the folder from the library"
+msgstr ""
+
+msgid "Insert component"
+msgstr ""
+
+msgid "The folder does not exist"
+msgstr ""
+
+msgid "There is no such part in the library"
+msgstr ""
+
+msgid "The library file has no bodies to insert"
+msgstr ""

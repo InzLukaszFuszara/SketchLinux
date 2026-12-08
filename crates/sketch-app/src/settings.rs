@@ -52,6 +52,8 @@ pub struct Settings {
     pub silhouettes: bool,
     pub grid: bool,
     pub welcome_shown: bool,
+    /// The user's component library folders added in the Library panel.
+    pub library_folders: Vec<PathBuf>,
 }
 
 impl Default for Settings {
@@ -65,6 +67,7 @@ impl Default for Settings {
             silhouettes: true,
             grid: true,
             welcome_shown: false,
+            library_folders: Vec::new(),
         }
     }
 }
@@ -106,6 +109,9 @@ impl Settings {
         s.silhouettes = boolean("silhouettes", s.silhouettes);
         s.grid = boolean("grid", s.grid);
         s.welcome_shown = boolean("welcome-shown", s.welcome_shown);
+        if let Ok(list) = file.string_list(GROUP, "library-folders") {
+            s.library_folders = list.iter().map(|f| PathBuf::from(f.as_str())).collect();
+        }
         s
     }
 
@@ -127,6 +133,16 @@ impl Settings {
         file.set_boolean(GROUP, "silhouettes", self.silhouettes);
         file.set_boolean(GROUP, "grid", self.grid);
         file.set_boolean(GROUP, "welcome-shown", self.welcome_shown);
+        // A string list in the key-file syntax: `;` after each entry, `\` and `;` escaped.
+        let folders: String = self
+            .library_folders
+            .iter()
+            .map(|f| {
+                let f = f.display().to_string();
+                format!("{};", f.replace('\\', "\\\\").replace(';', "\\;"))
+            })
+            .collect();
+        file.set_value(GROUP, "library-folders", &folders);
         let p = path();
         if let Some(dir) = p.parent() {
             let _ = std::fs::create_dir_all(dir);

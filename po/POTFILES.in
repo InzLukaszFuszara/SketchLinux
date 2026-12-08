@@ -12,3 +12,5 @@ crates/sketch-doc/src/file.rs
 crates/sketch-doc/src/ops.rs
 crates/sketch-doc/src/query.rs
 crates/sketch-doc/src/selection.rs
+crates/sketch-app/src/library_panel.rs
+crates/sketch-doc/src/library.rs

@@ -34,6 +34,34 @@ stays small.
 **Make unique** splits one instance off into its own definition, so that you can change it
 without changing the others.
 
+## Component library
+
+*Since version 0.3.*
+
+The **Library** page of the side panel holds ready parts: 100 parts in seven categories
+(Furniture, Kitchen, Food, Household, Garden and nature, Vehicles, Buildings and street) that
+come with SketchLinux, and the parts in your own folders.
+
+![The Library page of the side panel](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-library-en-light.png)
+
+- **Find a part**: type in the field at the top. Names and categories are found in English and
+  in the language of the interface. The drop-down shows one category, or only your folders.
+- **Insert**: drag a part into the 3D view. It stands on the active sketch plane where you drop
+  it (on a vertex or face under the pointer, otherwise on the plane). Or choose a part and press
+  **Enter** or **Insert** to place it at the origin of the active plane.
+- An inserted part is a **component**. Insert the same part again and the new instance shares
+  the definition with the first one. The inserted instance is selected, and the insert can be
+  undone like any edit.
+- **Your own parts**: **Add folder…** adds a folder of `.skl` files. Files in a sub-folder get
+  the sub-folder's name as their category. The folder button lists the folders and removes the
+  ones you added. SketchLinux also reads `~/.local/share/sketchlinux/library` and the folders
+  in the `SKETCHLINUX_LIBRARY` variable (separated by `:`).
+- The bundled parts are licensed under **CC BY-SA 4.0**. They are miniatures (a chair is about
+  46 mm tall); scale them when you need real sizes.
+
+From a script: `doc.library.insert("furniture/chair", at: [100, 0, 0])` (see
+[[Scripting with Ruby]]).
+
 ## Tags
 
 A **tag** is a label you give to objects, for example *Furniture* or *Construction lines*.
@@ -51,4 +79,4 @@ in the window. You **create** them, place instances and use *Make unique* from s
 (`Document#group`, `Document#make_component`, `Document#create_tag`; see
 [[Scripting with Ruby]]). Commands for them in the window come with the modelling tools.
 
-The component library and materials come in later versions.
+Materials come in a later version.

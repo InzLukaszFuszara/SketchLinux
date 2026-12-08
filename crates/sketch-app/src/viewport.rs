@@ -642,6 +642,48 @@ impl ViewState {
         )
     }
 
+    /// The point under a logical pointer position: a vertex or face it snaps to, otherwise
+    /// where the pointer ray meets the active plane.
+    pub fn point_at(&mut self, x: f64, y: f64) -> Option<DVec3> {
+        let hit = self.pick(x, y);
+        let element = hit
+            .as_ref()
+            .and_then(|h| self.raw_element(h))
+            .map(|(e, _)| e);
+        let ray = self.ray_at(x, y);
+        let plane = self.doc.state().active_plane;
+        self.doc
+            .state()
+            .snap_point(element, hit.map(|h| h.point), ray, plane)
+            .map(|(p, _)| p)
+    }
+
+    /// Inserts a part of the component library standing on the active plane at `at` (default:
+    /// the plane's origin), named `name`, and selects the new instance (ROADMAP §7 M2).
+    pub fn insert_library(
+        &mut self,
+        item: &sketch_doc::LibraryItem,
+        at: Option<DVec3>,
+        name: &str,
+    ) -> Result<sketch_doc::Id, &'static str> {
+        use sketch_doc::library;
+        let part = library::load(item).map_err(|e| e.message_id())?;
+        let plane = self.doc.active_plane().clone();
+        let at = at.unwrap_or(plane.origin);
+        let (op, instance) =
+            self.doc
+                .plan_library_insert(item, &part, name, library::placement(&plane.frame(), at));
+        self.edit(op).map_err(|e| e.message_id())?;
+        self.select(
+            PickMethod::Elements {
+                elements: vec![ElementRef::Object(instance)],
+                how: "library".into(),
+            },
+            Some(Operator::Replace),
+        );
+        Ok(instance)
+    }
+
     /// Sets the active plane's origin from a click (snapping to vertices and faces).
     fn pick_plane_origin(&mut self, x: f64, y: f64) -> Result<(), DocError> {
         let hit = self.pick(x, y);

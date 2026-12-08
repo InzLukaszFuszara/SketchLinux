@@ -304,6 +304,12 @@ module SketchLinux
   class Component < Element
     def definition = data["definition"]
 
+    # Id of the library part this component was inserted from ("furniture/chair"), or nil.
+    def library = data["library"]
+
+    # World bounding box: { "min" => [x, y, z], "max" => [x, y, z] } in mm.
+    def bounds = data["bounds"]
+
     # @return [Array<Component>] every instance of the same definition
     def instances
       @client.call("component.instances", { definition: definition })["instances"].map { |i| Component.new(@client, i) }
