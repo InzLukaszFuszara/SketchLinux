@@ -2058,3 +2058,126 @@ msgstr "Editing in place: Esc or a click outside closes it"
 
 msgid "Open the group or component that holds the element first"
 msgstr "Open the group or component that holds the element first"
+
+msgid "Masses, densities, sizes, gains and the time step must be positive"
+msgstr "Masses, densities, sizes, gains and the time step must be positive"
+
+msgid "Friction, damping and stiffness must not be negative"
+msgstr "Friction, damping and stiffness must not be negative"
+
+msgid "Give either the mass or the density, not both"
+msgstr "Give either the mass or the density, not both"
+
+msgid "The contact dimension must be 1, 3, 4 or 6"
+msgstr "The contact dimension must be 1, 3, 4 or 6"
+
+msgid "Colour components must lie between 0 and 1"
+msgstr "Colour components must lie between 0 and 1"
+
+msgid "Mass, density, friction, collisions and colour apply to bodies only"
+msgstr "Mass, density, friction, collisions and colour apply to bodies only"
+
+msgid "Joints, sites and actuators need names, each used only once"
+msgstr "Joints, sites and actuators need names, each used only once"
+
+msgid "A joint axis must not have zero length"
+msgstr "A joint axis must not have zero length"
+
+msgid "A range needs its lower end below its upper end"
+msgstr "A range needs its lower end below its upper end"
+
+msgid "A free joint must be the only joint of an object at the top level"
+msgstr "A free joint must be the only joint of an object at the top level"
+
+msgid "An actuator drives a joint that does not exist"
+msgstr "An actuator drives a joint that does not exist"
+
+msgid "Groups and components exported to MuJoCo must not be scaled or sheared"
+msgstr "Groups and components exported to MuJoCo must not be scaled or sheared"
+
+msgid "Change physics"
+msgstr "Change physics"
+
+msgid "Change simulation settings"
+msgstr "Change simulation settings"
+
+msgid "MuJoCo models (MJCF)"
+msgstr "MuJoCo models (MJCF)"
+
+msgid "Export to MuJoCo"
+msgstr "Export to MuJoCo"
+
+msgid "Exported"
+msgstr "Exported"
+
+msgid "Export to MuJoCo (MJCF)"
+msgstr "Export to MuJoCo (MJCF)"
+
+msgid "Export to MuJoCo…"
+msgstr "Export to MuJoCo…"
+
+msgid "Physics (MJCF)"
+msgstr "Physics (MJCF)"
+
+msgid "Tags for the export to MuJoCo; an empty field keeps MuJoCo's default"
+msgstr "Tags for the export to MuJoCo; an empty field keeps MuJoCo's default"
+
+msgid "Simulation (MuJoCo)"
+msgstr "Simulation (MuJoCo)"
+
+msgid "Mass (kg)"
+msgstr "Mass (kg)"
+
+msgid "Density (kg/m³)"
+msgstr "Density (kg/m³)"
+
+msgid "Friction: sliding, torsional, rolling"
+msgstr "Friction: sliding, torsional, rolling"
+
+msgid "Contact dimension"
+msgstr "Contact dimension"
+
+msgid "Default"
+msgstr "Default"
+
+msgid "Collides with other bodies"
+msgstr "Collides with other bodies"
+
+msgid "Joint"
+msgstr "Joint"
+
+msgid "Hinge"
+msgstr "Hinge"
+
+msgid "Slide"
+msgstr "Slide"
+
+msgid "Ball"
+msgstr "Ball"
+
+msgid "Free"
+msgstr "Free"
+
+msgid "joint"
+msgstr "joint"
+
+msgid "Joint name"
+msgstr "Joint name"
+
+msgid "Joint axis"
+msgstr "Joint axis"
+
+msgid "Joint range (degrees or mm)"
+msgstr "Joint range (degrees or mm)"
+
+msgid "Gravity (m/s²)"
+msgstr "Gravity (m/s²)"
+
+msgid "Time step (s)"
+msgstr "Time step (s)"
+
+msgid "Type numbers separated by spaces"
+msgstr "Type numbers separated by spaces"
+
+msgid "No joint"
+msgstr "No joint"

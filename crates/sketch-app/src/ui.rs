@@ -24,6 +24,7 @@ use crate::i18n::{tr, trn};
 use crate::inspector::{Inspector, selection_summary};
 use crate::navcube::NavCube;
 use crate::panels;
+use crate::physics::Physics;
 use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
 use sketch_doc::{Kind, Operator, PickMethod};
@@ -1038,7 +1039,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     context_bar.update_property(&[gtk::accessible::Property::Label(&t("Context bar"))]);
 
     // ---------------------------------------------------------------- inspector
-    let inspector = Inspector::new(tt.clone(), comma);
     let panels_changed: Rc<dyn Fn()> = {
         let vp = viewport.clone();
         Rc::new(move || {
@@ -1046,6 +1046,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.notify_document();
         })
     };
+    let new_inspector = {
+        let (vp, tt, changed) = (viewport.clone(), tt.clone(), panels_changed.clone());
+        move || {
+            let physics = Physics::new(&vp, tt.clone(), comma, changed.clone());
+            Inspector::new(tt.clone(), comma, physics)
+        }
+    };
+    let inspector = new_inspector();
     let outliner = panels::Outliner::new(&viewport, tt.clone(), panels_changed.clone());
     let history = panels::HistoryPanel::new(&viewport, tt.clone(), panels_changed.clone());
     let timeline = panels::TimelineStrip::new(&viewport, tt.clone(), panels_changed.clone());
@@ -1875,6 +1883,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     file_section.append_submenu(Some(&t("Open sample")), &samples_menu);
     file_section.append(Some(&t("Save")), Some("win.save"));
     file_section.append(Some(&t("Save As…")), Some("win.save-as"));
+    file_section.append(Some(&t("Export to MuJoCo…")), Some("win.export-mjcf"));
     let edit_section = gio::Menu::new();
     edit_section.append(Some(&t("Parametric timeline")), Some("win.parametric"));
     let rebuild_recent: Rc<dyn Fn()> = {
@@ -2555,7 +2564,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     let inspector = sheet
                         .borrow_mut()
                         .get_or_insert_with(|| {
-                            let i = Inspector::new(tt.clone(), comma);
+                            let i = new_inspector();
                             let (i2, vp2) = (i.clone(), vp.clone());
                             vp.connect_changed(move || i2.update(&vp2.state.borrow()));
                             i
@@ -2769,6 +2778,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             eprintln!("sketchlinux: cannot open {id}: {e}");
         }
     }
+    if let Some(id) = env("SKETCHLINUX_SELECT").and_then(|v| v.parse().ok()) {
+        // Selects an object by id, so that the inspector shows its physics (a11y checks).
+        viewport.state.borrow_mut().select(
+            sketch_doc::PickMethod::Elements {
+                elements: vec![sketch_doc::ElementRef::Object(sketch_doc::Id(id))],
+                how: "outliner".into(),
+            },
+            Some(sketch_doc::Operator::Replace),
+        );
+        viewport.refresh();
+        viewport.notify_document();
+    }
     if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {
         // Give dialogs time to finish their opening animation, then report and quit.
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
@@ -2849,6 +2870,16 @@ fn add_document_actions(
         Some("<primary><shift>s"),
         None,
         move || f.save_as(None),
+    );
+    let f = files.clone();
+    commands.add(
+        w,
+        "export-mjcf",
+        t("Export to MuJoCo (MJCF)"),
+        section("Document"),
+        None,
+        None,
+        move || f.export_mjcf(),
     );
     let open_recent = gio::SimpleAction::new("open-recent", Some(gtk::glib::VariantTy::STRING));
     let f = files.clone();

@@ -14,7 +14,7 @@ Downloads are on the [releases page](https://github.com/InzLukaszFuszara/SketchL
 
 | Version | What it brings |
 |---|---|
-| 0.3 | Planes and section slabs as selection, soft falloff, transforms |
+| 0.3 | Planes and section slabs as selection, soft falloff, transforms, export to MuJoCo (MJCF) |
 | 0.4 | Bézier curve tools, the first drawing tools |
 | 0.5 | Advanced editing of curves, inspired by Inkscape |
 | 0.6 | Constraints and user parameters |

@@ -27,6 +27,7 @@ fn object(name: &str, kind: ObjectKind, parent: Option<Id>) -> Object {
         parent,
         transform: DAffine3::IDENTITY,
         tags: BTreeSet::new(),
+        mjcf: None,
     }
 }
 

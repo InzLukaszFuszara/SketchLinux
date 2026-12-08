@@ -20,6 +20,7 @@ mod inspector;
 mod library_panel;
 mod navcube;
 mod panels;
+mod physics;
 mod render_cli;
 mod settings;
 mod ui;

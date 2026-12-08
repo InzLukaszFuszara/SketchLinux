@@ -609,7 +609,7 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 | UI | GTK 4 + libadwaita (`gtk4-rs`, `libadwaita-rs`), GNOME HIG |
 | Rendering | Vulkan 1.2+ via `ash`, `gpu-allocator`, WGSL → SPIR-V with naga at build time (pure Rust); shown in GTK via dma-buf `GdkDmabufTexture` (GTK ≥ 4.14), CPU-copy fallback; quaternion camera (`glam::DQuat`), clip distances and stencil caps for sections, weighted blended OIT for X-ray, compute shader for section outlines, ID buffer for picking |
 | Geometry | `glam` (`f64` document, `f32` GPU), `kiddo` k-d tree, own LM solver on `nalgebra`, Manifold (Apache-2.0) for mesh Booleans |
-| Files | `.skl` = zip of RON + CBOR; 3MF via own writer (`zip` + `quick-xml`) validated against lib3mf; STL, AMF, OBJ, glTF, PLY, SVG, DXF |
+| Files | `.skl` = zip of RON + CBOR; 3MF via own writer (`zip` + `quick-xml`) validated against lib3mf; STL, AMF, OBJ, glTF, PLY, SVG, DXF; MJCF for MuJoCo |
 | Scripting | Ruby ≥ 3.3, out of process, JSON-RPC 2.0 over stdio with binary attachments / `memfd` shared memory |
 | Native extensions | `magnus` + `rb-sys`, `rake-compiler`, `rb-sys-dock`; links `sketch-core`, `sketch-solver`, `sketch-ops` |
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
@@ -1249,6 +1249,12 @@ end
 
 - [ ] Import SVG (effects baked, layers → tags), DXF curves, OBJ/glTF/3MF meshes
 - [ ] Export glTF, OBJ, STL, PLY, 3MF; curves to SVG/DXF per plane; high-resolution PNG
+- [x] **Export to MuJoCo (MJCF)**, done ahead of the milestone: optional physics tags on objects
+      (mass or density, friction, contacts, colour, inertia, joints, sites) and simulation
+      settings with actuators, saved in `.skl` format v1 and undoable; the export writes one
+      `<body>` per object (every component instance its own copy), shared binary STL meshes and
+      lengths in metres; *Physics (MJCF)* in the inspector, *Export to MuJoCo…* in the menu
+      and the palette, `mjcf.*` RPC and the Ruby API (`mjcf.feature`)
 - [ ] **Scenes** (camera, tags, sections, style, transitions), **styles** (shaded, X-ray, hidden
       line, profiles, monochrome, sketchy), **sun shadows** by date and place
 - [ ] **Analysis**: zebra, curvature map, draft angle, wall thickness

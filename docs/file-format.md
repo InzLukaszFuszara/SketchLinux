@@ -79,6 +79,28 @@ DocumentFile(
   `insert_component(definition: …, instance: …, name: …, library: …, bodies: [(id: …, name: …,
   mesh: "meshes/….cbor", transform: …)], transform: …)` makes the definition, its bodies and
   the first instance; later inserts of the same part are `place_instance` features.
+- **Physics for MuJoCo** (version 1, optional): an object may carry `mjcf` tags and the
+  document an `mjcf` model; both are left out while unset, so older files read unchanged.
+  They are changed by `set_mjcf(object: …, mjcf: …)` and `set_mjcf_model(model: …)` features,
+  which check the values. Masses, densities, times and gravity are in the units of MJCF (kg,
+  kg/m³, kg·m², s, m/s²); positions, site sizes and slide ranges are in millimetres like the
+  model (the export converts them to metres); hinge and ball ranges are in degrees:
+
+  ```ron
+  mjcf: Some(Mjcf(
+      density: Some(2700.0),                    // or mass: Some(kg), not both; bodies only
+      friction: Some((1.0, 0.005, 0.0001)),     // also contype, conaffinity, condim, rgba
+      inertial: None,                           // Some(Inertial(pos, mass, diag_inertia))
+      joints: [Joint(name: "shoulder", kind: hinge, pos: DVec3(0.0, 0.0, 0.0),
+          axis: DVec3(0.0, 1.0, 0.0), range: Some((-90.0, 90.0)))],  // also damping, stiffness
+      sites: [],                                // Site(name, pos, size)
+  )),
+  ```
+
+  The document's `MjcfModel(gravity: DVec3(0.0, 0.0, -9.81), timestep: 0.002, meshdir:
+  "meshes", actuators: [Actuator(name: "shoulder", kind: position(kp: 10.0), object: Id(101),
+  joint: "shoulder")])` holds the simulation settings; an actuator's `kind` is `motor`,
+  `position(kp: …)` or `velocity(kv: …)`, with optional `gear` and `ctrlrange`.
 - **Ids** are stable. `Id(1)` is the floor plan. New elements start at `Id(100)`. Faces,
   edges and vertices are addressed by the body id together with the face id or the vertex
   id, e.g. `{"face": {"body": 101, "f": 3}}`.

@@ -50,6 +50,14 @@ pub enum DocError {
     CopyNeedsObjects,
     /// The element is outside the open group or component (ROADMAP §7 M3.12).
     NotInContext,
+    /// Physics tags or MuJoCo settings are invalid.
+    Mjcf(crate::mjcf::MjcfError),
+}
+
+impl From<crate::mjcf::MjcfError> for DocError {
+    fn from(e: crate::mjcf::MjcfError) -> Self {
+        Self::Mjcf(e)
+    }
 }
 
 impl From<PovError> for DocError {
@@ -77,6 +85,7 @@ impl DocError {
             DocError::Transform(e) => e.message_id(),
             DocError::CopyNeedsObjects => "Only whole objects can be copied",
             DocError::NotInContext => "Open the group or component that holds the element first",
+            DocError::Mjcf(e) => e.message_id(),
         }
     }
 }
@@ -581,6 +590,18 @@ pub enum Operation {
         /// The new settings.
         soft: SoftSelection,
     },
+    /// Sets an object's physics tags for MuJoCo; `None` (or empty tags) removes them.
+    SetMjcf {
+        /// The body, group or instance.
+        object: Id,
+        /// The new tags.
+        mjcf: Option<crate::mjcf::Mjcf>,
+    },
+    /// Sets the model-wide MuJoCo settings and actuators; `None` returns to the defaults.
+    SetMjcfModel {
+        /// The new settings.
+        model: Option<crate::mjcf::MjcfModel>,
+    },
     /// Sets the tool frame (ROADMAP §3.13); `None` returns it to the active plane.
     SetToolFrame {
         /// The new frame.
@@ -639,6 +660,8 @@ impl Operation {
             Operation::SetSection { .. } => "Change section",
             Operation::SetSoftSelection { .. } => "Change soft selection",
             Operation::SetToolFrame { .. } => "Change tool frame",
+            Operation::SetMjcf { .. } => "Change physics",
+            Operation::SetMjcfModel { .. } => "Change simulation settings",
             Operation::Transform { kind, .. } => kind.label(),
             Operation::AddSectionPlane { .. } => "Add section plane",
             Operation::EditSectionPlane { .. } => "Move section plane",
@@ -691,6 +714,12 @@ impl Operation {
                 Some(self.clone())
             }
             (Operation::SetToolFrame { .. }, Operation::SetToolFrame { .. }) => Some(self.clone()),
+            (Operation::SetMjcf { object: o0, .. }, Operation::SetMjcf { object: o1, .. })
+                if o0 == o1 =>
+            {
+                Some(self.clone())
+            }
+            (Operation::SetMjcfModel { .. }, Operation::SetMjcfModel { .. }) => Some(self.clone()),
             (
                 Operation::Transform {
                     elements: e0,
@@ -780,6 +809,7 @@ impl Operation {
                         parent: *parent,
                         transform: DAffine3::IDENTITY,
                         tags: BTreeSet::new(),
+                        mjcf: None,
                     },
                 );
             }
@@ -965,6 +995,7 @@ impl Operation {
                         parent,
                         transform: DAffine3::IDENTITY,
                         tags: BTreeSet::new(),
+                        mjcf: None,
                     },
                 );
                 for m in members {
@@ -1017,6 +1048,7 @@ impl Operation {
                         parent,
                         transform: DAffine3::IDENTITY,
                         tags: BTreeSet::new(),
+                        mjcf: None,
                     },
                 );
             }
@@ -1041,6 +1073,7 @@ impl Operation {
                         parent: None,
                         transform: *transform,
                         tags: BTreeSet::new(),
+                        mjcf: None,
                     },
                 );
             }
@@ -1087,6 +1120,7 @@ impl Operation {
                             parent: Some(*definition),
                             transform: b.transform,
                             tags: BTreeSet::new(),
+                            mjcf: None,
                         },
                     );
                 }
@@ -1100,6 +1134,7 @@ impl Operation {
                         parent: None,
                         transform: *transform,
                         tags: BTreeSet::new(),
+                        mjcf: None,
                     },
                 );
             }
@@ -1344,6 +1379,25 @@ impl Operation {
                         }
                     }
                 }
+            }
+            Operation::SetMjcf { object, mjcf } => {
+                check_editable(st, &ElementRef::Object(*object))?;
+                let o = &st.objects[object];
+                let tags = mjcf.clone().filter(|m| !m.is_empty());
+                if let Some(m) = &tags {
+                    m.validate(&o.kind, o.parent.is_none())?;
+                }
+                st.objects.get_mut(object).expect("checked").mjcf = tags.map(Box::new);
+                // An actuator must not lose its joint (on error the state is left unchanged).
+                if let Some(model) = &st.mjcf {
+                    model.clone().validate(st)?;
+                }
+            }
+            Operation::SetMjcfModel { model } => {
+                if let Some(m) = model {
+                    m.validate(st)?;
+                }
+                st.mjcf = model.clone();
             }
             Operation::SetToolFrame { frame } => {
                 if let Some(f) = frame {

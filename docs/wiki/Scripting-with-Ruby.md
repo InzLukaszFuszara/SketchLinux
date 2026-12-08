@@ -121,6 +121,19 @@ doc.close_editing                     # closes one level and returns what was cl
 Edits made while an instance is open change its definition, so every instance changes (see
 [[Groups, components and tags]]).
 
+## Physics for MuJoCo
+
+```ruby
+leg = doc.find(102)
+leg.update_mjcf(density: 700, joints: [{ name: "knee", kind: "hinge", axis: [0, 1, 0] }])
+leg.mjcf                              # => {"density" => 700.0, "joints" => [...]}
+leg.mjcf = nil                        # removes the tags
+doc.mjcf_model                        # => {"gravity" => [0.0, 0.0, -9.81], "timestep" => 0.002, …}
+doc.export_mjcf("table.xml")          # the model and its STL meshes, in metres
+```
+
+See [[Simulation in MuJoCo]] for every tag and for actuators.
+
 ## Reference
 
 - The query language: [docs/selection-queries.md](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/selection-queries.md)

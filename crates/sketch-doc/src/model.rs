@@ -190,6 +190,9 @@ pub struct Object {
     pub transform: DAffine3,
     /// Tags.
     pub tags: BTreeSet<Id>,
+    /// Physics tags for MuJoCo (MJCF); left out while unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mjcf: Option<Box<crate::mjcf::Mjcf>>,
 }
 
 /// A component definition: shared children placed by every instance.
@@ -318,6 +321,9 @@ pub struct DocumentState {
     /// The tool frame of the modelling tools (ROADMAP §3.13); `None` follows the active plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_frame: Option<ToolFrame>,
+    /// Model-wide MuJoCo settings and actuators (MJCF); left out while unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mjcf: Option<crate::mjcf::MjcfModel>,
 }
 
 /// Where the tool frame comes from (ROADMAP §3.13).
@@ -611,6 +617,7 @@ impl Default for DocumentState {
             active_section_plane: None,
             soft: None,
             tool_frame: None,
+            mjcf: None,
         }
     }
 }

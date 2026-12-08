@@ -44,6 +44,7 @@ with `LANGUAGE=en` or `LANGUAGE=pl` in front of the command.
 - [[Selection]]: clicking, box select, the filter, operators, queries, history and sets
 - [[Moving and copying]]: the tool frame, Move, Rotate, Scale, Mirror and Array
 - [[Groups, components and tags]]: the outliner and organising a model
+- [[Simulation in MuJoCo]]: physics properties, joints and the export to MJCF
 - [[Keyboard shortcuts]]
 - [[Scripting with Ruby]]
 - [[Troubleshooting]]

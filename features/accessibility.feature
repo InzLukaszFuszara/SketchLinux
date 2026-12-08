@@ -140,3 +140,16 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale |
       | en     |
       | pl     |
+
+  @M3
+  Scenario Outline: The physics tags for MuJoCo can be typed with a screen reader
+    When the main window opens the "table" sample in "<locale>" with the object 101 selected
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be controls named "Mass (kg)", "Density (kg/m³)" and "Contact dimension"
+    And there should be controls named "Joint", "Gravity (m/s²)" and "Time step (s)"
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |

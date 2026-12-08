@@ -574,6 +574,21 @@ module SketchLinux
     # @return [ToolFrame]
     def tool_frame = ToolFrame.new(@client)
 
+    # MuJoCo settings as a Hash: "gravity" (m/s²), "timestep" (s), "meshdir" and "actuators"
+    # (each with "name", "kind" ("motor", {"position" => {"kp" => …}} or
+    # {"velocity" => {"kv" => …}}), "object", "joint", optional "gear" and "ctrlrange").
+    def mjcf_model = @client.call("mjcf.model")
+
+    # Replaces the MuJoCo settings (nil returns to the defaults).
+    def mjcf_model=(model)
+      @client.call("mjcf.set_model", { model: model })
+    end
+
+    # Exports the document as a MuJoCo model: `path` is the .xml file, the meshes are written
+    # as binary STL into the model's "meshdir" next to it. Lengths become metres.
+    # @return [Hash] "path", "meshes" (the files written) and "xml"
+    def export_mjcf(path) = @client.call("mjcf.export", { path: File.expand_path(path) })
+
     # @return [Transform] Move, Rotate, Scale, Mirror and Array in the tool frame
     def transform = Transform.new(@client)
 

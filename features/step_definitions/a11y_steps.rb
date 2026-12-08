@@ -140,3 +140,8 @@ Then("the 3D view should announce that {string} is open and how to close it") do
   expect(description).to include("#{t.call("Editing")}: #{crumbs}")
   expect(description).to include(t.call("Everything else is dimmed and cannot be picked; Esc closes it"))
 end
+
+When("the main window opens the {string} sample in {string} with the object {int} selected") do |sample, locale, id|
+  open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => sample, "SKETCHLINUX_SELECT" => id.to_s })
+  SketchLinux.reset!(locale: locale)
+end
