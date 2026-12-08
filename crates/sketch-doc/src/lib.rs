@@ -10,6 +10,7 @@ pub mod document;
 pub mod editing;
 pub mod file;
 pub mod library;
+pub mod mjcf;
 pub mod model;
 pub mod ops;
 pub mod outline;

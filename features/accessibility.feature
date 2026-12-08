@@ -45,6 +45,14 @@ Feature: Every control can be used with a screen reader and the keyboard
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
 
+  @i18n
+  Scenario: A phone-sized window has the tabs as a menu and a ribbon that scrolls with arrows
+    When the main window opens at 360 × 640 px
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And the ribbon tabs should be a menu naming the "View" tab
+    And the ribbon should offer the arrow "Scroll the ribbon right" but not "Scroll the ribbon left"
+
   Scenario: The empty document offers the samples
     When the main window opens without a document
     Then every control should have an accessible name
@@ -135,6 +143,19 @@ Feature: Every control can be used with a screen reader and the keyboard
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
     And the 3D view should announce that "Table › Leg" is open and how to close it
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
+
+  @M3
+  Scenario Outline: The physics tags for MuJoCo can be typed with a screen reader
+    When the main window opens the "table" sample in "<locale>" with the object 101 selected
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be controls named "Mass (kg)", "Density (kg/m³)" and "Contact dimension"
+    And there should be controls named "Joint", "Gravity (m/s²)" and "Time step (s)"
 
     Examples:
       | locale |

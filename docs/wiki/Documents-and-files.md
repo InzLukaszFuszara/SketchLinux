@@ -58,8 +58,8 @@ SketchLinux, it asks **Recover unsaved work?**:
 
 ![The question after a crash](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-recovery-en.png)
 
-The copies are kept in `~/.local/state/sketchlinux/autosave`. For the Flatpak they are in
-`~/.var/app/io.github.inzlukaszfuszara.SketchLinux/.local/state/sketchlinux/autosave`.
+The copies are kept in `~/.local/state/sketchlinux/autosave`; on Windows in
+`%LOCALAPPDATA%\sketchlinux\autosave`.
 
 ## Files from other versions
 

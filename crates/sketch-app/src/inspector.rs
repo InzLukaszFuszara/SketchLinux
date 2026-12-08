@@ -12,6 +12,7 @@ use sketch_core::{CubeView, OrbitMode};
 use sketch_doc::Kind;
 use sketch_render::{Element, ElementKind};
 
+use crate::physics::Physics;
 use crate::viewport::ViewState;
 
 type Tr = Rc<dyn Fn(&str) -> String>;
@@ -23,6 +24,7 @@ pub struct Inspector {
     selection: adw::PreferencesGroup,
     selection_rows: Rc<std::cell::RefCell<Vec<adw::ActionRow>>>,
     rows: Rc<Vec<adw::ActionRow>>,
+    physics: Physics,
     tr: Tr,
     comma: bool,
 }
@@ -52,7 +54,9 @@ fn row(title: &str) -> adw::ActionRow {
 }
 
 impl Inspector {
-    pub fn new(tr: Tr, comma: bool) -> Self {
+    /// `physics` adds the selected object's MuJoCo tags after the object and the simulation
+    /// settings at the end.
+    pub fn new(tr: Tr, comma: bool, physics: Physics) -> Self {
         let t = |s: &str| tr(s);
         let page = adw::PreferencesPage::new();
         let selection = adw::PreferencesGroup::builder()
@@ -88,8 +92,10 @@ impl Inspector {
             .collect();
         page.add(&selection);
         page.add(&object);
+        page.add(&physics.object);
         page.add(&view);
         page.add(&plane);
+        page.add(&physics.simulation);
         let widget = gtk::ScrolledWindow::builder()
             .child(&page)
             .hscrollbar_policy(gtk::PolicyType::Never)
@@ -101,6 +107,7 @@ impl Inspector {
             selection,
             selection_rows: Rc::default(),
             rows: Rc::new(rows),
+            physics,
             tr,
             comma,
         }
@@ -260,6 +267,7 @@ impl Inspector {
         set(SCALE, &format!("s = {}", len(st.plane_scale)));
         let v = p.vector(st.plane_scale).map(|v| v.length()).ok();
         set(VECTOR_LENGTH, &v.map(len).unwrap_or_default());
+        self.physics.update();
     }
 }
 

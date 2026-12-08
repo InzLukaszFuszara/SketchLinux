@@ -170,11 +170,12 @@ pub fn scan_folder(folder: &Path) -> Vec<LibraryItem> {
 }
 
 /// The user's library folders by default: `$XDG_DATA_HOME/sketchlinux/library` (or
-/// `~/.local/share/sketchlinux/library`) and the folders listed in `SKETCHLINUX_LIBRARY`
-/// (separated by `:`). Folders are listed whether or not they exist yet.
+/// `~/.local/share/sketchlinux/library`; on Windows `%APPDATA%\sketchlinux\library`) and the
+/// folders listed in `SKETCHLINUX_LIBRARY` (separated by `:`, on Windows by `;`). Folders are
+/// listed whether or not they exist yet.
 pub fn default_folders() -> Vec<PathBuf> {
     default_folders_in(
-        std::env::var_os("XDG_DATA_HOME"),
+        crate::file::windows_fallback(std::env::var_os("XDG_DATA_HOME"), "APPDATA"),
         std::env::var_os("HOME"),
         std::env::var_os("SKETCHLINUX_LIBRARY"),
     )

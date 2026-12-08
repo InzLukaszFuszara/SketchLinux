@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 SketchLinux contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! User preferences, stored as a key file in the XDG config directory (inside the Flatpak
-//! sandbox this is the app's own config directory, so no extra permission is needed).
+//! User preferences, stored as a key file in the user's config directory (`~/.config` on
+//! Linux, `%LOCALAPPDATA%` on Windows, as GLib gives it).
 
 use std::path::PathBuf;
 

@@ -1,0 +1,148 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC0-1.0
+#
+# Builds and tests the packages a release ships: the AppImage (Linux), the installer
+# SketchLinux-x86_64-setup.exe (Windows) and the Ruby gems. Part of the full check
+# (nightly.yml), which release.yml runs on the release commit; it can also be started by hand.
+name: Packages
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
+  APT: sudo apt-get -y -o Acquire::Retries=5 -o Acquire::http::Timeout=20
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS file librsvg2-dev xvfb xdotool imagemagick
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: packaging/appimage/build.sh
+      # The plane steps compare the Ruby API with the gem's native extension.
+      - run: bundle exec rake native
+      - name: Window opens in Polish and English (M0 exit criterion)
+        run: |
+          packaging/smoke-test.sh pl smoke-appimage-pl.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
+          packaging/smoke-test.sh en smoke-appimage-en.png ./SketchLinux-x86_64.AppImage --appimage-extract-and-run
+      - name: BDD against the AppImage (en + pl)
+        env: { SKETCHLINUX_BIN: "./SketchLinux-x86_64.AppImage --appimage-extract-and-run" }
+        run: |
+          bundle exec cucumber
+          SKETCHLINUX_LOCALE=pl bundle exec cucumber --profile pl
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: SketchLinux-AppImage
+          path: |
+            SketchLinux-x86_64.AppImage
+            smoke-appimage-*.png
+
+  windows:
+    # Built with MSYS2's Rust and GTK, packed with Inno Setup (packaging/windows/README.md).
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run: { shell: "msys2 {0}" }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (-not (Test-Path "$iscc\ISCC.exe")) { choco install innosetup -y --no-progress }
+          Add-Content $env:GITHUB_PATH $iscc
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit # finds iscc
+          install: >-
+            mingw-w64-ucrt-x86_64-rust mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-libadwaita mingw-w64-ucrt-x86_64-gettext
+            mingw-w64-ucrt-x86_64-librsvg mingw-w64-ucrt-x86_64-imagemagick
+      - run: packaging/windows/build.sh
+      - name: Installs for the current user without questions
+        shell: pwsh
+        run: |
+          Start-Process .\SketchLinux-x86_64-setup.exe -Wait -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/LOG=install.log"
+          $exe = "$env:LOCALAPPDATA\Programs\SketchLinux\bin\sketchlinux.exe"
+          if (-not (Test-Path $exe)) { Get-Content install.log; throw "not installed: $exe" }
+          Add-Content $env:GITHUB_ENV "SKETCHLINUX_EXE=$exe"
+      # Git Bash, outside MSYS2: a DLL missing from the installation fails here.
+      - name: The installed program works without a GPU (version, JSON-RPC, .skl, MJCF)
+        shell: bash
+        run: packaging/windows/smoke-test.sh "$(cygpath -u "$SKETCHLINUX_EXE")" "$(cygpath -u "$RUNNER_TEMP")/smoke"
+      - name: Window opens in Polish and English
+        shell: pwsh
+        run: |
+          packaging/windows/window-test.ps1 -Program $env:SKETCHLINUX_EXE -Language pl -Screenshot smoke-windows-pl.png
+          packaging/windows/window-test.ps1 -Program $env:SKETCHLINUX_EXE -Language en -Screenshot smoke-windows-en.png
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: SketchLinux-Windows
+          path: |
+            SketchLinux-x86_64-setup.exe
+            smoke-windows-*.png
+            smoke-windows-*.log
+            install.log
+
+  gems:
+    # Precompiled native gems (rb-sys-dock) and the source gem, built from the standalone stage.
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [x86_64-linux, aarch64-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3", bundler-cache: true }
+      - run: bundle exec rake gem:stage
+      - name: Cross-compile with rb-sys-dock
+        # Several Ruby versions give one binary per version (lib/sketchlinux/3.3/…); with a single
+        # version the cross binary shares the host path and rake-compiler also builds for the
+        # container's own Ruby with the host linker.
+        run: >-
+          bundle exec rb-sys-dock --platform ${{ matrix.platform }} --ruby-versions 3.3,3.4,4.0
+          --directory pkg/gem-stage --build
+      - name: Source gem
+        if: matrix.platform == 'x86_64-linux'
+        working-directory: pkg/gem-stage
+        # The file name follows SketchLinux::VERSION, so a release needs no change here.
+        run: mkdir -p pkg && gem build sketchlinux.gemspec && mv sketchlinux-*.gem pkg/
+      - uses: actions/upload-artifact@v6
+        with: { name: "gems-${{ matrix.platform }}", path: pkg/gem-stage/pkg/*.gem }
+
+  gem-install:
+    needs: gems
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: gems-x86_64-linux, path: gems }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3" }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Precompiled gem works without a compiler step
+        run: |
+          gem install --local --no-document --ignore-dependencies --install-dir /tmp/precompiled gems/*-x86_64-linux.gem
+          GEM_HOME=/tmp/precompiled GEM_PATH=/tmp/precompiled ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Plane.frame([0.0, 0.0, 100.0])'
+      - name: Source gem builds with Cargo
+        run: |
+          source_gem=$(ls gems/sketchlinux-*.gem | grep -v -- '-linux\.gem$')
+          gem install --no-document --install-dir /tmp/source "$source_gem"
+          GEM_HOME=/tmp/source GEM_PATH=/tmp/source ruby -e 'require "sketchlinux"; abort "no native" unless SketchLinux::Native.available?; p SketchLinux::Native::Units.parse("2,5 cm", "mm")'

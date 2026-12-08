@@ -13,6 +13,10 @@ When("the main window opens in {string} at {int} × {int} px") do |locale, w, h|
   open_window(locale: locale, size: [w, h])
 end
 
+When("the main window opens at {int} × {int} px") do |w, h|
+  open_window(size: [w, h])
+end
+
 When("the main window opens on the {string} tab") do |tab|
   open_window(env: { "SKETCHLINUX_TAB" => tab })
 end
@@ -119,6 +123,21 @@ Then("there should be controls named {string}") do |name|
   expect(texts).to include(a_string_including(SketchLinux.t(name)))
 end
 
+Then("the ribbon tabs should be a menu naming the {string} tab") do |tab|
+  menu = @report["controls"].find { _1["tooltip"] == SketchLinux.t("Choose a ribbon tab") }
+  expect(menu).not_to be_nil, "no menu of ribbon tabs"
+  expect(menu["type"]).to eq("GtkMenuButton")
+  expect(menu["text"]).to start_with(SketchLinux.t("_#{tab}").delete("_"))
+  # The tabs side by side are hidden; only the menu offers them.
+  expect(@report["controls"].map { _1["type"] }).not_to include("GtkStackSwitcher")
+end
+
+Then("the ribbon should offer the arrow {string} but not {string}") do |shown, hidden|
+  tips = @report["controls"].map { _1["tooltip"].to_s }
+  expect(tips).to include(a_string_starting_with(SketchLinux.t(shown)))
+  expect(tips).not_to include(a_string_starting_with(SketchLinux.t(hidden)))
+end
+
 # A description such as "Frame: Active plane (0 %; …)" is compared after translating the words
 # before the parenthesis (the message ids) and the decimal marks of the window's language.
 Then("the tool frame source should be described as {string}") do |text|
@@ -139,4 +158,9 @@ Then("the 3D view should announce that {string} is open and how to close it") do
   description = @report["view_description"]
   expect(description).to include("#{t.call("Editing")}: #{crumbs}")
   expect(description).to include(t.call("Everything else is dimmed and cannot be picked; Esc closes it"))
+end
+
+When("the main window opens the {string} sample in {string} with the object {int} selected") do |sample, locale, id|
+  open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => sample, "SKETCHLINUX_SELECT" => id.to_s })
+  SketchLinux.reset!(locale: locale)
 end

@@ -14,3 +14,6 @@ crates/sketch-doc/src/query.rs
 crates/sketch-doc/src/selection.rs
 crates/sketch-app/src/library_panel.rs
 crates/sketch-doc/src/library.rs
+crates/sketch-doc/src/mjcf.rs
+crates/sketch-app/src/physics.rs
+crates/sketch-app/src/ui/ribbon.rs

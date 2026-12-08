@@ -24,6 +24,7 @@ fn with_box() -> DocumentState {
             parent: None,
             transform: glam::DAffine3::IDENTITY,
             tags: BTreeSet::new(),
+            mjcf: None,
         },
     );
     st

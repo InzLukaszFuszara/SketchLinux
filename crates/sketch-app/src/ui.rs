@@ -24,11 +24,13 @@ use crate::i18n::{tr, trn};
 use crate::inspector::{Inspector, selection_summary};
 use crate::navcube::NavCube;
 use crate::panels;
+use crate::physics::Physics;
 use crate::settings::{Settings, StylePreference};
 use crate::viewport::Viewport;
 use sketch_doc::{Kind, Operator, PickMethod};
 
 mod modify;
+mod ribbon;
 mod soft;
 
 /// Translates a plural pair for a count.
@@ -37,6 +39,8 @@ type Plural = dyn Fn(&str, &str, u64) -> String;
 const CSS: &str = "
 .ribbon { padding: 4px 8px 6px 8px; }
 .ribbon-tabs { padding: 4px 8px 0 8px; }
+.ribbon-arrow { min-width: 24px; padding: 0 2px; border-radius: 0; background: alpha(@window_bg_color, 0.92); }
+.ribbon-arrow:hover { background: mix(@window_bg_color, @window_fg_color, 0.08); }
 .ribbon-button { padding: 2px 8px; min-width: 52px; }
 .ribbon-icon { font-size: 20px; }
 .ribbon-group-title { font-size: 0.8em; opacity: 0.65; }
@@ -158,8 +162,8 @@ fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
     g
 }
 
-/// A ribbon page; scrolls horizontally when the window is too narrow (ROADMAP §5.4).
-fn page(groups: &[gtk::Box]) -> gtk::ScrolledWindow {
+/// A ribbon page; scrolls sideways with arrows when the window is too narrow (ROADMAP §5.4).
+fn page(tr: &dyn Fn(&str) -> String, groups: &[gtk::Box]) -> gtk::Overlay {
     let p = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
@@ -171,12 +175,7 @@ fn page(groups: &[gtk::Box]) -> gtk::ScrolledWindow {
         }
         p.append(g);
     }
-    gtk::ScrolledWindow::builder()
-        .child(&p)
-        .hscrollbar_policy(gtk::PolicyType::Automatic)
-        .vscrollbar_policy(gtk::PolicyType::Never)
-        .propagate_natural_height(true)
-        .build()
+    ribbon::scrolling(&p, tr)
 }
 
 fn labelled_entry(label: &str, entry: &gtk::Entry) -> gtk::Widget {
@@ -372,29 +371,32 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .build();
     unit_drop.update_property(&[gtk::accessible::Property::Label(&t("Units"))]);
 
-    let view_page = page(&[
-        group(
-            &t("Document"),
-            &[new_button.upcast_ref(), samples_button.upcast_ref()],
-        ),
-        group(
-            &t("Views"),
-            &view_buttons
-                .iter()
-                .map(|b| b.upcast_ref::<gtk::Widget>())
-                .collect::<Vec<_>>(),
-        ),
-        group(
-            &t("Zoom"),
-            &[
-                zoom_in.upcast_ref(),
-                zoom_out.upcast_ref(),
-                extents.upcast_ref(),
-            ],
-        ),
-        group(&t("Orbit"), &[turntable.upcast_ref(), ortho.upcast_ref()]),
-        group(&t("Units"), &[unit_drop.upcast_ref()]),
-    ]);
+    let view_page = page(
+        &t,
+        &[
+            group(
+                &t("Document"),
+                &[new_button.upcast_ref(), samples_button.upcast_ref()],
+            ),
+            group(
+                &t("Views"),
+                &view_buttons
+                    .iter()
+                    .map(|b| b.upcast_ref::<gtk::Widget>())
+                    .collect::<Vec<_>>(),
+            ),
+            group(
+                &t("Zoom"),
+                &[
+                    zoom_in.upcast_ref(),
+                    zoom_out.upcast_ref(),
+                    extents.upcast_ref(),
+                ],
+            ),
+            group(&t("Orbit"), &[turntable.upcast_ref(), ortho.upcast_ref()]),
+            group(&t("Units"), &[unit_drop.upcast_ref()]),
+        ],
+    );
 
     // ---------------------------------------------------------------- Plane tab
     let pov_fields: Vec<gtk::Entry> = ["X", "Y", "Z"]
@@ -534,36 +536,39 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let planes_box = gtk::Box::builder().spacing(2).build();
     planes_box.append(&planes_drop);
     planes_box.append(&labelled_entry(&t("Name"), &plane_name_entry));
-    let plane_page = page(&[
-        group(
-            &t("Plane vector (percent offsets from the X axis)"),
-            &vector_widgets,
-        ),
-        group(
-            &t("Origin"),
-            &[
-                origin_box.upcast_ref(),
-                pick_origin.upcast_ref(),
-                gizmo_toggle.upcast_ref(),
-            ],
-        ),
-        group(
-            &t("View"),
-            &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
-        ),
-        group(
-            &t("Named planes"),
-            &[planes_box.upcast_ref(), save_plane.upcast_ref()],
-        ),
-        group(
-            &t("Presets"),
-            &preset_buttons
-                .iter()
-                .map(|b| b.upcast_ref::<gtk::Widget>())
-                .collect::<Vec<_>>(),
-        ),
-        group(&t("Tilt"), &[tilt_label.upcast_ref()]),
-    ]);
+    let plane_page = page(
+        &t,
+        &[
+            group(
+                &t("Plane vector (percent offsets from the X axis)"),
+                &vector_widgets,
+            ),
+            group(
+                &t("Origin"),
+                &[
+                    origin_box.upcast_ref(),
+                    pick_origin.upcast_ref(),
+                    gizmo_toggle.upcast_ref(),
+                ],
+            ),
+            group(
+                &t("View"),
+                &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
+            ),
+            group(
+                &t("Named planes"),
+                &[planes_box.upcast_ref(), save_plane.upcast_ref()],
+            ),
+            group(
+                &t("Presets"),
+                &preset_buttons
+                    .iter()
+                    .map(|b| b.upcast_ref::<gtk::Widget>())
+                    .collect::<Vec<_>>(),
+            ),
+            group(&t("Tilt"), &[tilt_label.upcast_ref()]),
+        ],
+    );
 
     // ---------------------------------------------------------------- Section tab
     let mode_icons = ["○", "◐", "◌", "◒", "▤"];
@@ -650,34 +655,37 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &t("Keep a cut through the model at the slab; switch it on and off in the outliner"),
     );
     add_section_plane.set_action_name(Some("win.add-section-plane"));
-    let section_page = page(&[
-        group(
-            &t("Section view"),
-            &mode_buttons
-                .iter()
-                .map(|b| b.upcast_ref::<gtk::Widget>())
-                .collect::<Vec<_>>(),
-        ),
-        group(&t("Slab"), &[&height_w, &depth_w, &slab_vector_w]),
-        group(
-            &t("Placement"),
-            &[
-                centred_toggle.upcast_ref(),
-                in_front_toggle.upcast_ref(),
-                isolate_toggle.upcast_ref(),
-            ],
-        ),
-        group(
-            &t("Move"),
-            &[
-                slice_back.upcast_ref(),
-                slice_forward.upcast_ref(),
-                follow_view.upcast_ref(),
-            ],
-        ),
-        group(&t("Pick"), &[select_slab.upcast_ref()]),
-        group(&t("Section planes"), &[add_section_plane.upcast_ref()]),
-    ]);
+    let section_page = page(
+        &t,
+        &[
+            group(
+                &t("Section view"),
+                &mode_buttons
+                    .iter()
+                    .map(|b| b.upcast_ref::<gtk::Widget>())
+                    .collect::<Vec<_>>(),
+            ),
+            group(&t("Slab"), &[&height_w, &depth_w, &slab_vector_w]),
+            group(
+                &t("Placement"),
+                &[
+                    centred_toggle.upcast_ref(),
+                    in_front_toggle.upcast_ref(),
+                    isolate_toggle.upcast_ref(),
+                ],
+            ),
+            group(
+                &t("Move"),
+                &[
+                    slice_back.upcast_ref(),
+                    slice_forward.upcast_ref(),
+                    follow_view.upcast_ref(),
+                ],
+            ),
+            group(&t("Pick"), &[select_slab.upcast_ref()]),
+            group(&t("Section planes"), &[add_section_plane.upcast_ref()]),
+        ],
+    );
 
     // ---------------------------------------------------------------- Select tab
     let mut filter_buttons: Vec<(gtk::ToggleButton, Vec<Kind>)> = Vec::new();
@@ -823,25 +831,28 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
         soft::soft_group(&viewport, &tt, comma, error)
     };
-    let select_page = page(&[
-        group(
-            &t("Pick"),
-            &filter_buttons
-                .iter()
-                .map(|(b, _)| b.upcast_ref::<gtk::Widget>())
-                .collect::<Vec<_>>(),
-        ),
-        group(&t("Operator"), &[sticky_drop.upcast_ref()]),
-        group(
-            &t("Select"),
-            &select_buttons
-                .iter()
-                .map(|b| b.upcast_ref::<gtk::Widget>())
-                .collect::<Vec<_>>(),
-        ),
-        group(&t("Region"), &[box_toggle.upcast_ref()]),
-        soft_group,
-    ]);
+    let select_page = page(
+        &t,
+        &[
+            group(
+                &t("Pick"),
+                &filter_buttons
+                    .iter()
+                    .map(|(b, _)| b.upcast_ref::<gtk::Widget>())
+                    .collect::<Vec<_>>(),
+            ),
+            group(&t("Operator"), &[sticky_drop.upcast_ref()]),
+            group(
+                &t("Select"),
+                &select_buttons
+                    .iter()
+                    .map(|b| b.upcast_ref::<gtk::Widget>())
+                    .collect::<Vec<_>>(),
+            ),
+            group(&t("Region"), &[box_toggle.upcast_ref()]),
+            soft_group,
+        ],
+    );
 
     // ---------------------------------------------------------------- Modify tab
     let (frame_group, frame_label, tools_group, copy_toggle) = {
@@ -854,7 +865,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         (frame, label, tools, copy)
     };
     frame_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    let modify_page = page(&[tools_group, frame_group]);
+    let modify_page = page(&t, &[tools_group, frame_group]);
 
     // ---------------------------------------------------------------- ribbon
     let stack = gtk::Stack::builder()
@@ -889,7 +900,20 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         ))
         .build();
     collapse_button.update_property(&[gtk::accessible::Property::Label(&t("Collapse the ribbon"))]);
+    // On narrow windows the tabs become a menu (the breakpoints below swap them).
+    let tab_menu = ribbon::tab_menu(
+        &stack,
+        &[
+            ("view", t("_View")),
+            ("plane", t("_Plane")),
+            ("section", t("_Section")),
+            ("select", t("Se_lect")),
+            ("modify", t("_Modify")),
+        ],
+        &t,
+    );
     let tab_row = gtk::Box::builder().build();
+    tab_row.append(&tab_menu);
     tab_row.append(&switcher);
     tab_row.append(&collapse_button);
     let ribbon = gtk::Box::builder()
@@ -1038,7 +1062,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     context_bar.update_property(&[gtk::accessible::Property::Label(&t("Context bar"))]);
 
     // ---------------------------------------------------------------- inspector
-    let inspector = Inspector::new(tt.clone(), comma);
     let panels_changed: Rc<dyn Fn()> = {
         let vp = viewport.clone();
         Rc::new(move || {
@@ -1046,6 +1069,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.notify_document();
         })
     };
+    let new_inspector = {
+        let (vp, tt, changed) = (viewport.clone(), tt.clone(), panels_changed.clone());
+        move || {
+            let physics = Physics::new(&vp, tt.clone(), comma, changed.clone());
+            Inspector::new(tt.clone(), comma, physics)
+        }
+    };
+    let inspector = new_inspector();
     let outliner = panels::Outliner::new(&viewport, tt.clone(), panels_changed.clone());
     let history = panels::HistoryPanel::new(&viewport, tt.clone(), panels_changed.clone());
     let timeline = panels::TimelineStrip::new(&viewport, tt.clone(), panels_changed.clone());
@@ -1875,8 +1906,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     file_section.append_submenu(Some(&t("Open sample")), &samples_menu);
     file_section.append(Some(&t("Save")), Some("win.save"));
     file_section.append(Some(&t("Save As…")), Some("win.save-as"));
+    file_section.append(Some(&t("Export to MuJoCo…")), Some("win.export-mjcf"));
     let edit_section = gio::Menu::new();
     edit_section.append(Some(&t("Parametric timeline")), Some("win.parametric"));
+    // Also buttons in the header bar, which narrow windows hide (the breakpoints below).
+    edit_section.append(Some(&t("Command palette")), Some("win.command-palette"));
+    edit_section.append(Some(&t("Inspector")), Some("win.toggle-inspector"));
     let rebuild_recent: Rc<dyn Fn()> = {
         let (recent_menu, none) = (recent_menu.clone(), t("No recent documents"));
         Rc::new(move || {
@@ -2047,6 +2082,19 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             adw::BreakpointCondition::parse(condition).expect("valid breakpoint"),
         );
         bp.add_setter(&split, "collapsed", Some(&true.to_value()));
+        if level == 2 {
+            bp.add_setter(&switcher, "visible", Some(&false.to_value()));
+            bp.add_setter(&tab_menu, "visible", Some(&true.to_value()));
+            // The header bar keeps undo and redo; the rest is in the main menu.
+            for b in [
+                open_button.upcast_ref::<gtk::Widget>(),
+                save_button.upcast_ref(),
+                palette_button.upcast_ref(),
+                inspector_button.upcast_ref(),
+            ] {
+                bp.add_setter(b, "visible", Some(&false.to_value()));
+            }
+        }
         {
             let (compact, narrow) = (compact.clone(), narrow.clone());
             bp.connect_apply(move |_| {
@@ -2555,7 +2603,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     let inspector = sheet
                         .borrow_mut()
                         .get_or_insert_with(|| {
-                            let i = Inspector::new(tt.clone(), comma);
+                            let i = new_inspector();
                             let (i2, vp2) = (i.clone(), vp.clone());
                             vp.connect_changed(move || i2.update(&vp2.state.borrow()));
                             i
@@ -2769,6 +2817,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             eprintln!("sketchlinux: cannot open {id}: {e}");
         }
     }
+    if let Some(id) = env("SKETCHLINUX_SELECT").and_then(|v| v.parse().ok()) {
+        // Selects an object by id, so that the inspector shows its physics (a11y checks).
+        viewport.state.borrow_mut().select(
+            sketch_doc::PickMethod::Elements {
+                elements: vec![sketch_doc::ElementRef::Object(sketch_doc::Id(id))],
+                how: "outliner".into(),
+            },
+            Some(sketch_doc::Operator::Replace),
+        );
+        viewport.refresh();
+        viewport.notify_document();
+    }
     if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {
         // Give dialogs time to finish their opening animation, then report and quit.
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
@@ -2849,6 +2909,16 @@ fn add_document_actions(
         Some("<primary><shift>s"),
         None,
         move || f.save_as(None),
+    );
+    let f = files.clone();
+    commands.add(
+        w,
+        "export-mjcf",
+        t("Export to MuJoCo (MJCF)"),
+        section("Document"),
+        None,
+        None,
+        move || f.export_mjcf(),
     );
     let open_recent = gio::SimpleAction::new("open-recent", Some(gtk::glib::VariantTy::STRING));
     let f = files.clone();

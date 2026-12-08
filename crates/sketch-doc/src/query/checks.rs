@@ -162,6 +162,7 @@ fn doc() -> DocumentState {
         parent: None,
         transform: DAffine3::IDENTITY,
         tags: BTreeSet::new(),
+        mjcf: None,
     };
     st.objects.insert(
         A,

@@ -8,6 +8,7 @@
 - [[Selection]]
 - [[Moving and copying]]
 - [[Groups, components and tags]]
+- [[Simulation in MuJoCo]]
 - [[Keyboard shortcuts]]
 - [[Scripting with Ruby]]
 - [[Troubleshooting]]

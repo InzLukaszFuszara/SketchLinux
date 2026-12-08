@@ -2054,3 +2054,141 @@ msgstr ""
 
 msgid "Open the group or component that holds the element first"
 msgstr ""
+
+msgid "Masses, densities, sizes, gains and the time step must be positive"
+msgstr ""
+
+msgid "Friction, damping and stiffness must not be negative"
+msgstr ""
+
+msgid "Give either the mass or the density, not both"
+msgstr ""
+
+msgid "The contact dimension must be 1, 3, 4 or 6"
+msgstr ""
+
+msgid "Colour components must lie between 0 and 1"
+msgstr ""
+
+msgid "Mass, density, friction, collisions and colour apply to bodies only"
+msgstr ""
+
+msgid "Joints, sites and actuators need names, each used only once"
+msgstr ""
+
+msgid "A joint axis must not have zero length"
+msgstr ""
+
+msgid "A range needs its lower end below its upper end"
+msgstr ""
+
+msgid "A free joint must be the only joint of an object at the top level"
+msgstr ""
+
+msgid "An actuator drives a joint that does not exist"
+msgstr ""
+
+msgid "Groups and components exported to MuJoCo must not be scaled or sheared"
+msgstr ""
+
+msgid "Change physics"
+msgstr ""
+
+msgid "Change simulation settings"
+msgstr ""
+
+msgid "MuJoCo models (MJCF)"
+msgstr ""
+
+msgid "Export to MuJoCo"
+msgstr ""
+
+msgid "Exported"
+msgstr ""
+
+msgid "Export to MuJoCo (MJCF)"
+msgstr ""
+
+msgid "Export to MuJoCo…"
+msgstr ""
+
+msgid "Physics (MJCF)"
+msgstr ""
+
+msgid "Tags for the export to MuJoCo; an empty field keeps MuJoCo's default"
+msgstr ""
+
+msgid "Simulation (MuJoCo)"
+msgstr ""
+
+msgid "Mass (kg)"
+msgstr ""
+
+msgid "Density (kg/m³)"
+msgstr ""
+
+msgid "Friction: sliding, torsional, rolling"
+msgstr ""
+
+msgid "Contact dimension"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Collides with other bodies"
+msgstr ""
+
+msgid "Joint"
+msgstr ""
+
+msgid "Hinge"
+msgstr ""
+
+msgid "Slide"
+msgstr ""
+
+msgid "Ball"
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
+msgid "joint"
+msgstr ""
+
+msgid "Joint name"
+msgstr ""
+
+msgid "Joint axis"
+msgstr ""
+
+msgid "Joint range (degrees or mm)"
+msgstr ""
+
+msgid "Gravity (m/s²)"
+msgstr ""
+
+msgid "Time step (s)"
+msgstr ""
+
+msgid "Type numbers separated by spaces"
+msgstr ""
+
+msgid "No joint"
+msgstr ""
+
+msgid "Scroll the ribbon left"
+msgstr ""
+
+msgid "Scroll the ribbon right"
+msgstr ""
+
+msgid "point at the arrow to scroll, click to jump"
+msgstr ""
+
+msgid "Choose a ribbon tab"
+msgstr ""
+
+msgid "Ribbon tabs"
+msgstr ""

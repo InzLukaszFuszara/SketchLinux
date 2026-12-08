@@ -186,6 +186,51 @@ impl Files {
         });
     }
 
+    /// Asks for a path and exports the document to a MuJoCo model (MJCF) there, with its
+    /// meshes as STL files in the model's mesh folder next to it.
+    pub fn export_mjcf(&self) {
+        let name = {
+            let st = self.vp.state.borrow();
+            if st.name.is_empty() {
+                self.t("Untitled")
+            } else {
+                st.name.clone()
+            }
+        };
+        let filter = gtk::FileFilter::new();
+        filter.set_name(Some(&self.t("MuJoCo models (MJCF)")));
+        filter.add_suffix("xml");
+        let filters = gio::ListStore::new::<gtk::FileFilter>();
+        filters.append(&filter);
+        let dialog = gtk::FileDialog::builder()
+            .title(self.t("Export to MuJoCo"))
+            .modal(true)
+            .initial_name(format!("{name}.xml"))
+            .filters(&filters)
+            .build();
+        let this = self.clone();
+        dialog.save(Some(&self.window), gio::Cancellable::NONE, move |r| {
+            let Some(mut path) = r.ok().and_then(|f| f.path()) else {
+                return;
+            };
+            if path.extension().is_none() {
+                path.set_extension("xml");
+            }
+            let out = {
+                let st = this.vp.state.borrow();
+                sketch_doc::mjcf::export(st.doc.state(), &sketch_doc::mjcf::model_name(&path))
+            };
+            let message = match out {
+                Err(e) => this.t(e.message_id()),
+                Ok(out) => match out.write(&path) {
+                    Ok(_) => format!("{} {}", this.t("Exported"), title_of(&path)),
+                    Err(_) => this.t("The file cannot be read or written"),
+                },
+            };
+            this.toast(&message);
+        });
+    }
+
     /// Writes the document; reports failure in a toast.
     fn write(&self, path: &Path) -> bool {
         let result = {

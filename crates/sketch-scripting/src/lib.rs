@@ -49,6 +49,11 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "editing.open",
     "editing.close",
     "editing.get",
+    "mjcf.get",
+    "mjcf.set",
+    "mjcf.model",
+    "mjcf.set_model",
+    "mjcf.export",
     "document.undo",
     "document.redo",
     "document.undo_stack",
@@ -1193,6 +1198,7 @@ impl Host {
             "set.",
             "library.",
             "editing.",
+            "mjcf.",
         ];
         if doc_ns.iter().any(|ns| method.starts_with(ns)) {
             return self.dispatch_document(method, p);
@@ -1919,6 +1925,50 @@ impl Host {
                 Ok(v)
             }
             "editing.get" => Ok(self.editing_json()),
+            // Physics tags for MuJoCo (MJCF).
+            "mjcf.get" => {
+                let id: Id = param(p, "id")?;
+                let o = self
+                    .st()
+                    .objects
+                    .get(&id)
+                    .ok_or_else(|| self.domain(&DocError::NoSuchElement))?;
+                Ok(json!(o.mjcf.as_deref().cloned().unwrap_or_default()))
+            }
+            "mjcf.set" => {
+                let id: Id = param(p, "id")?;
+                let tags: Option<sketch_doc::mjcf::Mjcf> = opt_param(p, "tags")?;
+                self.edit(
+                    Operation::SetMjcf {
+                        object: id,
+                        mjcf: tags,
+                    },
+                    p,
+                )?;
+                let o = &self.st().objects[&id];
+                Ok(json!(o.mjcf.as_deref().cloned().unwrap_or_default()))
+            }
+            "mjcf.model" => Ok(json!(self.st().mjcf.clone().unwrap_or_default())),
+            "mjcf.set_model" => {
+                let model: Option<sketch_doc::mjcf::MjcfModel> = opt_param(p, "model")?;
+                self.edit(Operation::SetMjcfModel { model }, p)?;
+                Ok(json!(self.st().mjcf.clone().unwrap_or_default()))
+            }
+            "mjcf.export" => {
+                // `path` is the model's .xml file; the meshes go into its `meshdir` next to it.
+                let path: String = param(p, "path")?;
+                let path = Path::new(&path);
+                let out = sketch_doc::mjcf::export(self.st(), &sketch_doc::mjcf::model_name(path))
+                    .map_err(|e| self.message_error(e.message_id()))?;
+                let meshes = out.write(path).map_err(|e| {
+                    let mut v = self.message_error("The file cannot be read or written");
+                    v["data"]["detail"] = json!(e.to_string());
+                    v
+                })?;
+                let meshes: Vec<String> =
+                    meshes.iter().map(|m| m.to_string_lossy().into_owned()).collect();
+                Ok(json!({"path": path.to_string_lossy(), "meshes": meshes, "xml": out.xml}))
+            }
             "document.query" => {
                 let text: String = param(p, "text")?;
                 let filter = Filter::default();

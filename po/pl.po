@@ -2065,3 +2065,141 @@ msgstr "Edycja w miejscu: Esc lub kliknięcie na zewnątrz ją zamyka"
 
 msgid "Open the group or component that holds the element first"
 msgstr "Najpierw otwórz grupę lub komponent, który zawiera element"
+
+msgid "Masses, densities, sizes, gains and the time step must be positive"
+msgstr "Masy, gęstości, rozmiary, wzmocnienia i krok czasu muszą być dodatnie"
+
+msgid "Friction, damping and stiffness must not be negative"
+msgstr "Tarcie, tłumienie i sztywność nie mogą być ujemne"
+
+msgid "Give either the mass or the density, not both"
+msgstr "Podaj masę albo gęstość, nie obie naraz"
+
+msgid "The contact dimension must be 1, 3, 4 or 6"
+msgstr "Wymiar kontaktu musi wynosić 1, 3, 4 lub 6"
+
+msgid "Colour components must lie between 0 and 1"
+msgstr "Składowe koloru muszą leżeć między 0 a 1"
+
+msgid "Mass, density, friction, collisions and colour apply to bodies only"
+msgstr "Masa, gęstość, tarcie, kolizje i kolor dotyczą tylko brył"
+
+msgid "Joints, sites and actuators need names, each used only once"
+msgstr "Przeguby, punkty i napędy potrzebują nazw, każdej użytej tylko raz"
+
+msgid "A joint axis must not have zero length"
+msgstr "Oś przegubu nie może mieć zerowej długości"
+
+msgid "A range needs its lower end below its upper end"
+msgstr "Dolny koniec zakresu musi leżeć poniżej górnego"
+
+msgid "A free joint must be the only joint of an object at the top level"
+msgstr "Przegub swobodny musi być jedynym przegubem obiektu na najwyższym poziomie"
+
+msgid "An actuator drives a joint that does not exist"
+msgstr "Napęd porusza przegub, który nie istnieje"
+
+msgid "Groups and components exported to MuJoCo must not be scaled or sheared"
+msgstr "Grupy i komponenty eksportowane do MuJoCo nie mogą być skalowane ani pochylone"
+
+msgid "Change physics"
+msgstr "Zmiana fizyki"
+
+msgid "Change simulation settings"
+msgstr "Zmiana ustawień symulacji"
+
+msgid "MuJoCo models (MJCF)"
+msgstr "Modele MuJoCo (MJCF)"
+
+msgid "Export to MuJoCo"
+msgstr "Eksport do MuJoCo"
+
+msgid "Exported"
+msgstr "Wyeksportowano"
+
+msgid "Export to MuJoCo (MJCF)"
+msgstr "Eksportuj do MuJoCo (MJCF)"
+
+msgid "Export to MuJoCo…"
+msgstr "Eksportuj do MuJoCo…"
+
+msgid "Physics (MJCF)"
+msgstr "Fizyka (MJCF)"
+
+msgid "Tags for the export to MuJoCo; an empty field keeps MuJoCo's default"
+msgstr "Znaczniki do eksportu do MuJoCo; puste pole zachowuje wartość domyślną MuJoCo"
+
+msgid "Simulation (MuJoCo)"
+msgstr "Symulacja (MuJoCo)"
+
+msgid "Mass (kg)"
+msgstr "Masa (kg)"
+
+msgid "Density (kg/m³)"
+msgstr "Gęstość (kg/m³)"
+
+msgid "Friction: sliding, torsional, rolling"
+msgstr "Tarcie: ślizgowe, skrętne, toczne"
+
+msgid "Contact dimension"
+msgstr "Wymiar kontaktu"
+
+msgid "Default"
+msgstr "Domyślny"
+
+msgid "Collides with other bodies"
+msgstr "Zderza się z innymi bryłami"
+
+msgid "Joint"
+msgstr "Przegub"
+
+msgid "Hinge"
+msgstr "Zawias"
+
+msgid "Slide"
+msgstr "Suwak"
+
+msgid "Ball"
+msgstr "Kulisty"
+
+msgid "Free"
+msgstr "Swobodny"
+
+msgid "joint"
+msgstr "przegub"
+
+msgid "Joint name"
+msgstr "Nazwa przegubu"
+
+msgid "Joint axis"
+msgstr "Oś przegubu"
+
+msgid "Joint range (degrees or mm)"
+msgstr "Zakres przegubu (stopnie lub mm)"
+
+msgid "Gravity (m/s²)"
+msgstr "Grawitacja (m/s²)"
+
+msgid "Time step (s)"
+msgstr "Krok czasu (s)"
+
+msgid "Type numbers separated by spaces"
+msgstr "Wpisz liczby oddzielone spacjami"
+
+msgid "No joint"
+msgstr "Bez przegubu"
+
+msgid "Scroll the ribbon left"
+msgstr "Przewiń wstążkę w lewo"
+
+msgid "Scroll the ribbon right"
+msgstr "Przewiń wstążkę w prawo"
+
+msgid "point at the arrow to scroll, click to jump"
+msgstr "wskaż strzałkę, aby przewijać, kliknij, aby przeskoczyć"
+
+msgid "Choose a ribbon tab"
+msgstr "Wybierz kartę wstążki"
+
+msgid "Ribbon tabs"
+msgstr "Karty wstążki"

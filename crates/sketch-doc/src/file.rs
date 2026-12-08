@@ -367,10 +367,28 @@ pub fn migrate(input: &Path, output: &Path) -> Result<u32, FileError> {
     Ok(version)
 }
 
-/// Directory of autosaves: `$XDG_STATE_HOME/sketchlinux/autosave` (inside Flatpak the
-/// sandbox sets `XDG_STATE_HOME` to the app's own state directory).
+/// Directory of autosaves: `$XDG_STATE_HOME/sketchlinux/autosave`; on Windows, without
+/// `XDG_STATE_HOME`, `%LOCALAPPDATA%\sketchlinux\autosave`.
 pub fn autosave_dir() -> PathBuf {
-    autosave_dir_in(std::env::var_os("XDG_STATE_HOME"), std::env::var_os("HOME"))
+    autosave_dir_in(
+        windows_fallback(std::env::var_os("XDG_STATE_HOME"), "LOCALAPPDATA"),
+        std::env::var_os("HOME"),
+    )
+}
+
+/// An XDG directory variable, or on Windows (where it is rarely set) the given known folder
+/// variable, such as `LOCALAPPDATA` or `APPDATA`.
+pub(crate) fn windows_fallback(
+    xdg: Option<std::ffi::OsString>,
+    windows_var: &str,
+) -> Option<std::ffi::OsString> {
+    let xdg = xdg.filter(|v| !v.is_empty());
+    if cfg!(windows) {
+        xdg.or_else(|| std::env::var_os(windows_var))
+    } else {
+        let _ = windows_var;
+        xdg
+    }
 }
 
 /// The autosave directory for the given `XDG_STATE_HOME` and `HOME` (an empty

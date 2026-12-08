@@ -1,13 +1,16 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
-# Nightly quality jobs (ROADMAP §6.2–6.3): fuzzing, fresh random seeds for the
-# property, oracle and BDD suites, benchmarks with targets and a dependency audit.
-# release.yml calls this workflow too, so no release ships without a green nightly run.
+# The full check (ROADMAP §6.2–6.3), every week and before every release: the partial check of
+# ci.yml, the packages (AppImage, Windows installer, gems) built and tested as users get them,
+# fuzzing, fresh random seeds for the property, oracle and BDD suites, benchmarks with targets,
+# the code compiled for Windows, and the dependency licences and audit. release.yml calls this
+# workflow, so no release ships without a green full check of its own commit. Mutation testing
+# is not part of it; it is run by hand (CONTRIBUTING.md).
 name: Nightly
 
 on:
   schedule:
-    - cron: "43 1 * * *"
+    - cron: "43 1 * * 0" # Sundays
   workflow_dispatch:
   workflow_call:
 
@@ -18,8 +21,45 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   DEPS: libgtk-4-dev libadwaita-1-dev libvulkan-dev mesa-vulkan-drivers gettext
+  APT: sudo apt-get -y -o Acquire::Retries=5 -o Acquire::http::Timeout=20
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  packages:
+    uses: ./.github/workflows/packages.yml
+
+  windows-clippy:
+    # Clippy for the Windows target, on Linux with MinGW (fast feedback for the installer job).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS gcc-mingw-w64-x86-64
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: clippy, targets: x86_64-pc-windows-gnu }
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo clippy --target x86_64-pc-windows-gnu
+        # Only type checks: the GTK libraries of the host answer pkg-config, nothing is linked.
+        env: { PKG_CONFIG_ALLOW_CROSS: "1" }
+        run: >-
+          cargo clippy --target x86_64-pc-windows-gnu --all-targets
+          -p sketch-core -p sketch-doc -p sketch-render -p sketch-scripting -p sketch-app
+          -- -D warnings
+
+  licences-and-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with: { command: check licenses }
+      - run: $APT update && $APT install $DEPS
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Vulkan probe on lavapipe
+        run: cargo run -p sketch-app -- --probe-vulkan
+
   fuzz:
     strategy:
       fail-fast: false
@@ -28,7 +68,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@nightly
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-fuzz }
@@ -42,7 +82,7 @@ jobs:
         working-directory: fuzz
         # cargo-fuzz from install-action is a musl binary and would default to the musl target.
         run: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu ${{ matrix.target }} -- -max_total_time=600
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: "fuzz-${{ matrix.target }}", path: fuzz/artifacts }
 
@@ -51,14 +91,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Property tests, 4096 cases each
         env: { PROPTEST_CASES: "4096" }
         run: cargo test --release -p sketch-core -p sketch-doc
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: proptest-regressions
@@ -66,9 +106,10 @@ jobs:
 
   verification-fresh-seeds:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
@@ -83,8 +124,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS xvfb
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS xvfb
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
@@ -97,15 +138,16 @@ jobs:
       - name: Scenarios in random order (pl)
         env: { SKETCHLINUX_LOCALE: pl }
         run: bundle exec cucumber --profile pl --order random
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with: { name: bdd-random-order, path: artifacts/ }
 
   benchmarks:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y $DEPS
+      - uses: actions/checkout@v5
+      - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
@@ -115,7 +157,7 @@ jobs:
         # CPU targets fail only above 1.5 × the roadmap target and report anything over it.
         env: { BENCH_STRICT: "1", CRITERION_CI_FACTOR: "1.5" }
         run: bundle exec rake bench
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: benchmarks
@@ -126,8 +168,9 @@ jobs:
   audit:
     # Known vulnerabilities in the Rust dependencies (RustSec); unmaintained crates only warn.
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: taiki-e/install-action@v2
         with: { tool: cargo-audit }
       - name: Workspace

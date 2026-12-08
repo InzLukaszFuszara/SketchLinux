@@ -16,12 +16,15 @@ You need Ruby 3.3 or newer. Download the gem for your computer from the
 gem install sketchlinux-0.2.0-x86_64-linux.gem      # or …-aarch64-linux.gem
 ```
 
-The gem starts the program named `sketchlinux`. If you use the AppImage or the Flatpak, tell it
+The gem starts the program named `sketchlinux`. If you use the AppImage or Windows, tell it
 where the program is:
 
 ```bash
 export SKETCHLINUX_BIN=/path/to/SketchLinux-0.2.0-x86_64.AppImage
 ```
+
+On Windows the program is `bin\sketchlinux.exe` in the installation folder, e.g.
+`%LOCALAPPDATA%\Programs\SketchLinux\bin\sketchlinux.exe` when installed for one user.
 
 ## A first script
 
@@ -120,6 +123,19 @@ doc.close_editing                     # closes one level and returns what was cl
 
 Edits made while an instance is open change its definition, so every instance changes (see
 [[Groups, components and tags]]).
+
+## Physics for MuJoCo
+
+```ruby
+leg = doc.find(102)
+leg.update_mjcf(density: 700, joints: [{ name: "knee", kind: "hinge", axis: [0, 1, 0] }])
+leg.mjcf                              # => {"density" => 700.0, "joints" => [...]}
+leg.mjcf = nil                        # removes the tags
+doc.mjcf_model                        # => {"gravity" => [0.0, 0.0, -9.81], "timestep" => 0.002, …}
+doc.export_mjcf("table.xml")          # the model and its STL meshes, in metres
+```
+
+See [[Simulation in MuJoCo]] for every tag and for actuators.
 
 ## Reference
 

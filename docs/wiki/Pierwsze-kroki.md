@@ -15,10 +15,10 @@ Pobierz plik ze [strony wydań](https://github.com/InzLukaszFuszara/SketchLinux/
 
 ```bash
 chmod +x SketchLinux-0.2.0-x86_64.AppImage && ./SketchLinux-0.2.0-x86_64.AppImage
-# albo Flatpak:
-flatpak install --user SketchLinux-0.2.0-x86_64.flatpak
-flatpak run io.github.inzlukaszfuszara.SketchLinux
 ```
+
+Na Windows (od wersji 0.3) uruchom instalator `SketchLinux-<wersja>-x86_64-setup.exe`: doda
+SketchLinux do menu Start i będzie otwierał dokumenty `.skl`.
 
 Program mówi po polsku, jeśli pulpit jest po polsku. Aby wymusić język, uruchom go z
 `LANGUAGE=pl` (albo `LANGUAGE=en`) przed poleceniem. Potrzebny jest sterownik grafiki z
@@ -29,7 +29,9 @@ obsługą Vulkan 1.2.
 - **Pasek nagłówka** u góry: przyciski cofania i ponawiania, nazwa dokumentu (• oznacza
   niezapisane zmiany) i **Menu główne** ☰.
 - **Wstążka** z kartami **Widok**, **Płaszczyzna**, **Przekrój** i **Zaznaczanie**. Kartę
-  otwiera Alt i podkreślona litera: Alt+W, Alt+P, Alt+R, Alt+Z. Ctrl+F1 zwija wstążkę.
+  otwiera Alt i podkreślona litera: Alt+W, Alt+P, Alt+R, Alt+Z. Ctrl+F1 zwija wstążkę. Gdy
+  karta jest szersza od okna, na jej brzegu pojawia się strzałka: wskaż ją, a wstążka się
+  przewinie. W wąskim oknie karty są w menu ☰ pod paskiem nagłówka.
 - Pole **Wymiary** pod wstążką służy do wpisywania wartości.
 - **Widok 3D** z **kostką nawigacyjną** w prawym górnym rogu.
 - **Panel boczny** (F9) ze stronami **Właściwości**, **Struktura** i **Historia**.

@@ -9,7 +9,7 @@ changes are made by pull requests that edit this file.
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
-| **Distribution** | AppImage and Flatpak (Flathub) |
+| **Distribution** | AppImage (Linux) and an installer for Windows (`.exe`) |
 | **Executable scenarios** | [`features/`](features/) |
 
 ## Contents
@@ -20,7 +20,7 @@ changes are made by pull requests that edit this file.
    selection, curves, weaving, sculpting, modelling tools, camera, rendering, units)
 4. [Architecture and technology](#4-architecture-and-technology)
 5. [User interface and experience](#5-user-interface-and-experience) — including the user manual in the Wiki
-6. [Quality: BDD, mathematical verification, performance, Nightly](#6-quality)
+6. [Quality: BDD, mathematical verification, performance, the full check](#6-quality)
 7. [Milestones](#7-milestones)
 8. [Feature parity map](#8-feature-parity-map)
 9. [After 1.0](#9-after-10)
@@ -53,7 +53,7 @@ On top of this curve-first core SketchLinux takes the **speed of SketchUp** (inf
 Push/Pull, Follow Me, components, scenes), the **precision of Fusion 360** (constraints,
 parameters, history timeline, solid operations, Form modelling) and the **2D editing power of
 Inkscape** (node tools, path operations, non-destructive effects, tracing). It ships as an
-**AppImage** and a **Flatpak**, renders with **Vulkan** and is designed as a first-class **GNOME**
+**AppImage** for Linux and an **installer for Windows**, renders with **Vulkan** and is designed as a first-class **GNOME**
 application that is easy to learn, fast for experts and accessible to everyone.
 
 ## 2. Guiding principles
@@ -609,13 +609,13 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 | UI | GTK 4 + libadwaita (`gtk4-rs`, `libadwaita-rs`), GNOME HIG |
 | Rendering | Vulkan 1.2+ via `ash`, `gpu-allocator`, WGSL → SPIR-V with naga at build time (pure Rust); shown in GTK via dma-buf `GdkDmabufTexture` (GTK ≥ 4.14), CPU-copy fallback; quaternion camera (`glam::DQuat`), clip distances and stencil caps for sections, weighted blended OIT for X-ray, compute shader for section outlines, ID buffer for picking |
 | Geometry | `glam` (`f64` document, `f32` GPU), `kiddo` k-d tree, own LM solver on `nalgebra`, Manifold (Apache-2.0) for mesh Booleans |
-| Files | `.skl` = zip of RON + CBOR; 3MF via own writer (`zip` + `quick-xml`) validated against lib3mf; STL, AMF, OBJ, glTF, PLY, SVG, DXF |
+| Files | `.skl` = zip of RON + CBOR; 3MF via own writer (`zip` + `quick-xml`) validated against lib3mf; STL, AMF, OBJ, glTF, PLY, SVG, DXF; MJCF for MuJoCo |
 | Scripting | Ruby ≥ 3.3, out of process, JSON-RPC 2.0 over stdio with binary attachments / `memfd` shared memory |
 | Native extensions | `magnus` + `rb-sys`, `rake-compiler`, `rb-sys-dock`; links `sketch-core`, `sketch-solver`, `sketch-ops` |
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
 | Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-fuzz`, RuboCop; Mesa lavapipe in CI |
-| Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and **Flatpak** (GNOME runtime, Rust SDK extension, `flatpak-builder`, `scripts/flatpak-cargo-sources.rb`; published on Flathub) |
-| CI | GitHub Actions (incl. `flatpak-github-actions`); `cargo-deny`; REUSE |
+| Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and a **Windows installer** (MSYS2 UCRT64 Rust and GTK, Inno Setup; system Vulkan driver). The Flatpak was dropped during M3 |
+| CI | GitHub Actions: partial check on every pull request, full check every week and before every release (§6.4); `cargo-deny`; REUSE |
 | Design | Penpot (open source) files in `design/`; GNOME Icon Library style symbolic icons |
 | Later | OpenCASCADE (LGPL) for B-rep/STEP; slicer hand-off only via the slicer's own CLI |
 
@@ -627,7 +627,7 @@ SketchLinux/
 ├── verification/  oracle/ (pure Ruby) · fixtures/ (closed-form TOML) · spec/
 ├── ruby/          sketchlinux/ (gem, ext/sketchlinux_native) · extensions/ (bundled)
 ├── design/      personas, journeys, Penpot mockups, HIG checklist, usability-test reports (CC BY-SA)
-├── packaging/   appimage/ · flatpak/ (manifest, cargo and gem sources)
+├── packaging/   appimage/ · windows/ (build script, Inno Setup installer, smoke tests)
 ├── po/ · assets/ (CC) · data/ (.desktop, AppStream, GSettings) · docs/
 └── crates/sketch-doc/tests/bdd.rs   fast Rust runner for @core scenarios
 ```
@@ -734,7 +734,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
 
 - Breakpoints (`AdwBreakpoint`): wide — all panels; medium — inspector as overlay, ribbon
   captions hidden; narrow (≥ 360 px, tablets, convertibles) — ribbon collapsed to tabs with a
-  scrollable row of symbols, inspector as a bottom sheet.
+  scrollable row of symbols, inspector as a bottom sheet. *(M3: a ribbon wider than the window
+  shows arrows at its edges that scroll it while pointed at; below 640 sp the tabs become a menu
+  and the header bar moves Open, Save, the palette and the inspector into the main menu.)*
 - Touch and pen: targets ≥ 44 × 44 px in touch mode, two-finger orbit/zoom, pen pressure for
   pencil and sculpt brushes, palm rejection while drawing.
 - HiDPI and fractional scaling; light, dark and high-contrast styles; system accent colour.
@@ -769,14 +771,13 @@ with constraints*, *two-colour print export*, *write a first extension*.
 ### 5.7 Distribution as part of the experience
 
 - **AppImage**: one file, no installation, works on any recent distribution.
-- **Flatpak** on Flathub: sandboxed and auto-updated, same features as the AppImage.
-  Permissions are minimal — `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`,
-  `--device=dri`; files through the **file-chooser portal**, slicer hand-off through the
-  **OpenURI portal** ("open with"), no home-directory access and no host commands. Ruby, the
-  gem and its precompiled native extension are built inside the Flatpak; user extensions live
-  in the app's data directory.
-- Both builds carry the same AppStream metadata (screenshots, release notes, OARS rating),
-  desktop file, icons and translations.
+- **Windows installer** (`SketchLinux-<version>-x86_64-setup.exe`): installs for all users or
+  only the current one, adds a Start menu entry, opens `.skl` documents and can be uninstalled;
+  the program carries GTK, libadwaita and its translations, the Vulkan driver comes with the
+  graphics driver. Documents, autosaves and settings are kept in the user's Windows folders.
+- Both builds carry the same features, icons and translations; the AppImage also carries the
+  AppStream metadata and the desktop file.
+- The Flatpak was dropped during M3, in favour of the Windows installer.
 
 ---
 
@@ -795,7 +796,7 @@ Developer documentation stays in `docs/` and the Ruby API reference in the gem.
 - **Written with every milestone.** A milestone is not done until the manual describes every
   feature it added or changed. The pages are written while the milestone is built, not after
   the release.
-- **Structure:** *Home* (what SketchLinux is, installation from the AppImage and the Flatpak),
+- **Structure:** *Home* (what SketchLinux is, installation from the AppImage and the Windows installer),
   *Getting started*, one page per area (window and navigation, documents and files, undo and
   timeline, selection, planes, curves, …), *Keyboard shortcuts*, *Scripting with Ruby* (a
   short introduction that links to the API reference), *Troubleshooting* and *Release history*
@@ -813,9 +814,9 @@ Developer documentation stays in `docs/` and the Ruby API reference in the gem.
 ## 6. Quality
 
 A milestone is **done** only when, in CI: its scenarios pass in both BDD runners (on the native
-build, the AppImage and the Flatpak), the API coverage report has no gaps, its formulas pass
+build and the AppImage; the Windows installer passes its smoke tests), the API coverage report has no gaps, its formulas pass
 mathematical verification, and benchmarks meet their targets — **and** its UI passed the design
-review and usability test of §5.6, **the full Nightly suite passes on the milestone's final
+review and usability test of §5.6, **the full check passes on the milestone's final
 commit** (§6.4), and **the user manual in the GitHub Wiki describes what the milestone added**
 (§5.8).
 
@@ -904,11 +905,23 @@ mesh = SketchLinux::Native::Weave.preview(pts, h_across: 2.0)
 doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
 ```
 
-### 6.4 Nightly tests after every milestone
+### 6.4 The partial check, the full check and every milestone
 
-The Nightly workflow (`.github/workflows/nightly.yml`) runs every night, by hand, and as part
-of every release. The release workflow publishes nothing unless both CI and the full Nightly
-suite pass on the same commit. It contains:
+**Partial check** (`.github/workflows/ci.yml`), on every pull request and push to `main`: the
+same steps a change goes through before it is committed — `cargo fmt --check`, `cargo clippy
+-D warnings`, `cargo test`, `bundle exec rake` (RuboCop, gem specs, translations, BDD in
+English and Polish, mathematical verification) and `reuse lint`.
+
+**Full check** (the Nightly workflow, `.github/workflows/nightly.yml`), every Sunday, by hand,
+and as part of every release; the release workflow publishes nothing unless it passes on the
+release commit. It contains:
+
+- the partial check;
+- the packages built, installed and tested as users get them
+  (`.github/workflows/packages.yml`): the AppImage (window smoke test, BDD against it), the
+  Windows installer (silent install, JSON-RPC smoke test of the installed program, window
+  smoke test) and the gems (precompiled and source, installed outside the repository);
+- Clippy for the Windows target, `cargo deny` licences and a Vulkan probe on lavapipe;
 
 - `cargo-fuzz` on every target in `fuzz/fuzz_targets/` (a target missing from the workflow fails
   the job);
@@ -924,8 +937,11 @@ suite pass on the same commit. It contains:
 1. The Nightly suite is **extended to the milestone's new code**. Every new parser, file format or importer gets a fuzz
    target. Every new invariant gets a property test. Every new performance target from the
    milestone gets a criterion benchmark checked by `scripts/check-criterion.rb`.
-2. The **full Nightly suite is run on the milestone's final commit** and must be green; the
-   run is linked in the milestone's status.
+2. The **full check is run on the milestone's final commit** and must be green; the run is
+   linked in the milestone's status.
+
+Mutation testing (`cargo mutants`) is not part of CI or the full check: it takes hours, and is
+run by hand on the crates a milestone changed (CONTRIBUTING.md).
 
 ---
 
@@ -933,7 +949,7 @@ suite pass on the same commit. It contains:
 
 Each milestone builds only on earlier ones. Versions follow SemVer; the file format may change
 before 1.0, with a migration tool from M2 onwards. Every milestone ends with the same two
-steps before its release: the **Nightly suite**, extended to the milestone's new code, passes
+steps before its release: the **full check**, extended to the milestone's new code, passes
 on the final commit (§6.4), and the **user manual in the GitHub Wiki** covers what the
 milestone added (§5.8).
 
@@ -982,9 +998,8 @@ milestone added (§5.8).
       **every release runs the whole Nightly suite first** and publishes nothing if it fails
 - [x] Translations `en`/`pl` embedded at build time, completeness check (`rake i18n:check`)
 - [x] GitHub Actions (build, lint, tests, BDD, verification, licences, AppImage, Flatpak); CONTRIBUTING, templates
-- [x] **Flatpak**: manifest `io.github.inzlukaszfuszara.SketchLinux` on the GNOME runtime with the
-      Rust SDK extension, Ruby built as a module, vendored Cargo and gem sources for offline
-      builds, minimal permissions (§5.7); nightly Flatpak bundle in CI; BDD run against it
+- [x] **Flatpak**: manifest on the GNOME runtime, vendored sources for offline builds, BDD run
+      against it in CI — dropped during M3 in favour of the Windows installer (§5.7)
 - [x] **Design base** in `design/`: personas, key user journeys, HIG checklist, M0 screenshots
 - [x] Mockups of the main window as Penpot-importable SVG (wide, medium, narrow; English and
       Polish) in `design/mockups/m1/`
@@ -996,6 +1011,7 @@ milestone added (§5.8).
 **Exit:** the AppImage and the Flatpak open a libadwaita window titled "SketchLinux" in English
 and in Polish (window smoke test with screenshots in CI), and the test suites run in CI against
 both — BDD against the AppImage and the Flatpak, Rust tests, verification and gem installation.
+(The Flatpak has since been replaced by the Windows installer.)
 
 ### M1 — Application shell and Vulkan viewport
 
@@ -1135,6 +1151,12 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       are picked and edited in the instance's placement, so every instance changes; breadcrumbs
       (*Table › Leg*) in the context bar, announced to screen readers; Ruby `Element#open`,
       `Document#editing`, `Document#close_editing`; `components.feature`
+- [x] **Windows and CI**: the code builds for Windows (dma-buf only on Linux, data under
+      `%APPDATA%`/`%LOCALAPPDATA%`, the system language); the installer
+      `SketchLinux-<version>-x86_64-setup.exe` (MSYS2 GTK, Inno Setup) is built, installed and
+      smoke-tested in the full check and shipped with every release; the Flatpak is dropped. CI
+      split into the partial check of every pull request (the steps before a commit) and the
+      full check every week and before every release (§6.4); no mutation testing in CI
 - [x] **Ruby style and lint**: RuboCop (`.rubocop.yml`, `bundle exec rake rubocop`) checks the
       gem, the steps, the oracle and the scripts in CI; mutation testing (`cargo-mutants`) is no
       longer part of CI or the Nightly suite
@@ -1249,6 +1271,12 @@ end
 
 - [ ] Import SVG (effects baked, layers → tags), DXF curves, OBJ/glTF/3MF meshes
 - [ ] Export glTF, OBJ, STL, PLY, 3MF; curves to SVG/DXF per plane; high-resolution PNG
+- [x] **Export to MuJoCo (MJCF)**, done ahead of the milestone: optional physics tags on objects
+      (mass or density, friction, contacts, colour, inertia, joints, sites) and simulation
+      settings with actuators, saved in `.skl` format v1 and undoable; the export writes one
+      `<body>` per object (every component instance its own copy), shared binary STL meshes and
+      lengths in metres; *Physics (MJCF)* in the inspector, *Export to MuJoCo…* in the menu
+      and the palette, `mjcf.*` RPC and the Ruby API (`mjcf.feature`)
 - [ ] **Scenes** (camera, tags, sections, style, transitions), **styles** (shaded, X-ray, hidden
       line, profiles, monochrome, sketchy), **sun shadows** by date and place
 - [ ] **Analysis**: zebra, curvature map, draft angle, wall thickness
@@ -1275,8 +1303,8 @@ slicers and passes the 3MF Consortium validator.
 - [ ] Complete `en`/`pl` translations (UI, help, API messages); user manual in the GitHub Wiki
       complete and reviewed for 1.0 (English) with the Polish quick start (§5.8)
 - [ ] Accessibility review (keyboard-only, screen reader); performance and memory pass; opt-in local crash reports
-- [ ] Signed AppImage with zsync updates; **Flatpak published on Flathub** (stable and beta
-      channels); AppStream metadata with screenshots, release notes and content rating
+- [ ] Signed AppImage with zsync updates and a signed Windows installer; AppStream metadata with
+      screenshots, release notes and content rating
 - [ ] Final accessibility audit (Orca screen reader, keyboard-only, high contrast, large text) and
       usability study; **SUS score ≥ 75** and all critical findings fixed
 - [ ] `.skl` format v1 and Ruby API v1 frozen
@@ -1342,7 +1370,7 @@ Every file carries an SPDX header (REUSE).
 | End-to-end BDD is slow | Program reused with `reset!`, parallel workers, `@core` locally, `@slow` nightly |
 | lavapipe renders differently from GPUs | Perceptual diff with tolerance; references generated on lavapipe |
 | Slicer 3MF metadata is unstandardised | Standard Materials extension first; per-slicer adapters; STL + manifest fallback |
-| Flatpak sandbox limits slicer hand-off, extensions and native gems | Portals (file chooser, OpenURI "open with"), extensions in the app's data dir, precompiled native gems; no `--filesystem=home`, no host spawn |
+| GTK, Vulkan and file paths behave differently on Windows | Windows build with MSYS2's GTK in the weekly full check (installed, smoke-tested, window opened); Clippy for the Windows target; data under `%APPDATA%`/`%LOCALAPPDATA%` |
 | Feature richness overwhelms new users | Progressive disclosure, task-based onboarding, usability tests every milestone, defaults chosen from test results |
 | Section caps fail on non-manifold or open woven meshes | Outline-only fallback with a hint; capping enabled per watertight body |
 | Order-independent transparency is heavy on integrated GPUs | Weighted blended OIT (single pass); quality setting; X-ray off by default |

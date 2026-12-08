@@ -11,6 +11,10 @@
 //!   [--horizon=off]` — renders without a window;
 //! * `--locale=pl|en` overrides the language.
 
+// Windows release builds start without a console window; the pipes of `--headless
+// --rpc=stdio` and the output of `--version` still work when they are redirected.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod a11y;
 mod commands;
 mod dialogs;
@@ -20,6 +24,7 @@ mod inspector;
 mod library_panel;
 mod navcube;
 mod panels;
+mod physics;
 mod render_cli;
 mod settings;
 mod ui;
@@ -27,7 +32,7 @@ mod viewport;
 
 use std::process::ExitCode;
 
-/// Application ID used by GTK, the desktop file, AppStream and Flatpak.
+/// Application ID used by GTK, the desktop file and AppStream.
 pub const APP_ID: &str = "io.github.inzlukaszfuszara.SketchLinux";
 
 fn main() -> ExitCode {

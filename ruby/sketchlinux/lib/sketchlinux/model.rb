@@ -309,6 +309,24 @@ module SketchLinux
     # Whether this group or instance is open (on the editing path).
     def open? = data["open"]
 
+    # Physics tags for MuJoCo (MJCF) as a Hash with string keys: "mass" (kg) or "density"
+    # (kg/m³), "friction", "contype", "conaffinity", "condim", "rgba" (bodies only),
+    # "inertial", "joints" and "sites". Lengths are mm in the object's frame, angles degrees.
+    # Tags that are not set are left out; an untagged object gives {}.
+    def mjcf = @client.call("mjcf.get", { id: @id })
+
+    # Replaces the physics tags (nil or {} removes them). Keys may be symbols.
+    def mjcf=(tags)
+      @client.call("mjcf.set", { id: @id, tags: tags.nil? || tags.empty? ? nil : tags })
+    end
+
+    # Changes some physics tags and keeps the others; a nil value removes that tag.
+    # @return [Hash] the new tags
+    def update_mjcf(**changes)
+      tags = mjcf.merge(changes.transform_keys(&:to_s)).compact
+      @client.call("mjcf.set", { id: @id, tags: tags.empty? ? nil : tags })
+    end
+
     def ==(other) = other.is_a?(Element) && other.id == id
     alias eql? ==
     def hash = id.hash

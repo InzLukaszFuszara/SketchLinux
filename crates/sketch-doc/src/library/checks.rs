@@ -264,6 +264,7 @@ fn world_bodies_follow_groups_and_instances_but_not_definitions() {
         parent,
         transform: DAffine3::from_translation(DVec3::new(x, 0.0, 0.0)),
         tags: BTreeSet::new(),
+        mjcf: None,
     };
     st.objects.insert(Id(1), body("Loose", None, 100.0));
     st.objects.insert(
@@ -274,6 +275,7 @@ fn world_bodies_follow_groups_and_instances_but_not_definitions() {
             parent: None,
             transform: DAffine3::from_translation(DVec3::new(0.0, 10.0, 0.0)),
             tags: BTreeSet::new(),
+            mjcf: None,
         },
     );
     st.objects.insert(Id(3), body("In group", Some(Id(2)), 1.0));
@@ -294,6 +296,7 @@ fn world_bodies_follow_groups_and_instances_but_not_definitions() {
             parent: Some(Id(2)),
             transform: DAffine3::from_translation(DVec3::new(0.0, 0.0, 7.0)),
             tags: BTreeSet::new(),
+            mjcf: None,
         },
     );
     let mut placed: Vec<(String, DVec3)> = world_bodies(&st)
@@ -454,6 +457,7 @@ fn nested(levels: u64) -> DocumentState {
                 parent,
                 transform: DAffine3::from_translation(DVec3::X),
                 tags: BTreeSet::new(),
+                mjcf: None,
             },
         );
         parent = Some(Id(1000 + i));
@@ -466,6 +470,7 @@ fn nested(levels: u64) -> DocumentState {
             parent,
             transform: DAffine3::IDENTITY,
             tags: BTreeSet::new(),
+            mjcf: None,
         },
     );
     st
