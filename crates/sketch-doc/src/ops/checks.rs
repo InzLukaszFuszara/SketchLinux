@@ -51,6 +51,7 @@ fn script_names_of_operations_and_variants() {
     let mv = Operation::Move {
         elements: Vec::new(),
         delta: DVec3::ZERO,
+        via: Vec::new(),
     };
     assert_eq!(mv.name(), "move");
     let split = Operation::SplitEdge {
@@ -80,6 +81,7 @@ fn continuous_edits_merge_only_with_their_own_kind() {
     let mv = |e: &Vec<ElementRef>, d: DVec3| Operation::Move {
         elements: e.clone(),
         delta: d,
+        via: Vec::new(),
     };
     assert_eq!(mv(&b, DVec3::Y).merge_after(&mv(&a, DVec3::X)), None);
     let pov = |plane| Operation::SetPlanePov {
@@ -303,6 +305,7 @@ fn moving_objects_and_elements_in_world_coordinates() {
     Operation::Move {
         elements: vec![ElementRef::Object(BOX)],
         delta: DVec3::X * 5.0,
+        via: Vec::new(),
     }
     .apply(&mut st)
     .unwrap();
@@ -314,6 +317,7 @@ fn moving_objects_and_elements_in_world_coordinates() {
     Operation::Move {
         elements: vec![vertex(0), ElementRef::edge(BOX, 6, 7)],
         delta: DVec3::Z * 2.0,
+        via: Vec::new(),
     }
     .apply(&mut st)
     .unwrap();
@@ -325,7 +329,8 @@ fn moving_objects_and_elements_in_world_coordinates() {
     assert_eq!(
         Operation::Move {
             elements: vec![ElementRef::Tag(Id(1))],
-            delta: DVec3::X
+            delta: DVec3::X,
+            via: Vec::new(),
         }
         .apply(&mut st),
         Err(DocError::WrongKind)
@@ -333,7 +338,8 @@ fn moving_objects_and_elements_in_world_coordinates() {
     assert_eq!(
         Operation::Move {
             elements: vec![face(99)],
-            delta: DVec3::X
+            delta: DVec3::X,
+            via: Vec::new(),
         }
         .apply(&mut st),
         Err(DocError::NoSuchElement)
@@ -1235,6 +1241,7 @@ fn transform(
         kind,
         copy,
         ids,
+        via: Vec::new(),
     }
 }
 

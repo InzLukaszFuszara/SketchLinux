@@ -1128,8 +1128,12 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
       `[MATH-13.2]`–`[MATH-13.6]`: typed values, copies with new ids, timeline features, a
       dragged step merges into one undo step, preview in the see-through pass
-- [ ] **Open groups and component instances** to edit them in place (carried over from M2):
-      outside dimmed, picking inside an instance, edits change every instance, breadcrumbs
+- [x] **Open groups and component instances** to edit them in place (carried over from M2):
+      double-click, Enter in the outliner or the palette opens, Esc or a click outside closes;
+      the outside is dimmed and cannot be picked; faces, edges and vertices inside an instance
+      are picked and edited in the instance's placement, so every instance changes; breadcrumbs
+      (*Table › Leg*) in the context bar, announced to screen readers; Ruby `Element#open`,
+      `Document#editing`, `Document#close_editing`; `components.feature`
 - [x] **Ruby style and lint**: RuboCop (`.rubocop.yml`, `bundle exec rake rubocop`) checks the
       gem, the steps, the oracle and the scripts in CI; mutation testing (`cargo-mutants`) is no
       longer part of CI or the Nightly suite

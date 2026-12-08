@@ -67,9 +67,12 @@ DocumentFile(
   unchanged. It is changed by `set_tool_frame` operations on the timeline.
 - **Transforms** (version 1): `transform(elements: […], frame: (…), kind: move(by: …) |
   rotate(axis: n, degrees: …) | scale(factors: …) | mirror | linear_array(axis: u, count: …,
-  spacing: …) | circular_array(count: …, angle: …), copy: …, ids: […])` is a timeline feature;
+  spacing: …) | circular_array(count: …, angle: …), copy: …, ids: […], via: […])` is a timeline feature;
   `ids` are the ids of the copies (every object of each copied subtree, depth first), so a
-  replay creates the same ids.
+  replay creates the same ids. `via` (on `transform` and `move`, optional) lists the
+  component instances that were open when the edit was made, outermost first: the frame and
+  the offsets are measured in their placement, and the edit changes the definition. It is
+  left out when nothing was open, so older files read unchanged.
 - **Component library** (version 1, optional): a definition inserted from the library stores
   the part's id, e.g. `Definition(name: "Chair", library: Some("furniture/chair"))`; the field
   is left out for other definitions. The timeline feature

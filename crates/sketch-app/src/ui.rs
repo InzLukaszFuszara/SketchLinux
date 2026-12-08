@@ -1000,6 +1000,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let section_label = gtk::Label::builder()
         .css_classes(["dim-label", "context-detail"])
         .build();
+    // The open groups and components (*Table › Leg*), hidden at the top level (M3.12).
+    let breadcrumbs_label = gtk::Label::builder()
+        .css_classes(["heading"])
+        .ellipsize(gtk::pango::EllipsizeMode::Start)
+        .tooltip_text(t("Editing in place: Esc or a click outside closes it"))
+        .visible(false)
+        .build();
     let unit_label = gtk::Label::builder()
         .css_classes(["dim-label", "context-detail"])
         .build();
@@ -1015,6 +1022,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     context_bar.append(&measurements_title);
     context_bar.append(&measurements);
     context_bar.append(&gtk::Box::builder().hexpand(true).build());
+    context_bar.append(&breadcrumbs_label);
     context_bar.append(&selection_label);
     context_bar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
     context_bar.append(&plane_label);
@@ -1811,11 +1819,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let vp = viewport.clone();
         let window_title = window_title.clone();
         let (renderer_label, tt, tn) = (t("Renderer"), tt.clone(), tn.clone());
-        let (inspector, empty, dismissed, selection_label) = (
+        let (inspector, empty, dismissed, selection_label, breadcrumbs_label) = (
             inspector.clone(),
             empty.clone(),
             empty_dismissed.clone(),
             selection_label.clone(),
+            breadcrumbs_label.clone(),
         );
         viewport.connect_changed(move || {
             let st = vp.state.borrow();
@@ -1832,6 +1841,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             ));
             empty.set_visible(st.is_empty() && !dismissed.get());
             selection_label.set_label(&selection_summary(&st, &*tt, &*tn));
+            let crumbs = sketch_doc::editing::names(st.doc.state(), st.doc.editing()).join(" › ");
+            breadcrumbs_label.set_visible(!crumbs.is_empty());
+            if breadcrumbs_label.label() != crumbs {
+                breadcrumbs_label.set_label(&crumbs);
+                breadcrumbs_label.update_property(&[gtk::accessible::Property::Label(&format!(
+                    "{}: {crumbs}",
+                    tt("Editing")
+                ))]);
+            }
             let mut document = if st.name.is_empty() {
                 tt("Untitled")
             } else {
@@ -2217,6 +2235,55 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         None,
         Some("Escape"),
         move || vp.clear_selection(),
+    );
+    // Editing groups and components in place (ROADMAP §7 M3.12).
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "open-editing",
+        t("Open the selected group or component"),
+        section("Selection"),
+        None,
+        None,
+        move || {
+            let target = {
+                let st = vp.state.borrow();
+                let mut objects = st.doc.selection.items().iter().filter_map(|e| match e {
+                    sketch_doc::ElementRef::Object(id) => Some(*id),
+                    _ => None,
+                });
+                objects
+                    .next()
+                    .filter(|id| st.doc.state().container_of(*id).is_some())
+            };
+            if let Some(id) = target {
+                let _ = vp.open_editing(id);
+            }
+        },
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "close-editing",
+        t("Close the open group or component"),
+        section("Selection"),
+        None,
+        Some("Escape"),
+        move || {
+            vp.close_editing(false);
+        },
+    );
+    let vp = viewport.clone();
+    commands.add(
+        w,
+        "close-all-editing",
+        t("Close every open group and component"),
+        section("Selection"),
+        None,
+        None,
+        move || {
+            vp.close_editing(true);
+        },
     );
     for (pov, _, key, name) in presets.iter().cloned() {
         let (vp, sync) = (viewport.clone(), sync.clone());
@@ -2694,6 +2761,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         // Several actions run in order: `win.select-all,win.parametric`.
         for action in actions.split(',') {
             let _ = WidgetExt::activate_action(&window, action.trim(), None);
+        }
+    }
+    if let Some(id) = env("SKETCHLINUX_OPEN").and_then(|v| v.parse().ok()) {
+        // Opens a group or instance to edit it in place, by id (screenshots, a11y checks).
+        if let Err(e) = viewport.open_editing(sketch_doc::Id(id)) {
+            eprintln!("sketchlinux: cannot open {id}: {e}");
         }
     }
     if let Some(path) = env("SKETCHLINUX_A11Y_REPORT") {

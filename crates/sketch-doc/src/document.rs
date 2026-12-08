@@ -84,6 +84,8 @@ pub struct Document {
     pub parametric: bool,
     /// The selection.
     pub selection: Selection,
+    /// Open groups and instances, outermost first (ROADMAP §7 M3.12); not part of model undo.
+    editing: Vec<Id>,
 }
 
 impl Default for Document {
@@ -118,6 +120,7 @@ impl Document {
             saved_revision: 0,
             parametric: false,
             selection: Selection::default(),
+            editing: Vec::new(),
         };
         doc.replay();
         doc
@@ -229,6 +232,7 @@ impl Document {
             kind,
             copy,
             ids,
+            via: Vec::new(),
         };
         (op, tops)
     }
@@ -285,6 +289,7 @@ impl Document {
     }
 
     fn apply_at(&mut self, op: Operation, now_ms: Option<u64>) -> Result<EditReport, DocError> {
+        let op = self.through_context(op);
         let merging = match (now_ms, self.last_edit_ms) {
             (Some(now), Some(last)) => now.saturating_sub(last) <= MERGE_WINDOW_MS,
             _ => false,
@@ -331,6 +336,8 @@ impl Document {
 
     fn after_edit(&mut self, lineage: &Lineage) -> EditReport {
         self.flag_constructions();
+        // An edit or undo may remove an open group or instance: close it and what it holds.
+        self.editing = crate::editing::valid_prefix(&self.state, &self.editing);
         self.bump();
         self.model_revision += 1;
         let mut vanished = self.selection.apply_lineage(lineage);
@@ -477,6 +484,134 @@ impl Document {
     /// Notes a selection change (the selection is not part of model undo).
     pub fn selection_changed(&mut self) {
         self.bump();
+    }
+
+    /// The open groups and instances, outermost first (empty: nothing is open).
+    pub fn editing(&self) -> &[Id] {
+        &self.editing
+    }
+
+    /// Opens a group or instance to edit it in place (ROADMAP §7 M3.12); the objects that
+    /// hold it are opened too. The selection is cleared: only what is inside can be picked.
+    pub fn open(&mut self, id: Id) -> Result<(), DocError> {
+        self.editing = crate::editing::open(&self.state, &self.editing, id)?;
+        let st = self.state.clone();
+        self.selection.clear(&st);
+        self.bump();
+        Ok(())
+    }
+
+    /// Closes the innermost open object and selects it; returns it (`None` if nothing was
+    /// open). With `all`, closes every open object and selects the outermost.
+    pub fn close(&mut self, all: bool) -> Option<Id> {
+        let closed = if all {
+            let first = self.editing.first().copied();
+            self.editing.clear();
+            first
+        } else {
+            self.editing.pop()
+        }?;
+        let st = self.state.clone();
+        let _ = self.selection.pick(
+            &st,
+            crate::selection::PickMethod::Elements {
+                elements: vec![ElementRef::Object(closed)],
+                how: "close".into(),
+            },
+            Some(crate::selection::Operator::Replace),
+        );
+        self.bump();
+        Some(closed)
+    }
+
+    /// Whether an element can be picked in the open context.
+    pub fn in_context(&self, e: &ElementRef) -> bool {
+        crate::editing::in_context(&self.state, &self.editing, e)
+    }
+
+    /// Picks like [`Selection::pick`], kept to the open context: *All* means everything inside
+    /// the innermost open object, and elements outside it are dropped.
+    pub fn pick(
+        &mut self,
+        method: crate::selection::PickMethod,
+        operator: Option<crate::selection::Operator>,
+    ) -> Result<usize, crate::selection::SelectionError> {
+        use crate::selection::PickMethod;
+        let st = self.state.clone();
+        let method = match method {
+            PickMethod::All if !self.editing.is_empty() => {
+                let filter = &self.selection.filter;
+                let kinds: BTreeSet<crate::model::Kind> = if filter.0.is_empty() {
+                    let current: BTreeSet<_> = self
+                        .selection
+                        .items()
+                        .iter()
+                        .filter_map(|e| st.kind_of(e))
+                        .collect();
+                    if current.is_empty() {
+                        // Like the top level: the objects directly inside.
+                        use crate::model::Kind;
+                        [Kind::Body, Kind::Group, Kind::Instance]
+                            .into_iter()
+                            .collect()
+                    } else {
+                        current
+                    }
+                } else {
+                    filter.0.clone()
+                };
+                PickMethod::Elements {
+                    elements: crate::editing::elements_in_context(&st, &self.editing, |k| {
+                        kinds.contains(&k)
+                    }),
+                    how: "all".into(),
+                }
+            }
+            other => other,
+        };
+        self.selection.pick(&st, method, operator)?;
+        if !self.editing.is_empty() {
+            let path = self.editing.clone();
+            self.selection
+                .retain(|e| crate::editing::in_context(&st, &path, e));
+        }
+        self.bump();
+        Ok(self.selection.items().len())
+    }
+
+    /// Edits through open instances: a Move or Transform made while something is open
+    /// records the editing path, so that its amounts are in world terms there.
+    fn through_context(&self, op: Operation) -> Operation {
+        if self.editing.is_empty() {
+            return op;
+        }
+        match op {
+            Operation::Move {
+                elements,
+                delta,
+                via,
+            } if via.is_empty() => Operation::Move {
+                elements,
+                delta,
+                via: self.editing.clone(),
+            },
+            Operation::Transform {
+                elements,
+                frame,
+                kind,
+                copy,
+                ids,
+                via,
+            } if via.is_empty() => Operation::Transform {
+                elements,
+                frame,
+                kind,
+                copy,
+                ids,
+                via: self.editing.clone(),
+            },
+            other => other,
+        }
     }
 
     /// Ids of all objects (bodies, groups and instances).
@@ -682,6 +817,7 @@ mod tests {
                 Operation::Move {
                     elements: vec![ElementRef::Object(body)],
                     delta: DVec3::X,
+                    via: Vec::new(),
                 },
                 1000 + i * 16,
             )
@@ -705,6 +841,7 @@ mod tests {
         let mv = Operation::Move {
             elements: vec![ElementRef::Object(body)],
             delta: DVec3::X,
+            via: Vec::new(),
         };
         doc.apply_merging(mv.clone(), 0).unwrap();
         doc.apply_merging(mv.clone(), 400).unwrap();
@@ -719,6 +856,7 @@ mod tests {
         doc.apply(Operation::Move {
             elements: vec![ElementRef::Object(body)],
             delta: DVec3::X * 5.0,
+            via: Vec::new(),
         })
         .unwrap();
         let hash = doc.state_hash();
@@ -758,6 +896,7 @@ mod tests {
             Operation::Move {
                 elements: vec![ElementRef::Object(body)],
                 delta: DVec3::Y,
+                via: Vec::new(),
             },
         )
         .unwrap();
@@ -771,6 +910,7 @@ mod tests {
         doc.apply(Operation::Move {
             elements: vec![ElementRef::Object(body)],
             delta: DVec3::X,
+            via: Vec::new(),
         })
         .unwrap();
         let add = doc.timeline().features[0].id;

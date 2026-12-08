@@ -284,6 +284,9 @@ pub struct Scene<'a> {
     pub curves: &'a [Vec<DVec3>],
     /// Selected elements (outline + tint).
     pub selected: &'a [Element],
+    /// Triangles outside an open group or component (ROADMAP §7 M3.12), faded towards the
+    /// background.
+    pub dimmed: &'a [u32],
     /// Element under the pointer (pre-highlight of what a click would pick).
     pub hovered: Option<Element>,
     /// Light or dark style.
@@ -317,6 +320,7 @@ impl<'a> Scene<'a> {
             gizmo_frame: None,
             curves: &[],
             selected: &[],
+            dimmed: &[],
             hovered: None,
             theme: Theme::Light,
             horizon: true,

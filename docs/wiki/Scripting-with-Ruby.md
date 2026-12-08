@@ -110,6 +110,17 @@ SketchLinux.migrate("old.skl", "new.skl")
 SketchLinux.autosaves                 # autosaves left by a crash
 ```
 
+## Editing groups and components in place
+
+```ruby
+doc.find(202).open                    # opens the instance and the groups that hold it
+doc.breadcrumbs                       # => "Table › Leg"
+doc.close_editing                     # closes one level and returns what was closed
+```
+
+Edits made while an instance is open change its definition, so every instance changes (see
+[[Groups, components and tags]]).
+
 ## Reference
 
 - The query language: [docs/selection-queries.md](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/docs/selection-queries.md)

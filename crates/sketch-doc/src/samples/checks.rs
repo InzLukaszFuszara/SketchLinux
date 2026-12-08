@@ -28,3 +28,19 @@ fn every_sample_opens_with_its_own_body_and_the_slab_at_half_height() {
     assert!((torus.state().section.height - 14.0).abs() < 1e-9);
     assert!(document("teapot").is_none());
 }
+
+#[test]
+fn the_table_sample_holds_a_group_with_two_legs() {
+    let doc = document("table").expect("the table sample");
+    let st = doc.state();
+    let [top, _, def, first, second, group] = TABLE;
+    assert_eq!(st.objects[&top].parent, Some(group));
+    assert_eq!(st.objects[&first].parent, Some(group));
+    assert_eq!(st.objects[&second].parent, Some(group));
+    assert_eq!(st.container_of(first), Some(def));
+    assert!(!doc.is_dirty());
+    assert_eq!(
+        crate::editing::open(st, &[], first).expect("opens"),
+        vec![group, first]
+    );
+}

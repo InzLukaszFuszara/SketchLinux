@@ -297,6 +297,18 @@ module SketchLinux
 
     def move(delta) = @client.call("document.move", { elements: [ref], delta: delta })
 
+    # Opens a group or component instance to edit it in place (ROADMAP §7 M3.12): its faces,
+    # edges and vertices can be picked, everything else is dimmed and cannot be picked, and an
+    # edit through an instance changes every instance. Groups and instances that hold it are
+    # opened too. Returns self.
+    def open
+      @client.call("editing.open", { id: @id })
+      self
+    end
+
+    # Whether this group or instance is open (on the editing path).
+    def open? = data["open"]
+
     def ==(other) = other.is_a?(Element) && other.id == id
     alias eql? ==
     def hash = id.hash

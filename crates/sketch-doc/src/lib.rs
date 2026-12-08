@@ -7,6 +7,7 @@
 
 pub mod construct;
 pub mod document;
+pub mod editing;
 pub mod file;
 pub mod library;
 pub mod model;
@@ -32,7 +33,7 @@ pub use ops::{DocError, LibraryBody, Lineage, Operation, TransformKind};
 pub use pick::Region;
 pub use polymesh::PolyMesh;
 pub use query::QueryError;
-pub use scene::Scene;
+pub use scene::{PickedKind, Scene};
 pub use selection::{
     Filter, Operator, PickMethod, Selection, SelectionError, SetRecipe, Similarity, Step,
 };

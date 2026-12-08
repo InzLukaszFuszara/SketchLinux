@@ -2030,3 +2030,27 @@ msgstr ""
 
 msgid "The library file has no bodies to insert"
 msgstr ""
+
+msgid "Editing the whole model"
+msgstr ""
+
+msgid "Editing"
+msgstr ""
+
+msgid "Everything else is dimmed and cannot be picked; Esc closes it"
+msgstr ""
+
+msgid "Open the selected group or component"
+msgstr ""
+
+msgid "Close the open group or component"
+msgstr ""
+
+msgid "Close every open group and component"
+msgstr ""
+
+msgid "Editing in place: Esc or a click outside closes it"
+msgstr ""
+
+msgid "Open the group or component that holds the element first"
+msgstr ""

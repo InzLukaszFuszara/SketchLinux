@@ -199,6 +199,30 @@ impl Outliner {
                 this.vp.refresh();
                 this.vp.announce_plane();
             }
+            // A group's or instance's row opens it to edit it in place (ROADMAP §7 M3.12).
+            let object =
+                this.rows
+                    .borrow()
+                    .iter()
+                    .find(|(r, _)| r == row)
+                    .and_then(|(_, e)| match e {
+                        ElementRef::Object(id) => Some(*id),
+                        _ => None,
+                    });
+            if let Some(id) = object
+                && this
+                    .vp
+                    .state
+                    .borrow()
+                    .doc
+                    .state()
+                    .container_of(id)
+                    .is_some()
+                && this.vp.open_editing(id).is_ok()
+            {
+                let changed = this.changed.clone();
+                glib::idle_add_local_once(move || changed());
+            }
             // A section plane's row switches it on or off.
             let section = this
                 .section_rows

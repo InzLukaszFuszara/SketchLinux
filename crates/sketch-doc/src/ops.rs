@@ -48,6 +48,8 @@ pub enum DocError {
     Transform(TransformError),
     /// Copies (and arrays) are made of whole objects only.
     CopyNeedsObjects,
+    /// The element is outside the open group or component (ROADMAP §7 M3.12).
+    NotInContext,
 }
 
 impl From<PovError> for DocError {
@@ -74,6 +76,7 @@ impl DocError {
             DocError::Construction(e) => e.message_id(),
             DocError::Transform(e) => e.message_id(),
             DocError::CopyNeedsObjects => "Only whole objects can be copied",
+            DocError::NotInContext => "Open the group or component that holds the element first",
         }
     }
 }
@@ -335,6 +338,10 @@ pub enum Operation {
         elements: Vec<ElementRef>,
         /// Translation (mm).
         delta: DVec3,
+        /// Open instances the edit is made through (an editing path, outermost first; ROADMAP
+        /// §7 M3.12): elements inside a component definition are placed by them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        via: Vec<Id>,
     },
     /// Inserts a vertex into an edge at parameter `t` from `a`.
     SplitEdge {
@@ -592,6 +599,9 @@ pub enum Operation {
         /// Ids of the new objects, used in order: for each copy, for each element, its subtree
         /// in depth-first order.
         ids: Vec<Id>,
+        /// Open instances the edit is made through (see [`Operation::Move`]).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        via: Vec<Id>,
     },
 }
 
@@ -649,14 +659,17 @@ impl Operation {
                 Operation::Move {
                     elements: e0,
                     delta: d0,
+                    via: v0,
                 },
                 Operation::Move {
                     elements: e1,
                     delta: d1,
+                    via: v1,
                 },
-            ) if e0 == e1 => Some(Operation::Move {
+            ) if e0 == e1 && v0 == v1 => Some(Operation::Move {
                 elements: e0.clone(),
                 delta: *d0 + *d1,
+                via: v0.clone(),
             }),
             (
                 Operation::SetPlanePov { plane: p0, .. },
@@ -685,6 +698,7 @@ impl Operation {
                     kind: k0,
                     copy: false,
                     ids: i0,
+                    via: v0,
                 },
                 Operation::Transform {
                     elements: e1,
@@ -692,8 +706,9 @@ impl Operation {
                     kind: k1,
                     copy: false,
                     ids: i1,
+                    via: v1,
                 },
-            ) if e0 == e1 && f0 == f1 && i0.is_empty() && i1.is_empty() => {
+            ) if e0 == e1 && f0 == f1 && v0 == v1 && i0.is_empty() && i1.is_empty() => {
                 let kind = match (k0, k1) {
                     (TransformKind::Move { by: a }, TransformKind::Move { by: b }) => {
                         TransformKind::Move { by: *a + *b }
@@ -722,6 +737,7 @@ impl Operation {
                     kind,
                     copy: false,
                     ids: Vec::new(),
+                    via: v0.clone(),
                 })
             }
             (
@@ -832,19 +848,18 @@ impl Operation {
                     );
                 }
             }
-            Operation::Move { elements, delta } => {
+            Operation::Move {
+                elements,
+                delta,
+                via,
+            } => {
                 let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
                 for e in elements {
                     check_editable(st, e)?;
                     match *e {
                         ElementRef::Object(id) => {
                             // A world delta in the parent's frame.
-                            let parent = st.objects[&id].parent;
-                            let local = parent
-                                .filter(|p| st.objects.contains_key(p))
-                                .map_or(*delta, |p| {
-                                    st.world_transform(p).matrix3.inverse() * *delta
-                                });
+                            let local = st.parent_transform_via(id, via).matrix3.inverse() * *delta;
                             let o = st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?;
                             o.transform.translation += local;
                         }
@@ -863,7 +878,7 @@ impl Operation {
                     }
                 }
                 for (body, ids) in verts {
-                    let local = st.world_transform(body).matrix3.inverse() * *delta;
+                    let local = st.world_transform_via(body, via).matrix3.inverse() * *delta;
                     st.mesh_mut(body)
                         .ok_or(DocError::NoSuchElement)?
                         .move_vertices(&ids, local);
@@ -1287,6 +1302,7 @@ impl Operation {
                 kind,
                 copy,
                 ids,
+                via,
             } => {
                 if !frame.is_valid() {
                     return Err(DocError::WrongKind);
@@ -1295,7 +1311,7 @@ impl Operation {
                 let transforms = kind.transforms(&f).map_err(DocError::Transform)?;
                 let copies = kind.copies(*copy);
                 if copies == 0 {
-                    transform_in_place(st, elements, transforms[0])?;
+                    transform_in_place(st, elements, transforms[0], via)?;
                 } else {
                     let mut objects = Vec::new();
                     for e in elements {
@@ -1324,7 +1340,7 @@ impl Operation {
                     for t in per_copy {
                         for id in &objects {
                             let new = copy_subtree(st, *id, None, &mut fresh)?;
-                            transform_object(st, new, t);
+                            transform_object(st, new, t, via);
                         }
                     }
                 }
@@ -1443,12 +1459,13 @@ fn transform_in_place(
     st: &mut DocumentState,
     elements: &[ElementRef],
     t: DAffine3,
+    via: &[Id],
 ) -> Result<(), DocError> {
     let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
     for e in elements {
         check_editable(st, e)?;
         match *e {
-            ElementRef::Object(id) => transform_object(st, id, t),
+            ElementRef::Object(id) => transform_object(st, id, t, via),
             ElementRef::Vertex { body, v } => {
                 verts.entry(body).or_default().insert(v);
             }
@@ -1464,7 +1481,7 @@ fn transform_in_place(
         }
     }
     for (body, ids) in verts {
-        let world = st.world_transform(body);
+        let world = st.world_transform_via(body, via);
         let local = world.inverse() * t * world;
         let mesh = st.mesh_mut(body).ok_or(DocError::NoSuchElement)?;
         for v in mesh.vertices.iter_mut().filter(|v| ids.contains(&v.id)) {
@@ -1476,12 +1493,8 @@ fn transform_in_place(
 
 /// Applies a world transform to an object's placement: `L' = P⁻¹·T·P·L`, with `P` the world
 /// transform of its parent.
-fn transform_object(st: &mut DocumentState, id: Id, t: DAffine3) {
-    let parent = st
-        .objects
-        .get(&id)
-        .and_then(|o| o.parent)
-        .map_or(DAffine3::IDENTITY, |p| st.world_transform(p));
+fn transform_object(st: &mut DocumentState, id: Id, t: DAffine3, via: &[Id]) {
+    let parent = st.parent_transform_via(id, via);
     if let Some(o) = st.objects.get_mut(&id) {
         o.transform = parent.inverse() * t * parent * o.transform;
     }
@@ -1572,6 +1585,7 @@ mod tests {
         let err = Operation::Move {
             elements: vec![ElementRef::Object(Id(999))],
             delta: DVec3::X,
+            via: Vec::new(),
         }
         .apply(&mut st);
         assert_eq!(err, Err(DocError::NoSuchElement));
@@ -1584,6 +1598,7 @@ mod tests {
         Operation::Move {
             elements: vec![ElementRef::Face { body: b, f: 1 }],
             delta: DVec3::Z * 10.0,
+            via: Vec::new(),
         }
         .apply(&mut st)
         .unwrap();
@@ -1664,6 +1679,7 @@ mod tests {
         let r = Operation::Move {
             elements: vec![ElementRef::Object(b)],
             delta: DVec3::X,
+            via: Vec::new(),
         }
         .apply(&mut st);
         assert_eq!(r, Err(DocError::Locked));
@@ -1675,16 +1691,19 @@ mod tests {
         let a = Operation::Move {
             elements: e.clone(),
             delta: DVec3::X,
+            via: Vec::new(),
         };
         let b = Operation::Move {
             elements: e.clone(),
             delta: DVec3::Y,
+            via: Vec::new(),
         };
         assert_eq!(
             b.merge_after(&a),
             Some(Operation::Move {
                 elements: e,
-                delta: DVec3::new(1.0, 1.0, 0.0)
+                delta: DVec3::new(1.0, 1.0, 0.0),
+                via: Vec::new(),
             })
         );
     }

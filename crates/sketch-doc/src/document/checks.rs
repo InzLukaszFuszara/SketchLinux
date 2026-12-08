@@ -132,6 +132,7 @@ fn ending_a_drag_starts_a_new_step() {
     let mv = Operation::Move {
         elements: vec![ElementRef::Object(b)],
         delta: DVec3::X,
+        via: Vec::new(),
     };
     doc.apply_merging(mv.clone(), 0).unwrap();
     doc.end_merge();
