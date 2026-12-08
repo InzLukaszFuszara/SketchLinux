@@ -67,5 +67,7 @@ Press **Ctrl+K** to open the **command palette** and type what you want to do, f
 
 ## What next
 
-Drawing tools are not part of version 0.2 yet. Bézier curves arrive in 0.4. Until then you can
-build simple models (boxes, moves, groups, components) with [[Scripting with Ruby]].
+Drawing tools are not part of version 0.3 yet. Bézier curves arrive in 0.4. Until then you can
+insert parts from the component library, move, rotate, scale, mirror and copy them on the
+**Modify** tab ([[Moving and copying]]), and build simple models (boxes, groups, components)
+with [[Scripting with Ruby]].

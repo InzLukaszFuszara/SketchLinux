@@ -6,18 +6,18 @@
 
 | Part | What it does |
 |---|---|
-| Header bar | Undo and redo buttons, the document name (• marks unsaved changes), the main menu ☰ |
-| Ribbon | Tabs **View**, **Plane**, **Section** and **Select** with the buttons of each task |
+| Header bar | Open, Save, Undo and Redo, the document name (• marks unsaved changes), the command palette, the inspector and the main menu ☰ |
+| Ribbon | Tabs **View**, **Plane**, **Section**, **Select** and **Modify** with the buttons of each task |
 | Context bar | The **Measurements** box for typed values |
 | 3D view | The model, with the grid, the X, Y and Z axes, the horizon and the navigation cube |
-| Side panel | **Properties** (the inspector), **Outliner** and **History** |
+| Side panel | **Properties** (the inspector), **Outliner**, **History** and **Library** |
 | Status bar | A summary of the selection |
 | Timeline | Along the bottom, when ☰ → **Parametric timeline** is on (see [[Undo and timeline]]) |
 
 ### The ribbon
 
 - Open a tab with **Alt + its underlined letter**: Alt+V (View), Alt+P (Plane), Alt+S
-  (Section), Alt+L (Select).
+  (Section), Alt+L (Select), Alt+M (Modify).
 - Collapse the ribbon to its tabs with **Ctrl+F1** or by double-clicking a tab. Do the same
   again to expand it.
 - Hover over a button to see a tooltip with its shortcut.
@@ -29,12 +29,13 @@
 
 ### The side panel
 
-Press **F9** to show or hide it. It has three pages:
+Press **F9** to show or hide it. It has four pages:
 
-- **Properties**: the selection (lengths, areas, normals), the object, the camera and the
-  active plane.
+- **Properties**: the selection (lengths, areas, normals), the object and its physics (see
+  [[Simulation in MuJoCo]]), the camera and the active plane.
 - **Outliner**: everything in the document (see [[Groups, components and tags]]).
 - **History**: the selection history (see [[Selection]]).
+- **Library**: ready parts to insert (see [[Groups, components and tags]]).
 
 On a narrower window (below about 1000 px) the ribbon hides the captions under its buttons.
 On a narrow window (below about 640 px):

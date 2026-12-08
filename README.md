@@ -9,14 +9,22 @@ Draw Bézier curves on tiltable sketch planes, weave them into a 3D mesh, densif
 turn it into solids and print it in several materials — in a native GNOME application rendered
 with Vulkan and scriptable in Ruby.
 
-> **Status: early development.** Milestone M2 is in place: real `.skl` documents with
-> autosave and crash recovery, undo and redo of every edit, a timeline of features, groups,
-> components and tags in an outliner, and one selection model (filter, operators, sticky mode,
-> box select, queries, editable history with its own undo, live selection sets) — on top of
-> the M1 shell: a GNOME window with a ribbon, a navigation cube with 26 views, GPU picking,
-> light and dark themes and five section display modes, in English or Polish.
-> Latest pre-release: **[0.1.0](https://github.com/InzLukaszFuszara/SketchLinux/releases)**
-> ([notes](docs/releases/0.1.0.md)); next: [0.2.0](docs/releases/0.2.0.md).
+> **Status: early development.** Milestone M3 is in place:
+> - sketch planes tilted by a plane vector with a scale of 100 %, and construction planes;
+> - a tool frame with Move, Rotate, Scale, Mirror and Array;
+> - section slabs and section planes with five display modes and a see-through pass;
+> - soft selection, and editing groups and components in place;
+> - a component library, and export to MuJoCo (MJCF);
+> - an installer for Windows.
+>
+> It builds on M2 and M1:
+> - M2: real `.skl` documents with autosave and crash recovery, undo of every edit, a timeline
+>   of features, groups, components and tags in an outliner, and one selection model;
+> - M1: a GNOME window with a ribbon, a navigation cube with 26 views, GPU picking, light and
+>   dark themes, in English or Polish.
+>
+> Latest pre-release: **[0.2.0](https://github.com/InzLukaszFuszara/SketchLinux/releases)**
+> ([notes](docs/releases/0.2.0.md)); next: [0.3.0](docs/releases/0.3.0.md).
 > The headless JSON-RPC mode drives everything from Ruby, and the BDD, Rust and mathematical
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).

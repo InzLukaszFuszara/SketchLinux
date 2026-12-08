@@ -4,9 +4,14 @@
 curves on tiltable sketch planes, weave them into a 3D mesh, sculpt it, turn it into solids and
 print it. It is a native GNOME application, rendered with Vulkan and scriptable in Ruby.
 
-> **Status: early development (version 0.2).** You can look at objects from every side, open
-> and save documents, undo every change, follow your edits on a timeline and select elements in
-> many ways. There are **no drawing tools yet**: curves arrive in version 0.4. The pages below
+> **Status: early development (version 0.3).** You can:
+> - look at objects from every side, open and save documents, undo every change and follow
+>   your edits on a timeline;
+> - select elements in many ways, also slice by slice in a section slab;
+> - set up sketch planes, then move, rotate, scale, mirror and copy in a tool frame;
+> - edit groups and components in place, and export to MuJoCo.
+>
+> There are **no drawing tools yet**: curves arrive in version 0.4. The pages below
 > describe what the current version can do. A feature that is not released yet is marked with
 > the version it arrives in.
 
@@ -21,8 +26,8 @@ Download a file from the [releases page](https://github.com/InzLukaszFuszara/Ske
 **AppImage** (runs without installing):
 
 ```bash
-chmod +x SketchLinux-0.2.0-x86_64.AppImage
-./SketchLinux-0.2.0-x86_64.AppImage
+chmod +x SketchLinux-0.3.0-x86_64.AppImage
+./SketchLinux-0.3.0-x86_64.AppImage
 ```
 
 **Windows** (from version 0.3): run `SketchLinux-<version>-x86_64-setup.exe`. It installs for

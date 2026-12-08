@@ -31,6 +31,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.3.0" date="2026-12-08" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.0</url>
+      <description>
+        <p>Planes, tool frame, sections and transforms (milestone M3):</p>
+        <ul>
+          <li>Sketch planes with the plane vector, the scale of 100 %, named and construction planes</li>
+          <li>The tool frame and Move, Rotate, Scale, Mirror and Array with typed values</li>
+          <li>Section slabs and planes with cut, slab and X-ray display modes</li>
+          <li>Soft selection falloff and editing a group or component in place</li>
+          <li>Physics properties and export to MuJoCo (MJCF)</li>
+          <li>An installer for Windows, and a ribbon that fits narrow windows</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-06" type="development">
       <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.2.0</url>
       <description>
