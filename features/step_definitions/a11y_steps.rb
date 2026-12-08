@@ -21,6 +21,15 @@ When("the main window opens on the {string} tab") do |tab|
   open_window(env: { "SKETCHLINUX_TAB" => tab })
 end
 
+When("the main window opens on the {string} tab and the buttons {string} are pressed") do |tab, buttons|
+  # `select` presses the chosen tool again, which releases it.
+  open_window(env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_TOOL" => buttons.delete(" ") })
+end
+
+Then("the chosen tool should be {string}") do |tool|
+  expect(@report["tool"]).to eq(tool)
+end
+
 When("the main window opens with the action {string}") do |action|
   open_window(env: { "SKETCHLINUX_ACTION" => action })
 end

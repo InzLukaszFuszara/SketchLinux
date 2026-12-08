@@ -368,6 +368,8 @@ pub(super) fn tools_group(
     let mut buttons: Vec<gtk::ToggleButton> = Vec::new();
     for (name, icon, caption, tip) in tools {
         let b = ribbon_toggle(icon, &t(caption), &t(tip));
+        // Found by `SKETCHLINUX_TOOL`, which presses it as a click does (tests).
+        b.add_css_class(&format!("tool-{name}"));
         if let Some(first) = buttons.first() {
             b.set_group(Some(first));
         }
@@ -380,7 +382,10 @@ pub(super) fn tools_group(
             } else {
                 return;
             };
-            match vp.state.borrow_mut().set_tool(tool) {
+            // The borrow must end before `refresh` renders, which borrows the state again (a
+            // temporary in a `match` scrutinee lives until the end of the `match`).
+            let result = vp.state.borrow_mut().set_tool(tool);
+            match result {
                 Ok(()) => {
                     vp.refresh();
                     vp.notify_document();

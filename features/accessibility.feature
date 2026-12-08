@@ -138,6 +138,19 @@ Feature: Every control can be used with a screen reader and the keyboard
       | pl     |
 
   @M3
+  Scenario Outline: The tool buttons of the Modify tab choose a tool without stopping the program
+    # Pressing a button re-renders the view while the tool changes; this once aborted 0.3.0.
+    When the main window opens on the "modify" tab and the buttons "<buttons>" are pressed
+    Then the chosen tool should be "<tool>"
+    And every control should have an accessible name
+
+    Examples:
+      | buttons                       | tool   |
+      | move                          | move   |
+      | rotate, scale, mirror, array  | array  |
+      | move, select                  | select |
+
+  @M3
   Scenario Outline: The open group or component and its breadcrumbs are announced
     When the main window opens the "table" sample in "<locale>" with the object 202 open
     Then every control should have an accessible name

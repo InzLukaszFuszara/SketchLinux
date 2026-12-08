@@ -2811,6 +2811,27 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let _ = WidgetExt::activate_action(&window, action.trim(), None);
         }
     }
+    if let Some(tools) = env("SKETCHLINUX_TOOL") {
+        // Presses tool buttons of the Modify tab in order, as clicks do: `move,rotate,select`
+        // (`select` presses the active tool again to release it).
+        for tool in tools.split(',').map(str::trim) {
+            let mut found = Vec::new();
+            let class = if tool == "select" {
+                format!("tool-{}", viewport.state.borrow().tool)
+            } else {
+                format!("tool-{tool}")
+            };
+            find_with_class(window.upcast_ref(), &class, &mut found);
+            match found
+                .first()
+                .and_then(|w| w.downcast_ref::<gtk::ToggleButton>())
+            {
+                Some(b) if tool == "select" => b.set_active(false),
+                Some(b) => b.set_active(true),
+                None => eprintln!("sketchlinux: no tool button {tool:?}"),
+            }
+        }
+    }
     if let Some(id) = env("SKETCHLINUX_OPEN").and_then(|v| v.parse().ok()) {
         // Opens a group or instance to edit it in place, by id (screenshots, a11y checks).
         if let Err(e) = viewport.open_editing(sketch_doc::Id(id)) {
@@ -2834,8 +2855,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
         let vp = viewport.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-            let view = vp.state.borrow().description.clone();
-            crate::a11y::write_report(&win, &path, &locale, &view);
+            let (view, tool) = {
+                let st = vp.state.borrow();
+                (st.description.clone(), st.tool.to_string())
+            };
+            crate::a11y::write_report(&win, &path, &locale, &view, &tool);
             app.quit();
         });
     }
