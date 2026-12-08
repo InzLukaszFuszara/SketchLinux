@@ -39,3 +39,55 @@ fn the_ray_through_the_centre_runs_from_the_eye_side_to_the_pivot() {
         assert_abs_diff_eq!(r.dir.normalize(), -back, epsilon = 1e-6);
     }
 }
+
+#[test]
+fn a_drag_between_opposite_points_turns_only_above_the_tolerance() {
+    // |q| = 10⁻¹³ < 10⁻¹²: no rotation.
+    assert_eq!(
+        drag_quaternion(DVec3::X, DVec3::new(-1.0, 1e-13, 0.0)),
+        DQuat::IDENTITY
+    );
+    // |q| = 10⁻¹² exactly: half a turn about Z.
+    let q = drag_quaternion(DVec3::X, DVec3::new(-1.0, 1e-12, 0.0));
+    assert_eq!(q, DQuat::from_xyzw(0.0, 0.0, 1.0, 0.0));
+}
+
+#[test]
+fn slerp_keeps_a_right_angle_on_its_own_side() {
+    // dot = 0: the second orientation is not flipped, so halfway is +90° about X.
+    let half = slerp(DQuat::IDENTITY, DQuat::from_xyzw(1.0, 0.0, 0.0, 0.0), 0.5);
+    let r = std::f64::consts::FRAC_1_SQRT_2;
+    assert_abs_diff_eq!(half.x, r, epsilon = 1e-15);
+    assert_abs_diff_eq!(half.w, r, epsilon = 1e-15);
+}
+
+#[test]
+fn slerp_of_nearly_equal_orientations_interpolates_linearly() {
+    // 10⁻⁷ rad apart: below the slerp threshold; 30 % of the way is 3·10⁻⁸ rad.
+    let q = slerp(DQuat::IDENTITY, DQuat::from_rotation_z(1e-7), 0.3);
+    assert_abs_diff_eq!(q.z, (1.5e-8f64).sin(), epsilon = 1e-20);
+    assert_abs_diff_eq!(q.w, 1.0, epsilon = 1e-15);
+    assert_abs_diff_eq!(q.length(), 1.0, epsilon = 1e-15);
+}
+
+#[test]
+fn levelling_leaves_a_view_straight_down_alone_up_to_the_tolerance() {
+    // Tilted just enough that |back × Z| = 10⁻⁹ exactly, and rolled by 0.3 rad.
+    let tilt = f64::from_bits(4_472_406_533_629_990_550);
+    let rolled = DQuat::from_rotation_x(tilt) * DQuat::from_rotation_z(0.3);
+    assert_eq!((rolled * DVec3::Z).cross(DVec3::Z).length(), 1e-9);
+    let mut cam = Camera {
+        orientation: rolled,
+        ..Camera::default()
+    };
+    cam.level_horizon();
+    assert_eq!(cam.orientation, rolled);
+    // Tilted twice as much, the roll is removed.
+    let more = DQuat::from_rotation_x(2.0 * tilt) * DQuat::from_rotation_z(0.3);
+    let mut cam = Camera {
+        orientation: more,
+        ..Camera::default()
+    };
+    cam.level_horizon();
+    assert_ne!(cam.orientation, more);
+}

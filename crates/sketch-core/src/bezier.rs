@@ -66,6 +66,19 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    #[test]
+    fn no_tolerance_means_one_segment() {
+        let c = CubicBezier::new(
+            DVec2::ZERO,
+            DVec2::new(0.0, 10.0),
+            DVec2::new(10.0, 10.0),
+            DVec2::new(10.0, 0.0),
+        );
+        assert_eq!(c.chordal_segments(0.0), 1);
+        assert_eq!(c.chordal_segments(-1.0), 1);
+        assert!(c.chordal_segments(0.01) > 1);
+    }
+
     fn pt() -> impl Strategy<Value = DVec2> {
         (-100.0..100.0f64, -100.0..100.0f64).prop_map(|(x, y)| DVec2::new(x, y))
     }

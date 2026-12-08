@@ -154,6 +154,19 @@ fn a_t_junction_touches_in_one_place_only() {
 }
 
 #[test]
+fn an_end_exactly_at_the_tolerance_is_off_the_segment() {
+    // p's first end lies 1e-12 above q: just outside the tolerance (|d| < 1e-12).
+    assert_eq!(
+        intersect_all_ways([0.5, 1e-12], [0.5, 1.0], [0.0, 0.0], [1.0, 0.0]),
+        [false; 8]
+    );
+    assert_eq!(
+        intersect_all_ways([0.5, 1e-13], [0.5, 1.0], [0.0, 0.0], [1.0, 0.0]),
+        [true; 8]
+    );
+}
+
+#[test]
 fn collinear_segments_intersect_only_when_they_overlap() {
     assert_eq!(
         intersect_all_ways([1.0, 1.0], [4.0, 2.5], [3.0, 2.0], [7.0, 4.0]),

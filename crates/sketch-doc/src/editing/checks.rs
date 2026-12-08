@@ -360,3 +360,33 @@ fn the_scene_dims_everything_but_the_open_placement() {
     let (tri, _, _) = open.highlight(&selected);
     assert!(tri.iter().all(|&i| i < 12) && !tri.is_empty());
 }
+
+#[test]
+fn a_click_inside_a_closed_group_reaches_the_element() {
+    // Unlike a closed instance, a closed group does not stand for its bodies' faces.
+    let mut doc = Document::new();
+    let (body, group) = (Id(400), Id(401));
+    doc.apply(Operation::AddBody {
+        id: body,
+        name: "Box".into(),
+        mesh: Arc::new(PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0))),
+        parent: None,
+    })
+    .unwrap();
+    doc.apply(Operation::Group {
+        id: group,
+        name: "Group".into(),
+        members: vec![body],
+    })
+    .unwrap();
+    let scene = Scene::build(doc.state(), &[]);
+    let face = scene.triangle_faces[0];
+    assert_eq!(
+        scene.click_target(doc.state(), &Filter::default(), PickedKind::Face, 0),
+        Some(face)
+    );
+    assert_eq!(
+        scene.click_target(doc.state(), &Filter::of([Kind::Group]), PickedKind::Face, 0),
+        Some(ElementRef::Object(group))
+    );
+}
