@@ -124,8 +124,10 @@ fn label_of(w: &gtk::Widget) -> Option<String> {
 
 fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     // Minimise, maximise and close are deliberately not in the focus chain on GNOME (Super+H,
-    // Super+Up and Ctrl+Q / Alt+F4 do their work).
-    if !w.is_mapped() || w.is::<gtk::WindowControls>() {
+    // Super+Up and Ctrl+Q / Alt+F4 do their work). A dialog's close button lives in
+    // libadwaita's sheet controls (1.6 and later), likewise outside the focus chain: Escape
+    // closes the dialog.
+    if !w.is_mapped() || w.is::<gtk::WindowControls>() || w.type_().name() == "AdwSheetControls" {
         return;
     }
     if is_control(w) {
