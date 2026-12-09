@@ -818,19 +818,11 @@ fn section_settings_are_checked() {
             ..ok.clone()
         },
         Section {
-            height: f64::NAN,
-            ..ok.clone()
-        },
-        Section {
             depth: f64::INFINITY,
             ..ok.clone()
         },
         Section {
             depth: -1.0,
-            ..ok.clone()
-        },
-        Section {
-            origin: DVec3::new(0.0, f64::NAN, 0.0),
             ..ok.clone()
         },
     ] {

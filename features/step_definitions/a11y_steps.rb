@@ -135,7 +135,9 @@ Then("the 3D view should announce the section mode {string} and the slab keys") 
   description = @report["view_description"]
   expect(description).to include("#{t.call("Section view")}: #{t.call(mode)}")
   expect(description).to include(t.call("[ and ] step the slab through the model, Ctrl+wheel changes its depth"))
-  gizmo_keys = "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
+  expect(description).to include(t.call("slab centred on the plane"))
+  gizmo_keys = "Slab gizmo: Shift+arrows move the plane and its slab along U and W, " \
+               "Shift+Page Up and Page Down by the slab's depth"
   expect(description).to include(t.call(gizmo_keys))
 end
 

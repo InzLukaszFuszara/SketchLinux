@@ -87,9 +87,11 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
   i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m` albo `50 %; 50 %`; puste pole
   albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
-- Karta **Przekrój** przecina model warstwą. Ctrl+M zmienia tryb (Wyłączony, Podświetlenie,
-  Prześwietlenie, Cięcie, Warstwa). **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
-  środku, a `[` i `]` przesuwają warstwę przez model.
+- Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
+  wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
+  zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie, Warstwa), a pole
+  **Głębokość** ustala jej grubość. **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
+  środku, a `[` i `]` przesuwają płaszczyznę razem z warstwą przez model.
 - Karta **Modyfikuj**: wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**, **Odbij**,
   **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
   **Kopia** przekształca kopię zamiast oryginału. Więcej: [[Moving and copying]].

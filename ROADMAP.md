@@ -265,10 +265,13 @@ slab = (origin o, POV p, depth D, mode),   m = plane normal of p (§3.2)
 inside ⇔ −D/2 ≤ δ ≤ D/2  ("centred")   |   inside ⇔ 0 ≤ δ ≤ D  ("in front")
 ```
 
-Shown as two translucent planes; outside can be dimmed or hidden (*isolate*). Edges/faces count
-as inside when all vertices are (window) or any part is (crossing) `[MATH-4.2]`. Depth is typed,
-Ctrl+scroll, or a tool preset; the slab is moved/rotated by typing, gizmo, *follow view*, or
-**stepped through the model** by `D`. On a flat sketch it appears as a **band**.
+The **section slab lies on the active sketch plane**, centred on it (`o` and `m` are the plane's
+origin and normal, mode "centred"); section planes and slab picks keep their own `(o, p)`. It is
+shown as a translucent orange band around the plane, bounded by its two faces; outside can be
+dimmed or hidden (*isolate*). Edges/faces count as inside when all vertices are (window) or any
+part is (crossing) `[MATH-4.2]`. Depth is typed, Ctrl+scroll, or a tool preset; the slab moves
+and turns with the plane (typing, gizmo, *follow view*), or the plane and slab are **stepped
+through the model** by `D`. On a flat sketch it appears as a **band**.
 
 **Persistence.** A selection is **never lost implicitly**: it survives orbiting, view changes,
 tool and plane switches and **slab rotations or moves**; only *replace*, *select none* or deleting
@@ -743,8 +746,8 @@ with constraints*, *two-colour print export*, *write a first extension*.
 - **Inspector** (right, `AdwOverlaySplitView`): context-sensitive properties of the selection
   and active tool; panels for plane/POV, slab, weave settings, materials; outliner, selection
   history and timeline as tabs.
-- **Context bar** (bottom): Measurements box (typed plane vector; on the Section tab
-  `height; depth` with units), active plane with its POV, slab/filter/operator, units; clicking any
+- **Context bar** (bottom): Measurements box (typed plane vector; on the Section tab the
+  slab depth with units), active plane with its POV, slab/filter/operator, units; clicking any
   item opens its setting. Instruction text and renderer status sit on the viewport's edge.
 - **Timeline** strip (when enabled) along the bottom, Fusion-style.
 - Standard libadwaita components: `AdwToast` for notifications, `AdwPreferencesDialog`,
@@ -1152,6 +1155,10 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       (the band on sketches comes with the curves in M4)
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
+- [x] **Section on the plane**: the slab is always centred on the active sketch plane and drawn as
+      an orange band around it; its own height, vector, origin and placement are gone (format
+      version 3 drops them), *slice-through* and *follow view* move and turn the plane;
+      `selection_slabs.feature`
 - [x] Stencil caps with the hatched section fill on watertight meshes (open meshes get the
       outline only); weighted blended OIT for X-ray (accumulation and revealage images,
       composited before the overlays)

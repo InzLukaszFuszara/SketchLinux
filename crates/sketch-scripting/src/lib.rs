@@ -362,14 +362,17 @@ fn tool_frame_json(f: &ToolFrame) -> Value {
 
 /// A section as JSON: display mode, slab place and size, and the slab's reference point and
 /// normal (ROADMAP §7 M3.5).
-fn section_json(s: &Section) -> Value {
-    let frame = s.frame();
+fn section_json(st: &sketch_doc::DocumentState) -> Value {
+    let s = &st.section;
+    let slab = st.section_slab();
     json!({
-        "mode": s.mode, "height": s.height, "depth": s.depth, "origin": s.origin.to_array(),
-        "pov": [s.pov.x, s.pov.y, s.pov.z], "placement": s.placement.name(),
-        "isolate": s.isolate,
-        "reference": frame.map(|f| f.origin.to_array()),
-        "normal": frame.map(|f| f.n.to_array()),
+        "mode": s.mode, "depth": s.depth, "isolate": s.isolate,
+        "reference": slab.map(|f| f.frame.origin.to_array()),
+        "normal": slab.map(|f| f.frame.n.to_array()),
+        // The slab's normal as a POV, as a slab pick records it.
+        "pov": slab
+            .and_then(|f| Pov::canonical_from_normal(f.frame.n).ok())
+            .map(|p| [p.x, p.y, p.z]),
     })
 }
 
@@ -403,15 +406,6 @@ fn profile_param(name: &str) -> Result<sketch_core::Falloff, Value> {
 
 /// Turns the slab to `pov` about its reference point: the slab stays where it was and only
 /// its direction changes.
-fn rotate_section(mut s: Section, pov: Pov) -> Section {
-    if let Some(f) = s.frame() {
-        s.origin = f.origin;
-        s.height = 0.0;
-    }
-    s.pov = pov;
-    s
-}
-
 impl Host {
     /// Creates a host with a fresh document.
     pub fn new(locale: &str, translate: Translator) -> Self {
@@ -1133,45 +1127,20 @@ impl Host {
                     .ok_or_else(|| invalid_params("a length, e.g. 4 mm or 50 %")),
             }
         };
-        if p.get("pov").is_some() || p.get("text").is_some() {
-            let entry = self.pov_input(p, None)?;
-            if let Some(pov) = entry.pov {
-                pov.plane_normal()
-                    .map_err(|e| self.message_error(&e.to_string()))?;
-                section = rotate_section(section, pov);
-            }
-            if let Some(o) = entry.origin {
-                section.origin = o;
-                section.height = 0.0;
-            }
-        }
-        if let Some(o) = p.get("origin").filter(|v| !v.is_null()) {
-            section.origin = match o.as_str() {
-                Some(t) => sketch_core::pov::parse_point(t, self.st().unit),
-                None => vec(o)
-                    .filter(|v| v.len() == 3)
-                    .map(|v| DVec3::new(v[0], v[1], v[2])),
-            }
-            .filter(|o| o.is_finite())
-            .ok_or_else(|| {
-                invalid_params("origin: three lengths, e.g. [0, 0, 0] or \"0; 0; 3 m\"")
-            })?;
-            if p.get("height").is_none() {
-                section.height = 0.0;
-            }
-        }
-        if let Some(h) = length("height")? {
-            section.height = h;
+        // The slab lies on the active plane (ROADMAP §3.4): it has no place of its own.
+        if ["pov", "text", "origin", "height", "placement"]
+            .iter()
+            .any(|k| p.get(*k).is_some_and(|v| !v.is_null()))
+        {
+            return Err(invalid_params(
+                "the section lies on the active plane: move or turn the plane instead",
+            ));
         }
         if let Some(d) = length("depth")? {
             if d < 0.0 {
                 return Err(self.message_error("The slab depth cannot be negative"));
             }
             section.depth = d;
-        }
-        if let Some(m) = p.get("placement").and_then(Value::as_str) {
-            section.placement = sketch_core::SlabMode::parse(m)
-                .ok_or_else(|| invalid_params("placement: centred or in_front"))?;
         }
         if let Some(i) = p.get("isolate").and_then(Value::as_bool) {
             section.isolate = i;
@@ -1584,30 +1553,40 @@ impl Host {
                 self.sample(name)
             }
             "view.set_section" => {
-                let mut section = self.section_input(p)?;
+                let section = self.section_input(p)?;
                 if p.get("follow_view").and_then(Value::as_bool) == Some(true) {
+                    // Turns the active plane, and the section on it, to face the view.
                     let back = self.view.camera.axes().2;
-                    let pov = Pov::canonical_from_normal(back)
-                        .map_err(|e| self.message_error(&e.to_string()))?;
-                    section = rotate_section(section, pov);
+                    let plane = self.st().active_plane;
+                    let angles = self
+                        .document
+                        .active_plane()
+                        .frame()
+                        .turned_to(back)
+                        .map_err(|e| self.domain(&e.into()))?
+                        .angles();
+                    self.edit(Operation::SetPlaneAngles { plane, angles }, p)?;
                 }
                 if section != self.st().section {
                     self.edit(Operation::SetSection { section }, p)?;
                 }
-                Ok(section_json(&self.st().section))
+                Ok(section_json(self.st()))
             }
             "view.slice_through" => {
-                // Steps the slab through the model by its depth (ROADMAP §7 M3.5).
+                // Steps the active plane, and the slab on it, through the model by the slab's
+                // depth (ROADMAP §7 M3.5).
                 let steps = p.get("steps").and_then(Value::as_f64).unwrap_or(1.0);
-                let mut section = self.st().section.clone();
-                if section.depth <= 0.0 {
+                let depth = self.st().section.depth;
+                if depth <= 0.0 {
                     return Err(self.message_error("The slab needs a positive depth"));
                 }
-                section.height += steps * section.depth;
-                self.edit(Operation::SetSection { section }, p)?;
-                Ok(section_json(&self.st().section))
+                let plane = self.st().active_plane;
+                let frame = self.document.active_plane().frame();
+                let origin = frame.origin + frame.n * (steps * depth);
+                self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                Ok(section_json(self.st()))
             }
-            "view.slab" => Ok(section_json(&self.st().section)),
+            "view.slab" => Ok(section_json(self.st())),
             "view.pick" => {
                 let at = p
                     .get("at")
@@ -2543,7 +2522,7 @@ impl Host {
                 self.pick(PickMethod::Query { text }, p)
             }
             "selection.slab" => {
-                let slab = sketch_doc::pick::SlabPick::of_section(&self.st().section)
+                let slab = sketch_doc::pick::SlabPick::of_section(self.st())
                     .ok_or_else(|| self.message_error("The slab needs a valid plane vector"))?;
                 let crossing = p.get("crossing").and_then(Value::as_bool).unwrap_or(false);
                 self.pick(PickMethod::Slab { slab, crossing }, p)

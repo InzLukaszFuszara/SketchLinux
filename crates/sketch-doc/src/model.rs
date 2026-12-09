@@ -615,27 +615,16 @@ impl SoftSelection {
     }
 }
 
-/// Section display settings and the section slab (ROADMAP §3.4, §3.15): mode name (`off`,
-/// `highlight`, `x-ray`, `cut`, `slab`), the slab's reference plane (origin and POV, like a
-/// sketch plane), its offset along the normal (`height`), depth and placement.
+/// Section display settings (ROADMAP §3.4, §3.15): mode name (`off`, `highlight`, `x-ray`,
+/// `cut`, `slab`), the depth of the section slab and whether only its contents are shown. The
+/// slab itself always lies on the active sketch plane, centred on it: moving or turning the
+/// plane moves the section with it ([`DocumentState::section_slab`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
     /// Mode name.
     pub mode: String,
-    /// Offset of the slab's reference plane from `origin` along its normal (mm); for the
-    /// floor-plan slab at the world origin, its height.
-    pub height: f64,
-    /// Slab depth (mm).
+    /// Slab depth (mm), centred on the active plane.
     pub depth: f64,
-    /// Origin of the slab's plane (mm).
-    #[serde(default)]
-    pub origin: DVec3,
-    /// Orientation of the slab (percent-offset vector, zero = horizontal).
-    #[serde(default)]
-    pub pov: Pov,
-    /// Centred on its plane or in front of it.
-    #[serde(default)]
-    pub placement: SlabMode,
     /// Show only what lies in the slab.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub isolate: bool,
@@ -645,32 +634,17 @@ impl Default for Section {
     fn default() -> Self {
         Self {
             mode: "off".into(),
-            height: 0.0,
             depth: 16.0,
-            origin: DVec3::ZERO,
-            pov: Pov::FLOOR_PLAN,
-            placement: SlabMode::Centred,
             isolate: false,
         }
     }
 }
 
 impl Section {
-    /// The slab: its reference plane passes through `origin + height · m` — `[MATH-4.1]`.
-    pub fn slab(&self) -> Option<Slab> {
-        let n = self.pov.plane_normal().ok()?;
-        Slab::new(
-            self.origin + n * self.height,
-            self.pov,
-            self.depth,
-            self.placement,
-        )
-        .ok()
-    }
-
-    /// The slab's frame (reference plane), for the gizmo and *look at*.
-    pub fn frame(&self) -> Option<Frame> {
-        self.slab().map(|s| s.frame)
+    /// The section slab on `plane`: its reference plane is the plane, and it reaches half its
+    /// depth to either side — `[MATH-4.1]`.
+    pub fn slab_on(&self, plane: &Plane) -> Slab {
+        Slab::from_frame(plane.frame(), self.depth, SlabMode::Centred)
     }
 }
 
@@ -725,6 +699,12 @@ impl DocumentState {
     /// Makes sure that `next_id` stays above an id brought by an operation.
     pub fn reserve(&mut self, id: Id) {
         self.next_id = self.next_id.max(id.0);
+    }
+
+    /// The section slab: centred on the active sketch plane, of the section's depth.
+    pub fn section_slab(&self) -> Option<Slab> {
+        let plane = self.planes.get(&self.active_plane)?;
+        Some(self.section.slab_on(plane))
     }
 
     /// The mesh of a body.

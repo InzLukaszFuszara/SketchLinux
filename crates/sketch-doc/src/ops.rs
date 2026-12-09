@@ -1357,10 +1357,8 @@ impl Operation {
             Operation::SetSection { section } => {
                 const MODES: [&str; 5] = ["off", "highlight", "x-ray", "cut", "slab"];
                 if !MODES.contains(&section.mode.as_str())
-                    || !section.height.is_finite()
                     || !section.depth.is_finite()
                     || section.depth < 0.0
-                    || !section.origin.is_finite()
                 {
                     return Err(DocError::WrongKind);
                 }

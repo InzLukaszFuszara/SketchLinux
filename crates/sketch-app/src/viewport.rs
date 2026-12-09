@@ -85,7 +85,6 @@ pub struct ViewState {
     pub revision: u64,
     pub camera: Camera,
     pub mode: SectionMode,
-    pub slab_height: f64,
     pub slab_depth: f64,
     /// Angles of the active sketch plane about the world axes (degrees; zero = floor plan).
     pub plane_angles: DVec3,
@@ -148,7 +147,7 @@ pub struct ViewState {
 
 impl ViewState {
     fn slab(&self) -> Option<Slab> {
-        self.doc.state().section.slab()
+        self.doc.state().section_slab()
     }
 
     /// The cut drawn: the section slab and mode, or the active section plane in Cut mode while
@@ -217,7 +216,6 @@ impl ViewState {
         self.plane_origin = self.doc.active_plane().origin;
         self.unit = st.unit;
         self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
-        self.slab_height = st.section.height;
         self.slab_depth = st.section.depth;
         self.soft_points = if st.soft.is_some() {
             let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
@@ -277,10 +275,8 @@ impl ViewState {
     pub fn add_section_plane(&mut self, name: &str) -> Result<EditReport, DocError> {
         let st = self.doc.state();
         let plane = self.doc.active_plane();
-        let (origin, pov, scale) = match st.section.frame() {
-            Some(f) if self.mode != SectionMode::Off => (f.origin, f.pov, st.pov_scale),
-            _ => (plane.origin, plane.pov(), plane.scale),
-        };
+        // The slab lies on the active plane, so both give the same cut.
+        let (origin, pov, scale) = (plane.origin, plane.pov(), plane.scale);
         let name = format!("{name} {}", st.section_planes.len() + 1);
         let id = self.doc.fresh_id();
         self.edit(Operation::AddSectionPlane {
@@ -408,8 +404,8 @@ impl ViewState {
             } else {
                 step
             };
-            let origin = frame.origin + dir * step * sign;
-            return self.edit_section(|s| place_slab(s, origin), false);
+            // The slab lies on the active plane: the plane moves, by the slab's depth along N.
+            return self.set_plane_origin(frame.origin + dir * step * sign, false);
         }
         self.set_plane_origin(frame.origin + dir * step * sign, false)
     }
@@ -491,11 +487,6 @@ impl ViewState {
     pub fn gizmo_frame(&self) -> Frame {
         if self.frame_gizmo
             && let Some(f) = self.doc.state().tool_frame().frame()
-        {
-            return f;
-        }
-        if self.slab_gizmo
-            && let Some(f) = self.doc.state().section.frame()
         {
             return f;
         }
@@ -609,33 +600,33 @@ impl ViewState {
         )
     }
 
-    /// Steps the slab through the model by its depth (`steps` may be negative).
+    /// Steps the active plane, and the slab on it, through the model by the slab's depth
+    /// (`steps` may be negative).
     pub fn slice_through(&mut self, steps: f64) -> Result<(), DocError> {
-        self.edit_section(
-            |s| {
-                show_slab(s);
-                s.height += steps * s.depth;
-            },
-            false,
-        )
+        self.edit_section(show_slab, false)?;
+        let frame = self.doc.active_plane().frame();
+        let depth = self.doc.state().section.depth;
+        self.set_plane_origin(frame.origin + frame.n * (steps * depth), false)
     }
 
-    /// Turns the slab about its reference point to face the camera.
+    /// Turns the active plane, and the slab on it, about its origin to face the camera.
     pub fn slab_follow_view(&mut self) -> Result<(), DocError> {
-        let pov = Pov::canonical_from_normal(self.camera.axes().2)?;
-        self.edit_section(
-            |s| {
-                show_slab(s);
-                turn_slab(s, pov);
-            },
-            false,
-        )
+        self.edit_section(show_slab, false)?;
+        let plane = self.doc.state().active_plane;
+        let angles = self
+            .doc
+            .active_plane()
+            .frame()
+            .turned_to(self.camera.axes().2)?
+            .angles();
+        self.edit(Operation::SetPlaneAngles { plane, angles })
+            .map(|_| ())
     }
 
     /// Picks every element inside the slab with the selection filter; without an operator the
     /// slab adds to the selection.
     pub fn select_in_slab(&mut self, operator: Option<Operator>) -> Result<(), SelectionError> {
-        let Some(slab) = sketch_doc::pick::SlabPick::of_section(&self.doc.state().section) else {
+        let Some(slab) = sketch_doc::pick::SlabPick::of_section(self.doc.state()) else {
             return Err(SelectionError::BadSeed);
         };
         // The slab is shown, so the picked elements and the ones left outside can be told apart.
@@ -791,7 +782,6 @@ impl ViewState {
     pub fn set_section(
         &mut self,
         mode: Option<SectionMode>,
-        height: Option<f64>,
         depth: Option<f64>,
         merge: bool,
     ) -> Result<(), DocError> {
@@ -799,9 +789,6 @@ impl ViewState {
             |section| {
                 if let Some(m) = mode {
                     section.mode = m.name().to_lowercase();
-                }
-                if let Some(h) = height {
-                    section.height = h;
                 }
                 if let Some(d) = depth {
                     section.depth = d;
@@ -1043,7 +1030,6 @@ impl Viewport {
             revision: 0,
             camera: Camera::default(),
             mode: SectionMode::Off,
-            slab_height: 0.0,
             slab_depth: 16.0,
             plane_angles: DVec3::ZERO,
             plane_scale: sketch_core::default_scale(Unit::default()),
@@ -1568,24 +1554,6 @@ impl Viewport {
                             this.notify_document();
                             return;
                         }
-                        if st.slab_gizmo {
-                            let r = match change {
-                                Some(GizmoChange::Origin(o)) => {
-                                    st.edit_section(|s| place_slab(s, o), true)
-                                }
-                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
-                                    .map_err(DocError::from)
-                                    .and_then(|pov| st.edit_section(|s| turn_slab(s, pov), true)),
-                                None => Ok(()),
-                            };
-                            if let Err(e) = r {
-                                eprintln!("gizmo: {}", e.message_id());
-                            }
-                            drop(st);
-                            this.refresh();
-                            this.notify_document();
-                            return;
-                        }
                         let op = match change {
                             Some(GizmoChange::Origin(origin)) => {
                                 Some(Operation::SetPlaneOrigin { plane, origin })
@@ -1976,26 +1944,12 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
     }
 }
 
-/// Puts the slab's reference point at `point` (the gizmo's origin).
-fn place_slab(s: &mut Section, point: DVec3) {
-    s.origin = point;
-    s.height = 0.0;
-}
-
 /// Shows the slab (the Highlight mode) when no section mode shows it: moving or picking with
 /// an invisible slab would show nothing.
 fn show_slab(s: &mut Section) {
     if SectionMode::effective(&s.mode, s.isolate) == SectionMode::Off {
         s.mode = SectionMode::Highlight.name().to_lowercase();
     }
-}
-
-/// Turns the slab to `pov` about its reference point.
-fn turn_slab(s: &mut Section, pov: Pov) {
-    if let Some(f) = s.frame() {
-        place_slab(s, f.origin);
-    }
-    s.pov = pov;
 }
 
 /// The screen-reader text for the section display: mode, slab and keys.
@@ -2010,23 +1964,20 @@ pub fn slab_description(
     let comma = locale == "pl";
     let s = &st.section;
     let len = |v: f64| sketch_core::units::format_length(v, unit, 1, comma);
-    let num = |v: f64| sketch_core::units::format_number(v, 2, comma);
     let mut text = format!("{}: {}", t("Section view"), t(mode.name()));
     if mode != SectionMode::Off {
-        let placement = match s.placement {
-            sketch_core::SlabMode::Centred => t("centred"),
-            sketch_core::SlabMode::InFront => t("in front"),
-        };
+        let plane = &st.planes[&st.active_plane];
+        let o = plane.origin;
         text.push_str(&format!(
-            " — {} {}, {} {} ({placement}), {} {} %; {} %; {} %",
-            t("slab height"),
-            len(s.height),
+            " — {} {}, {} {}; {} {}; {}; {}",
+            t("slab centred on the plane"),
+            plane.name,
             t("depth"),
             len(s.depth),
-            t("vector"),
-            num(s.pov.x),
-            num(s.pov.y),
-            num(s.pov.z),
+            t("origin"),
+            len(o.x),
+            len(o.y),
+            len(o.z),
         ));
         if s.isolate {
             text.push_str(&format!(", {}", t("isolated")));
@@ -2038,7 +1989,7 @@ pub fn slab_description(
         if gizmo {
             text.push_str("; ");
             text.push_str(&t(
-                "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth",
+                "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth",
             ));
         }
     }

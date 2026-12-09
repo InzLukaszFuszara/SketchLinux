@@ -260,9 +260,12 @@ fn v1_to_v2(file: &mut DocumentFile) -> Result<(), FileError> {
     Ok(())
 }
 
-/// Version 3 lets a plane have a drawn size (width × height, ROADMAP §5.3 *Plane tab*). Planes
-/// of older files keep being sized to the model (`size: None`), so nothing changes; the
-/// version is raised so that older builds refuse files with sizes instead of dropping them.
+/// Version 3 lets a plane have a drawn size (width × height, ROADMAP §5.3 *Plane tab*) and
+/// puts the section slab on the active plane. Planes of older files keep being sized to the
+/// model (`size: None`). The section keeps its mode, depth and isolation; the reference plane
+/// it had of its own (`height`, `origin`, `pov`, `placement`) is dropped when the file is
+/// read, so the section is centred on the active plane. The version is raised so that older
+/// builds refuse files with sizes instead of dropping them.
 fn v2_to_v3(file: &mut DocumentFile) -> Result<(), FileError> {
     for plane in file.base.planes.values_mut() {
         plane.size = None;

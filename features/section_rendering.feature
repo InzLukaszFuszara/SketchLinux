@@ -8,7 +8,7 @@ Feature: Section display modes highlight operations inside the object
 
   Background:
     Given a woven cylinder of radius 20 mm and height 100 mm with 2 mm density
-    And a section slab at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and depth 4 mm
+    And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
 
   Scenario Outline: How each section mode draws the object
     When I choose the section display mode "<mode>"
@@ -47,7 +47,7 @@ Feature: Section display modes highlight operations inside the object
   @undoable
   Scenario: Selections from earlier slab positions stay visible
     Given I select all points in the slab
-    When I move the slab to height 80 mm
+    When I move the sketch plane to height 80 mm
     Then the points selected at height 50 mm should be drawn with the "selected elsewhere" marker
     And the slab at height 50 mm should be shown as a ghost
 
@@ -62,7 +62,7 @@ Feature: Section display modes highlight operations inside the object
   Scenario: Selected-elsewhere markers and the ghost of the earlier slab
     Given the section display mode is "highlight"
     And I select all points in the slab
-    When I move the slab to height 80 mm
+    When I move the sketch plane to height 80 mm
     Then the viewport should match the reference image "cylinder-selected-elsewhere.png"
 
   Scenario: Picking reaches the inside in Slab mode
@@ -79,7 +79,7 @@ Feature: Section display modes highlight operations inside the object
 
   Scenario Outline: The GPU section outline agrees with the CPU reference
     Given the section display mode is "<mode>"
-    When I rotate the slab to vector <vector>
+    When I turn the sketch plane to vector <vector>
     Then the GPU and CPU section outlines should agree within 0.5 % in length
 
     Examples:

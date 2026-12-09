@@ -65,6 +65,16 @@ impl Slab {
         })
     }
 
+    /// A slab whose reference plane is `frame` (the plane's own `U` and `W` are kept, so the
+    /// slab can be drawn on it).
+    pub fn from_frame(frame: Frame, depth: f64, mode: SlabMode) -> Self {
+        Self {
+            frame,
+            depth: depth.max(0.0),
+            mode,
+        }
+    }
+
     /// The interval of signed distances `[lo, hi]` the slab covers — `[MATH-4.1]`.
     pub fn range(&self) -> (f64, f64) {
         match self.mode {

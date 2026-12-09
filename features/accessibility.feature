@@ -164,7 +164,7 @@ Feature: Every control can be used with a screen reader and the keyboard
 
   @M3
   Scenario Outline: A section plane is added on the plane chosen on the Plane tab
-    # The slab is off, so the cut lies on the active plane rather than the slab's default.
+    # The slab lies on the active plane, so the cut lies there too.
     When the main window opens on the "section" tab with the plane "<plane>" and the actions "<actions>"
     Then the section plane "Section plane 1" should have the vector "<vector>"
 

@@ -91,14 +91,8 @@ msgstr "Cut"
 msgid "Slab"
 msgstr "Slab"
 
-msgid "Height"
-msgstr "Height"
-
 msgid "Depth"
 msgstr "Depth"
-
-msgid "Slab height"
-msgstr "Slab height"
 
 msgid "Slab depth"
 msgstr "Slab depth"
@@ -231,9 +225,6 @@ msgstr "Show the whole object"
 
 msgid "Slab depth, e.g. 16 mm or 5/8\""
 msgstr "Slab depth, e.g. 16 mm or 5/8\""
-
-msgid "Slab height, e.g. 50 mm or 2 in"
-msgstr "Slab height, e.g. 50 mm or 2 in"
 
 msgid "Tilt"
 msgstr "Tilt"
@@ -1227,9 +1218,6 @@ msgstr "Sketch plane"
 msgid "origin"
 msgstr "origin"
 
-msgid "vector"
-msgstr "vector"
-
 msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
 msgstr "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
 
@@ -1290,24 +1278,6 @@ msgstr "Construction plane"
 msgid "active"
 msgstr "active"
 
-msgid "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
-msgstr "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
-
-msgid "Slab vector"
-msgstr "Slab vector"
-
-msgid "Centred"
-msgstr "Centred"
-
-msgid "The slab reaches half its depth to each side of its plane"
-msgstr "The slab reaches half its depth to each side of its plane"
-
-msgid "In front"
-msgstr "In front"
-
-msgid "The slab reaches its whole depth in front of its plane"
-msgstr "The slab reaches its whole depth in front of its plane"
-
 msgid "Isolate"
 msgstr "Isolate"
 
@@ -1317,20 +1287,11 @@ msgstr "Draw only what is inside the slab"
 msgid "Slice back"
 msgstr "Slice back"
 
-msgid "Step the slab back by its depth"
-msgstr "Step the slab back by its depth"
-
 msgid "Slice forward"
 msgstr "Slice forward"
 
-msgid "Step the slab through the model by its depth"
-msgstr "Step the slab through the model by its depth"
-
 msgid "Follow view"
 msgstr "Follow view"
-
-msgid "Turn the slab to face the camera"
-msgstr "Turn the slab to face the camera"
 
 msgid "Select in slab"
 msgstr "Select in slab"
@@ -1338,23 +1299,8 @@ msgstr "Select in slab"
 msgid "Add everything inside the slab to the selection, with the filter"
 msgstr "Add everything inside the slab to the selection, with the filter"
 
-msgid "Placement"
-msgstr "Placement"
-
-msgid "Type the slab vector, e.g. -100; -100; 0"
-msgstr "Type the slab vector, e.g. -100; -100; 0"
-
 msgid "Slab follows the view"
 msgstr "Slab follows the view"
-
-msgid "centred"
-msgstr "centred"
-
-msgid "in front"
-msgstr "in front"
-
-msgid "slab height"
-msgstr "slab height"
 
 msgid "depth"
 msgstr "depth"
@@ -1364,9 +1310,6 @@ msgstr "isolated"
 
 msgid "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
 msgstr "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
-
-msgid "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
-msgstr "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
 
 msgid "The slab needs a positive depth"
 msgstr "The slab needs a positive depth"
@@ -2246,3 +2189,18 @@ msgstr "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
 
 msgid "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"
 msgstr "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"
+
+msgid "Step the active plane and its slab back by the slab's depth"
+msgstr "Step the active plane and its slab back by the slab's depth"
+
+msgid "Step the active plane and its slab through the model by the slab's depth"
+msgstr "Step the active plane and its slab through the model by the slab's depth"
+
+msgid "Turn the active plane and its slab to face the camera"
+msgstr "Turn the active plane and its slab to face the camera"
+
+msgid "slab centred on the plane"
+msgstr "slab centred on the plane"
+
+msgid "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth"
+msgstr "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth"

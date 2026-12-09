@@ -67,10 +67,12 @@ selection elements that vanished.
   `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns
   `orbit_centre`), `camera.orbit_step`, `camera.zoom`, `camera.project`
-- **Section slabs**: `view.set_section` (an undoable document edit) takes `mode`, `height` and
-  `depth` (mm or `"50 %"`), `origin`, `pov` or `text` (turns the slab about its reference
-  point), `placement` (`centred`, `in_front`), `isolate` and `follow_view`; `view.slab`
-  returns the slab with `reference` and `normal`; `view.slice_through` (`steps`, by the depth);
+- **Section slabs**: the slab lies on the active plane, centred on it. `view.set_section` (an
+  undoable document edit) takes `mode`, `depth` (mm or `"50 %"`), `isolate` and
+  `follow_view` (turns the active plane to face the camera); `height`, `origin`, `pov`, `text`
+  and `placement` are refused. `view.slab` returns the slab with `reference` (the plane's
+  origin), `normal` and `pov`; `view.slice_through` (`steps`) moves the active plane by the
+  depth;
   `selection.slab` (`crossing`, `operator` — *add* by default) picks everything inside;
   `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
   `selection.history` lists each step's `slab`; `view.section_outline_length` returns the

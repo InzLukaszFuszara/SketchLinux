@@ -31,6 +31,8 @@ pub(crate) struct View {
     dimmed: Vec<u32>,
     revision: u64,
     section: Section,
+    /// The section slab, on the active plane.
+    section_slab: Option<Slab>,
     /// The active section plane, which cuts the view while no section mode is on.
     section_plane: Option<sketch_doc::SectionPlane>,
     selected: Vec<Element>,
@@ -67,6 +69,7 @@ impl Default for View {
             dimmed: Vec::new(),
             revision: 0,
             section: Section::default(),
+            section_slab: None,
             section_plane: None,
             selected: Vec::new(),
             plane: None,
@@ -120,6 +123,7 @@ impl View {
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         self.section = doc.state().section.clone();
+        self.section_slab = doc.state().section_slab();
         let st = doc.state();
         self.section_plane = st
             .active_section_plane
@@ -267,7 +271,7 @@ impl View {
     }
 
     fn slab(&self) -> Option<Slab> {
-        self.section.slab()
+        self.section_slab
     }
 
     /// What cuts the view: the section display, or else the active section plane (*Cut*

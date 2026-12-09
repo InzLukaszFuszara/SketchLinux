@@ -144,19 +144,26 @@ fn scales_missing_from_old_files_are_not_numbers() {
 }
 
 #[test]
-fn a_section_slab_is_framed_by_its_reference_plane() {
-    let st = DocumentState::default();
-    let floor = &st.planes[&FLOOR_PLAN];
-    let section = Section {
-        origin: DVec3::new(1.0, 2.0, 3.0),
-        pov: floor.pov(),
-        height: 5.0,
-        depth: 4.0,
-        ..Section::default()
+fn the_section_slab_is_centred_on_the_active_plane() {
+    let mut st = DocumentState {
+        section: Section {
+            depth: 4.0,
+            ..Section::default()
+        },
+        ..DocumentState::default()
     };
-    let frame = section.frame().unwrap();
-    assert_eq!(frame.origin, DVec3::new(1.0, 2.0, 8.0));
-    assert_eq!(frame.n, DVec3::Z);
+    let slab = st.section_slab().unwrap();
+    assert_eq!(slab.frame.origin, DVec3::ZERO);
+    assert_eq!(slab.frame.n, DVec3::Z);
+    assert_eq!(slab.range(), (-2.0, 2.0));
+    let plane = st.planes.get_mut(&FLOOR_PLAN).unwrap();
+    plane.origin = DVec3::new(1.0, 2.0, 8.0);
+    plane.angles = DVec3::new(90.0, 0.0, 0.0);
+    let frame = plane.frame();
+    let slab = st.section_slab().unwrap();
+    assert_eq!(slab.frame, frame);
+    assert!(slab.contains(DVec3::new(5.0, 2.0 + 1.9, 100.0)));
+    assert!(!slab.contains(DVec3::new(5.0, 2.0 + 2.1, 100.0)));
 }
 
 #[test]

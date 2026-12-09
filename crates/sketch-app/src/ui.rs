@@ -636,59 +636,37 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         mode_buttons.push(b);
     }
     mode_buttons[0].set_active(true);
-    let height_entry = gtk::Entry::builder()
-        .width_chars(9)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t("Slab height, e.g. 50 mm or 2 in"))
-        .build();
     let depth_entry = gtk::Entry::builder()
         .width_chars(9)
         .css_classes(["ribbon-field"])
         .tooltip_text(t("Slab depth, e.g. 16 mm or 5/8\""))
         .build();
-    height_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab height"))]);
     depth_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab depth"))]);
-    let height_w = labelled_entry(&t("Height"), &height_entry);
     let depth_w = labelled_entry(&t("Depth"), &depth_entry);
-    // Slab vector, placement, isolate and moves (ROADMAP §7 M3.5).
-    let slab_vector_entry = gtk::Entry::builder()
-        .width_chars(14)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t(
-            "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)",
-        ))
-        .build();
-    slab_vector_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab vector"))]);
-    let slab_vector_w = labelled_entry(&t("Vector"), &slab_vector_entry);
-    let centred_toggle = ribbon_toggle(
-        "⊟",
-        &t("Centred"),
-        &t("The slab reaches half its depth to each side of its plane"),
-    );
-    let in_front_toggle = ribbon_toggle(
-        "⊏",
-        &t("In front"),
-        &t("The slab reaches its whole depth in front of its plane"),
-    );
-    in_front_toggle.set_group(Some(&centred_toggle));
-    centred_toggle.set_active(true);
+    // The slab lies on the active plane, centred on it; isolate and moves (ROADMAP §7 M3.5).
     let isolate_toggle = ribbon_toggle("◻", &t("Isolate"), &t("Draw only what is inside the slab"));
     let slice_back = ribbon_button(
         "⇤",
         &t("Slice back"),
-        &format!("{} ([)", t("Step the slab back by its depth")),
+        &format!(
+            "{} ([)",
+            t("Step the active plane and its slab back by the slab's depth")
+        ),
     );
     slice_back.set_action_name(Some("win.slice-back"));
     let slice_forward = ribbon_button(
         "⇥",
         &t("Slice forward"),
-        &format!("{} (])", t("Step the slab through the model by its depth")),
+        &format!(
+            "{} (])",
+            t("Step the active plane and its slab through the model by the slab's depth")
+        ),
     );
     slice_forward.set_action_name(Some("win.slice-forward"));
     let follow_view = ribbon_button(
         "⊙",
         &t("Follow view"),
-        &t("Turn the slab to face the camera"),
+        &t("Turn the active plane and its slab to face the camera"),
     );
     follow_view.set_action_name(Some("win.slab-follow-view"));
     let select_slab = ribbon_button(
@@ -718,15 +696,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .map(|b| b.upcast_ref::<gtk::Widget>())
                     .collect::<Vec<_>>(),
             ),
-            group(&t("Slab"), &[&height_w, &depth_w, &slab_vector_w]),
-            group(
-                &t("Placement"),
-                &[
-                    centred_toggle.upcast_ref(),
-                    in_front_toggle.upcast_ref(),
-                    isolate_toggle.upcast_ref(),
-                ],
-            ),
+            group(&t("Slab"), &[&depth_w, isolate_toggle.upcast_ref()]),
             group(
                 &t("Move"),
                 &[
@@ -1229,13 +1199,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             unit_label.clone(),
             section_label.clone(),
         );
-        let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
-        let (slab_vector_entry, centred_toggle, in_front_toggle, isolate_toggle) = (
-            slab_vector_entry.clone(),
-            centred_toggle.clone(),
-            in_front_toggle.clone(),
-            isolate_toggle.clone(),
-        );
+        let (depth_entry, isolate_toggle) = (depth_entry.clone(), isolate_toggle.clone());
         let delete_plane = delete_plane.clone();
         let (origin_entry, planes_model, planes_drop, plane_ids) = (
             origin_entry.clone(),
@@ -1354,24 +1318,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             ));
             section_label.set_label(&format!("{}: {}", tt("Section"), tt(st.mode.name())));
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
-            height_entry.set_text(&format_length(st.slab_height, st.unit, 2, comma));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
             let section = &st.doc.state().section;
-            if !slab_vector_entry.has_focus() {
-                let v = section.pov;
-                slab_vector_entry.set_text(&format!(
-                    "{}; {}; {}",
-                    format_number(v.x, 2, comma),
-                    format_number(v.y, 2, comma),
-                    format_number(v.z, 2, comma)
-                ));
-            }
-            slab_vector_entry.remove_css_class("error");
             syncing.set(true);
-            match section.placement {
-                sketch_core::SlabMode::Centred => centred_toggle.set_active(true),
-                sketch_core::SlabMode::InFront => in_front_toggle.set_active(true),
-            }
             isolate_toggle.set_active(section.isolate);
             syncing.set(false);
         })
@@ -1723,8 +1672,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Slab height and depth with units.
-    for (entry, is_height) in [(height_entry.clone(), true), (depth_entry.clone(), false)] {
+    // Slab depth with units.
+    {
+        let entry = depth_entry.clone();
         let (vp, sync, show_error, tt) = (
             viewport.clone(),
             sync.clone(),
@@ -1737,15 +1687,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 (st.unit, st.plane_scale)
             };
             match parse_length_or_percent(&e.text(), unit, scale) {
-                Ok(mm) if is_height || mm > 0.0 => {
-                    {
-                        let mut st = vp.state.borrow_mut();
-                        let _ = if is_height {
-                            st.set_section(None, Some(mm), None, false)
-                        } else {
-                            st.set_section(None, None, Some(mm), false)
-                        };
-                    }
+                Ok(mm) if mm > 0.0 => {
+                    let _ = vp.state.borrow_mut().set_section(None, Some(mm), false);
                     sync();
                     vp.refresh();
                 }
@@ -1757,7 +1700,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Measurements box: plane vector, or "height; depth" on the Section tab.
+    // Measurements box: plane vector, or the slab depth on the Section tab.
     {
         let (vp, sync, show_error, tt, stack, copy_toggle) = (
             viewport.clone(),
@@ -1841,21 +1784,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     let st = vp.state.borrow();
                     (st.unit, st.plane_scale)
                 };
-                let parts: Vec<&str> = text.split(';').collect();
-                let lengths: Result<Vec<f64>, _> = parts
-                    .iter()
-                    .map(|p| parse_length_or_percent(p, unit, scale))
-                    .collect();
-                let result = match lengths.as_deref() {
-                    Ok([h]) => vp
-                        .state
-                        .borrow_mut()
-                        .set_section(None, Some(*h), None, false),
-                    Ok([h, d]) if *d > 0.0 => {
-                        vp.state
-                            .borrow_mut()
-                            .set_section(None, Some(*h), Some(*d), false)
-                    }
+                let result = match parse_length_or_percent(&text, unit, scale) {
+                    Ok(d) if d > 0.0 => vp.state.borrow_mut().set_section(None, Some(d), false),
                     _ => return show_error(tt("Not a length")),
                 };
                 if let Err(e) = result {
@@ -1879,77 +1809,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Slab vector: "-100; -100; 0" turns the slab about its reference point; "origin 0; 0; 50"
-    // moves it.
-    {
-        let (vp, sync, show_error, tt) = (
-            viewport.clone(),
-            sync.clone(),
-            show_error.clone(),
-            tt.clone(),
-        );
-        slab_vector_entry.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            let entry = match PovEntry::parse(&e.text(), unit) {
-                Ok(entry) if entry.pov.is_some() || entry.origin.is_some() => entry,
-                Ok(_) => {
-                    e.add_css_class("error");
-                    return show_error(tt("Type the slab vector, e.g. -100; -100; 0"));
-                }
-                Err(err) => {
-                    e.add_css_class("error");
-                    return show_error(tt(&err.to_string()));
-                }
-            };
-            if let Some(pov) = entry.pov
-                && let Err(err) = pov.plane_normal()
-            {
-                e.add_css_class("error");
-                return show_error(tt(&err.to_string()));
-            }
-            let r = vp.state.borrow_mut().edit_section(
-                |s| {
-                    if let Some(pov) = entry.pov {
-                        if let Some(f) = s.frame() {
-                            s.origin = f.origin;
-                            s.height = 0.0;
-                        }
-                        s.pov = pov;
-                    }
-                    if let Some(o) = entry.origin {
-                        s.origin = o;
-                        s.height = 0.0;
-                    }
-                },
-                false,
-            );
-            if let Err(err) = r {
-                return show_error(tt(err.message_id()));
-            }
-            sync();
-            vp.refresh();
-            vp.notify_document();
-            vp.announce_slab();
-        });
-    }
-    for (toggle, placement) in [
-        (&centred_toggle, sketch_core::SlabMode::Centred),
-        (&in_front_toggle, sketch_core::SlabMode::InFront),
-    ] {
-        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
-        toggle.connect_toggled(move |b| {
-            if b.is_active() && !syncing.get() {
-                let _ = vp
-                    .state
-                    .borrow_mut()
-                    .edit_section(|s| s.placement = placement, false);
-                sync();
-                vp.refresh();
-                vp.notify_document();
-                vp.announce_slab();
-            }
-        });
-    }
     {
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         isolate_toggle.connect_toggled(move |b| {
@@ -1970,10 +1829,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         b.connect_toggled(move |b| {
             if b.is_active() && !syncing.get() {
-                let _ =
-                    vp.state
-                        .borrow_mut()
-                        .set_section(Some(SectionMode::ALL[i]), None, None, false);
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .set_section(Some(SectionMode::ALL[i]), None, false);
                 sync();
                 vp.refresh();
                 vp.notify_document();

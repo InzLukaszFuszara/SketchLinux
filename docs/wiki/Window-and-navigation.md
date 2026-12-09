@@ -119,8 +119,10 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **Cut** | Everything above the slab is removed |
 | **Slab** | Only the slab is shown |
 
-**Ctrl+M** switches to the next mode. Set the **Slab height** and **Slab depth** in the
-tab or type them in the Measurements box as `height; depth`, for example `50 mm; 4 mm`.
+**Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
+it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
+tab or type it in the Measurements box, for example `4 mm`; move or turn the plane on the
+**Plane** tab to move the slab.
 Parts that a section hides cannot be selected, and a click reaches what lies behind them:
 in **Cut** or **Slab** mode you can pick the inside of the model.
 
@@ -131,11 +133,11 @@ the see-through parts are blended in the right order however they overlap.
 
 ![Cut mode: the cut is filled and hatched](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-slab-en.png)
 
-The slab does not have to be horizontal. Type a **Vector** on the Section tab (as for
+The slab turns with the plane: turn the plane on the Plane tab (see
 [[sketch planes|Sketch planes]]) or click **Follow view**; with the **Gizmo** on, the gizmo
-moves and turns the slab while the Section tab is open. **Centred** and **In front** say on
-which side of its plane the slab lies, **Isolate** shows only what is inside it, `[` and `]`
-step it through the model, and Ctrl+wheel changes its depth. A screen reader announces the
+moves and turns the plane and its slab while the Section tab is open. **Isolate** shows only
+what is inside the slab, `[` and `]` step the plane and its slab through the model, and
+Ctrl+wheel changes the depth. A screen reader announces the
 mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.
 
 ### What stays visible inside

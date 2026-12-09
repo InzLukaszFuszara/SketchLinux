@@ -861,14 +861,14 @@ pub struct SlabPick {
 }
 
 impl SlabPick {
-    /// The slab of the document's section settings.
-    pub fn of_section(section: &crate::model::Section) -> Option<Self> {
-        let slab = section.slab()?;
+    /// The document's section slab, on the active plane.
+    pub fn of_section(st: &crate::model::DocumentState) -> Option<Self> {
+        let slab = st.section_slab()?;
         Some(Self {
             origin: slab.frame.origin,
-            pov: section.pov,
-            depth: section.depth,
-            placement: section.placement,
+            pov: sketch_core::Pov::canonical_from_normal(slab.frame.n).ok()?,
+            depth: slab.depth,
+            placement: slab.mode,
         })
     }
 

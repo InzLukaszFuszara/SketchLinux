@@ -54,6 +54,11 @@ const INDEX_MASK: u32 = (1 << 30) - 1;
 
 /// Selection and hover colours (Adwaita blue).
 const SELECTED: [f32; 4] = [0.21, 0.52, 0.89, 1.0];
+/// Fill of the section slab's band around the active plane: translucent orange, apart from
+/// the blue of the plane and the selection colours.
+const SECTION_BAND_FILL: [f32; 4] = [0.96, 0.55, 0.10, 0.07];
+/// Edges of the section slab's band.
+const SECTION_BAND_EDGE: [f32; 4] = [0.93, 0.45, 0.05, 0.9];
 const HOVERED: [f32; 4] = [0.38, 0.63, 0.96, 0.85];
 
 /// An RGBA8 image, rows top to bottom.
@@ -899,6 +904,56 @@ impl OffscreenRenderer {
                 p.lines,
                 4.0,
                 [0.11, 0.44, 0.85, 0.9],
+            );
+        }
+
+        // The section slab around the active plane (ROADMAP §3.15): a translucent orange band
+        // as large as the plane, bounded by its two faces. A section plane's cut has no depth
+        // and no band.
+        if let Some(slab) = scene.slab
+            && scene.mode != SectionMode::Off
+            && slab.depth > 0.0
+        {
+            let auto = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
+            let (half_u, half_w) = scene
+                .plane_size
+                .map_or((auto, auto), |s| (s.x / 2.0, s.y / 2.0));
+            let (lo, hi) = slab.range();
+            let f = slab.frame;
+            let at = |a: f64, b: f64, d: f64| f.to_world(DVec3::new(a * half_u, b * half_w, d));
+            let mut fill = Vec::new();
+            for d in [lo, hi] {
+                fill.extend([
+                    at(-1.0, -1.0, d),
+                    at(1.0, -1.0, d),
+                    at(1.0, 1.0, d),
+                    at(-1.0, -1.0, d),
+                    at(1.0, 1.0, d),
+                    at(-1.0, 1.0, d),
+                ]);
+            }
+            add(
+                &mut vertices,
+                &mut draws,
+                &fill,
+                p.translucent,
+                5.0,
+                SECTION_BAND_FILL,
+            );
+            let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+            let mut edges = Vec::new();
+            for (i, &(a, b)) in corners.iter().enumerate() {
+                let (c, d) = corners[(i + 1) % 4];
+                edges.extend([at(a, b, lo), at(c, d, lo), at(a, b, hi), at(c, d, hi)]);
+                edges.extend([at(a, b, lo), at(a, b, hi)]);
+            }
+            add(
+                &mut vertices,
+                &mut draws,
+                &edges,
+                p.lines,
+                4.0,
+                SECTION_BAND_EDGE,
             );
         }
 

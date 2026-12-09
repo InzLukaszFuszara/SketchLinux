@@ -169,8 +169,9 @@ Then("their highlight should show their soft-selection weights") do
   end
 end
 
-When("I move the slab to height {float} mm") do |h|
-  doc.view.slab.height = h
+When("I move the sketch plane to height {float} mm") do |h|
+  plane = doc.active_plane
+  plane.origin = plane.origin[0, 2] + [h]
 end
 
 Then("the points selected at height {float} mm should be drawn with the {string} marker") do |_h, marker|
