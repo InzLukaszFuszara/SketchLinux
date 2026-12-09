@@ -20,6 +20,7 @@
   (Section), Alt+L (Select), Alt+M (Modify).
 - Collapse the ribbon to its tabs with **Ctrl+F1** or by double-clicking a tab. Do the same
   again to expand it.
+- The tabs and the groups of each tab are centred in the window.
 - Hover over a button to see a tooltip with its shortcut.
 - When a tab is wider than the window, an arrow appears at the left or right edge of the
   ribbon wherever there is more to see. Point at the arrow and the ribbon scrolls that way; a
@@ -163,9 +164,8 @@ you see directly:
 
 A **section plane** keeps a cut through the model so you can come back to it. On the
 **Section** tab, **Add section plane** places one on the active plane, the one chosen on the
-**Plane** tab, and switches it on. While a section mode shows the slab, the section plane goes
-where the slab's plane lies instead (with its height and vector). While a section plane is on and the section mode is **Off**,
-everything in front of the plane is hidden and the cut is filled with the blue hatched section
+**Plane** tab, and switches it on; the slab lies on the same plane. While a section plane is
+on and the section mode is **Off**, everything in front of the plane is hidden and the cut is filled with the blue hatched section
 fill, as in the **Cut** mode.
 
 Section planes are listed in the **Outliner**. The switch next to each one turns it on or off;

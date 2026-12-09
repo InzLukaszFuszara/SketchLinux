@@ -59,15 +59,16 @@ części przeciąga się do widoku 3D (tę samą stronę otwiera **Biblioteka** 
 | Widok z przodu, z prawej, z góry, izometryczny | Kostka nawigacyjna | 1, 3, 7, 0 |
 
 Kliknij ścianę, krawędź albo narożnik kostki, aby spojrzeć z tej strony (26 widoków).
-Jednostkę (mm, cm, m, cale, stopy) wybierzesz na karcie **Widok**. Długości można wpisywać z
-przecinkiem dziesiętnym, np. `2,5 cm`.
+Jednostkę (mm, cm, m, cale, stopy) wybierzesz na karcie **Widok**. Nowy dokument zaczyna się
+w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesiętnym, np. `2,5 cm`.
 
 ## Zaznaczanie
 
 - **Kliknięcie** zaznacza element. **Shift** dodaje, **Ctrl** przełącza, **Ctrl+Shift**
   odejmuje, **Alt** zostawia część wspólną. **Esc** czyści zaznaczenie.
 - Na karcie **Zaznaczanie** przyciski **Wierzchołki**, **Krawędzie**, **Ściany** i
-  **Obiekty** decydują, co da się kliknąć.
+  **Obiekty** decydują, co da się kliknąć. Gdy włączone są np. tylko **Wierzchołki**,
+  kliknięcie ściany zaznacza jej najbliższy narożnik.
 - **Wszystko** (Ctrl+A), **Odwróć** (Ctrl+I), powiększanie i zmniejszanie zaznaczenia
   (Ctrl+] i Ctrl+[).
 - **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
@@ -113,8 +114,9 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   pyta **Odzyskać niezapisaną pracę?** — wybierz **Odzyskaj** i zapisz dokument.
 - ☰ → **Parametryczna oś czasu** pokazuje u dołu okna wszystkie operacje. Kliknij operację, aby
   wycofać model do miejsca po niej, wyłączyć ją albo usunąć.
-- Strona **Struktura** pokazuje grupy, komponenty, bryły, tagi i zestawy zaznaczenia. F2
-  zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa.
+- Strona **Struktura** pokazuje grupy, komponenty, bryły, tagi i zestawy zaznaczenia.
+  Kliknięcie zaznacza wiersz, a Enter albo dwukrotne kliknięcie otwiera grupę lub komponent.
+  F2 zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa.
 - Strona **Biblioteka** zawiera 100 gotowych części (licencja CC BY-SA 4.0) i części z Twoich
   folderów. Przeciągnij część do widoku 3D, a stanie na aktywnej płaszczyźnie; Enter wstawia ją
   w początku płaszczyzny.

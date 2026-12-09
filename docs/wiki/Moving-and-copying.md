@@ -9,8 +9,8 @@ whole objects, faces, edges or vertices (see [[Selection]]).
 ## The tool frame
 
 The tool frame is a small coordinate system: an **origin** and three axes, **U** and **W** in
-its plane and **N** across it. It is set like a sketch plane (see [[Sketch planes]]): a vector
-in percent and the **scale of 100 %**. One frame is shared by all the tools, so a direction you
+its plane and **N** across it. It is set by a vector in percent of its **scale of 100 %**
+(the scale works as for a sketch plane, see [[Sketch planes]]). One frame is shared by all the tools, so a direction you
 set up once is used by the next tool too.
 
 Choose where the frame comes from in **Source**:

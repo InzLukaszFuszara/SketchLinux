@@ -31,8 +31,10 @@ pen. Choose **Replace** to go back to normal.
 
 The filter buttons on the Select tab choose which kinds of elements can be picked:
 **Vertices**, **Edges**, **Faces** and **Objects** (bodies, groups and components). Turn on
-one or more. When none is on, every kind can be picked. The filter also limits *All*, box
-select and queries.
+one or more. When none is on, every kind can be picked. With only some kinds on, a click
+picks the nearest allowed element of what is under the pointer: with only **Vertices** on, a
+click on a face picks its nearest corner, and the highlight under the pointer shows the same
+element. The filter also limits *All*, box select and queries.
 
 ## Selecting many elements at once
 
