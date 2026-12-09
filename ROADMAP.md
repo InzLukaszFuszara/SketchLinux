@@ -161,6 +161,22 @@ point(s, t) = o + s·u + t·w                        plane (origin o, POV p)
 
 Every orientation is reachable; the zero-length vector is the only degenerate input.
 
+**Position and angles.** A sketch plane itself is placed and turned directly: its origin is
+typed as percentages of the scale of 100 % along the world axes (`0 %; 0 %; 100 %` with
+100 % = 100 mm is the point `(0, 0, 100 mm)`), and its orientation as angles `(α, β, γ)` in
+degrees about the world X, Y and Z axes, applied in that order to the floor plan about the
+origin. Unlike a POV, the angles also hold a turn of the plane about its own normal:
+
+```
+R = R_z(γ) · R_y(β) · R_x(α),   U = R·x̂,   W = R·ŷ,   N = R·ẑ               [MATH-2.9]
+o = s · (pₓ, p_y, p_z) / 100                                plane origin from percentages
+```
+
+Zero angles give the floor plan; `(90°, 0, 0)` the *Front* plane, `(90°, 0, 90°)` the *Right*
+plane and `(0, −45°, 0)` the slope of the POV `(0, 0, 100)`. A POV typed for a plane (scripts,
+format version 1 files) turns it to the frame of `[MATH-2.2]`; slabs, section planes and the
+tool frame take the plane's normal as its canonical POV `[MATH-13.1]`.
+
 **Construction planes** are built from other elements and keep references to them; they are
 recomputed after every edit, so they follow their inputs, and their timeline feature is
 flagged when an input disappears. Each gives an origin `o` and a unit normal `m`, which the
@@ -472,12 +488,15 @@ q = normalize(q_press ⊗ q_drag⁻¹)                                          
 eye = c + q ⊗ (0, 0, d) ⊗ q*,   view matrix = rotation(q*) · translation(−eye)
 ```
 
-**Look at plane** turns the camera straight onto a plane: its axes become the plane's frame, so
-the camera looks along `−m`, `U` points right and `W` up, and the pivot moves to the plane's
-origin (shortcut `Shift+V`, command palette, Plane tab, Ruby `Camera#look_at_plane`):
+**Look at plane** turns the camera straight onto a plane from the side the camera is on (it
+never jumps behind the plane), with `W` up, and moves the pivot to the plane's origin
+(shortcut `Shift+V`, command palette, Plane tab, Ruby `Camera#look_at_plane`). With `b₀` the
+camera's back axis before the turn:
 
 ```
-q = quat([ u  w  m ])      columns: right = u, up = w, back = m                      [MATH-14.9]
+q = quat([  u  w  m ])   if b₀·m ≥ 0   (in front of the plane or edge-on)
+q = quat([ −u  w −m ])   otherwise     (behind it: U points left)
+                         columns: right, up, back                                    [MATH-14.9]
 ```
 
 **Animated transitions** (standard views, *look at plane*, navigation cube, zoom extents) use
@@ -709,9 +728,10 @@ with constraints*, *two-colour print export*, *write a first extension*.
   the ribbon. The ribbon can be collapsed to its tabs (double-click a tab) and keeps keyboard
   navigation (Alt+letter to open a tab). Symbols are chosen from fonts available on GNOME
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
-- **Plane tab**: three percentage fields (X %, Y %, Z %; Enter applies, invalid input is marked
-  and explained in a toast), the *100 % =* scale field with its metre presets (§3.1), presets,
-  live tilt readout
+- **Plane tab**: three percentage fields for the position of the origin (X %, Y %, Z % of the
+  scale of 100 %; Enter applies, invalid input is marked and explained in a toast), the
+  *100 % =* scale field with its metre presets (§3.1), three angle fields (X °, Y °, Z °,
+  `[MATH-2.9]`), presets, live tilt readout
   (*"Tilt 26.6°, rising towards +X"*).
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
@@ -1103,8 +1123,10 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       `Pov.new(x, y, z, scale:)`, `Pov#vector`, `Pov#length(percent)`, `Plane#pov_scale=`,
       `Document#pov_scale=`; scenarios in `planes.feature` (the field in the tool frame and
       per-frame values come with the tool frame below)
-- [ ] Plane panel: three percentage fields (expressions later in M6), live tilt readout, presets;
-      **new documents open on the floor plan**
+- [x] Plane panel: three percentage fields for the origin and three angle fields `[MATH-2.9]`
+      (expressions later in M6), live tilt readout, presets; **new documents open on the
+      floor plan**; `.skl` format version 2 with a migration from version 1 (planes keep
+      their place); Ruby `Plane#angles=`, `Plane#origin_percent=`
 - [x] Plane origin by click (snapping to vertices and faces) or typed (`origin x; y; z`);
       on-canvas gizmo `[MATH-3.2]` `[MATH-3.3]` with keyboard nudges and accessible names;
       plane-aligned grid (can be switched off); *look at plane* `[MATH-14.9]`; named planes

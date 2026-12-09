@@ -119,7 +119,9 @@ for sets in the window come in a later version.
 A **section slab** is a layer of space of a given depth (see [[Section views|Window and navigation#section-views]]).
 In dense models it lets you select slice by slice:
 
-1. Open the **Section** tab and choose a mode other than **Off**.
+1. Open the **Section** tab and choose a mode other than **Off**. If the mode is **Off**,
+   **Slice back**, **Slice forward**, **Follow view** and **Select in slab** switch to
+   **Highlight** first, so you always see the slab you work with.
 2. Place the slab: type its **Height** and **Depth**, type a **Vector** such as `-100; -100; 0`
    to turn it (it turns about its own centre), or click **Follow view** to turn it to face
    you. With the **Gizmo** on, drag the arrows to move the slab and the rings to turn it.
@@ -160,11 +162,14 @@ later version; for now you set it up, see it and read its weights from scripts.
 
 The **Soft selection** group on the Select tab:
 
-1. Click **Centre** to put the centre at the middle of the selection.
-2. Type the **Inner** and **Outer** radius and press Enter. Any unit works, and so do
-   percentages of the plane's 100 % (`5 %`).
-3. Choose the profile from the list.
-4. **Soft** shows or hides the heat map and the rings.
+1. Click **Soft** to turn the soft selection on. It is centred on the selection; click it
+   again to turn it off, and moves are rigid again. Both are steps you can undo.
+2. Click **Centre** to put the centre at the middle of the selection.
+3. Type the **Inner** and **Outer** radius and press Enter. Any unit works, and so do
+   percentages of the plane's 100 % (`5 %`). Typing a radius also turns it on.
+4. Choose the profile from the list.
+
+While it is on, the 3D view shows the heat map and the rings.
 
 The **heat map** colours each point of the selected bodies (of every body when nothing is
 selected) by its weight, from dark blue (no effect) to yellow (full strength). The colours get
@@ -185,6 +190,7 @@ soft.set(center: :selection)              # the middle of the selection
 soft.set(pov: [0, 0, 100], radii: [1, 1, 3])  # an ellipsoid, three times longer along N
 soft.weights                              # { vertex reference => weight }
 soft.weights(all: true)                   # every body, whatever is selected
+soft.clear                                # off again: soft.set? is false
 ```
 
 `pov` turns the frame the distance is measured in, and `radii` stretch it along its `U`, `W`

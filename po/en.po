@@ -157,9 +157,6 @@ msgstr "45° slope"
 msgid "Apply"
 msgstr "Apply"
 
-msgid "Apply the typed percentages"
-msgstr "Apply the typed percentages"
-
 msgid "Custom plane"
 msgstr "Custom plane"
 
@@ -190,8 +187,8 @@ msgstr "Horizontal (floor plan)"
 msgid "Measurements"
 msgstr "Measurements"
 
-msgid "Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
-msgstr "Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgid "Measurements: type the position of the plane's origin in percent of 100 % (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m), only the scale (100 % = 2 m) or the angles (angles 90; 0; 0); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgstr "Measurements: type the position of the plane's origin in percent of 100 % (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m), only the scale (100 % = 2 m) or the angles (angles 90; 0; 0); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
 
 msgid "Normal display; the slab is not shown"
 msgstr "Normal display; the slab is not shown"
@@ -202,9 +199,6 @@ msgstr "Not a length"
 msgid "Object"
 msgstr "Object"
 
-msgid "Offset of"
-msgstr "Offset of"
-
 msgid "Orbit"
 msgstr "Orbit"
 
@@ -213,9 +207,6 @@ msgstr "Parallel"
 
 msgid "Parallel projection instead of perspective"
 msgstr "Parallel projection instead of perspective"
-
-msgid "Plane vector (percent offsets from the X axis)"
-msgstr "Plane vector (percent offsets from the X axis)"
 
 msgid "Presets"
 msgstr "Presets"
@@ -579,8 +570,8 @@ msgstr "Drag to orbit about the point under the cursor, Shift+drag to pan and sc
 msgid "Planes and sections"
 msgstr "Planes and sections"
 
-msgid "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
-msgstr "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
+msgid "On the Plane tab, type the position 0; 0; 100 to lift the sketch plane by 100 % and the angles 90; 0; 0 to stand it up. On the Section tab, slabs highlight what happens inside the object."
+msgstr "On the Plane tab, type the position 0; 0; 100 to lift the sketch plane by 100 % and the angles 90; 0; 0 to stand it up. On the Section tab, slabs highlight what happens inside the object."
 
 msgid "Previous"
 msgstr "Previous"
@@ -1438,8 +1429,8 @@ msgstr "Heat map legend"
 msgid "Soft"
 msgstr "Soft"
 
-msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
-msgstr "Show the soft selection: heat map of the weights and radius rings you can drag"
+msgid "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
+msgstr "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
 
 msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
 msgstr "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
@@ -1485,8 +1476,8 @@ msgstr "Section planes"
 msgid "Add section plane"
 msgstr "Add section plane"
 
-msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
-msgstr "Keep a cut through the model at the slab; switch it on and off in the outliner"
+msgid "Keep a cut through the model at the slab, or at the active plane while the slab is off; switch it on and off in the outliner"
+msgstr "Keep a cut through the model at the slab, or at the active plane while the slab is off; switch it on and off in the outliner"
 
 msgid "Cut the view"
 msgstr "Cut the view"
@@ -2196,3 +2187,48 @@ msgstr "Choose a ribbon tab"
 
 msgid "Ribbon tabs"
 msgstr "Ribbon tabs"
+
+msgid "Delete plane"
+msgstr "Delete plane"
+
+msgid "Delete the active named plane; the floor plan stays"
+msgstr "Delete the active named plane; the floor plan stays"
+
+msgid "Turn off soft selection"
+msgstr "Turn off soft selection"
+
+msgid "Enter three angles in degrees, e.g. 0; 45; 0"
+msgstr "Enter three angles in degrees, e.g. 0; 45; 0"
+
+msgid "Turn plane"
+msgstr "Turn plane"
+
+msgid "Position (percent of the scale of 100 %)"
+msgstr "Position (percent of the scale of 100 %)"
+
+msgid "Angles"
+msgstr "Angles"
+
+msgid "Position of the plane's origin in percent of the scale of 100 % along"
+msgstr "Position of the plane's origin in percent of the scale of 100 % along"
+
+msgid "Position"
+msgstr "Position"
+
+msgid "Move the origin to the typed percentages"
+msgstr "Move the origin to the typed percentages"
+
+msgid "Angle of the plane about its origin, turning about the world axis"
+msgstr "Angle of the plane about its origin, turning about the world axis"
+
+msgid "Angle"
+msgstr "Angle"
+
+msgid "Turn"
+msgstr "Turn"
+
+msgid "Turn the plane by the typed angles: about X, then Y, then Z"
+msgstr "Turn the plane by the typed angles: about X, then Y, then Z"
+
+msgid "angles"
+msgstr "angles"

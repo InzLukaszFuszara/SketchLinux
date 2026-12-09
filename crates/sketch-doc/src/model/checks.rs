@@ -149,7 +149,7 @@ fn a_section_slab_is_framed_by_its_reference_plane() {
     let floor = &st.planes[&FLOOR_PLAN];
     let section = Section {
         origin: DVec3::new(1.0, 2.0, 3.0),
-        pov: floor.pov,
+        pov: floor.pov(),
         height: 5.0,
         depth: 4.0,
         ..Section::default()

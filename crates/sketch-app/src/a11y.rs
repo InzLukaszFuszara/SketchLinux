@@ -186,8 +186,16 @@ fn window_title(w: &gtk::Widget) -> Option<adw::WindowTitle> {
 }
 
 /// Writes the report for everything shown in `window` (dialogs presented in it included).
-/// `view` is the 3D view's accessible description (the plane and its gizmo).
-pub fn write_report(window: &adw::ApplicationWindow, path: &str, locale: &str, view: &str) {
+/// `view` is the 3D view's accessible description (the plane and its gizmo); `tool` is the
+/// tool chosen on the Modify tab; `planes` lists the document's planes and section planes.
+pub fn write_report(
+    window: &adw::ApplicationWindow,
+    path: &str,
+    locale: &str,
+    view: &str,
+    tool: &str,
+    planes: serde_json::Value,
+) {
     let mut controls = Vec::new();
     walk(window.upcast_ref(), &mut controls);
     let title = window_title(window.upcast_ref());
@@ -199,6 +207,8 @@ pub fn write_report(window: &adw::ApplicationWindow, path: &str, locale: &str, v
         "document": title.as_ref().map(|t| t.subtitle().to_string()),
         "controls": controls,
         "view_description": view,
+        "tool": tool,
+        "planes": planes,
     });
     if let Err(e) = std::fs::write(
         path,

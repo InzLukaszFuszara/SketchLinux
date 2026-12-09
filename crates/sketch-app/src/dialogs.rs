@@ -337,7 +337,7 @@ pub fn welcome(parent: &adw::ApplicationWindow, tr: &dyn Fn(&str) -> String) {
         (
             "◿",
             "Planes and sections",
-            "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object.",
+            "On the Plane tab, type the position 0; 0; 100 to lift the sketch plane by 100 % and the angles 90; 0; 0 to stand it up. On the Section tab, slabs highlight what happens inside the object.",
         ),
     ];
     for (icon, title, text) in pages {

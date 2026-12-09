@@ -254,11 +254,21 @@ impl Inspector {
                 num(q.z, 4)
             ),
         );
-        let p = st.plane_pov;
+        let plane = st.doc.active_plane();
+        let (o, a) = (plane.origin_percent(), plane.angles);
         set(
             PLANE,
-            &format!("{} %; {} %; {} %", num(p.x, 2), num(p.y, 2), num(p.z, 2)),
+            &format!(
+                "{} %; {} %; {} % · {}°; {}°; {}°",
+                num(o.x, 2),
+                num(o.y, 2),
+                num(o.z, 2),
+                num(a.x, 2),
+                num(a.y, 2),
+                num(a.z, 2)
+            ),
         );
+        let p = plane.pov();
         let tilt = p
             .tilt()
             .map(|tl| format!("{}°", num(tl.angle_deg, 1)))

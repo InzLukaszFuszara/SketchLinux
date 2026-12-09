@@ -655,7 +655,7 @@ mod tests {
 
     #[test]
     fn new_document_opens_on_the_floor_plan() {
-        assert_eq!(Document::new().active_plane().pov, Pov::FLOOR_PLAN);
+        assert_eq!(Document::new().active_plane().pov(), Pov::FLOOR_PLAN);
     }
 
     #[test]
@@ -673,7 +673,7 @@ mod tests {
         assert_eq!(doc.state_hash(), before);
         assert!(doc.timeline().features.is_empty());
         doc.redo().unwrap();
-        assert_eq!(doc.active_plane().pov, Pov::new(0.0, 0.0, 100.0));
+        assert_eq!(doc.active_plane().pov(), Pov::new(0.0, 0.0, 100.0));
     }
 
     #[test]
@@ -688,6 +688,7 @@ mod tests {
             origin: DVec3::new(0.0, 0.0, 3000.0),
             pov: Pov::new(0.0, 0.0, 100.0),
             scale: 100.0,
+            angles: None,
         })
         .unwrap();
         doc.apply(Operation::SetActivePlane { plane: id }).unwrap();
@@ -734,6 +735,7 @@ mod tests {
                     origin: DVec3::new(f64::NAN, 0.0, 0.0),
                     pov: Pov::FLOOR_PLAN,
                     scale: 100.0,
+                    angles: None,
                 }
             ),
             "The coordinates must be finite numbers"
@@ -747,6 +749,7 @@ mod tests {
                     origin: DVec3::ZERO,
                     pov: Pov::new(-100.0, 0.0, 0.0),
                     scale: 100.0,
+                    angles: None,
                 }
             ),
             "The vector has zero length"

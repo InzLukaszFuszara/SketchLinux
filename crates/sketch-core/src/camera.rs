@@ -219,10 +219,21 @@ pub fn look_orientation(back: DVec3, up: DVec3) -> DQuat {
     DQuat::from_mat3(&DMat3::from_cols(x, y, z)).normalize()
 }
 
-/// *Look at plane*: the view straight onto a plane from its front side, `back = m`,
-/// `right = u`, `up = w` — `[MATH-14.9]`.
+/// *Look at plane* from its front side: `back = m`, `right = u`, `up = w` — `[MATH-14.9]`.
 pub fn look_at_plane(frame: &crate::Frame) -> DQuat {
     DQuat::from_mat3(&DMat3::from_cols(frame.u, frame.w, frame.n)).normalize()
+}
+
+/// *Look at plane* from the side the camera is on — `[MATH-14.9]`. `back_now` is the camera's
+/// current back axis. In front of the plane (`back_now·m ≥ 0`, edge-on included) this is
+/// [`look_at_plane`]. Behind it, the camera stays behind: `back = −m`, `up = w`, `right = −u`,
+/// so the view never jumps to the other side of the plane and vertical planes stay upright.
+pub fn look_at_plane_from(frame: &crate::Frame, back_now: DVec3) -> DQuat {
+    if back_now.dot(frame.n) < -1e-9 {
+        DQuat::from_mat3(&DMat3::from_cols(-frame.u, frame.w, -frame.n)).normalize()
+    } else {
+        look_at_plane(frame)
+    }
 }
 
 /// Maps a pointer position to the trackball (Shoemake arcball with Bell's hyperbolic sheet)

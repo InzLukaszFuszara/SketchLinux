@@ -65,3 +65,10 @@ Feature: Soft-selection falloff
     When I try to change the inner radius to "50 mm"
     Then I should see the message "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
     And the soft selection should use the profile "smoothstep" with radii 10 mm and 30 mm
+
+  Scenario: The soft selection is turned off and back on with undo
+    Given a soft selection centred at (20, 0, 50) with inner radius "10 mm" and outer radius "30 mm"
+    When I turn the soft selection off
+    Then there should be no soft selection
+    When I undo
+    Then the soft selection should have outer radius 30 mm

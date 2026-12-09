@@ -52,12 +52,12 @@ Feature: Placing, viewing and saving sketch planes
     And the last undo step should be "Move plane origin"
 
   @undoable
-  Scenario: Dragging the ring of the gizmo tilts the plane and updates the percentages
+  Scenario: Dragging the ring of the gizmo tilts the plane and updates its angles
     Given a box of 1000 mm seen from the Iso view
     When I drag the ring about U of the gizmo by 45°
     Then the sketch plane normal should be approximately (0.0, -0.7071, 0.7071)
-    And the active sketch plane vector should be 0 % X, -100 % Y, 0 % Z
-    And the last undo step should be "Change plane vector"
+    And the active plane should be turned by 45° X, 0° Y, 0° Z
+    And the last undo step should be "Turn plane"
 
   @undoable
   Scenario: Moving the origin with the keyboard
@@ -84,6 +84,16 @@ Feature: Placing, viewing and saving sketch planes
     Then the camera's back axis should be the normal of the plane "Roof"
     And the camera's right axis should be the U axis of the plane "Roof"
     And the camera should turn in an animation
+
+  Scenario: Looking at a plane from behind keeps the camera behind it
+    # The camera never jumps to the other side of the plane; W stays up.
+    Given a new empty document
+    And a plane "Wall" with vector -100 % X, -100 % Y, 0 % Z
+    And the camera looks from the "Back"
+    When I look at the plane "Wall"
+    Then the camera's back axis should be opposite to the normal of the plane "Wall"
+    And the camera's up axis should be the W axis of the plane "Wall"
+    And the camera's right axis should point against the U axis of the plane "Wall"
 
   # Named planes
 

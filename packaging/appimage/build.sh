@@ -24,8 +24,13 @@ install -Dm644 data/$APP_ID.mime.xml AppDir/usr/share/mime/packages/$APP_ID.xml
 
 export DEPLOY_GTK_VERSION=4 OUTPUT=SketchLinux-x86_64.AppImage
 export PATH="$TOOLS:$PATH" APPIMAGE_EXTRACT_AND_RUN=1
-linuxdeploy --appdir AppDir --plugin gtk --output appimage \
+linuxdeploy --appdir AppDir --plugin gtk \
   --desktop-file AppDir/usr/share/applications/$APP_ID.desktop \
   --icon-file AppDir/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg \
   --exclude-library 'libvulkan.so*'
+# GTK's media modules play video and sound, which SketchLinux does not use. The GStreamer one
+# loads the host's GStreamer, which can need a newer GLib than the bundled one ("undefined
+# symbol: g_sort_array" on newer distributions), so they are left out.
+rm -rf AppDir/usr/lib/gtk-4.0/*/media
+linuxdeploy --appdir AppDir --output appimage --exclude-library 'libvulkan.so*'
 echo "Built $OUTPUT"

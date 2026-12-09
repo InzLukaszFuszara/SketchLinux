@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use serde_json::{Value, json};
-use sketch_core::camera::look_at_plane;
+use sketch_core::camera::look_at_plane_from;
 use sketch_core::construction::{GizmoChange, GizmoHandle, gizmo_drag};
 use sketch_core::units::{format_length, parse_length, parse_length_or_percent};
 use sketch_core::{Pov, PovEntry, PovParseError, Unit};
@@ -108,6 +108,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.set_soft",
     "selection.soft",
     "selection.soft_weights",
+    "selection.clear_soft",
     "set.create",
     "set.list",
     "set.elements",
@@ -122,6 +123,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "plane.set_scale",
     "plane.scale_presets",
     "plane.set_pov",
+    "plane.set_angles",
+    "plane.set_origin_percent",
     "plane.set_pov_text",
     "plane.pick_origin",
     "plane.save_as",
@@ -1037,6 +1040,20 @@ impl Host {
                   "body": sketch_doc::samples::BODY}))
     }
 
+    /// Angles in degrees: `{"angles": [x, y, z]}` or a text such as `"0; 45; 0"` or
+    /// `"0°; 45°; 0°"` (decimal commas allowed).
+    fn angles_param(&self, p: &Value) -> Result<DVec3, Value> {
+        let bad = || invalid_params("angles: [x, y, z] in degrees, or a text such as \"0; 45; 0\"");
+        match p.get("angles") {
+            Some(Value::String(t)) => sketch_core::parse_angles(t)
+                .ok_or_else(|| self.message_error(&sketch_core::PovParseError::Angles.to_string())),
+            Some(_) => vec3_param(p, "angles")
+                .filter(|a| a.is_finite())
+                .ok_or_else(bad),
+            None => Err(bad()),
+        }
+    }
+
     fn active_plane_json(&self) -> Value {
         self.plane_json(self.st().active_plane)
     }
@@ -1046,13 +1063,16 @@ impl Host {
             return Value::Null;
         };
         let frame = plane.frame();
-        let tilt = plane.pov.tilt().expect("valid plane");
+        let pov = plane.pov();
+        let tilt = pov.tilt().expect("valid plane");
         json!({
             "id": id,
             "name": plane.name,
             "active": self.st().active_plane == id,
             "origin": plane.origin.to_array(),
-            "pov": [plane.pov.x, plane.pov.y, plane.pov.z],
+            "origin_percent": plane.origin_percent().to_array(),
+            "angles": plane.angles.to_array(),
+            "pov": [pov.x, pov.y, pov.z],
             "scale": plane.scale,
             "vector": plane.vector().to_array(),
             "vector_length": plane.vector().length(),
@@ -1172,6 +1192,7 @@ impl Host {
             pov: Some(pov),
             scale: None,
             origin: None,
+            angles: None,
         })
     }
 
@@ -1245,6 +1266,10 @@ impl Host {
                     .and_then(Value::as_str)
                     .unwrap_or("Plane")
                     .to_owned();
+                let angles = match p.get("angles") {
+                    None | Some(Value::Null) => None,
+                    Some(_) => Some(self.angles_param(p)?),
+                };
                 let id = self.document.fresh_id();
                 self.edit(
                     Operation::AddPlane {
@@ -1253,6 +1278,7 @@ impl Host {
                         origin,
                         pov,
                         scale,
+                        angles,
                     },
                     p,
                 )?;
@@ -1270,6 +1296,20 @@ impl Host {
                 self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
                 Ok(self.plane_json(plane))
             }
+            "plane.set_angles" => {
+                let plane = self.plane_param(p)?;
+                let angles = self.angles_param(p)?;
+                self.edit(Operation::SetPlaneAngles { plane, angles }, p)?;
+                Ok(self.plane_json(plane))
+            }
+            "plane.set_origin_percent" => {
+                let plane = self.plane_param(p)?;
+                let percent = vec3_param(p, "percent")
+                    .ok_or_else(|| invalid_params("expected {\"percent\": [x, y, z]}"))?;
+                let origin = percent * (self.st().planes[&plane].scale / 100.0);
+                self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                Ok(self.plane_json(plane))
+            }
             "plane.set_pov" | "plane.set_pov_text" => {
                 let plane = self.plane_param(p)?;
                 let entry = self.pov_input(p, None)?;
@@ -1281,6 +1321,9 @@ impl Host {
                 }
                 if let Some(origin) = entry.origin {
                     self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                }
+                if let Some(angles) = entry.angles {
+                    self.edit(Operation::SetPlaneAngles { plane, angles }, p)?;
                 }
                 Ok(self.plane_json(plane))
             }
@@ -1314,8 +1357,9 @@ impl Host {
                         id,
                         name,
                         origin: active.origin,
-                        pov: active.pov,
+                        pov: active.pov(),
                         scale: active.scale,
+                        angles: Some(active.angles),
                     },
                     p,
                 )?;
@@ -1353,10 +1397,13 @@ impl Host {
                     };
                     let op = match change {
                         GizmoChange::Origin(origin) => Operation::SetPlaneOrigin { plane, origin },
-                        GizmoChange::Normal(n) => Operation::SetPlanePov {
+                        // The plane turns with its U and W ([MATH-2.9]).
+                        GizmoChange::Normal(n) => Operation::SetPlaneAngles {
                             plane,
-                            pov: Pov::canonical_from_normal(n)
-                                .map_err(|e| self.domain(&e.into()))?,
+                            angles: frame
+                                .turned_to(n)
+                                .map_err(|e| self.domain(&e.into()))?
+                                .angles(),
                         },
                     };
                     self.edit(op, &json!({"at_ms": t0 + 16 * k as u64}))?;
@@ -1435,7 +1482,10 @@ impl Host {
                     .unwrap_or(1.0)
                     .clamp(0.0, 1.0);
                 self.view.sync(&self.document);
-                let mut state = self.view.look_at(look_at_plane(&frame), frame.origin, t);
+                let back = self.view.camera.orientation * DVec3::Z;
+                let mut state =
+                    self.view
+                        .look_at(look_at_plane_from(&frame, back), frame.origin, t);
                 state["plane"] = json!(plane);
                 Ok(state)
             }
@@ -1647,7 +1697,7 @@ impl Host {
                     },
                 };
                 let pov = match p.get("pov") {
-                    None => active.pov,
+                    None => active.pov(),
                     Some(_) => parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
                 };
                 let n = self.st().section_planes.len() + 1;
@@ -2411,6 +2461,12 @@ impl Host {
                     self.edit(Operation::SetSoftSelection { soft }, p)?;
                 }
                 Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json))
+            }
+            "selection.clear_soft" => {
+                if self.st().soft.is_some() {
+                    self.edit(Operation::ClearSoftSelection, p)?;
+                }
+                Ok(Value::Null)
             }
             "selection.soft_weights" => {
                 let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);

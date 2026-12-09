@@ -400,10 +400,10 @@ impl DocumentState {
                 .map(|c| c.compute(self, p.scale))
                 .expect("filtered");
             let p = self.planes.get_mut(&id).expect("listed");
-            match result.and_then(|c| Ok((c.origin, c.pov()?))) {
-                Ok((origin, pov)) => {
+            match result.and_then(|c| Ok((c.origin, crate::Plane::angles_of_pov(c.pov()?)?))) {
+                Ok((origin, angles)) => {
                     p.origin = origin;
-                    p.pov = pov;
+                    p.angles = angles;
                     p.broken = None;
                 }
                 Err(e) => p.broken = Some(broken_message(&e).to_owned()),

@@ -83,9 +83,10 @@ pub(super) fn soft_group(
     let show = ribbon_toggle(
         "◉",
         &t("Soft"),
-        &t("Show the soft selection: heat map of the weights and radius rings you can drag"),
+        &t(
+            "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged",
+        ),
     );
-    show.set_active(true);
     let inner = gtk::Entry::builder()
         .width_chars(8)
         .css_classes(["ribbon-field"])
@@ -117,10 +118,31 @@ pub(super) fn soft_group(
     );
 
     {
-        let vp = viewport.clone();
+        let (vp, syncing, tt, show_error) = (
+            viewport.clone(),
+            syncing.clone(),
+            tt.clone(),
+            show_error.clone(),
+        );
         show.connect_toggled(move |b| {
-            vp.state.borrow_mut().heat_map = b.is_active();
+            if syncing.get() {
+                return;
+            }
+            // On: the falloff with its current values, centred on the selection the first
+            // time; off: moves are rigid again. Each is one step of undo.
+            let r = if b.is_active() {
+                vp.state.borrow_mut().edit_soft(|_| {}, false)
+            } else {
+                vp.state
+                    .borrow_mut()
+                    .edit(sketch_doc::Operation::ClearSoftSelection)
+                    .map(|_| ())
+            };
+            if let Err(e) = r {
+                show_error(tt(e.message_id()));
+            }
             vp.refresh();
+            vp.notify_document();
         });
     }
     for (entry, is_inner) in [(inner.clone(), true), (outer.clone(), false)] {
@@ -190,8 +212,9 @@ pub(super) fn soft_group(
     }
     // Fields follow the document (undo, open, ring drags).
     let refresh = {
-        let (vp, inner, outer, profile, syncing) = (
+        let (vp, show, inner, outer, profile, syncing) = (
             viewport.clone(),
+            show.clone(),
             inner.clone(),
             outer.clone(),
             profile.clone(),
@@ -211,6 +234,7 @@ pub(super) fn soft_group(
                 .position(|(f, _)| *f == soft.profile)
                 .unwrap_or(0) as u32;
             syncing.set(true);
+            show.set_active(st.doc.state().soft.is_some());
             if profile.selected() != i {
                 profile.set_selected(i);
             }

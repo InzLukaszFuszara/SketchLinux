@@ -146,6 +146,10 @@ module SketchLinux
                    { centre: centre, r_in: r_in, r_out: r_out, profile: profile&.to_s, pov: pov, radii: radii }.compact)
     end
 
+    # Turns the soft selection off (one undoable step): moves are rigid again. Setting any
+    # value turns it on again.
+    def clear = @client.call("selection.clear_soft")
+
     # @return [Hash, nil] "centre", "r_in", "r_out", "profile", "pov", "radii" (nil until set)
     def state = @client.call("selection.soft")
     def set? = !state.nil?

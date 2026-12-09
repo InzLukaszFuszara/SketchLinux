@@ -91,6 +91,22 @@ Then("the camera's right axis should be the U axis of the plane {string}") do |n
   expect(doc.camera.right).to be_close_to_vector(plane_named(name).u, 1e-9)
 end
 
+Given("the camera looks from the {string}") do |view|
+  doc.camera.set_view(view)
+end
+
+Then("the camera's back axis should be opposite to the normal of the plane {string}") do |name|
+  expect(doc.camera.back).to be_close_to_vector(plane_named(name).normal.map(&:-@), 1e-9)
+end
+
+Then("the camera's up axis should be the W axis of the plane {string}") do |name|
+  expect(doc.camera.up).to be_close_to_vector(plane_named(name).w, 1e-9)
+end
+
+Then("the camera's right axis should point against the U axis of the plane {string}") do |name|
+  expect(doc.camera.right).to be_close_to_vector(plane_named(name).u.map(&:-@), 1e-9)
+end
+
 Then("the camera should turn in an animation") do
   expect(@look["transition_ms"]).to be_positive
   expect(doc.camera.state["pivot"]).to be_close_to_vector(@looked_at.origin, 1e-9)

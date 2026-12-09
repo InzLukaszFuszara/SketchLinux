@@ -39,6 +39,19 @@ fn plane_frame(ruby: &Ruby, p: Vec<f64>) -> Result<RHash, Error> {
     Ok(hash)
 }
 
+/// `Plane.frame_from_angles([α, β, γ]) → {"u", "w", "n", "angles"}` (degrees; `angles` read
+/// back from the frame) — `[MATH-2.9]`.
+fn plane_frame_from_angles(ruby: &Ruby, a: Vec<f64>) -> Result<RHash, Error> {
+    let frame = Frame::from_angles(DVec3::ZERO, vec3(ruby, a)?)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let hash = ruby.hash_new();
+    hash.aset("u", frame.u.to_array().to_vec())?;
+    hash.aset("w", frame.w.to_array().to_vec())?;
+    hash.aset("n", frame.n.to_array().to_vec())?;
+    hash.aset("angles", frame.angles().to_array().to_vec())?;
+    Ok(hash)
+}
+
 /// `Pov.canonical([mx, my, mz]) → [px, py, pz]` — `[MATH-13.1]`.
 fn pov_canonical(ruby: &Ruby, m: Vec<f64>) -> Result<Vec<f64>, Error> {
     let p =
@@ -517,11 +530,15 @@ fn gizmo_ring_angle(
     ))
 }
 
-/// `Camera.look_at_plane(pov) → [w, x, y, z]` — `[MATH-14.9]`.
-fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>) -> Result<Vec<f64>, Error> {
+/// `Camera.look_at_plane(pov, back_now) → [w, x, y, z]` — `[MATH-14.9]`: the view onto the
+/// plane from the side of the camera's current back axis `back_now`.
+fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>, back_now: Vec<f64>) -> Result<Vec<f64>, Error> {
     let frame =
         Frame::new(DVec3::ZERO, pov(ruby, p)?).map_err(|e| arg_error(ruby, e.to_string()))?;
-    Ok(quat_out(sketch_core::camera::look_at_plane(&frame)))
+    Ok(quat_out(sketch_core::camera::look_at_plane_from(
+        &frame,
+        vec3(ruby, back_now)?,
+    )))
 }
 
 /// `ToolFrame.transform(origin, pov, kind, args, point) → [[x, y, z], …]` — the point moved by a
@@ -575,6 +592,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
 
     let plane = native.define_module("Plane")?;
     plane.define_singleton_method("frame", function!(plane_frame, 1))?;
+    plane.define_singleton_method("frame_from_angles", function!(plane_frame_from_angles, 1))?;
     let pov_mod = native.define_module("Pov")?;
     pov_mod.define_singleton_method("canonical", function!(pov_canonical, 1))?;
     pov_mod.define_singleton_method("vector", function!(pov_vector, 2))?;
@@ -600,7 +618,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     cam.define_singleton_method("zoom_at", function!(camera_zoom_at, 7))?;
     cam.define_singleton_method("cube_view", function!(camera_cube_view, 3))?;
     cam.define_singleton_method("pivot_after_orbit", function!(camera_pivot_after_orbit, 4))?;
-    cam.define_singleton_method("look_at_plane", function!(camera_look_at_plane, 1))?;
+    cam.define_singleton_method("look_at_plane", function!(camera_look_at_plane, 2))?;
     let con = native.define_module("Construction")?;
     con.define_singleton_method("three_points", function!(construction_three_points, 3))?;
     con.define_singleton_method("tangent", function!(construction_tangent, 2))?;

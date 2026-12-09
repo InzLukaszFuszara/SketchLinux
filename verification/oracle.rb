@@ -119,6 +119,21 @@ module Oracle
           end
       { "u" => u, "w" => Vec.cross(m, u), "n" => m }
     end
+
+    # [MATH-2.9] R = R_z(γ) · R_y(β) · R_x(α) (degrees), U = R·x̂, W = R·ŷ, N = R·ẑ: the
+    # columns of the product of the three elementary rotations, written out.
+    def frame_from_angles(angles)
+      pi = BigMath.PI(DIGITS)
+      ca, cb, cg, sa, sb, sg = angles.map { Vec.big(_1) * pi / 180 }.then do |a, b, g|
+        [BigMath.cos(a, DIGITS), BigMath.cos(b, DIGITS), BigMath.cos(g, DIGITS),
+         BigMath.sin(a, DIGITS), BigMath.sin(b, DIGITS), BigMath.sin(g, DIGITS)]
+      end
+      {
+        "u" => [cg * cb, sg * cb, -sb],
+        "w" => [cg * sb * sa - sg * ca, sg * sb * sa + cg * ca, cb * sa],
+        "n" => [cg * sb * ca + sg * sa, sg * sb * ca - cg * sa, cb * ca]
+      }
+    end
   end
 
   module Slab
@@ -495,10 +510,15 @@ module Oracle
   module Camera
     module_function
 
-    # [MATH-14.9] look at a plane: camera right = u, up = w, back = m
-    def look_at_plane(pov)
+    # [MATH-14.9] look at a plane from the side the camera is on: in front of it
+    # (back_now·m ≥ 0) right = u, up = w, back = m; behind it right = −u, up = w, back = −m
+    def look_at_plane(pov, back_now)
       f = Plane.frame(pov)
-      Quaternion.from_columns(f["u"], f["w"], f["n"])
+      if Vec.dot(back_now.map { Vec.big(_1) }, f["n"]) < BigDecimal("-1e-9")
+        Quaternion.from_columns(Vec.scale(f["u"], -1), f["w"], Vec.scale(f["n"], -1))
+      else
+        Quaternion.from_columns(f["u"], f["w"], f["n"])
+      end
     end
   end
 end

@@ -35,6 +35,31 @@ Then("the vector readout should show a tilt of {float}° rising towards {axis}")
   expect(tilt.rising_towards).to be_close_to_vector(axis.first(2), TOLERANCE)
 end
 
+When("I place the plane origin at {float} % X, {float} % Y, {float} % Z") do |x, y, z|
+  @error = capture_api_error { doc.active_plane.origin_percent = [x, y, z] }
+end
+
+Given("the plane origin is at {float} % X, {float} % Y, {float} % Z") do |x, y, z|
+  doc.active_plane.origin_percent = [x, y, z]
+end
+
+When("I turn the plane by {float}° X, {float}° Y, {float}° Z") do |x, y, z|
+  @error = capture_api_error { doc.active_plane.angles = [x, y, z] }
+end
+
+When("I type the angles {string}") do |text|
+  @initial_hash ||= doc.state_hash
+  @error = capture_api_error { doc.active_plane.angles = text }
+end
+
+Then("the active plane should be turned by {float}° X, {float}° Y, {float}° Z") do |x, y, z|
+  expect(doc.active_plane.angles).to be_close_to_vector([x, y, z], TOLERANCE)
+end
+
+Then("the plane axis u should be approximately {vector}") do |expected|
+  expect(doc.active_plane.u).to be_close_to_vector(expected, TOLERANCE)
+end
+
 Then("the sketch plane should be unchanged") do
   expect(doc.state_hash).to eq(@initial_hash)
 end

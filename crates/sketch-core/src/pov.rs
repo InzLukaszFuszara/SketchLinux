@@ -32,6 +32,9 @@ pub enum PovParseError {
     /// The origin (`origin 0; 0; 3 m`) is not three lengths.
     #[error("Enter the origin as three lengths, e.g. origin 0; 0; 3 m")]
     Origin,
+    /// The angles (`angles 0; 45; 0`) are not three numbers.
+    #[error("Enter three angles in degrees, e.g. 0; 45; 0")]
+    Angles,
     /// Frame coordinates (`u; w; n`) are not three lengths or percentages.
     #[error("Enter frame coordinates as u; w; n, e.g. 50 %; 0; 25 mm")]
     Coords,
@@ -74,6 +77,8 @@ pub struct PovEntry {
     pub scale: Option<f64>,
     /// A new origin in mm (`origin 0; 0; 3 m`), if given.
     pub origin: Option<DVec3>,
+    /// Angles about the world axes in degrees (`angles 0; 45; 0`), if given `[MATH-2.9]`.
+    pub angles: Option<DVec3>,
 }
 
 impl PovEntry {
@@ -83,18 +88,28 @@ impl PovEntry {
     /// `origin 0; 0; 3 m` (also `o …`, `początek …`) sets only the plane's origin.
     pub fn parse(text: &str, unit: Unit) -> Result<Self, PovParseError> {
         let lowered = text.trim().to_lowercase();
+        let none = Self {
+            pov: None,
+            scale: None,
+            origin: None,
+            angles: None,
+        };
         if let Some(rest) = origin_only(&lowered) {
             return Ok(Self {
-                pov: None,
-                scale: None,
                 origin: Some(parse_point(rest, unit).ok_or(PovParseError::Origin)?),
+                ..none
+            });
+        }
+        if let Some(rest) = angles_only(&lowered) {
+            return Ok(Self {
+                angles: Some(parse_angles(rest).ok_or(PovParseError::Angles)?),
+                ..none
             });
         }
         if let Some(rest) = scale_only(&lowered) {
             return Ok(Self {
-                pov: None,
                 scale: Some(parse_scale(rest, unit)?),
-                origin: None,
+                ..none
             });
         }
         let parts: Vec<&str> = text.split(';').collect();
@@ -102,15 +117,32 @@ impl PovEntry {
             return Ok(Self {
                 pov: Some(Pov::parse(&parts[..3].join(";"))?),
                 scale: Some(parse_scale(parts[3], unit)?),
-                origin: None,
+                ..none
             });
         }
         Ok(Self {
             pov: Some(Pov::parse(text)?),
-            scale: None,
-            origin: None,
+            ..none
         })
     }
+}
+
+/// The text after `angles`, `kąty` or `a`, if the text sets only the angles.
+fn angles_only(lowered: &str) -> Option<&str> {
+    for word in ["angles", "angle", "kąty", "kąt", "a "] {
+        if let Some(rest) = lowered.strip_prefix(word) {
+            return Some(rest.trim_start_matches([' ', '=', ':']));
+        }
+    }
+    None
+}
+
+/// Three angles in degrees as typed: `0; 45; 0`, `0°; 45°; 0°`, `x=0 y=45 z=0` or
+/// `12,5; 0; 0` (separators as for [`Pov::parse`]) — the angles of `[MATH-2.9]`.
+pub fn parse_angles(text: &str) -> Option<DVec3> {
+    let p = Pov::parse(&text.replace(['°', 'º'], "")).ok()?;
+    let a = DVec3::new(p.x, p.y, p.z);
+    a.is_finite().then_some(a)
 }
 
 /// The text after `origin`, `początek` or `o`, if the text sets only the origin.

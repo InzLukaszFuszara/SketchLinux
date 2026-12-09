@@ -471,8 +471,15 @@ pub enum Operation {
     SetPlanePov {
         /// The plane.
         plane: Id,
-        /// New percent-offset vector.
+        /// New percent-offset vector: the plane gets the angles of its frame `[MATH-2.2]`.
         pov: Pov,
+    },
+    /// Turns a plane about its origin: its angles about the world axes `[MATH-2.9]`.
+    SetPlaneAngles {
+        /// The plane.
+        plane: Id,
+        /// Angles about the world X, Y and Z axes (degrees).
+        angles: DVec3,
     },
     /// Adds a named sketch plane.
     AddPlane {
@@ -482,10 +489,13 @@ pub enum Operation {
         name: String,
         /// Origin in world coordinates (mm).
         origin: DVec3,
-        /// Percent-offset vector.
+        /// Percent-offset vector, used when `angles` is not given (older files and scripts).
         pov: Pov,
         /// Scale of 100 % (mm).
         scale: f64,
+        /// Angles about the world axes (degrees) `[MATH-2.9]`; they win over `pov`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        angles: Option<DVec3>,
     },
     /// Adds a construction plane built from other elements; it follows them (ROADMAP §7 M3.4).
     AddConstructionPlane {
@@ -590,6 +600,8 @@ pub enum Operation {
         /// The new settings.
         soft: SoftSelection,
     },
+    /// Turns the soft selection off: moves are rigid again.
+    ClearSoftSelection,
     /// Sets an object's physics tags for MuJoCo; `None` (or empty tags) removes them.
     SetMjcf {
         /// The body, group or instance.
@@ -647,6 +659,7 @@ impl Operation {
             Operation::SetTagVisible { .. } => "Show or hide tag",
             Operation::SetTagLocked { .. } => "Lock or unlock tag",
             Operation::SetPlanePov { .. } => "Change plane vector",
+            Operation::SetPlaneAngles { .. } => "Turn plane",
             Operation::AddPlane { .. } => "Add plane",
             Operation::AddConstructionPlane { .. } => "Add construction plane",
             Operation::SetConstruction { .. } => "Edit construction plane",
@@ -659,6 +672,7 @@ impl Operation {
             Operation::DeleteSet { .. } => "Delete selection set",
             Operation::SetSection { .. } => "Change section",
             Operation::SetSoftSelection { .. } => "Change soft selection",
+            Operation::ClearSoftSelection => "Turn off soft selection",
             Operation::SetToolFrame { .. } => "Change tool frame",
             Operation::SetMjcf { .. } => "Change physics",
             Operation::SetMjcfModel { .. } => "Change simulation settings",
@@ -701,6 +715,10 @@ impl Operation {
             (
                 Operation::SetPlaneOrigin { plane: p0, .. },
                 Operation::SetPlaneOrigin { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (
+                Operation::SetPlaneAngles { plane: p0, .. },
+                Operation::SetPlaneAngles { plane: p1, .. },
             ) if p0 == p1 => Some(self.clone()),
             (
                 Operation::SetPlaneScale { plane: p0, .. },
@@ -1208,9 +1226,17 @@ impl Operation {
                 st.tags.get_mut(tag).ok_or(DocError::NoSuchElement)?.locked = *locked;
             }
             Operation::SetPlanePov { plane, pov } => {
-                pov.plane_normal()?;
+                let angles = Plane::angles_of_pov(*pov)?;
                 let p = st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?;
-                p.pov = *pov;
+                p.angles = angles;
+                p.free();
+            }
+            Operation::SetPlaneAngles { plane, angles } => {
+                if !angles.is_finite() {
+                    return Err(DocError::NotFinite);
+                }
+                let p = st.planes.get_mut(plane).ok_or(DocError::NoSuchElement)?;
+                p.angles = *angles;
                 p.free();
             }
             Operation::AddPlane {
@@ -1219,24 +1245,20 @@ impl Operation {
                 origin,
                 pov,
                 scale,
+                angles,
             } => {
-                pov.plane_normal()?;
+                let angles = match angles {
+                    Some(a) if a.is_finite() => *a,
+                    Some(_) => return Err(DocError::NotFinite),
+                    None => Plane::angles_of_pov(*pov)?,
+                };
                 check_scale(*scale)?;
                 if !origin.is_finite() {
                     return Err(DocError::NotFinite);
                 }
                 st.reserve(*id);
-                st.planes.insert(
-                    *id,
-                    Plane {
-                        name: name.clone(),
-                        origin: *origin,
-                        pov: *pov,
-                        scale: *scale,
-                        construction: None,
-                        broken: None,
-                    },
-                );
+                st.planes
+                    .insert(*id, Plane::new(name.clone(), *origin, angles, *scale));
             }
             Operation::AddConstructionPlane {
                 id,
@@ -1246,19 +1268,11 @@ impl Operation {
             } => {
                 check_scale(*scale)?;
                 let made = construction.compute(st, *scale)?;
-                let pov = made.pov()?;
+                let angles = Plane::angles_of_pov(made.pov()?)?;
                 st.reserve(*id);
-                st.planes.insert(
-                    *id,
-                    Plane {
-                        name: name.clone(),
-                        origin: made.origin,
-                        pov,
-                        scale: *scale,
-                        construction: Some(construction.clone()),
-                        broken: None,
-                    },
-                );
+                let mut plane = Plane::new(name.clone(), made.origin, angles, *scale);
+                plane.construction = Some(construction.clone());
+                st.planes.insert(*id, plane);
             }
             Operation::SetConstruction {
                 plane,
@@ -1269,10 +1283,10 @@ impl Operation {
                     return Err(DocError::WrongKind);
                 }
                 let made = construction.compute(st, p.scale)?;
-                let pov = made.pov()?;
+                let angles = Plane::angles_of_pov(made.pov()?)?;
                 let p = st.planes.get_mut(plane).expect("checked");
                 p.origin = made.origin;
-                p.pov = pov;
+                p.angles = angles;
                 p.construction = Some(construction.clone());
                 p.broken = None;
             }
@@ -1330,6 +1344,11 @@ impl Operation {
                     return Err(DocError::WrongKind);
                 }
                 st.soft = Some(soft.clone());
+            }
+            Operation::ClearSoftSelection => {
+                if st.soft.take().is_none() {
+                    return Err(DocError::NoSuchElement);
+                }
             }
             Operation::Transform {
                 elements,

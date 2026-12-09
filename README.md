@@ -10,7 +10,7 @@ turn it into solids and print it in several materials — in a native GNOME appl
 with Vulkan and scriptable in Ruby.
 
 > **Status: early development.** Milestone M3 is in place:
-> - sketch planes tilted by a plane vector with a scale of 100 %, and construction planes;
+> - sketch planes placed in percent of a scale of 100 % and turned by angles, and construction planes;
 > - a tool frame with Move, Rotate, Scale, Mirror and Array;
 > - section slabs and section planes with five display modes and a see-through pass;
 > - soft selection, and editing groups and components in place;
@@ -54,11 +54,12 @@ with Vulkan and scriptable in Ruby.
 
 ## Features (planned)
 
-- **Percent-offset planes** — the floor plan is the default (`0 %, 0 %, 0 %`); percentage offsets
-  relative to the X axis tilt it (`0, 0, 100` → 45° slope; `-100, -100, 0` → Front plane). Type
-  them on the keyboard (`0; 0; 100`, `12,5; 0; 0`) in the ribbon or the Measurements box. Set
-  what length **100 %** stands for (`100 % = 2 m`), and the same percentages also give vectors,
-  distances and coordinates in the tilted frame.
+- **Percent planes** — the floor plan is the default; the plane's origin is typed in
+  percentages of the scale of 100 % (`0; 0; 100` → 100 mm up when 100 % = 100 mm) and the plane
+  is turned by angles about the world axes (`90; 0; 0` → Front plane). Type them on the
+  keyboard in the ribbon or the Measurements box. Set what length **100 %** stands for
+  (`100 % = 2 m`), and percentage offsets also give vectors, distances and coordinates in the
+  tilted frame.
 - **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section, Select tabs).
 - **Zoom in and out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon), zoom extents.
 - **Metric and US units** — mm, cm, m, in, ft; type lengths in any unit (`2,5 cm`, `3' 6"`,

@@ -191,13 +191,19 @@ RSpec.describe "[MATH-3.3] gizmo ring drag" do
 end
 
 RSpec.describe "[MATH-14.9] look at plane" do
-  it "puts the camera's back axis on the plane normal and U to the right" do
+  it "looks from the camera's side: back axis ±normal, W up, U to the right in front" do
     native!
-    property_of { Array.new(3) { range(-300, 300) + rand.round(2) } }.check(300) do |pov|
+    property_of do
+      [Array.new(3) { range(-300, 300) + rand.round(2) }, Array.new(3) { range(-9, 9) + rand.round(3) }]
+    end.check(300) do |pov, back_now|
       next if Oracle::Pov.degenerate?(pov)
 
-      expected = Oracle::Camera.look_at_plane(pov)
-      actual = SketchLinux::Native::Camera.look_at_plane(pov)
+      # Within rounding of edge-on, either side is right.
+      facing = Oracle::Vec.dot(back_now.map { Oracle::Vec.big(_1) }, Oracle::Plane.frame(pov)["n"])
+      next if facing.abs < BigDecimal("1e-6")
+
+      expected = Oracle::Camera.look_at_plane(pov, back_now)
+      actual = SketchLinux::Native::Camera.look_at_plane(pov, back_now)
       # q and −q are the same rotation.
       sign = Oracle::Quaternion.dot(expected, actual.map { Oracle::Vec.big(_1) }).negative? ? -1 : 1
       expect_close(actual.map { _1 * sign }, expected, BigDecimal("1e-12"))

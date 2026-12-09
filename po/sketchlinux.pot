@@ -153,9 +153,6 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-msgid "Apply the typed percentages"
-msgstr ""
-
 msgid "Custom plane"
 msgstr ""
 
@@ -186,7 +183,7 @@ msgstr ""
 msgid "Measurements"
 msgstr ""
 
-msgid "Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgid "Measurements: type the position of the plane's origin in percent of 100 % (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m), only the scale (100 % = 2 m) or the angles (angles 90; 0; 0); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
 msgstr ""
 
 msgid "Normal display; the slab is not shown"
@@ -198,9 +195,6 @@ msgstr ""
 msgid "Object"
 msgstr ""
 
-msgid "Offset of"
-msgstr ""
-
 msgid "Orbit"
 msgstr ""
 
@@ -208,9 +202,6 @@ msgid "Parallel"
 msgstr ""
 
 msgid "Parallel projection instead of perspective"
-msgstr ""
-
-msgid "Plane vector (percent offsets from the X axis)"
 msgstr ""
 
 msgid "Presets"
@@ -575,7 +566,7 @@ msgstr ""
 msgid "Planes and sections"
 msgstr ""
 
-msgid "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
+msgid "On the Plane tab, type the position 0; 0; 100 to lift the sketch plane by 100 % and the angles 90; 0; 0 to stand it up. On the Section tab, slabs highlight what happens inside the object."
 msgstr ""
 
 msgid "Previous"
@@ -1434,7 +1425,7 @@ msgstr ""
 msgid "Soft"
 msgstr ""
 
-msgid "Show the soft selection: heat map of the weights and radius rings you can drag"
+msgid "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
 msgstr ""
 
 msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
@@ -1481,7 +1472,7 @@ msgstr ""
 msgid "Add section plane"
 msgstr ""
 
-msgid "Keep a cut through the model at the slab; switch it on and off in the outliner"
+msgid "Keep a cut through the model at the slab, or at the active plane while the slab is off; switch it on and off in the outliner"
 msgstr ""
 
 msgid "Cut the view"
@@ -2191,4 +2182,49 @@ msgid "Choose a ribbon tab"
 msgstr ""
 
 msgid "Ribbon tabs"
+msgstr ""
+
+msgid "Delete plane"
+msgstr ""
+
+msgid "Delete the active named plane; the floor plan stays"
+msgstr ""
+
+msgid "Turn off soft selection"
+msgstr ""
+
+msgid "Enter three angles in degrees, e.g. 0; 45; 0"
+msgstr ""
+
+msgid "Turn plane"
+msgstr ""
+
+msgid "Position (percent of the scale of 100 %)"
+msgstr ""
+
+msgid "Angles"
+msgstr ""
+
+msgid "Position of the plane's origin in percent of the scale of 100 % along"
+msgstr ""
+
+msgid "Position"
+msgstr ""
+
+msgid "Move the origin to the typed percentages"
+msgstr ""
+
+msgid "Angle of the plane about its origin, turning about the world axis"
+msgstr ""
+
+msgid "Angle"
+msgstr ""
+
+msgid "Turn"
+msgstr ""
+
+msgid "Turn the plane by the typed angles: about X, then Y, then Z"
+msgstr ""
+
+msgid "angles"
 msgstr ""

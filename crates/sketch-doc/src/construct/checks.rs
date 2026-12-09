@@ -419,7 +419,7 @@ fn construction_planes_follow_break_and_recover() {
         st.planes[&Id(11)].origin,
         DVec3::new(105.0, 5.0, 13.0)
     ));
-    assert_eq!(st.planes[&Id(10)].pov, Pov::FLOOR_PLAN);
+    assert_eq!(st.planes[&Id(10)].pov(), Pov::FLOOR_PLAN);
     assert_eq!(st.planes[&Id(12)].origin, DVec3::ZERO);
     // The face goes: the plane keeps its place and says why.
     let kept = st.clone();
@@ -445,7 +445,7 @@ fn construction_planes_follow_break_and_recover() {
         st.planes[&Id(10)].origin,
         DVec3::new(5.0, -12.0, 5.0)
     ));
-    assert_ne!(st.planes[&Id(10)].pov, Pov::FLOOR_PLAN);
+    assert_ne!(st.planes[&Id(10)].pov(), Pov::FLOOR_PLAN);
     assert_eq!(
         broken_message(&DocError::WrongKind),
         DocError::WrongKind.message_id()

@@ -21,6 +21,34 @@ When("the main window opens on the {string} tab") do |tab|
   open_window(env: { "SKETCHLINUX_TAB" => tab })
 end
 
+When("the main window opens on the {string} tab and the buttons {string} are pressed") do |tab, buttons|
+  # `select` presses the chosen tool again, which releases it.
+  open_window(env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_TOOL" => buttons.delete(" ") })
+end
+
+Then("the chosen tool should be {string}") do |tool|
+  expect(@report["tool"]).to eq(tool)
+end
+
+When("the main window opens on the {string} tab with the plane {string} and the actions {string}") do |tab, plane, actions|
+  open_window(env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_PLANE" => plane,
+                     "SKETCHLINUX_ACTION" => actions.split(",").map { "win.#{_1.strip}" }.join(",") })
+end
+
+Then("the planes should be {string} with {string} active") do |names, active|
+  # A saved plane is named "Plane <number>" in the window's language.
+  name = ->(n) { n.sub(/\APlane (\d+)\z/) { "#{SketchLinux.t("Plane")} #{Regexp.last_match(1)}" } }
+  expect(@report["planes"]["planes"].map { _1["name"] }).to eq(names.split(", ").map(&name))
+  expect(@report["planes"]["active"]).to eq(name.call(active))
+end
+
+Then("the section plane {string} should have the vector {string}") do |plane, vector|
+  section_name = plane.sub(/\ASection plane/, SketchLinux.t("Section plane"))
+  found = @report["planes"]["section_planes"].find { _1["name"] == section_name }
+  expect(found).not_to be_nil, "no section plane #{section_name.inspect}"
+  expect(found["pov"]).to eq(vector.split(";").map { Float(_1) })
+end
+
 When("the main window opens with the action {string}") do |action|
   open_window(env: { "SKETCHLINUX_ACTION" => action })
 end

@@ -272,6 +272,7 @@ fn deleting_planes() {
         origin: DVec3::ZERO,
         pov: Pov::FLOOR_PLAN,
         scale: 100.0,
+        angles: None,
     }
     .apply(&mut st)
     .unwrap();
@@ -661,6 +662,7 @@ fn planes_check_their_inputs() {
         origin,
         pov,
         scale,
+        angles: None,
     };
     let zero = Pov::new(-100.0, 0.0, 0.0);
     assert!(matches!(
@@ -881,6 +883,13 @@ fn soft_selection_settings_are_checked() {
         .apply(&mut st)
         .unwrap();
     assert_eq!(st.soft, Some(ok));
+    let clear = Operation::ClearSoftSelection;
+    clear.apply(&mut st).unwrap();
+    assert_eq!(st.soft, None);
+    assert_eq!(clear.apply(&mut st), Err(DocError::NoSuchElement));
+    assert_eq!(clear.label(), "Turn off soft selection");
+    assert_eq!(clear.name(), "clear_soft_selection");
+    assert_eq!(clear.merge_after(&clear), None);
 }
 
 #[test]
@@ -1122,7 +1131,8 @@ fn the_tool_frame_follows_the_plane_until_set_or_locked() {
     use crate::model::{FrameSource, ToolFrame};
     let mut st = DocumentState::default();
     let plane = st.active_plane;
-    st.planes.get_mut(&plane).unwrap().pov = sketch_core::Pov::new(0.0, 0.0, 50.0);
+    st.planes.get_mut(&plane).unwrap().angles =
+        crate::Plane::angles_of_pov(sketch_core::Pov::new(0.0, 0.0, 50.0)).unwrap();
     st.planes.get_mut(&plane).unwrap().scale = 250.0;
     let f = st.tool_frame();
     assert_eq!(f.source, FrameSource::Plane);
@@ -1602,7 +1612,7 @@ fn frames_from_a_source_or_a_direction() {
     assert_eq!(plane.source, FrameSource::Plane);
     assert_eq!(
         (plane.origin, plane.pov, plane.scale, plane.locked),
-        (active.origin, active.pov, active.scale, true)
+        (active.origin, active.pov(), active.scale, true)
     );
     let world = typed.with_source(&st, FrameSource::World);
     assert_eq!(world.source, FrameSource::World);

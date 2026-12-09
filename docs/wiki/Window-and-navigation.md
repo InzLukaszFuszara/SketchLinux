@@ -99,9 +99,11 @@ The **Plane** tab sets the *active plane*, the plane you will draw on (drawing a
 version 0.4). The default is the **Floor plan**. The presets are **Floor plan**, **Front**,
 **Right** and **45° slope**.
 
-You can also type a plane as three percentages, the *plane vector*, either in the X, Y and Z
-fields of the tab or in the Measurements box, for example `0; 0; 100` (a 45° slope). Press
-Enter or click **Apply**. The tab shows how much the plane is tilted.
+Type the position of the plane's origin as three percentages of the scale of 100 % in the
+X %, Y % and Z % fields of the tab or in the Measurements box, for example `0; 0; 100` (100 mm
+up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the X °, Y ° and
+Z ° fields, for example `90; 0; 0` (standing up, facing −Y). Press Enter, or click **Apply**
+or **Turn**. The tab shows how much the plane is tilted.
 
 More about planes, named planes and the scale of 100 %: [[Sketch planes]].
 
@@ -154,8 +156,9 @@ you see directly:
 ### Section planes
 
 A **section plane** keeps a cut through the model so you can come back to it. On the
-**Section** tab, **Add section plane** places one where the slab's plane lies (with its height
-and vector) and switches it on. While a section plane is on and the section mode is **Off**,
+**Section** tab, **Add section plane** places one on the active plane, the one chosen on the
+**Plane** tab, and switches it on. While a section mode shows the slab, the section plane goes
+where the slab's plane lies instead (with its height and vector). While a section plane is on and the section mode is **Off**,
 everything in front of the plane is hidden and the cut is filled with the blue hatched section
 fill, as in the **Cut** mode.
 

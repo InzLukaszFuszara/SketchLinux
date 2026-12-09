@@ -72,14 +72,15 @@ loops and rings, faces within an angle and similar elements.
 
 ```ruby
 doc = SketchLinux.active_document
-doc.active_plane.pov_text = "0; 0; 100; 2 m"   # 45° slope, 100 % = 2 m
-doc.active_plane.vector                         # => [-2000.0, 0.0, 2000.0]
+doc.active_plane.pov_scale = "2 m"
+doc.active_plane.origin_percent = [0, 0, 50]    # 1 m up
+doc.active_plane.angles = [0, -45, 0]           # 45° slope, rising towards +X
 SketchLinux::Units.parse("50 %")                # => 1000.0 (half the active plane's scale)
-wall = doc.planes.add(name: "Wall", pov: [-100, -100, 0])
+wall = doc.planes.add(name: "Wall", angles: [90, 0, 0])
 doc.planes.active = wall                        # new planes get the default scale, 100 mm
 ```
 
-See [[Sketch planes]] for the plane vector and the scale of 100 %.
+See [[Sketch planes]] for the position, the angles and the scale of 100 %.
 
 ## The tool frame and transforms
 

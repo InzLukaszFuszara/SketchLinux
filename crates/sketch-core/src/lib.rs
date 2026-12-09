@@ -26,7 +26,7 @@ pub use frame::Frame;
 pub use mesh::TriMesh;
 pub use pov::{
     METRE_PRESETS, Pov, PovEntry, PovError, PovParseError, Tilt, check_scale, default_scale,
-    nudge_step, percent_length,
+    nudge_step, parse_angles, percent_length,
 };
 pub use slab::{Slab, SlabMode};
 pub use toolframe::{Axis, FrameEntry, TransformError};
