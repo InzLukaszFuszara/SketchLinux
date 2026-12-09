@@ -521,8 +521,49 @@ fn in_the_section_a_body_wholly_inside_moves_whole_and_one_outside_stays() {
         .unwrap();
     assert!(matches!(op, Operation::Transform { cut: None, .. }));
     doc.selection.scope = crate::selection::Scope::InSection;
+    // Arrays do not cut; a copy cuts a copy of the slab and keeps the body whole.
+    let array = TransformKind::LinearArray {
+        axis: sketch_core::Axis::U,
+        count: 2,
+        spacing: 20.0,
+    };
     let (op, _) = doc
-        .plan_transform(vec![ElementRef::Object(b)], frame, up, true)
+        .plan_transform(vec![ElementRef::Object(b)], frame, array, false)
         .unwrap();
     assert!(matches!(op, Operation::Transform { cut: None, .. }));
+    let mut section = doc.state().section.clone();
+    section.depth = 4.0;
+    doc.apply(Operation::SetSection { section }).unwrap();
+    let (op, tops) = doc
+        .plan_transform(vec![ElementRef::Object(b)], frame, up, true)
+        .unwrap();
+    let Operation::Transform {
+        cut: Some(c), ids, ..
+    } = &op
+    else {
+        panic!("{op:?}")
+    };
+    assert!(c.keep && ids.is_empty() && c.whole.is_empty());
+    assert_eq!(tops, c.results());
+    doc.apply(op).unwrap();
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 6);
+    assert_eq!(doc.state().objects.len(), 3);
+}
+
+#[test]
+fn the_gizmo_sits_in_the_middle_of_what_a_transform_in_the_section_changes() {
+    let (mut doc, b) = box_in_section();
+    let box_ref = [ElementRef::Object(b)];
+    // The section 3 … 7 mm: the middle of the box (5, 5, 5) lies in it.
+    assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::splat(5.0)));
+    // Moved up to 7 … 11 mm, the gizmo goes to the slab's lower face.
+    doc.apply(Operation::SetPlaneOrigin {
+        plane: FLOOR_PLAN,
+        origin: DVec3::new(0.0, 0.0, 9.0),
+    })
+    .unwrap();
+    assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::new(5.0, 5.0, 7.0)));
+    doc.selection.scope = crate::selection::Scope::Free;
+    assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::splat(5.0)));
+    assert_eq!(doc.gizmo_centre(&[]), None);
 }

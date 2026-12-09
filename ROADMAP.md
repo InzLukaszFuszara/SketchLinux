@@ -629,8 +629,11 @@ Rules:
   while they stay convex, so a ring is closed by a strip of quads. The
   slice becomes a new object beside its body (*Block slice*), what lies outside the slab stays,
   a body wholly in the slab moves whole, and the selection follows the slices; one undo step,
-  also for a whole gizmo drag. Copies, arrays and edits inside an open group or component do
-  not cut; component instances are not cut. Stored with the transform (format version 5).
+  also for a whole gizmo drag. With Copy on, the bodies stay whole and a copy of the slice is
+  changed. Arrays and edits inside an open group or component do not cut; component instances
+  are not cut. Stored with the transform (format version 5). The transform gizmo sits at the
+  middle of the selection (in the section scope: its centre with the offset along the normal
+  clamped into the slab), follows every change of the selection and is hidden without one.
 - **X-ray** uses weighted blended order-independent transparency.
 - **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
   *Slab* mode reaches the inside of the object.

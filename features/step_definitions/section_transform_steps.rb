@@ -55,3 +55,8 @@ Then(/^moving "([^"]+)" along ([UWN]) by ([\d.]+) mm should fail with "([^"]+)"$
   expect { doc.transform.move(along: axis.downcase.to_sym, distance: d.to_f, elements: [body_named(name).ref]) }
     .to raise_error(SketchLinux::ApiError) { expect(_1.message_id).to eq(message) }
 end
+
+Then("there should be no transform gizmo") do
+  expect { doc.transform.gizmo }
+    .to raise_error(SketchLinux::ApiError) { expect(_1.message_id).to eq("Select something to transform") }
+end

@@ -52,13 +52,15 @@ DocumentFile(
 
 - **Transforms in the section** (version 5): a `transform` may carry `cut: Some(SlabCut(normal:
   DVec3(…), origin: DVec3(…), range: (lo, hi), pieces: [SlabPiece(body: Id(…), piece: Id(…),
-  name: "…")], whole: [Id(…)]))`, the section slab it cut out first (ROADMAP §3.15,
+  name: "…")], whole: [Id(…)], keep: false))`, the section slab it cut out first (ROADMAP §3.15,
   `[MATH-15.4]`): `normal` is a unit vector and `lo < hi` the signed distances of the slab's
   two planes from `origin` (mm). On replay each `body` is cut along both planes and closed by
   flat faces, the slice becomes the new object `piece` (same parent, placement and tags) and,
   with the objects in `whole`, is what the transform moves; the body keeps what lies outside
   the slab. A body the slab no longer crosses is left alone, one it wholly holds moves whole.
-  `pieces` and `whole` are left out when empty, `cut` when there is none.
+  With `keep: true` (the transform's `copy`) the body stays whole and the slice is a copy of
+  what lies in the slab, and the objects in `whole` are copied too. `pieces` and `whole` are
+  left out when empty, `keep` when false, `cut` when there is none.
 - **Section planes record their plane** (version 4): every section plane stores `angles`,
   the full turn of the plane it was made on (degrees about X, Y and Z, `[MATH-2.9]`; its normal
   is the one of `pov`), that plane's `size` (left out: sized to the model) and `depth`, the

@@ -432,6 +432,19 @@ impl ViewState {
             _ => frame.n,
         };
         let step = sketch_core::nudge_step(self.plane_scale);
+        if self.transform_gizmo().is_some() {
+            // The gizmo sits on the selection: the keys move the selection along its axes.
+            let step = sketch_core::nudge_step(self.doc.state().tool_frame().scale);
+            let along = match axis {
+                GizmoHandle::U => DVec3::X,
+                GizmoHandle::W => DVec3::Y,
+                _ => DVec3::Z,
+            };
+            let kind = TransformKind::Move {
+                by: along * step * sign,
+            };
+            return self.gizmo_value_kind(kind);
+        }
         if self.frame_gizmo {
             let step = sketch_core::nudge_step(self.doc.state().tool_frame().scale);
             let origin = frame.origin + dir * step * sign;
@@ -531,30 +544,40 @@ impl ViewState {
         self.doc.slice_name = crate::i18n::tr(&self.locale, "{} slice");
     }
 
-    /// The transform gizmo (ROADMAP §3.13): with Move, Rotate or Scale chosen on the Modify tab
-    /// and something selected, the gizmo sits at the centre of the selection, with the tool
-    /// frame's axes, and dragging it transforms the selection.
+    /// The transform gizmo (ROADMAP §3.13): on the Modify tab with something selected, the gizmo
+    /// sits at the centre of the selection (in the section scope, of what lies in the slab),
+    /// with the tool frame's axes, and follows the selection: it is placed anew whenever the
+    /// selection changes, and stays at its centre while a drag changes it. Dragging it
+    /// transforms the selection. With nothing selected there is no gizmo on the Modify tab.
     pub fn transform_gizmo(&self) -> Option<Frame> {
-        if !(self.frame_gizmo && matches!(self.tool.as_str(), "move" | "rotate" | "scale")) {
+        if !self.frame_gizmo {
             return None;
         }
+        let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        let centre = self.doc.gizmo_centre(&items);
         if let Some(d) = &self.transform_drag {
-            // While dragging, the gizmo follows what it moves; it stays where it was pressed
-            // while turning or scaling.
-            return Some(match self.selection_centre() {
-                Some(c) if !d.handle.is_ring() && self.tool == "move" => Frame {
+            return Some(match centre {
+                Some(c) => Frame {
                     origin: c,
                     ..d.frame
                 },
-                _ => d.frame,
+                None => d.frame,
             });
         }
-        let centre = self.selection_centre()?;
         let frame = self.doc.state().tool_frame().frame()?;
         Some(Frame {
-            origin: centre,
+            origin: centre?,
             ..frame
         })
+    }
+
+    /// What a drag on the transform gizmo does: the chosen Move, Rotate or Scale; with another
+    /// tool (or none) arrows move and rings rotate the selection.
+    fn gizmo_tool(&self) -> &str {
+        match self.tool.as_str() {
+            t @ ("move" | "rotate" | "scale") => t,
+            _ => "move",
+        }
     }
 
     /// Previews a drag on the transform gizmo: the previous preview step is undone and `kind`
@@ -608,6 +631,30 @@ impl ViewState {
         }
     }
 
+    /// Applies `kind` to the selection in the tool frame moved to the transform gizmo, as one
+    /// undo step; copies and slices become the selection.
+    fn gizmo_value_kind(&mut self, kind: TransformKind) -> Result<(), DocError> {
+        let Some(gizmo) = self.transform_gizmo() else {
+            return Ok(());
+        };
+        let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        let mut frame = self.doc.state().tool_frame();
+        frame.origin = gizmo.origin;
+        self.name_slices();
+        let (op, copies) = self.doc.plan_transform(elements, frame, kind, self.copy)?;
+        self.edit(op)?;
+        if !copies.is_empty() {
+            self.select(
+                PickMethod::Elements {
+                    elements: copies,
+                    how: "transform".into(),
+                },
+                Some(Operator::Replace),
+            );
+        }
+        Ok(())
+    }
+
     /// Applies a value typed on a gizmo handle (right click): with the transform gizmo a length
     /// to move, a factor to scale or an angle to rotate the selection; otherwise a length to
     /// move the plane (or the tool frame) along an arrow, or an angle to tilt it about a ring.
@@ -615,26 +662,12 @@ impl ViewState {
         if !value.is_finite() {
             return Err(DocError::NotFinite);
         }
-        if let Some(gizmo) = self.transform_gizmo() {
-            let Some(kind) = TransformKind::from_gizmo_value(&self.tool, handle, value) else {
+        if self.transform_gizmo().is_some() {
+            let Some(kind) = TransformKind::from_gizmo_value(self.gizmo_tool(), handle, value)
+            else {
                 return Err(DocError::NotFinite);
             };
-            let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
-            let mut frame = self.doc.state().tool_frame();
-            frame.origin = gizmo.origin;
-            self.name_slices();
-            let (op, copies) = self.doc.plan_transform(elements, frame, kind, self.copy)?;
-            self.edit(op)?;
-            if !copies.is_empty() {
-                self.select(
-                    PickMethod::Elements {
-                        elements: copies,
-                        how: "transform".into(),
-                    },
-                    Some(Operator::Replace),
-                );
-            }
-            return Ok(());
+            return self.gizmo_value_kind(kind);
         }
         let frame = self.gizmo_frame();
         let axis = handle.axis(&frame);
@@ -659,6 +692,11 @@ impl ViewState {
                 self.set_plane_angles(angles)
             }
         }
+    }
+
+    /// Whether the gizmo is drawn: on the Modify tab only while something is selected.
+    pub fn gizmo_shown(&self) -> bool {
+        self.gizmo && (!self.frame_gizmo || self.transform_gizmo().is_some())
     }
 
     /// The frame the gizmo shows and changes.
@@ -923,7 +961,7 @@ impl ViewState {
 
     /// The gizmo handle under a logical pointer position.
     fn gizmo_handle_at(&self, x: f64, y: f64) -> Option<GizmoHandle> {
-        if !self.gizmo {
+        if !self.gizmo_shown() {
             return None;
         }
         let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
@@ -1158,7 +1196,7 @@ impl ViewState {
         scene.plane = Some(self.doc.active_plane().frame());
         scene.plane_grid = self.plane_grid;
         scene.plane_size = self.doc.active_plane().size;
-        scene.gizmo = self.gizmo;
+        scene.gizmo = self.gizmo_shown();
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
         scene.gizmo_turn = self.transform_gizmo().is_some();
         scene.gizmo_hover = self.gizmo_hover;
@@ -1868,8 +1906,9 @@ impl Viewport {
                     if d.moving {
                         let now = st.ray_at(d.x0 + dx, d.y0 + dy);
                         let size = gizmo_size(st.camera.distance);
+                        let tool = st.gizmo_tool().to_owned();
                         let kind =
-                            TransformKind::from_gizmo(&st.tool, &frame, size, handle, press, now);
+                            TransformKind::from_gizmo(&tool, &frame, size, handle, press, now);
                         if let Err(e) = st.preview_transform(kind) {
                             eprintln!("transform: {}", e.message_id());
                         }

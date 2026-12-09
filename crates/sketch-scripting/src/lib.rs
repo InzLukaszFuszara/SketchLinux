@@ -814,8 +814,8 @@ impl Host {
             None => self.document.selection.items().iter().copied().collect(),
         };
         let centre = self
-            .st()
-            .centre_of(&elements)
+            .document
+            .gizmo_centre(&elements)
             .ok_or_else(|| self.message_error("Select something to transform"))?;
         let f = frame
             .frame()

@@ -1791,6 +1791,7 @@ fn slab_cut(pieces: Vec<SlabPiece>, whole: Vec<Id>) -> SlabCut {
         range: (-2.0, 2.0),
         pieces,
         whole,
+        keep: false,
     }
 }
 
@@ -1929,6 +1930,38 @@ fn a_transform_with_a_bad_cut_changes_nothing() {
     assert_eq!(
         cutting(ok(), false).apply(&mut locked).err(),
         Some(DocError::Locked)
+    );
+}
+
+#[test]
+fn a_copy_with_a_cut_keeps_the_body_whole_and_moves_a_copy_of_the_slice() {
+    let mut st = with_box();
+    let mut cut = slab_cut(vec![piece(BOX, Id(300))], vec![]);
+    cut.keep = true;
+    let lineage = cutting(cut.clone(), true).apply(&mut st).unwrap();
+    assert_eq!(st.mesh(BOX).unwrap().faces.len(), 6);
+    assert_eq!(origin_of(&st, Id(300)), DVec3::X);
+    let zs: Vec<f64> = st
+        .mesh(Id(300))
+        .unwrap()
+        .vertices
+        .iter()
+        .map(|v| v.pos.z)
+        .collect();
+    assert!(zs.iter().all(|z| (3.0..=7.0).contains(z)));
+    assert_eq!(lineage.split[0].1, [ElementRef::Object(Id(300))]);
+    // A slab around the whole body copies it whole.
+    let mut st = with_box();
+    let mut around = cut.clone();
+    around.range = (-20.0, 20.0);
+    cutting(around, true).apply(&mut st).unwrap();
+    assert_eq!(st.mesh(Id(300)).unwrap().faces.len(), 6);
+    assert_eq!(origin_of(&st, BOX), DVec3::ZERO);
+    // The copy flag and the cut must agree.
+    let mut s = with_box();
+    assert_eq!(
+        cutting(cut, false).apply(&mut s).err(),
+        Some(DocError::WrongKind)
     );
 }
 

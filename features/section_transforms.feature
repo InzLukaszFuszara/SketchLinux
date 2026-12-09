@@ -48,3 +48,20 @@ Feature: Transforms in the section cut the slice out of the model
     And I move the selection along U by 20 mm
     Then there should be 1 box
     And the corner of "Block" that was at (0, 0, 10) should be at (20, 0, 10)
+
+  @undoable
+  Scenario: Moving a copy in the section keeps the box whole and moves a copy of the slice
+    When I move a copy of the selection along U by 20 mm
+    Then there should be 2 boxes
+    And the corner of "Block" that was at (0, 0, 10) should be at (0, 0, 10)
+    And the slice "Block slice" should be closed and reach from (20, 0, 3) to (30, 10, 7)
+    And the undo stack should have grown by 1 step
+
+  Scenario: The transform gizmo sits in the middle of what lies in the section
+    Then the transform gizmo should be at (5, 5, 5)
+    When I move the selection along U by 20 mm
+    Then the transform gizmo should be at (25, 5, 5)
+
+  Scenario: Without a selection there is no transform gizmo
+    When I clear the selection
+    Then there should be no transform gizmo

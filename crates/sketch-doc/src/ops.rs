@@ -189,6 +189,9 @@ pub struct SlabCut {
     /// Objects that lie wholly in the slab: they move whole.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub whole: Vec<Id>,
+    /// Copy mode: the bodies stay whole and the slices are copies of what lies in the slab.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep: bool,
 }
 
 /// A body cut by a [`SlabCut`] and the new object its slice becomes.
@@ -241,12 +244,14 @@ impl SlabCut {
                 // After an earlier edit the slab may miss the body: nothing to cut.
                 continue;
             }
-            if outside.faces.is_empty() {
+            if outside.faces.is_empty() && !self.keep {
                 stands.insert(p.body, p.body);
                 continue;
             }
             let body = st.objects[&p.body].clone();
-            *st.mesh_mut(p.body).expect("a body") = outside;
+            if !self.keep {
+                *st.mesh_mut(p.body).expect("a body") = outside;
+            }
             st.reserve(p.piece);
             st.objects.insert(
                 p.piece,
@@ -1657,7 +1662,7 @@ impl Operation {
                 let transforms = kind.transforms(&f).map_err(DocError::Transform)?;
                 let copies = kind.copies(*copy);
                 if let Some(cut) = cut {
-                    if copies != 0 || !via.is_empty() {
+                    if kind.is_array() || cut.keep != *copy || !ids.is_empty() || !via.is_empty() {
                         return Err(DocError::WrongKind);
                     }
                     let stands = cut.apply(st)?;
