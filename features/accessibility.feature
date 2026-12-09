@@ -96,6 +96,23 @@ Feature: Every control can be used with a screen reader and the keyboard
       | en     |
       | pl     |
 
+  @M3
+  Scenario Outline: The position of the plane is shown in the document's unit
+    When the main window opens on the "plane" tab in "<locale>" with the plane "<plane>"
+    Then the position fields of the plane should show "<x>", "<y>" and "<z>"
+
+    Examples:
+      | locale | plane                | x       | y     | z      |
+      | en     | origin 0; 0; 1 cm    | 0 mm    | 0 mm  | 10 mm  |
+      | pl     | 12.5; 50; 100        | 12,5 mm | 50 mm | 100 mm |
+
+  @M3
+  Scenario: A new document starts in the unit chosen last time
+    When the main window opens on the "view" tab after "cm" was chosen as the unit
+    Then the units should be "cm"
+    When the main window opens on the "plane" tab after "cm" was chosen as the unit
+    Then the position fields of the plane should show "0 cm", "0 cm" and "0 cm"
+
   Scenario Outline: The section mode and the slab are announced
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"
     Then every control should have an accessible name

@@ -733,8 +733,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
   the ribbon. The ribbon can be collapsed to its tabs (double-click a tab) and keeps keyboard
   navigation (Alt+letter to open a tab). Symbols are chosen from fonts available on GNOME
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
-- **Plane tab**: three percentage fields for the position of the origin (X %, Y %, Z % of the
-  scale of 100 %; Enter applies, invalid input is marked and explained in a toast), the
+- **Plane tab**: three length fields for the position of the origin (X, Y, Z in the document's
+  unit; `1 cm` is converted, `50 %` is a percent of the scale of 100 %; Enter applies, invalid
+  input is marked and explained in a toast), the
   *100 % =* scale field with its metre presets (§3.1), three angle fields (X °, Y °, Z °,
   `[MATH-2.9]`), presets, live tilt readout
   (*"Tilt 26.6°, rising towards +X"*).

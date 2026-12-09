@@ -2137,20 +2137,11 @@ msgstr "Wpisz trzy kąty w stopniach, np. 0; 45; 0"
 msgid "Turn plane"
 msgstr "Obróć płaszczyznę"
 
-msgid "Position (percent of the scale of 100 %)"
-msgstr "Położenie (procent skali 100 %)"
-
 msgid "Angles"
 msgstr "Kąty"
 
-msgid "Position of the plane's origin in percent of the scale of 100 % along"
-msgstr "Położenie początku płaszczyzny w procentach skali 100 % wzdłuż osi"
-
 msgid "Position"
 msgstr "Położenie"
-
-msgid "Move the origin to the typed percentages"
-msgstr "Przesuń początek do wpisanych procentów"
 
 msgid "Angle of the plane about its origin, turning about the world axis"
 msgstr "Kąt płaszczyzny wokół jej początku, obrót wokół osi świata"
@@ -2226,3 +2217,9 @@ msgstr "Kliknięcia i ramka zaznaczają wszystko, czego sięgną"
 
 msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
 msgstr "Kliknięcia i ramka zaznaczają tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; włącza przekrój"
+
+msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
+msgstr "Położenie początku płaszczyzny w aktywnej jednostce albo 50 % skali 100 %, wzdłuż"
+
+msgid "Move the origin to the typed position"
+msgstr "Przesuń początek do wpisanego położenia"

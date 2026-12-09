@@ -2126,19 +2126,10 @@ msgstr ""
 msgid "Turn plane"
 msgstr ""
 
-msgid "Position (percent of the scale of 100 %)"
-msgstr ""
-
 msgid "Angles"
 msgstr ""
 
-msgid "Position of the plane's origin in percent of the scale of 100 % along"
-msgstr ""
-
 msgid "Position"
-msgstr ""
-
-msgid "Move the origin to the typed percentages"
 msgstr ""
 
 msgid "Angle of the plane about its origin, turning about the world axis"
@@ -2214,4 +2205,10 @@ msgid "Clicks and the box pick whatever they reach"
 msgstr ""
 
 msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
+msgstr ""
+
+msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
+msgstr ""
+
+msgid "Move the origin to the typed position"
 msgstr ""

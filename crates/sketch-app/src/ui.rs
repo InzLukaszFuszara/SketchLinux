@@ -13,7 +13,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, gio};
 use sketch_core::units::{format_length, format_number, parse_length, parse_length_or_percent};
-use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, Pov, PovEntry, StandardView, Unit};
+use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, PovEntry, StandardView, Unit};
 use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
@@ -212,6 +212,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let settings = Rc::new(RefCell::new(Settings::load()));
     let viewport = Viewport::new();
     viewport.state.borrow_mut().locale = locale_owned.clone();
+    // The first empty document starts in the last chosen unit, as File → New does; opening a
+    // file or a recovered document replaces it with that document's own unit.
+    let unit = settings.borrow().unit;
+    viewport
+        .state
+        .borrow_mut()
+        .set_document(blank_document(unit), "", None);
     let toasts = adw::ToastOverlay::new();
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
@@ -356,7 +363,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .unwrap_or(0) as u32,
         )
         .build();
-    unit_drop.update_property(&[gtk::accessible::Property::Label(&t("Units"))]);
+    crate::a11y::name(&unit_drop, &t("Units"));
 
     let view_page = page(
         &t,
@@ -386,17 +393,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     );
 
     // ---------------------------------------------------------------- Plane tab
-    // Position of the plane's origin in percent of the scale of 100 % along the world axes,
-    // and its angles about them in degrees ([MATH-2.9]).
+    // Position of the plane's origin along the world axes in the active unit (`50 %` is a
+    // percent of the scale of 100 %), and its angles about them in degrees ([MATH-2.9]).
     let axis_field = |tooltip: String, label: String| {
         let e = gtk::Entry::builder()
             .text("0")
-            .width_chars(6)
+            .width_chars(8)
             .input_purpose(gtk::InputPurpose::Number)
             .css_classes(["ribbon-field"])
             .tooltip_text(tooltip)
             .build();
-        e.update_property(&[gtk::accessible::Property::Label(&label)]);
+        crate::a11y::name(&e, &label);
         e
     };
     let pov_fields: Vec<gtk::Entry> = ["X", "Y", "Z"]
@@ -404,17 +411,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .map(|axis| {
             axis_field(
                 format!(
-                    "{} {axis} [%] (Enter)",
-                    t("Position of the plane's origin in percent of the scale of 100 % along")
+                    "{} {axis} (Enter)",
+                    t("Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along")
                 ),
-                format!("{} {axis} %", t("Position")),
+                format!("{} {axis}", t("Position")),
             )
         })
         .collect();
     let apply_pov = ribbon_button(
         "✓",
         &t("Apply"),
-        &format!("{} (Enter)", t("Move the origin to the typed percentages")),
+        &format!("{} (Enter)", t("Move the origin to the typed position")),
     );
     let angle_fields: Vec<gtk::Entry> = ["X", "Y", "Z"]
         .iter()
@@ -458,7 +465,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .collect();
     let fields_box: Vec<gtk::Widget> = pov_fields
         .iter()
-        .zip(["X %", "Y %", "Z %"])
+        .zip(["X", "Y", "Z"])
         .map(|(e, l)| labelled_entry(l, e))
         .collect();
     let mut angle_widgets: Vec<gtk::Widget> = angle_fields
@@ -584,10 +591,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let plane_page = page(
         &t,
         &[
-            group(
-                &t("Position (percent of the scale of 100 %)"),
-                &vector_widgets,
-            ),
+            group(&t("Position"), &vector_widgets),
             group(&t("Angles"), &angle_widgets.iter().collect::<Vec<_>>()),
             group(
                 &t("Origin"),
@@ -1294,10 +1298,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
             origin_entry.remove_css_class("error");
             let plane = st.doc.active_plane();
-            let p = plane.origin_percent();
-            for (e, v) in fields.iter().zip([p.x, p.y, p.z]) {
+            for (e, v) in fields.iter().zip([o.x, o.y, o.z]) {
                 if !e.has_focus() {
-                    e.set_text(&format_number(v, 3, comma));
+                    e.set_text(&format_length(v, st.unit, 3, comma));
                 }
                 e.remove_css_class("error");
             }
@@ -1320,7 +1323,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 }));
             }
             size_entry.remove_css_class("error");
-            let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
+            let len = |v: f64| format_length(v, st.unit, 2, comma);
             let tilt_text = match plane.pov().tilt().ok() {
                 Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
                 Some(tl) => {
@@ -1343,9 +1346,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             plane_label.set_label(&format!(
                 "{}: {name} ({}; {}; {} · {}; {}; {})",
                 tt("Plane"),
-                pct(p.x),
-                pct(p.y),
-                pct(p.z),
+                len(o.x),
+                len(o.y),
+                len(o.z),
                 deg(a.x),
                 deg(a.y),
                 deg(a.z)
@@ -1420,17 +1423,25 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             tt.clone(),
         );
         Rc::new(move || {
-            let text = fields
+            let (unit, scale) = {
+                let st = vp.state.borrow();
+                (st.unit, st.plane_scale)
+            };
+            let parsed: Result<Vec<f64>, _> = fields
                 .iter()
-                .map(|e| e.text().to_string())
-                .collect::<Vec<_>>()
-                .join(";");
-            let r = match Pov::parse(&text) {
-                Ok(p) => vp
-                    .state
-                    .borrow_mut()
-                    .set_plane_origin_percent(glam::DVec3::new(p.x, p.y, p.z))
-                    .map_err(|e| e.message_id().to_owned()),
+                .map(|e| sketch_core::units::parse_length_or_percent(&e.text(), unit, scale))
+                .collect();
+            let r = match parsed {
+                Ok(v) => {
+                    let origin = glam::DVec3::new(v[0], v[1], v[2]);
+                    let mut st = vp.state.borrow_mut();
+                    if origin == st.plane_origin {
+                        Ok(())
+                    } else {
+                        st.set_plane_origin(origin, false)
+                            .map_err(|e| e.message_id().to_owned())
+                    }
+                }
                 Err(e) => Err(e.to_string()),
             };
             match r {
@@ -2192,12 +2203,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 files.confirm_discard(Box::new(move || {
                     reset_empty.set(false);
                     let unit = settings_new.borrow().unit;
-                    let base = sketch_doc::DocumentState {
-                        unit,
-                        ..Default::default()
-                    };
-                    let doc = sketch_doc::Document::from_parts(base, Default::default());
-                    vp.state.borrow_mut().set_document(doc, "", None);
+                    vp.state
+                        .borrow_mut()
+                        .set_document(blank_document(unit), "", None);
                     vp.refresh();
                     vp.notify_document();
                 }));
@@ -3375,4 +3383,13 @@ fn query_dialog(
         }
     });
     dialog.present(Some(win));
+}
+
+/// A new empty document in `unit`, without a step to undo.
+fn blank_document(unit: Unit) -> sketch_doc::Document {
+    let base = sketch_doc::DocumentState {
+        unit,
+        ..Default::default()
+    };
+    sketch_doc::Document::from_parts(base, Default::default())
 }

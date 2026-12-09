@@ -89,9 +89,12 @@ Drag the cube to orbit the view.
 ## Units
 
 Choose the unit on **View → Units**: millimetres, centimetres, metres, inches or feet. Since
-version 0.2 the unit is stored in the document. You can type a length in any unit, whatever
-unit the document uses, for example `25 mm`, `2,5 cm`, `3' 6"` or `1 1/2 in`. In
-Polish, numbers use a decimal comma.
+version 0.2 the unit is stored in the document, and a new document starts in the unit you
+chose last. Changing the unit does not resize the model: a 10 mm box becomes a 1 cm box, and
+every length the window shows (the plane's position and size, the scale of 100 %, lengths and
+areas in the inspector) is converted. You can type a length in any unit, whatever unit the
+document uses, for example `25 mm`, `2,5 cm`, `3' 6"` or `1 1/2 in`: typing `1 cm` in a
+millimetre document shows `10 mm`. In Polish, numbers use a decimal comma.
 
 ## Sketch planes
 
@@ -99,8 +102,9 @@ The **Plane** tab sets the *active plane*, the plane you will draw on (drawing a
 version 0.4). The default is the **Floor plan**. The presets are **Floor plan**, **Front**,
 **Right** and **45° slope**.
 
-Type the position of the plane's origin as three percentages of the scale of 100 % in the
-X %, Y % and Z % fields of the tab or in the Measurements box, for example `0; 0; 100` (100 mm
+Type the position of the plane's origin as three lengths in the X, Y and Z fields of the tab,
+for example `0 mm`, `0 mm` and `1 cm` (`50 %` in a field is half the scale of 100 %), or as
+three percentages of the scale of 100 % in the Measurements box, for example `0; 0; 100` (100 mm
 up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the X °, Y ° and
 Z ° fields, for example `90; 0; 0` (standing up, facing −Y). Press Enter, or click **Apply**
 or **Turn**. The tab shows how much the plane is tilted.

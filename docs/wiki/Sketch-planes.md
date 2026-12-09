@@ -11,12 +11,14 @@ active plane.
 
 A plane is placed by its **origin** and turned by three **angles**.
 
-**Position.** The **X %**, **Y %** and **Z %** fields give the origin as percentages of the
-scale of 100 % (see below) along the world axes. With 100 % = 100 mm, `0; 0; 100` puts the
-origin 100 mm above the world origin, and `0; 100; 100` 100 mm along Y and 100 mm up. Press
-Enter or click **Apply**. You can also type the position in the **Measurements** box at the
-bottom of the window: `0; 0; 100`, `0 %, 0 %, 100 %` or `x=0 y=0 z=100`. With `;` between
-the numbers you can use a decimal comma: `12,5; 0; 0`.
+**Position.** The **X**, **Y** and **Z** fields give the origin along the world axes as
+lengths in the document's unit, for example `100 mm`; a length in another unit is converted
+(`1 cm` shows as `10 mm` in a millimetre document), and `50 %` is a percent of the scale of
+100 % (see below). Press Enter or click **Apply**. You can also type the position in the
+**Measurements** box at the bottom of the window as percentages of the scale of 100 %: with
+100 % = 100 mm, `0; 0; 100` puts the origin 100 mm above the world origin; `0 %, 0 %, 100 %`
+and `x=0 y=0 z=100` work too. With `;` between the numbers you can use a decimal comma:
+`12,5; 0; 0`.
 
 **Angles.** The **X °**, **Y °** and **Z °** fields turn the plane about its origin, starting
 from the floor plan: first about the world X axis, then about Y, then about Z. Press Enter or

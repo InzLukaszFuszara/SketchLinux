@@ -85,9 +85,11 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
 
 ## Płaszczyzny, przekroje i przekształcenia
 
-- Karta **Płaszczyzna** ustawia płaszczyznę szkicu. Pola **X %**, **Y %**, **Z %** to
-  położenie jej początku w procentach skali **100 % =** (przy 100 % = 100 mm `0; 0; 100` to
-  punkt 100 mm nad początkiem układu), a pola **X °**, **Y °**, **Z °** obracają ją wokół
+- Karta **Płaszczyzna** ustawia płaszczyznę szkicu. Pola **X**, **Y**, **Z** to
+  położenie jej początku w aktywnej jednostce: wpisz np. `1 cm`, a w dokumencie w milimetrach
+  pole pokaże `10 mm`; `50 %` to połowa skali **100 % =**. Nowy dokument zaczyna się w
+  jednostce wybranej ostatnio, a zmiana jednostki nie zmienia modelu (pudło 10 mm staje się
+  pudłem 1 cm). Pola **X °**, **Y °**, **Z °** obracają ją wokół
   osi świata (najpierw X, potem Y, potem Z). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
   płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
   i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m` albo `50 %; 50 %`; puste pole

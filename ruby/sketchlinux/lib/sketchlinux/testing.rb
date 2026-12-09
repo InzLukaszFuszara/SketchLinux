@@ -29,12 +29,15 @@ module SketchLinux
 
     # Opens the real window and reports every control it shows (ROADMAP §5.5): Hash with
     # "controls", each with "type", "role", "name_source" ("label", "labelled-by", "content",
-    # "placeholder", "tooltip" or "none"), "text", "tooltip" and "keyboard" (reachable with Tab).
+    # "placeholder", "tooltip" or "none"), "text", "value" (what an entry holds or a drop-down shows), "tooltip" and
+    # "keyboard" (reachable with Tab).
     # Needs a display; without one it runs under `xvfb-run`.
     # @param env [Hash] start-up state, e.g. "SKETCHLINUX_ACTION" => "win.preferences"
-    def a11y_report(locale: "en", size: [1280, 860], env: {}, args: [], binary: @binary)
+    # @param settings [Hash] preferences saved by an earlier run, e.g. "unit" => "cm"
+    def a11y_report(locale: "en", size: [1280, 860], env: {}, args: [], settings: {}, binary: @binary)
       Dir.mktmpdir("sketchlinux-a11y") do |dir|
         report = File.join(dir, "report.json")
+        write_settings(dir, settings) unless settings.empty?
         vars = {
           "GTK_A11Y" => "test", "SKETCHLINUX_A11Y_REPORT" => report, "SKETCHLINUX_NO_WELCOME" => "1",
           "SKETCHLINUX_SIZE" => size.join("x"), "XDG_CONFIG_HOME" => dir, "GSK_RENDERER" => "cairo",
@@ -49,6 +52,14 @@ module SketchLinux
 
         JSON.parse(File.read(report))
       end
+    end
+
+    # Writes the preferences file the program reads from `XDG_CONFIG_HOME`.
+    def write_settings(config_home, settings)
+      folder = File.join(config_home, "sketchlinux")
+      FileUtils.mkdir_p(folder)
+      lines = settings.map { |key, value| "#{key}=#{value}" }
+      File.write(File.join(folder, "settings.ini"), ["[sketchlinux]", *lines, ""].join("\n"))
     end
 
     def lavapipe_icd

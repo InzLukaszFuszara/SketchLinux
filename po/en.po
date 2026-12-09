@@ -2130,20 +2130,11 @@ msgstr "Enter three angles in degrees, e.g. 0; 45; 0"
 msgid "Turn plane"
 msgstr "Turn plane"
 
-msgid "Position (percent of the scale of 100 %)"
-msgstr "Position (percent of the scale of 100 %)"
-
 msgid "Angles"
 msgstr "Angles"
 
-msgid "Position of the plane's origin in percent of the scale of 100 % along"
-msgstr "Position of the plane's origin in percent of the scale of 100 % along"
-
 msgid "Position"
 msgstr "Position"
-
-msgid "Move the origin to the typed percentages"
-msgstr "Move the origin to the typed percentages"
 
 msgid "Angle of the plane about its origin, turning about the world axis"
 msgstr "Angle of the plane about its origin, turning about the world axis"
@@ -2219,3 +2210,9 @@ msgstr "Clicks and the box pick whatever they reach"
 
 msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
 msgstr "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
+
+msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
+msgstr "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
+
+msgid "Move the origin to the typed position"
+msgstr "Move the origin to the typed position"

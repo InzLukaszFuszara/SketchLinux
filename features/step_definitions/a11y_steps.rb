@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Accessibility checks on the real window (GTK's test AT context, ROADMAP §5.5).
 
-def open_window(locale: LOCALE, size: [1280, 860], env: {}, args: [])
+def open_window(locale: LOCALE, size: [1280, 860], env: {}, args: [], settings: {})
   env = { "SKETCHLINUX_SAMPLE" => "torus" }.merge(env)
-  @report = SketchLinux::Testing.a11y_report(locale: locale, size: size, env: env, args: args)
+  @report = SketchLinux::Testing.a11y_report(locale: locale, size: size, env: env, args: args,
+                                             settings: settings)
   expect(@report["at_context"]).to eq("test")
   expect(@report["controls"]).not_to be_empty
 end
@@ -193,4 +194,30 @@ end
 When("the main window opens the {string} sample in {string} with the object {int} selected") do |sample, locale, id|
   open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => sample, "SKETCHLINUX_SELECT" => id.to_s })
   SketchLinux.reset!(locale: locale)
+end
+
+# The plane's origin fields are lengths in the document's unit (ROADMAP §3.1).
+When("the main window opens on the {string} tab in {string} with the plane {string}") do |tab, locale, plane|
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_PLANE" => plane })
+  SketchLinux.reset!(locale: locale)
+end
+
+When("the main window opens on the {string} tab after {string} was chosen as the unit") do |tab, unit|
+  open_window(env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_SAMPLE" => "" }, settings: { "unit" => unit })
+end
+
+Then("the position fields of the plane should show {string}, {string} and {string}") do |*texts|
+  fields = %w[X Y Z].map do |axis|
+    label = "#{SketchLinux.t("Position")} #{axis}"
+    control = @report["controls"].find { _1["label"] == label }
+    expect(control).not_to be_nil, "no control labelled #{label.inspect}"
+    control["value"]
+  end
+  expect(fields).to eq(texts)
+end
+
+Then("the units should be {string}") do |symbol|
+  control = @report["controls"].find { _1["label"] == SketchLinux.t("Units") }
+  expect(control).not_to be_nil
+  expect(control["value"]).to start_with("#{symbol} ")
 end

@@ -255,14 +255,14 @@ impl Inspector {
             ),
         );
         let plane = st.doc.active_plane();
-        let (o, a) = (plane.origin_percent(), plane.angles);
+        let (o, a) = (plane.origin, plane.angles);
         set(
             PLANE,
             &format!(
-                "{} %; {} %; {} % · {}°; {}°; {}°",
-                num(o.x, 2),
-                num(o.y, 2),
-                num(o.z, 2),
+                "{}; {}; {} · {}°; {}°; {}°",
+                len(o.x),
+                len(o.y),
+                len(o.z),
                 num(a.x, 2),
                 num(a.y, 2),
                 num(a.z, 2)
