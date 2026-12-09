@@ -20,7 +20,7 @@ Program jest we wczesnej fazie rozwoju. W wersji 0.3 można:
 Pobierz plik ze [strony wydań](https://github.com/InzLukaszFuszara/SketchLinux/releases):
 
 ```bash
-chmod +x SketchLinux-0.3.0-x86_64.AppImage && ./SketchLinux-0.3.0-x86_64.AppImage
+chmod +x SketchLinux-0.3.1-x86_64.AppImage && ./SketchLinux-0.3.1-x86_64.AppImage
 ```
 
 Na Windows (od wersji 0.3) uruchom instalator `SketchLinux-<wersja>-x86_64-setup.exe`: doda
