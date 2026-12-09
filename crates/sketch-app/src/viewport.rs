@@ -1319,10 +1319,11 @@ impl Viewport {
                 t("Everything else is dimmed and cannot be picked; Esc closes it")
             )
         };
+        // Like the plane and slab announcements, through the description: GTK 4.14's
+        // gtk_accessible_announce() crashes where the accessibility backend has no
+        // announcements (no AT-SPI bus, Windows).
         self.widget
             .update_property(&[gtk::accessible::Property::Description(&text)]);
-        self.widget
-            .announce(&text, gtk::AccessibleAnnouncementPriority::Medium);
         self.state.borrow_mut().description = text;
     }
 

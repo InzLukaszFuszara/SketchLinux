@@ -23,6 +23,17 @@ pub enum PickedKind {
     Edge,
 }
 
+/// Where an object is placed while the scene is built: its parent's world transform, the
+/// ancestor reported as its object (`None` above the open context), how many entries of the
+/// editing path the objects above have matched (`None`: off the path, outside the open
+/// context) and the objects above it.
+struct Place<'a> {
+    world: DAffine3,
+    top: Option<Id>,
+    on_path: Option<usize>,
+    ancestors: &'a [Id],
+}
+
 /// A document flattened for drawing and picking.
 #[derive(Debug, Clone, Default)]
 pub struct Scene {
@@ -44,6 +55,12 @@ pub struct Scene {
     pub triangle_inside: Vec<bool>,
     /// Whether each position lies inside the open context.
     pub vertex_inside: Vec<bool>,
+    /// Objects from the document root down to each placed body (groups, instances and the
+    /// body itself), so an object selected anywhere in the tree — e.g. in the outliner —
+    /// highlights the triangles placed under it.
+    pub placements: Vec<Vec<Id>>,
+    /// Placement (index into `placements`) of each triangle.
+    pub triangle_placements: Vec<u32>,
 }
 
 impl Scene {
@@ -54,25 +71,24 @@ impl Scene {
     pub fn build(st: &DocumentState, editing: &[Id]) -> Self {
         let mut scene = Scene::default();
         for id in st.children(None) {
-            scene.add(st, id, DAffine3::IDENTITY, None, Some(0), editing);
+            let root = Place {
+                world: DAffine3::IDENTITY,
+                top: None,
+                on_path: Some(0),
+                ancestors: &[],
+            };
+            scene.add(st, id, &root, editing);
         }
         scene
     }
 
-    /// `on_path`: how many entries of `editing` the objects above have matched (`None`: off
-    /// the path, outside the open context).
-    fn add(
-        &mut self,
-        st: &DocumentState,
-        id: Id,
-        parent_world: DAffine3,
-        top: Option<Id>,
-        on_path: Option<usize>,
-        editing: &[Id],
-    ) {
+    fn add(&mut self, st: &DocumentState, id: Id, parent: &Place<'_>, editing: &[Id]) {
+        let (parent_world, top, on_path, ancestors) =
+            (parent.world, parent.top, parent.on_path, parent.ancestors);
         let Some(obj) = st.objects.get(&id) else {
             return;
         };
+        let path: Vec<Id> = ancestors.iter().copied().chain([id]).collect();
         if !st.is_visible(id) {
             return;
         }
@@ -102,6 +118,8 @@ impl Scene {
                     self.vertex_objects.push(owner);
                     self.vertex_inside.push(inside);
                 }
+                let placement = self.placements.len() as u32;
+                self.placements.push(path);
                 let (tris, faces) = mesh.triangulate();
                 // A mirrored placement turns the faces inside out: keep them facing outwards.
                 let mirrored = world.matrix3.determinant().is_sign_negative();
@@ -111,6 +129,7 @@ impl Scene {
                     self.triangle_faces.push(ElementRef::Face { body: id, f });
                     self.triangle_objects.push(owner);
                     self.triangle_inside.push(inside);
+                    self.triangle_placements.push(placement);
                 }
                 for (a, b) in mesh.edges() {
                     if let (Some(&ia), Some(&ib)) = (index.get(&a), index.get(&b)) {
@@ -120,13 +139,25 @@ impl Scene {
                 }
             }
             ObjectKind::Group => {
+                let place = Place {
+                    world,
+                    top,
+                    on_path: below,
+                    ancestors: &path,
+                };
                 for child in st.children(Some(id)) {
-                    self.add(st, child, world, top, below, editing);
+                    self.add(st, child, &place, editing);
                 }
             }
             ObjectKind::Instance { definition } => {
+                let place = Place {
+                    world,
+                    top,
+                    on_path: below,
+                    ancestors: &path,
+                };
                 for child in st.children(Some(*definition)) {
-                    self.add(st, child, world, top, below, editing);
+                    self.add(st, child, &place, editing);
                 }
             }
         }
@@ -296,10 +327,14 @@ impl Scene {
         // Only the open placement shows the selection, not other instances of a definition.
         let tri = (0..self.triangle_faces.len() as u32)
             .filter(|&i| {
+                let placement = &self.placements[self.triangle_placements[i as usize] as usize];
                 self.triangle_inside[i as usize]
                     && (selected.contains(&self.triangle_faces[i as usize])
                         || selected
-                            .contains(&ElementRef::Object(self.triangle_objects[i as usize])))
+                            .contains(&ElementRef::Object(self.triangle_objects[i as usize]))
+                        || placement
+                            .iter()
+                            .any(|o| selected.contains(&ElementRef::Object(*o))))
             })
             .collect();
         let ver = (0..self.vertices.len() as u32)

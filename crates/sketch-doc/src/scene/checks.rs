@@ -110,6 +110,13 @@ fn highlights_of_selected_elements_and_objects() {
     );
     let (tris, _, _) = sel(&[ElementRef::Object(Id(300))]);
     assert_eq!(tris, (12..24).collect::<Vec<u32>>());
+    // A body inside a closed group, selected in the outliner, is highlighted too.
+    let (tris, _, _) = sel(&[ElementRef::Object(Id(301))]);
+    assert_eq!(tris, (12..24).collect::<Vec<u32>>());
+    assert_eq!(
+        scene.placements,
+        vec![vec![Id(200)], vec![Id(300), Id(301)]]
+    );
     assert_eq!(
         sel(&[
             ElementRef::Vertex {
