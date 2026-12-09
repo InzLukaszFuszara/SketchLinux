@@ -106,6 +106,8 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   płaszczyzny przekroju przez cały model, równoległe do aktywnej płaszczyzny, co jedną
   głębokość przekroju; ich warstwy pokrywają cały model. Każda płaszczyzna przekroju pamięta swoje
   położenie, obrót, rozmiar i głębokość (widać je po najechaniu na jej wiersz w Strukturze).
+  Włączona w Strukturze płaszczyzna przekroju rysuje swoją własną warstwę, także przy
+  włączonym trybie przekroju albo **Izoluj**.
 - Karta **Modyfikuj** działa na tym, co zaznaczono na karcie **Zaznacz** (kliknięcia w widoku
   nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Skaluj**), wpisz
   wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter. **Odbij** działa od razu po

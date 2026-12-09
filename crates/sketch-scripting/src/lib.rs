@@ -152,6 +152,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.pick",
     "view.select",
     "view.section_style",
+    "view.drawn_section",
     "view.section_outline",
     "view.section_outline_length",
     "view.screenshot",

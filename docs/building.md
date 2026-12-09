@@ -138,7 +138,9 @@ selection elements that vanished.
   the arrows, `tilt_u`, `tilt_w`, `turn_n` for the rings —, `path` of pointer positions,
   `viewport`, `copy`, `elements`) drags it as the window does and returns the transform result
   with the `kind` it made and the `gizmo` afterwards
-- **View**: `view.section_style`,
+- **View**: `view.section_style`, `view.drawn_section` (the cut the view draws: `mode`,
+  `normal`, and its `bottom` and `top` along the normal in mm; a switched-on section plane's
+  own slab, else the section slab on the active plane),
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),
   `view.select`, `view.screenshot`

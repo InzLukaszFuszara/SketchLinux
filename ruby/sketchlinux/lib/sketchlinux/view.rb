@@ -108,6 +108,11 @@ module SketchLinux
     # @param region [:above, :inside, :below]
     def style_of(region) = @client.call("view.section_style", { region: region.to_s })
 
+    # The cut the view draws: the switched-on section plane's slab, else the section slab on
+    # the active plane. Hash with "mode", "normal" and, measured along it from the origin,
+    # "bottom" and "top" (mm); nil values when nothing is cut.
+    def drawn_section = @client.call("view.drawn_section")
+
     # @return [Array<Hash>] polylines with "closed", "length", "points"
     def section_outline = @client.call("view.section_outline")
 

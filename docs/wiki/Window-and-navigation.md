@@ -171,7 +171,10 @@ A **section plane** keeps a cut through the model so you can come back to it. On
 **Plane** tab, and switches it on; it keeps the section slab, centred on the plane and
 reaching half the section depth to either side. While a section plane is on and the section
 mode is **Off**, only what lies in its slab is shown, on both sides of the plane, and both
-cuts are filled with the blue hatched section fill.
+cuts are filled with the blue hatched section fill. With a section mode on (or **Isolate**),
+the view draws the plane's own slab in that mode instead of the slab on the active plane, so
+switching section planes in the outliner always shows the one switched on, with its origin,
+angles and depth.
 
 **Slice into planes** cuts the whole model into section planes in one step, like the slices of
 a scan: parallel to the active plane, one section **Depth** apart and in step with the plane;

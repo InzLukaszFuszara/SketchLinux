@@ -173,8 +173,9 @@ impl ViewState {
         self.doc.state().section_slab()
     }
 
-    /// The cut drawn: the section slab and mode, or, while no section mode is on, the active
-    /// section plane's slab with only its contents (ROADMAP §7 M3.8).
+    /// The cut drawn (ROADMAP §7 M3.8): a switched-on section plane's slab (its origin, angles
+    /// and depth) in the section mode, or, while no mode is on, with only its contents;
+    /// without one, the section slab on the active plane.
     fn cut(&self) -> (Option<Slab>, SectionMode) {
         let st = self.doc.state();
         match (
@@ -186,7 +187,11 @@ impl ViewState {
                 Some((slab, true)) => (Some(slab), SectionMode::Slab),
                 view => (view.map(|v| v.0), SectionMode::Cut),
             },
-            (mode, _) => (self.slab(), mode),
+            (mode, Some(plane)) => match plane.view() {
+                Some((slab, _)) => (Some(slab), mode),
+                None => (self.slab(), mode),
+            },
+            (mode, None) => (self.slab(), mode),
         }
     }
 

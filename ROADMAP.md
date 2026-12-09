@@ -1240,8 +1240,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
 - [x] **Section planes** (slab view: a plane switched on shows only its section slab, both
       sides of it `[MATH-4.1]`, with the section fill; outline export as polylines and SVG;
-      switched on and off in the outliner; export as curves on the plane follows with curves
-      in M4); a new document's slab is one of its unit deep
+      switched on and off in the outliner, also drawn with its own slab while a section mode
+      is on; export as curves on the plane follows with curves in M4); a new document's slab
+      is one of its unit deep
 - [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
       the POV frame with ellipsoid radii (the math stays in `sketch-core`; the soft selection
       with its heat map and radius rings was taken out of the window and the scripting API in

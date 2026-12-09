@@ -29,6 +29,28 @@ Feature: Section planes show their slab and export their outline
     Then no section plane should be active
     And faces above the slab should be drawn normal
 
+  Scenario: Switching section planes draws their slabs, also with a section mode on
+    Given a section plane "Low" at height 30 mm with vector 0 % X, 0 % Y, 0 % Z
+    And a section plane "High" at height 70 mm with vector 0 % X, 0 % Y, 0 % Z
+    And the section display mode is "highlight"
+    When I switch on the section plane "Low"
+    Then the view should draw the slab from 29.5 mm to 30.5 mm in the mode "highlight"
+    When I switch on the section plane "High"
+    Then the view should draw the slab from 69.5 mm to 70.5 mm in the mode "highlight"
+    When I switch off the section plane "High"
+    Then the view should draw the slab of the sketch plane in the mode "highlight"
+
+  Scenario: A section plane keeps its own depth when it is switched on
+    Given the section depth is 4 mm
+    And a section plane "Thick" at height 40 mm with vector 0 % X, 0 % Y, 0 % Z
+    And the section depth is 1 mm
+    When I switch off the section plane "Thick"
+    And I switch on the section plane "Thick"
+    Then the view should draw the slab from 38 mm to 42 mm in the mode "slab"
+    And faces inside the slab should be drawn highlighted
+    When I choose the section display mode "x-ray"
+    Then the view should draw the slab from 38 mm to 42 mm in the mode "x-ray"
+
   @undoable @persist
   Scenario: Moving a section plane
     Given a section plane "Middle" at height 50 mm with vector 0 % X, 0 % Y, 0 % Z
