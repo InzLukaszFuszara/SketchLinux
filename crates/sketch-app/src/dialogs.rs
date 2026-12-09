@@ -289,7 +289,7 @@ pub fn preferences(
         .margin_top(12)
         .build();
     {
-        let (dialog, msg) = (dialog.clone(), t("Copied"));
+        let (dialog, msg, close) = (dialog.clone(), t("Copied"), t("Close"));
         let text = lines
             .iter()
             .map(|(k, v)| format!("{k}: {v}"))
@@ -297,7 +297,7 @@ pub fn preferences(
             .join("\n");
         copy.connect_clicked(move |b| {
             b.clipboard().set_text(&text);
-            dialog.add_toast(adw::Toast::new(&msg));
+            crate::a11y::toast(&dialog, adw::Toast::new(&msg), &close);
         });
     }
     let copy_group = adw::PreferencesGroup::new();

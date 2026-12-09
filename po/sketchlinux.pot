@@ -2260,3 +2260,7 @@ msgstr ""
 
 msgid "{} slice"
 msgstr ""
+
+# The close button of a message (toast) at the bottom of the window
+msgid "Close"
+msgstr ""

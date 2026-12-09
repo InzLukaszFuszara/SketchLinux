@@ -27,6 +27,18 @@ When("the main window opens on the {string} tab and the buttons {string} are pre
   open_window(env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_TOOL" => buttons.delete(" ") })
 end
 
+When("the main window opens on the {string} tab in {string}, the buttons {string} are pressed and Enter is typed") do |tab, locale, buttons|
+  # Enter in the Measurements box applies the chosen tool (Mirror needs no value).
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_TOOL" => buttons.delete(" "),
+                                     "SKETCHLINUX_MEASUREMENTS" => "0" })
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("there should be a control labelled {string}") do |name|
+  labels = @report["controls"].map { _1["label"] }
+  expect(labels).to include(SketchLinux.t(name)), "no control labelled #{name.inspect} among #{labels.compact.inspect}"
+end
+
 Then("the chosen tool should be {string}") do |tool|
   expect(@report["tool"]).to eq(tool)
 end

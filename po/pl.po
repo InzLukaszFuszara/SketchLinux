@@ -2271,3 +2271,7 @@ msgstr "Nic z zaznaczenia nie sięga do przekroju"
 
 msgid "{} slice"
 msgstr "{} – wycinek"
+
+# The close button of a message (toast) at the bottom of the window
+msgid "Close"
+msgstr "Zamknij"

@@ -168,6 +168,20 @@ Feature: Every control can be used with a screen reader and the keyboard
       | move, select                  | select |
 
   @M3
+  Scenario Outline: A message about the Modify tab has a close button with a name
+    # Mirror with nothing selected says "Select something to transform" in a toast when Enter is
+    # pressed; libadwaita leaves the toast's close button without a name.
+    When the main window opens on the "modify" tab in "<locale>", the buttons "mirror" are pressed and Enter is typed
+    Then every control should have an accessible name
+    And every control should be reachable with the keyboard
+    And there should be a control labelled "Close"
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
+
+  @M3
   Scenario Outline: A named plane is deleted from the Plane tab and the floor plan stays
     When the main window opens on the "plane" tab with the plane "<plane>" and the actions "<actions>"
     Then the planes should be "<planes>" with "<active>" active

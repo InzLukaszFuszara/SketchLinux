@@ -2264,3 +2264,7 @@ msgstr "Nothing selected reaches into the section"
 
 msgid "{} slice"
 msgstr "{} slice"
+
+# The close button of a message (toast) at the bottom of the window
+msgid "Close"
+msgstr "Close"

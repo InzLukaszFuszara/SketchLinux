@@ -158,6 +158,8 @@ a localised `message` and the English `data.message_id`.
 | `SKETCHLINUX_THEME=dark` | light, dark or system style |
 | `SKETCHLINUX_SIZE=560x800` | window size |
 | `SKETCHLINUX_ACTION=win.preferences` | run window actions after start, comma-separated (e.g. `win.select-all,win.parametric`) |
+| `SKETCHLINUX_TOOL=move,rotate` | press tool buttons of the Modify tab in order (`select` releases the chosen tool) |
+| `SKETCHLINUX_MEASUREMENTS="0; 0; 10"` | then type this into the Measurements box and press Enter |
 | `SKETCHLINUX_NO_RECOVERY=1` | do not offer to recover autosaves at start |
 | `SKETCHLINUX_AUTOSAVE_EDITS=50` | headless host: autosave after this many edits (`0` turns it off) |
 | `SKETCHLINUX_NO_WELCOME=1` | skip the first-run welcome |

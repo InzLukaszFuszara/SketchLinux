@@ -103,6 +103,79 @@ pub fn describe(w: &impl IsA<gtk::Widget>, text: &str) {
     });
 }
 
+/// Something that shows toasts: the window's overlay or a dialog with its own.
+pub trait ToastHost: IsA<gtk::Widget> {
+    fn add_toast(&self, toast: adw::Toast);
+}
+
+impl ToastHost for adw::ToastOverlay {
+    fn add_toast(&self, toast: adw::Toast) {
+        adw::ToastOverlay::add_toast(self, toast);
+    }
+}
+
+impl ToastHost for adw::PreferencesDialog {
+    fn add_toast(&self, toast: adw::Toast) {
+        adw::prelude::PreferencesDialogExt::add_toast(self, toast);
+    }
+}
+
+/// Shows `toast` in `host` and names its close button `close` (the translated "Close").
+///
+/// libadwaita draws the close button as an icon with neither an accessible label nor a
+/// tooltip, so a screen reader announces only "button". The button is created when the toast
+/// is shown: at once when no other toast is up, otherwise when the one before is dismissed.
+pub fn toast(host: &impl ToastHost, toast: adw::Toast, close: &str) {
+    let root = host.upcast_ref::<gtk::Widget>().clone();
+    let close = close.to_owned();
+    {
+        let (root, close) = (root.downgrade(), close.clone());
+        toast.connect_dismissed(move |_| {
+            // The next toast in the queue is shown after this one is gone.
+            let (root, close) = (root.clone(), close.clone());
+            glib::idle_add_local_once(move || {
+                if let Some(root) = root.upgrade() {
+                    name_toast_close_buttons(&root, &close);
+                }
+            });
+        });
+    }
+    host.add_toast(toast);
+    name_toast_close_buttons(&root, &close);
+}
+
+/// Names every unnamed close button of the toasts shown under `w`.
+fn name_toast_close_buttons(w: &gtk::Widget, close: &str) {
+    if w.type_().name() == "AdwToastWidget" {
+        name_close_button(w, close);
+        return;
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        name_toast_close_buttons(&c, close);
+        child = c.next_sibling();
+    }
+}
+
+/// The toast's buttons are its action button (named by its text) and the close button, an
+/// icon that dismisses the toast (`close_button` in libadwaita's `adw-toast-widget.ui`). A
+/// libadwaita that names it itself keeps its own name.
+fn name_close_button(w: &gtk::Widget, close: &str) {
+    if let Some(b) = w.downcast_ref::<gtk::Button>()
+        && b.icon_name().is_some_and(|i| i == "window-close-symbolic")
+        && !gtk::test_accessible_has_property(b, AccessibleProperty::Label)
+    {
+        name(b, close);
+        b.set_tooltip_text(Some(close));
+        return;
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        name_close_button(&c, close);
+        child = c.next_sibling();
+    }
+}
+
 fn description_of(w: &gtk::Widget) -> Option<String> {
     DESCRIPTIONS.with(|d| {
         d.borrow()

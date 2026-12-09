@@ -899,9 +899,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
     let soft_group = {
-        let toasts = toasts.clone();
+        let (toasts, close) = (toasts.clone(), t("Close"));
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            let toast = adw::Toast::builder().title(message).timeout(4).build();
+            crate::a11y::toast(&toasts, toast, &close);
         });
         soft::soft_group(&viewport, &tt, comma, error)
     };
@@ -934,9 +935,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // ---------------------------------------------------------------- Modify tab
     let (frame_group, frame_label, tools_group, copy_toggle) = {
-        let toasts = toasts.clone();
+        let (toasts, close) = (toasts.clone(), t("Close"));
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            let toast = adw::Toast::builder().title(message).timeout(4).build();
+            crate::a11y::toast(&toasts, toast, &close);
         });
         let (frame, label) = modify::frame_group(&viewport, &tt, comma, error.clone());
         let (tools, copy) = modify::tools_group(&viewport, &tt, error);
@@ -1161,9 +1163,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let history = panels::HistoryPanel::new(&viewport, tt.clone(), panels_changed.clone());
     let timeline = panels::TimelineStrip::new(&viewport, tt.clone(), panels_changed.clone());
     let library = {
-        let toasts = toasts.clone();
+        let (toasts, close) = (toasts.clone(), t("Close"));
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            let toast = adw::Toast::builder().title(message).timeout(4).build();
+            crate::a11y::toast(&toasts, toast, &close);
         });
         crate::library_panel::LibraryPanel::new(
             &viewport,
@@ -1423,9 +1426,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
 
     let show_error = {
-        let toasts = toasts.clone();
+        let (toasts, close) = (toasts.clone(), t("Close"));
         move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build())
+            let toast = adw::Toast::builder().title(message).timeout(4).build();
+            crate::a11y::toast(&toasts, toast, &close);
         }
     };
 
@@ -2975,6 +2979,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
         }
     }
+    if let Some(text) = env("SKETCHLINUX_MEASUREMENTS") {
+        // Types into the Measurements box and presses Enter, after the tools above: Mirror
+        // with nothing selected answers with a toast (a11y checks).
+        measurements.set_text(&text);
+        measurements.emit_activate();
+    }
     if let Some(id) = env("SKETCHLINUX_OPEN").and_then(|v| v.parse().ok()) {
         // Opens a group or instance to edit it in place, by id (screenshots, a11y checks).
         if let Err(e) = viewport.open_editing(sketch_doc::Id(id)) {
@@ -3146,12 +3156,11 @@ fn add_document_actions(
                 };
                 if let Some(label) = done {
                     let verb = if redo { tt("Redone") } else { tt("Undone") };
-                    toasts.add_toast(
-                        adw::Toast::builder()
-                            .title(format!("{verb}: {}", tt(label)))
-                            .timeout(2)
-                            .build(),
-                    );
+                    let toast = adw::Toast::builder()
+                        .title(format!("{verb}: {}", tt(label)))
+                        .timeout(2)
+                        .build();
+                    crate::a11y::toast(&toasts, toast, &tt("Close"));
                 }
                 vp.refresh();
                 vp.notify_document();
@@ -3306,7 +3315,7 @@ fn add_document_actions(
                     st.edit(sketch_doc::Operation::Delete { elements })
                 };
                 if let Err(e) = r {
-                    toasts.add_toast(adw::Toast::new(&tt(e.message_id())));
+                    crate::a11y::toast(&toasts, adw::Toast::new(&tt(e.message_id())), &tt("Close"));
                 }
                 vp.refresh();
                 vp.notify_document();
