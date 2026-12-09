@@ -90,6 +90,9 @@ pub struct Outliner {
     updating: Rc<std::cell::Cell<bool>>,
     /// Groups whose contents are shown (the arrow left of their row points down).
     expanded: Rc<RefCell<BTreeSet<Id>>>,
+    /// What the rows show, so that they are rebuilt only when it changes: rebuilding them
+    /// while one is clicked lost the click and made the chosen row flicker.
+    shown: Rc<RefCell<String>>,
 }
 
 /// One row of the outliner: indent, element, title, subtitle, and for a group whether it is
@@ -147,6 +150,7 @@ impl Outliner {
             changed,
             updating: Rc::default(),
             expanded: Rc::default(),
+            shown: Rc::default(),
         };
         o.connect();
         o
@@ -610,7 +614,24 @@ impl Outliner {
         let selected = st.doc.selection.items().clone();
         drop(st);
 
+        let shown = format!("{query}\n{items:?}\n{sections:?}");
         self.updating.set(true);
+        if *self.shown.borrow() == shown {
+            // Same rows: only the selection follows the document.
+            for (row, e) in self.rows.borrow().iter() {
+                let want = selected.contains(e);
+                if row.is_selected() != want {
+                    if want {
+                        self.list.select_row(Some(row));
+                    } else {
+                        self.list.unselect_row(row);
+                    }
+                }
+            }
+            self.updating.set(false);
+            return;
+        }
+        *self.shown.borrow_mut() = shown;
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
