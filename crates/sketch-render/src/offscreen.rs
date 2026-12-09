@@ -18,7 +18,7 @@ use crate::RenderError;
 
 mod section;
 use crate::geometry::{
-    Adjacency, dashed, diamond, grid_extent, horizon_line, marker, outline_of_faces, slab_outline,
+    Adjacency, dashed, diamond, floor_extent, horizon_line, marker, outline_of_faces, slab_outline,
 };
 use crate::scene::{Element, ElementKind, Pick, Scene, SectionMode};
 use section::{ACCUM_FORMAT, REVEAL_FORMAT, SectionPasses};
@@ -724,7 +724,7 @@ impl OffscreenRenderer {
             10.0
         };
         if scene.grid {
-            let extent = grid_extent(radius, spacing);
+            let extent = floor_extent(radius, spacing, scene.grid_size);
             let mut grid = Vec::new();
             let mut v = -extent;
             while v <= extent + 1e-9 {

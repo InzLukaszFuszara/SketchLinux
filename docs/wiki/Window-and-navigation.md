@@ -196,8 +196,11 @@ Open ☰ → **Preferences** (Ctrl+,).
 
 - **General**: the default unit, the orbit style (free trackball or turntable), orbiting about
   the point under the pointer, and whether to show the welcome tour on the next start.
-- **Appearance**: the colour scheme. By default SketchLinux follows the light or dark style of
-  your desktop.
+- **Appearance**: the colour scheme (by default SketchLinux follows the light or dark style of
+  your desktop), the horizon, silhouettes, the floor grid with the axes, and the floor grid's
+  **spacing** and **size** (its whole width) in the document unit. Type a length such as
+  `50 mm` or `1/2 m` and press Enter; leave a field empty to let the grid follow the unit and
+  the model. The command palette opens this page with **Appearance**.
 - **Diagnostics**: the graphics card, the driver and how frames reach the screen. Use **Copy
   to clipboard** and paste the result into a bug report.
 

@@ -38,7 +38,17 @@ Feature: Every control can be used with a screen reader and the keyboard
       | win.command-palette |
       | win.preferences     |
       | win.diagnostics     |
+      | win.appearance      |
       | win.welcome         |
+
+  Scenario Outline: The size of the floor grid is set in the preferences
+    When the main window opens with the action "win.appearance" in "<locale>"
+    Then there should be controls named "Grid and axes", "Floor grid spacing" and "Floor grid size"
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
 
   Scenario: A narrow window keeps every control named
     When the main window opens in "en" at 560 × 800 px

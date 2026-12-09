@@ -265,6 +265,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 st.horizon = s.horizon;
                 st.silhouettes = s.silhouettes;
                 st.grid = s.grid;
+                st.grid_spacing = s.grid_spacing;
+                st.grid_size = s.grid_size;
                 st.orbit_about_cursor = s.orbit_about_cursor;
                 st.theme = if sm.is_dark() {
                     Theme::Dark
@@ -2734,6 +2736,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         None,
         None,
         move || p(Some("diagnostics")),
+    );
+    // The Appearance page: style, horizon, silhouettes and the floor grid.
+    let p = open_prefs.clone();
+    commands.add(
+        w,
+        "appearance",
+        t("Appearance"),
+        section("Window"),
+        None,
+        None,
+        move || p(Some("appearance")),
     );
     {
         let (win, tt) = (window.clone(), tt.clone());

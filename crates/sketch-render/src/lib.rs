@@ -14,7 +14,7 @@ mod scene;
 
 use std::ffi::CStr;
 
-pub use geometry::{grid_extent, horizon_line, world_per_pixel};
+pub use geometry::{floor_extent, grid_extent, horizon_line, world_per_pixel};
 pub use offscreen::{
     DRM_FORMAT_ABGR8888, DRM_FORMAT_MOD_LINEAR, Diagnostics, DmabufFrame, FrameOutput,
     OffscreenRenderer, RgbaImage, SS, Transfer,

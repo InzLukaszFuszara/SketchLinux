@@ -258,6 +258,8 @@ pub struct Scene<'a> {
     pub grid: bool,
     /// Grid spacing in millimetres (10 mm metric, 25.4 mm US).
     pub grid_spacing: f64,
+    /// Whole width of the floor grid in millimetres; 0 sizes it to the object.
+    pub grid_size: f64,
     /// Active sketch plane, drawn as its own grid unless it is the floor plan.
     pub plane: Option<Frame>,
     /// Draw the active plane's grid (it follows the plane; off hides it).
@@ -305,6 +307,7 @@ impl<'a> Scene<'a> {
             mode: SectionMode::Off,
             grid: true,
             grid_spacing: 10.0,
+            grid_size: 0.0,
             plane: None,
             plane_grid: true,
             plane_size: None,

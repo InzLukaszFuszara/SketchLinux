@@ -2165,3 +2165,12 @@ msgstr "Enter a move as u; w; n, e.g. 0; 0; 50 mm"
 
 msgid "Keep the tool frame when you switch tools"
 msgstr "Keep the tool frame when you switch tools"
+
+msgid "Floor grid spacing"
+msgstr "Floor grid spacing"
+
+msgid "Floor grid size"
+msgstr "Floor grid size"
+
+msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
+msgstr "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"

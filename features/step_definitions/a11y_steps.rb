@@ -54,6 +54,11 @@ When("the main window opens with the action {string}") do |action|
   open_window(env: { "SKETCHLINUX_ACTION" => action })
 end
 
+When("the main window opens with the action {string} in {string}") do |action, locale|
+  open_window(locale: locale, env: { "SKETCHLINUX_ACTION" => action })
+  SketchLinux.reset!(locale: locale)
+end
+
 When("the main window opens the reference file {string} in {string}") do |name, locale|
   open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => "" },
               args: [File.expand_path("../reference/files/#{name}", __dir__)])

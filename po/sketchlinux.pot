@@ -2161,3 +2161,12 @@ msgstr ""
 
 msgid "Keep the tool frame when you switch tools"
 msgstr ""
+
+msgid "Floor grid spacing"
+msgstr ""
+
+msgid "Floor grid size"
+msgstr ""
+
+msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
+msgstr ""

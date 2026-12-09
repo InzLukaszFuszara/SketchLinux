@@ -97,6 +97,16 @@ pub fn grid_extent(radius: f64, spacing: f64) -> f64 {
     ((radius * 1.6 / spacing).ceil() * spacing).max(5.0 * spacing)
 }
 
+/// Half-size of the floor grid: half of `size` (the whole width, mm) rounded up to whole cells
+/// when it is set (> 0), otherwise [`grid_extent`] of the object.
+pub fn floor_extent(radius: f64, spacing: f64, size: f64) -> f64 {
+    if size > 0.0 {
+        ((size / 2.0 / spacing).ceil() * spacing).max(spacing)
+    } else {
+        grid_extent(radius, spacing)
+    }
+}
+
 /// World size of one output pixel at point `p`.
 pub fn world_per_pixel(camera: &Camera, p: DVec3, height: f64) -> f64 {
     let tan = (camera.fov_y_deg.to_radians() / 2.0).tan();
@@ -218,6 +228,17 @@ pub fn horizon_line(camera: &Camera, aspect: f64) -> [f32; 4] {
 mod tests {
     use super::*;
     use sketch_core::StandardView;
+
+    #[test]
+    fn the_floor_grid_is_sized_to_the_model_or_to_the_preference() {
+        // Automatic: 1.6 × the radius in whole cells, at least five cells.
+        assert_eq!(floor_extent(100.0, 10.0, 0.0), 160.0);
+        assert_eq!(floor_extent(1.0, 10.0, 0.0), 50.0);
+        // A set width: half of it, rounded up to whole cells, at least one cell.
+        assert_eq!(floor_extent(100.0, 10.0, 2000.0), 1000.0);
+        assert_eq!(floor_extent(100.0, 10.0, 25.0), 20.0);
+        assert_eq!(floor_extent(100.0, 10.0, 1.0), 10.0);
+    }
 
     #[test]
     fn front_view_horizon_is_horizontal_through_the_eye_level() {

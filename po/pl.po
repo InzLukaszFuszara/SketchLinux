@@ -2172,3 +2172,12 @@ msgstr "Wpisz przesunięcie jako u; w; n, np. 0; 0; 50 mm"
 
 msgid "Keep the tool frame when you switch tools"
 msgstr "Zachowaj układ narzędzia przy zmianie narzędzia"
+
+msgid "Floor grid spacing"
+msgstr "Odstęp siatki podłogi"
+
+msgid "Floor grid size"
+msgstr "Rozmiar siatki podłogi"
+
+msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
+msgstr "Długość, np. 10 mm lub 1/2 m, zatwierdzana klawiszem Enter; puste pole dopasowuje siatkę do modelu i jednostki"

@@ -53,6 +53,10 @@ pub struct Settings {
     pub horizon: bool,
     pub silhouettes: bool,
     pub grid: bool,
+    /// Spacing of the floor grid in mm; `None` follows the unit.
+    pub grid_spacing: Option<f64>,
+    /// Whole width of the floor grid in mm; `None` sizes it to the model.
+    pub grid_size: Option<f64>,
     pub welcome_shown: bool,
     /// The user's component library folders added in the Library panel.
     pub library_folders: Vec<PathBuf>,
@@ -69,6 +73,8 @@ impl Default for Settings {
             horizon: true,
             silhouettes: true,
             grid: true,
+            grid_spacing: None,
+            grid_size: None,
             welcome_shown: false,
             library_folders: Vec::new(),
         }
@@ -116,6 +122,13 @@ impl Settings {
         s.horizon = boolean("horizon", s.horizon);
         s.silhouettes = boolean("silhouettes", s.silhouettes);
         s.grid = boolean("grid", s.grid);
+        let length = |k: &str| {
+            file.double(GROUP, k)
+                .ok()
+                .filter(|v| v.is_finite() && *v > 0.0)
+        };
+        s.grid_spacing = length("grid-spacing");
+        s.grid_size = length("grid-size");
         s.welcome_shown = boolean("welcome-shown", s.welcome_shown);
         if let Ok(list) = file.string_list(GROUP, "library-folders") {
             s.library_folders = list.iter().map(|f| PathBuf::from(f.as_str())).collect();
@@ -153,6 +166,14 @@ impl Settings {
         file.set_boolean(GROUP, "horizon", self.horizon);
         file.set_boolean(GROUP, "silhouettes", self.silhouettes);
         file.set_boolean(GROUP, "grid", self.grid);
+        for (key, value) in [
+            ("grid-spacing", self.grid_spacing),
+            ("grid-size", self.grid_size),
+        ] {
+            if let Some(v) = value {
+                file.set_double(GROUP, key, v);
+            }
+        }
         file.set_boolean(GROUP, "welcome-shown", self.welcome_shown);
         // A string list in the key-file syntax: `;` after each entry, `\` and `;` escaped.
         let folders: String = self
@@ -195,6 +216,8 @@ mod tests {
             horizon: false,
             silhouettes: false,
             grid: false,
+            grid_spacing: Some(25.0),
+            grid_size: Some(2000.0),
             welcome_shown: true,
             library_folders: vec![
                 PathBuf::from("/home/u/Parts"),

@@ -25,7 +25,7 @@ use sketch_doc::{
 };
 use sketch_render::{
     Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
-    grid_extent,
+    floor_extent,
 };
 
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
@@ -140,6 +140,10 @@ pub struct ViewState {
     pub horizon: bool,
     pub silhouettes: bool,
     pub grid: bool,
+    /// Spacing of the floor grid in mm; `None` follows the unit (10 mm, or 1 in).
+    pub grid_spacing: Option<f64>,
+    /// Whole width of the floor grid in mm; `None` sizes it to the model.
+    pub grid_size: Option<f64>,
     pub orbit_about_cursor: bool,
     /// Left drag draws a rubber band (B) instead of orbiting.
     pub box_select: bool,
@@ -161,6 +165,13 @@ pub struct ViewState {
 }
 
 impl ViewState {
+    /// The spacing of the floor grid in mm: the preference, or one step of the unit.
+    pub fn floor_spacing(&self) -> f64 {
+        self.grid_spacing
+            .filter(|s| *s > 0.0)
+            .unwrap_or_else(|| self.unit.grid_spacing_mm())
+    }
+
     fn slab(&self) -> Option<Slab> {
         self.doc.state().section_slab()
     }
@@ -1048,7 +1059,8 @@ impl ViewState {
         let mut scene = Scene::new(&self.doc_scene.mesh, &self.camera);
         (scene.slab, scene.mode) = self.cut();
         scene.grid = self.grid;
-        scene.grid_spacing = self.unit.grid_spacing_mm();
+        scene.grid_spacing = self.floor_spacing();
+        scene.grid_size = self.grid_size.unwrap_or(0.0);
         scene.plane = Some(self.doc.active_plane().frame());
         scene.plane_grid = self.plane_grid;
         scene.plane_size = self.doc.active_plane().size;
@@ -1159,6 +1171,8 @@ impl Viewport {
             horizon: true,
             silhouettes: true,
             grid: true,
+            grid_spacing: None,
+            grid_size: None,
             orbit_about_cursor: true,
             box_select: false,
             band: None,
@@ -2170,7 +2184,7 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
         return;
     }
     let (_, radius) = st.bounds();
-    let extent = grid_extent(radius, st.unit.grid_spacing_mm());
+    let extent = floor_extent(radius, st.floor_spacing(), st.grid_size.unwrap_or(0.0));
     let dark = st.theme == Theme::Dark;
     cr.select_font_face(
         "Sans",
