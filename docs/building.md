@@ -79,20 +79,8 @@ selection elements that vanished.
   `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
   `selection.history` lists each step's `slab`; `view.section_outline_length` returns the
   outline's total length from the GPU compute shader (`gpu`) and the CPU reference (`cpu`)
-- **Soft selection** (ROADMAP §3.8): `selection.set_soft` (an undoable document edit) takes
-  `centre` (`[x, y, z]`, a text such as `"0; 0; 3 m"`, or `"selection"`), `r_in` and `r_out`
-  (mm, `"2 cm"` or `"50 %"`), `profile` (`smoothstep`, `cosine`, `gaussian`, `linear`,
-  `constant`) and `radii` (ellipsoid factors along the active plane's `U`, `W`, `N`; `pov` is
-  refused: the falloff turns with the plane); unset values keep their current setting.
-  `selection.soft` returns the settings, with the plane's `angles` and axes `u`, `w`, `n`
-  and the drawn `rings` (inner, outer: `{centre, radius}`, through the centre, or while a
-  section is shown where the falloff cuts the active plane, `[MATH-8.3]`; `null` where the
-  plane misses it), or `null`;
-  `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
-  selection's bodies (every body when nothing is selected or with `all: true`).
-  `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings
 - **See-through pass** (ROADMAP §3.15): `view.preview_move` (`along`: `u`, `w`, `n` of the
-  soft selection's frame — the active plane's without one — or `[x, y, z]`; `distance` in mm,
+  tool frame — the active plane's unless another is set — or `[x, y, z]`; `distance` in mm,
   `"5 mm"` or `"10 %"`; without `along` the preview ends) previews a move without applying it;
   `view.see_through` returns `selected`, `elsewhere` (selected outside the slab in use),
   `affected` (`element`, `point`, `weight`, `inside`, `moved`), `ghosts` (`reference`,

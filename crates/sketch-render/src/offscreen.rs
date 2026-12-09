@@ -1087,65 +1087,6 @@ impl OffscreenRenderer {
             );
         }
 
-        // Soft selection: heat-map markers by weight band (depth-tested, and faintly seen
-        // through the model), the inner radius ring solid and the outer one dashed.
-        if let Some(soft) = scene.soft {
-            // While a move is previewed the markers sit where the points go.
-            let moved: Vec<(DVec3, f64)> = if scene.see_through.moves.is_empty() {
-                soft.points.to_vec()
-            } else {
-                scene
-                    .see_through
-                    .moves
-                    .iter()
-                    .map(|(_, to, w)| (*to, *w))
-                    .collect()
-            };
-            let mut bands: Vec<Vec<DVec3>> = vec![Vec::new(); crate::HEAT_BANDS + 1];
-            for (pos, w) in &moved {
-                if let Some(b) = crate::heat_band(*w) {
-                    bands[b].extend(marker(camera, *pos, f64::from(oh), 7.0));
-                }
-            }
-            for (b, pts) in bands.iter().enumerate().filter(|(_, p)| !p.is_empty()) {
-                let [r, g, bl] = crate::heat_colour(b as f64 / crate::HEAT_BANDS as f64);
-                add(
-                    &mut vertices,
-                    &mut draws,
-                    pts,
-                    p.lines,
-                    4.0,
-                    [r, g, bl, 1.0],
-                );
-                // Hidden parts: dashed and at reduced intensity.
-                add(
-                    &mut vertices,
-                    &mut draws,
-                    &dashed(pts, 1),
-                    p.overlay,
-                    4.0,
-                    [r, g, bl, 0.45],
-                );
-            }
-            let ring = |r: f64| match soft.section {
-                Some(p) => sketch_core::soft_ring_in_plane(&soft.frame, soft.axes, r, p, 96)
-                    .unwrap_or_default(),
-                None => sketch_core::soft_ring(&soft.frame, soft.axes, r, 96),
-            };
-            let solid: Vec<DVec3> = ring(soft.radii[0])
-                .windows(2)
-                .flat_map(|w| [w[0], w[1]])
-                .collect();
-            let dashed: Vec<DVec3> = ring(soft.radii[1])
-                .windows(2)
-                .step_by(2)
-                .flat_map(|w| [w[0], w[1]])
-                .collect();
-            let colour = [0.80, 0.33, 0.0, 1.0];
-            add(&mut vertices, &mut draws, &solid, p.overlay, 4.0, colour);
-            add(&mut vertices, &mut draws, &dashed, p.overlay, 4.0, colour);
-        }
-
         // See-through items: "selected elsewhere" diamonds, the previewed move and ghosts of
         // earlier slab positions (ROADMAP §3.15 *Rules*). Outlines and shapes, not colour
         // alone; hidden parts dashed at reduced intensity.
@@ -1180,14 +1121,12 @@ impl OffscreenRenderer {
                     4.0,
                     [0.80, 0.33, 0.0, 0.40],
                 );
-                if scene.soft.is_none() {
-                    let ends: Vec<DVec3> = st
-                        .moves
-                        .iter()
-                        .flat_map(|(_, b, _)| marker(camera, *b, f64::from(oh), 7.0))
-                        .collect();
-                    add(&mut vertices, &mut draws, &ends, p.overlay, 4.0, colour);
-                }
+                let ends: Vec<DVec3> = st
+                    .moves
+                    .iter()
+                    .flat_map(|(_, b, _)| marker(camera, *b, f64::from(oh), 7.0))
+                    .collect();
+                add(&mut vertices, &mut draws, &ends, p.overlay, 4.0, colour);
             }
             if !st.ghosts.is_empty() && !mesh.positions.is_empty() {
                 let (c, r) = mesh.bounding_sphere();

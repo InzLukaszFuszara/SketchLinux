@@ -18,7 +18,7 @@ use crate::construct::Construction;
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
-    SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
+    SectionPlane, SelectionSet, Tag, ToolFrame,
 };
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -514,6 +514,23 @@ pub struct LibraryBody {
     pub transform: DAffine3,
 }
 
+/// Data of a feature this version no longer has: whatever an older file holds there is read
+/// and ignored, and nothing is written for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Dropped;
+
+impl Serialize for Dropped {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_unit()
+    }
+}
+
+impl<'de> Deserialize<'de> for Dropped {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        serde::de::IgnoredAny::deserialize(d).map(|_| Dropped)
+    }
+}
+
 /// One edit of the document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -813,12 +830,15 @@ pub enum Operation {
         /// The section plane.
         plane: Id,
     },
-    /// Changes the soft-selection falloff.
+    /// Changed the soft-selection falloff, which version 0.3.2 removed: read from older files
+    /// only, dropped from the timeline when the file is read, and a no-op if applied.
+    #[doc(hidden)]
     SetSoftSelection {
-        /// The new settings.
-        soft: SoftSelection,
+        /// The settings, ignored.
+        soft: Dropped,
     },
-    /// Turns the soft selection off: moves are rigid again.
+    /// Turned the soft selection off; like [`Operation::SetSoftSelection`], read and dropped.
+    #[doc(hidden)]
     ClearSoftSelection,
     /// Sets an object's physics tags for MuJoCo; `None` (or empty tags) removes them.
     SetMjcf {
@@ -956,9 +976,6 @@ impl Operation {
                 Some(self.clone())
             }
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
-            (Operation::SetSoftSelection { .. }, Operation::SetSoftSelection { .. }) => {
-                Some(self.clone())
-            }
             (Operation::SetToolFrame { .. }, Operation::SetToolFrame { .. }) => Some(self.clone()),
             (Operation::SetMjcf { object: o0, .. }, Operation::SetMjcf { object: o1, .. })
                 if o0 == o1 =>
@@ -1639,17 +1656,7 @@ impl Operation {
                 }
                 st.section = section.clone();
             }
-            Operation::SetSoftSelection { soft } => {
-                if !soft.is_valid() {
-                    return Err(DocError::WrongKind);
-                }
-                st.soft = Some(soft.clone());
-            }
-            Operation::ClearSoftSelection => {
-                if st.soft.take().is_none() {
-                    return Err(DocError::NoSuchElement);
-                }
-            }
+            Operation::SetSoftSelection { .. } | Operation::ClearSoftSelection => {}
             Operation::Transform {
                 elements,
                 frame,

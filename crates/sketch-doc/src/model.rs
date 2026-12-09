@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Falloff, Frame, Pov, Slab, SlabMode, Unit, default_scale, soft_distance};
+use sketch_core::{Frame, Pov, Slab, SlabMode, Unit, default_scale};
 
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -391,9 +391,6 @@ pub struct DocumentState {
     /// The section plane that cuts the view; `None` when none does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_section_plane: Option<Id>,
-    /// Soft-selection falloff of the document (ROADMAP §3.8); `None` until it is first set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub soft: Option<SoftSelection>,
     /// The tool frame of the modelling tools (ROADMAP §3.13); `None` follows the active plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_frame: Option<ToolFrame>,
@@ -577,70 +574,6 @@ impl SectionPlane {
     }
 }
 
-/// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
-/// to nothing at `r_out`, measured with ellipsoid factors `radii` along the `U`, `W` and `N`
-/// axes of the active sketch plane — `[MATH-8.1]`, `[MATH-8.2]`. Like the section slab, the
-/// soft selection takes its frame from the plane: turning the plane turns the falloff.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SoftSelection {
-    /// Centre `c` (mm).
-    pub centre: DVec3,
-    /// Inner radius (mm): full strength inside.
-    pub r_in: f64,
-    /// Outer radius (mm): no effect beyond.
-    pub r_out: f64,
-    /// Profile `f(τ)`.
-    #[serde(default)]
-    pub profile: Falloff,
-    /// Ellipsoid factors along `U`, `W`, `N` (`(1, 1, 1)`: a sphere).
-    #[serde(default = "unit_radii")]
-    pub radii: DVec3,
-}
-
-fn unit_radii() -> DVec3 {
-    DVec3::ONE
-}
-
-impl Default for SoftSelection {
-    fn default() -> Self {
-        Self {
-            centre: DVec3::ZERO,
-            r_in: 0.0,
-            r_out: 100.0,
-            profile: Falloff::Smoothstep,
-            radii: DVec3::ONE,
-        }
-    }
-}
-
-impl SoftSelection {
-    /// Whether the settings can be used: finite centre, `0 ≤ r_in ≤ r_out`, positive finite
-    /// ellipsoid factors.
-    pub fn is_valid(&self) -> bool {
-        self.centre.is_finite()
-            && self.r_in.is_finite()
-            && self.r_out.is_finite()
-            && self.r_in >= 0.0
-            && self.r_out >= self.r_in
-            && self.radii.is_finite()
-            && self.radii.min_element() > 0.0
-    }
-
-    /// The falloff frame on `plane`: origin at the centre, the plane's axes.
-    pub fn frame_on(&self, plane: &Plane) -> Frame {
-        Frame {
-            origin: self.centre,
-            ..plane.frame()
-        }
-    }
-
-    /// Weight of a world point in `frame` — `[MATH-8.1]` of the distance `[MATH-8.2]`.
-    pub fn weight_in(&self, frame: &Frame, x: DVec3) -> f64 {
-        self.profile
-            .weight(soft_distance(frame, self.radii, x), self.r_in, self.r_out)
-    }
-}
-
 /// Section display settings (ROADMAP §3.4, §3.15): mode name (`off`, `highlight`, `x-ray`,
 /// `cut`, `slab`), the depth of the section slab and whether only its contents are shown. The
 /// slab itself always lies on the active sketch plane, centred on it: moving or turning the
@@ -707,7 +640,6 @@ impl Default for DocumentState {
             pov_scale: default_scale(Unit::default()),
             section_planes: BTreeMap::new(),
             active_section_plane: None,
-            soft: None,
             tool_frame: None,
             mjcf: None,
         }
@@ -747,12 +679,6 @@ impl DocumentState {
     pub fn section_slab(&self) -> Option<Slab> {
         let plane = self.planes.get(&self.active_plane)?;
         Some(self.section.slab_on(plane))
-    }
-
-    /// The soft selection's falloff frame: its centre with the active plane's axes.
-    pub fn soft_frame(&self) -> Option<Frame> {
-        let plane = self.planes.get(&self.active_plane)?;
-        Some(self.soft.as_ref()?.frame_on(plane))
     }
 
     /// The mesh of a body.
@@ -1019,46 +945,6 @@ impl DocumentState {
             }
         }
         (n > 0).then(|| sum / n as f64)
-    }
-
-    /// Soft-selection weights of the vertices of `bodies` (every placed body for `None`), in
-    /// body and storage order; zero weights included. Bodies inside component definitions are
-    /// placed by their instances and are left out. Empty without soft-selection settings.
-    pub fn soft_weights(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, f64)> {
-        self.soft_points(bodies)
-            .into_iter()
-            .map(|(e, _, w)| (e, w))
-            .collect()
-    }
-
-    /// Like [`Self::soft_weights`], with the world position of each vertex.
-    pub fn soft_points(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, DVec3, f64)> {
-        let (Some(soft), Some(frame)) = (&self.soft, self.soft_frame()) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for (id, o) in &self.objects {
-            let ObjectKind::Body(mesh) = &o.kind else {
-                continue;
-            };
-            let placed = self
-                .ancestors(*id)
-                .iter()
-                .all(|p| self.objects.contains_key(p));
-            if !placed || bodies.is_some_and(|b| !b.contains(id)) {
-                continue;
-            }
-            let t = self.world_transform(*id);
-            for v in &mesh.vertices {
-                let p = t.transform_point3(v.pos);
-                out.push((
-                    ElementRef::Vertex { body: *id, v: v.id },
-                    p,
-                    soft.weight_in(&frame, p),
-                ));
-            }
-        }
-        out
     }
 
     /// Whether an element reaches into a slab: some part of it (for an object, of one of its

@@ -153,7 +153,7 @@ On top of the model SketchLinux draws what you are working on, even where the ou
 hides it. Hidden parts are drawn fainter and **dashed**, so you can tell them from the parts
 you see directly:
 
-- the **selection**, and the soft selection's heat map (see [[Selection]]);
+- the **selection** (see [[Selection]]);
 - the preview of a move: each point's path to where it would go;
 - **selected elsewhere**: once you work with the slab, selected points outside it are marked
   with a blue **diamond** instead of a square, so the points you picked at earlier slab

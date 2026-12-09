@@ -28,7 +28,7 @@ use sketch_doc::file::{self, FileError};
 use sketch_doc::{
     Construction, Distance, DocError, Document, DocumentState, EditReport, ElementRef, Filter,
     FrameSource, Id, Input, Kind, ObjectKind, Operation, Operator, PickMethod, PolyMesh, Section,
-    SelectionError, SetRecipe, SoftSelection, ToolFrame,
+    SelectionError, SetRecipe, ToolFrame,
 };
 
 use crate::view::{View, vec, viewport_param};
@@ -106,10 +106,6 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.undo_step",
     "selection.redo_step",
     "selection.edit_step",
-    "selection.set_soft",
-    "selection.soft",
-    "selection.soft_weights",
-    "selection.clear_soft",
     "set.create",
     "set.list",
     "set.elements",
@@ -380,55 +376,6 @@ fn section_json(st: &sketch_doc::DocumentState) -> Value {
     })
 }
 
-/// Soft-selection settings as JSON (ROADMAP §3.8).
-fn soft_json(st: &sketch_doc::DocumentState, s: &SoftSelection) -> Value {
-    let profile = serde_json::to_value(s.profile)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_lowercase));
-    // The falloff frame is the active plane's: its turn as angles and its axes.
-    let plane = &st.planes[&st.active_plane];
-    let f = plane.frame();
-    // The drawn radius rings: through the centre, or while a section is shown where the
-    // falloff cuts the active plane ([MATH-8.3]); each as its centre and radius in the
-    // ellipsoid's units (null where the plane misses it).
-    let shown = sketch_render::SectionMode::effective(&st.section.mode, st.section.isolate)
-        != sketch_render::SectionMode::Off;
-    let frame = s.frame_on(plane);
-    let ring = |r: f64| {
-        let points = if shown {
-            sketch_core::soft_ring_in_plane(&frame, s.radii, r, plane.origin, 4)
-        } else {
-            Some(sketch_core::soft_ring(&frame, s.radii, r, 4))
-        }?;
-        let centre = points[..4].iter().copied().sum::<DVec3>() / 4.0;
-        let a_u = if s.radii.x > 0.0 { s.radii.x } else { 1.0 };
-        Some(json!({"centre": centre.to_array(), "radius": (points[0] - centre).length() / a_u}))
-    };
-    json!({
-        "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
-        "profile": profile, "radii": s.radii.to_array(), "angles": plane.angles.to_array(),
-        "u": f.u.to_array(), "w": f.w.to_array(), "n": f.n.to_array(),
-        "rings": [ring(s.r_in), ring(s.r_out)],
-    })
-}
-
-/// A falloff profile by name.
-fn profile_param(name: &str) -> Result<sketch_core::Falloff, Value> {
-    use sketch_core::Falloff::*;
-    Ok(match name {
-        "smoothstep" => Smoothstep,
-        "cosine" => Cosine,
-        "gaussian" => Gaussian,
-        "linear" => Linear,
-        "constant" => Constant,
-        _ => {
-            return Err(invalid_params(
-                "profile must be smoothstep, cosine, gaussian, linear or constant",
-            ));
-        }
-    })
-}
-
 /// Turns the slab to `pov` about its reference point: the slab stays where it was and only
 /// its direction changes.
 impl Host {
@@ -641,78 +588,6 @@ impl Host {
             m.extend(e);
         }
         v
-    }
-
-    /// Soft-selection settings from RPC parameters, on top of the current ones. Radii are
-    /// millimetres, or texts with a unit or a percentage of the active plane's 100 %; the
-    /// centre is a point, a text such as `"0; 0; 3 m"`, or `"selection"` (the mean of the
-    /// selected vertices) — also the default the first time.
-    fn soft_input(&self, p: &Value) -> Result<SoftSelection, Value> {
-        let unit = self.st().unit;
-        let scale = self.document.active_plane().scale;
-        let first = self.st().soft.is_none();
-        let mut soft = self.st().soft.clone().unwrap_or_default();
-        let length = |key: &str| -> Result<Option<f64>, Value> {
-            match p.get(key) {
-                None | Some(Value::Null) => Ok(None),
-                Some(Value::String(t)) => parse_length_or_percent(t, unit, scale)
-                    .map(Some)
-                    .map_err(|_| invalid_params(&format!("{key}: e.g. 20 mm, 2 cm or 50 %"))),
-                Some(v) => v
-                    .as_f64()
-                    .map(Some)
-                    .ok_or_else(|| invalid_params(&format!("{key}: a length"))),
-            }
-        };
-        if let Some(r) = length("r_in")? {
-            soft.r_in = r;
-        }
-        if let Some(r) = length("r_out")? {
-            soft.r_out = r;
-        }
-        match p.get("centre") {
-            Some(Value::String(t)) if t == "selection" => {
-                soft.centre = self.selection_centre()?;
-            }
-            Some(v) => match construction_input(v, unit)? {
-                Input::Point(c) => soft.centre = c,
-                _ => return Err(invalid_params("centre: a point or \"selection\"")),
-            },
-            None if first => soft.centre = self.selection_centre().unwrap_or(DVec3::ZERO),
-            None => {}
-        }
-        if let Some(name) = p.get("profile").and_then(Value::as_str) {
-            soft.profile = profile_param(name)?;
-        }
-        if p.get("pov").is_some() {
-            // Like the section slab, the falloff takes its axes from the active plane.
-            return Err(invalid_params(
-                "the soft selection's frame is the active plane's: turn the plane instead",
-            ));
-        }
-        if p.get("radii").is_some() {
-            soft.radii = vec3(p, "radii")?;
-        }
-        if !soft.is_valid() {
-            return Err(self.message_error(
-                "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors",
-            ));
-        }
-        Ok(soft)
-    }
-
-    fn selection_centre(&self) -> Result<DVec3, Value> {
-        self.st()
-            .centre_of(
-                &self
-                    .document
-                    .selection
-                    .items()
-                    .iter()
-                    .copied()
-                    .collect::<Vec<_>>(),
-            )
-            .ok_or_else(|| self.message_error("Select something to centre the soft selection on"))
     }
 
     /// The tool frame described by `tool_frame.set` parameters: `source` (default: the current
@@ -1738,8 +1613,8 @@ impl Host {
                     Some(along) => {
                         let frame = self
                             .st()
-                            .soft_frame()
-                            .or_else(|| self.st().tool_frame().frame())
+                            .tool_frame()
+                            .frame()
                             .unwrap_or_else(|| self.document.active_plane().frame());
                         let dir = match along.as_str() {
                             Some("u") => frame.u,
@@ -2648,32 +2523,6 @@ impl Host {
                 Ok(json!(self.document.parametric))
             }
             "selection.get" => Ok(self.selection_json()),
-            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s))),
-            "selection.set_soft" => {
-                let soft = self.soft_input(p)?;
-                if Some(&soft) != self.st().soft.as_ref() {
-                    self.edit(Operation::SetSoftSelection { soft }, p)?;
-                }
-                Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s)))
-            }
-            "selection.clear_soft" => {
-                if self.st().soft.is_some() {
-                    self.edit(Operation::ClearSoftSelection, p)?;
-                }
-                Ok(Value::Null)
-            }
-            "selection.soft_weights" => {
-                let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
-                let items: Vec<ElementRef> = self.document.selection.items().iter().copied().collect();
-                let bodies = (!all && !items.is_empty()).then(|| self.st().bodies_of(&items));
-                Ok(json!(
-                    self.st()
-                        .soft_weights(bodies.as_ref())
-                        .into_iter()
-                        .map(|(e, w)| json!({"element": e, "weight": w}))
-                        .collect::<Vec<_>>()
-                ))
-            }
             "selection.pick" => {
                 let method = if p.get("elements").is_some() {
                     PickMethod::Elements {

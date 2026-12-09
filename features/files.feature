@@ -77,6 +77,12 @@ Feature: Documents are saved as .skl files
     And the section plane "Slice 3" should pass through (300, 200, 150)
     And the section plane "Slice 3" should record the angles 90°, 0°, 0°, the size 800 mm × 500 mm and the depth 100 mm
 
+  Scenario: The soft selection of a format version 4 file is dropped when it is opened
+    When I open the reference file "v4-soft.skl"
+    Then the timeline should list "add_body, set_plane_origin"
+    And the active sketch plane should be "Floor plan" with its origin at (0, 0, 200)
+    And there should be 1 box
+
   Scenario: The format version 5 reference file keeps the slice its section transform cut out
     When I open the reference file "v5-lift.skl"
     Then there should be 2 boxes

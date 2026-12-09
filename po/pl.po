@@ -1300,74 +1300,8 @@ msgstr "Głębokość warstwy nie może być ujemna"
 msgid "Change soft selection"
 msgstr "Zmień miękkie zaznaczenie"
 
-msgid "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
-msgstr "Miękkie zaznaczenie wymaga 0 ≤ promień wewnętrzny ≤ promień zewnętrzny i dodatnich współczynników osi"
-
-msgid "Select something to centre the soft selection on"
-msgstr "Zaznacz coś, aby wyśrodkować na tym miękkie zaznaczenie"
-
-msgid "Smoothstep"
-msgstr "Gładki krok"
-
-msgid "Cosine"
-msgstr "Cosinus"
-
-msgid "Gaussian"
-msgstr "Gaussa"
-
-msgid "Linear"
-msgstr "Liniowy"
-
-msgid "Constant"
-msgstr "Stały"
-
-msgid "No effect"
-msgstr "Brak wpływu"
-
-msgid "Full strength"
-msgstr "Pełna siła"
-
-msgid "Heat map legend"
-msgstr "Legenda mapy cieplnej"
-
-msgid "Soft"
-msgstr "Miękkie"
-
-msgid "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
-msgstr "Włącz lub wyłącz miękkie zaznaczenie: przesunięcia słabną wraz z odległością od środka; mapa cieplna pokazuje wagi, a pierścienie promieni można przeciągać"
-
-msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
-msgstr "Promień wewnętrzny: pełna siła w środku, np. 10 mm lub 5 % (Enter)"
-
-msgid "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
-msgstr "Promień zewnętrzny: brak wpływu dalej, np. 3 cm lub 25 % (Enter)"
-
-msgid "Inner radius"
-msgstr "Promień wewnętrzny"
-
-msgid "Outer radius"
-msgstr "Promień zewnętrzny"
-
-msgid "How the strength fades between the radii"
-msgstr "Jak siła zanika między promieniami"
-
-msgid "Falloff profile"
-msgstr "Profil zaniku"
-
-msgid "Centre"
-msgstr "Środek"
-
-msgid "Centre the soft selection on the selection"
-msgstr "Wyśrodkuj miękkie zaznaczenie na zaznaczeniu"
-
 msgid "Inner"
 msgstr "Wewn."
-
-msgid "Outer"
-msgstr "Zewn."
-
-msgid "Soft selection"
-msgstr "Miękkie zaznaczenie"
 
 # Milestone M3.8: section planes.
 

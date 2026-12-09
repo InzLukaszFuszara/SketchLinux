@@ -1232,8 +1232,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       switched on and off in the outliner; export as curves on the plane follows with curves
       in M4); a new document's slab is one of its unit deep
 - [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
-      the POV frame with ellipsoid radii, heat map, on-canvas radius rings (the soft selection
-      carries its own POV until the tool frame arrives)
+      the POV frame with ellipsoid radii (the math stays in `sketch-core`; the soft selection
+      with its heat map and radius rings was taken out of the window and the scripting API in
+      0.3.2, until a tool deforms the model with it)
 - [x] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
 - [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)

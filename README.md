@@ -13,7 +13,7 @@ with Vulkan and scriptable in Ruby.
 > - sketch planes placed in the document's unit, turned by angles and sized, and construction planes;
 > - a tool frame with Move, Rotate, Scale, Mirror and Array;
 > - section slabs and section planes with five display modes and a see-through pass;
-> - soft selection, and editing groups and components in place;
+> - editing groups and components in place;
 > - a component library, and export to MuJoCo (MJCF);
 > - an installer for Windows.
 >

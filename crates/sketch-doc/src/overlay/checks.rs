@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use sketch_core::{Falloff, Pov, SlabMode};
+use sketch_core::{Pov, SlabMode};
 
 use super::*;
-use crate::model::{Id, Object, ObjectKind, SoftSelection};
+use crate::model::{Id, Object, ObjectKind};
 use crate::pick::SlabPick;
 use crate::polymesh::PolyMesh;
 
@@ -111,55 +111,7 @@ fn marker_points_of_elements() {
 }
 
 #[test]
-fn soft_weights_and_the_previewed_move() {
-    let mut st = with_box();
-    st.soft = Some(SoftSelection {
-        r_in: 0.0,
-        r_out: 20.0,
-        profile: Falloff::Linear,
-        ..SoftSelection::default()
-    });
-    let sel = Selection::default();
-    let slab = floor_slab(0.0, 4.0);
-    let delta = DVec3::new(0.0, 0.0, 4.0);
-    let s = see_through(
-        &st,
-        &sel,
-        Some(&slab),
-        Some(DAffine3::from_translation(delta)),
-    );
-    // The far corner (√300 ≈ 17.3) is still weighted; every corner has a weight above 0.
-    assert_eq!(s.affected.len(), 8);
-    let origin = s.affected.iter().find(|m| m.point == DVec3::ZERO).unwrap();
-    assert_eq!(origin.weight, 1.0);
-    assert_eq!(origin.moved, delta);
-    assert!(origin.inside);
-    let x = s
-        .affected
-        .iter()
-        .find(|m| m.point == DVec3::X * 10.0)
-        .unwrap();
-    assert_eq!(x.weight, 0.5);
-    assert_eq!(x.moved, DVec3::new(10.0, 0.0, 2.0));
-    let top = s
-        .affected
-        .iter()
-        .find(|m| m.point == DVec3::Z * 10.0)
-        .unwrap();
-    assert!(!top.inside);
-    // Points with no weight are left out.
-    st.soft.as_mut().unwrap().r_out = 12.0;
-    let s = see_through(&st, &sel, None, None);
-    assert_eq!(s.affected.len(), 4);
-    assert!(
-        s.affected
-            .iter()
-            .all(|m| m.moved == m.point && m.weight > 0.0)
-    );
-}
-
-#[test]
-fn a_move_without_soft_selection_moves_the_selected_vertices() {
+fn a_previewed_move_moves_the_selected_vertices() {
     let st = with_box();
     let mut sel = Selection::default();
     let m = st.mesh(BOX).unwrap();

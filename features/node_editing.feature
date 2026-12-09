@@ -10,7 +10,7 @@ Feature: Node editing on the sketch plane
     Then it should have fewer than 40 nodes
     And its maximum deviation from the original should be at most 0.5 mm
 
-  Scenario: Node sculpting uses the soft-selection falloff
+  Scenario: Node sculpting fades the drag with the distance from the dragged node
     Given a straight curve with 21 evenly spaced nodes along u
     And node sculpting with inner radius 2 nodes and outer radius 6 nodes
     When I Alt-drag the middle node by 10 mm along w

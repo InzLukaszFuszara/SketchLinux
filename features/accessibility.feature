@@ -145,12 +145,13 @@ Feature: Every control can be used with a screen reader and the keyboard
       | pl     | X-ray |
 
   @M3
-  Scenario Outline: The soft selection radii can be typed with a screen reader
+  Scenario Outline: The Select tab is reachable with a screen reader and has no soft selection
     When the main window opens on the "select" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls labelled "Inner radius", "Outer radius" and "Falloff profile"
-    And there should be controls named "Soft", "Centre" and "Box select"
+    And there should be controls named "Box select"
+    And there should be no control labelled "Outer radius"
+    And there should be no control named "Soft selection"
 
     Examples:
       | locale |

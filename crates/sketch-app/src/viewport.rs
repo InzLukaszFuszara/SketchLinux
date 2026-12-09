@@ -21,11 +21,11 @@ use sketch_core::construction::{
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, FrameSource, Operation, Operator, PickMethod,
-    Section, SoftSelection, ToolFrame, TransformKind,
+    Section, ToolFrame, TransformKind,
 };
 use sketch_render::{
-    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
-    Transfer, grid_extent,
+    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
+    grid_extent,
 };
 
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
@@ -125,15 +125,9 @@ pub struct ViewState {
     pub gizmo_hover: Option<GizmoHandle>,
     /// Transforms keep the original and change a copy (the Copy toggle of the Modify tab).
     pub copy: bool,
-    /// Weighted points of the soft selection (world position, weight).
-    pub soft_points: Vec<(DVec3, f64)>,
-    /// Draw the soft selection's heat map and radius rings.
-    pub heat_map: bool,
     /// "Selected elsewhere" points and ghosts of earlier slab positions (ROADMAP §3.15).
     pub see_through: sketch_doc::overlay::SeeThrough,
     elsewhere: Vec<DVec3>,
-    /// The radius ring being dragged: 0 inner, 1 outer.
-    ring_drag: Option<usize>,
     /// Display and input unit.
     pub unit: Unit,
     /// The unit angles are typed and shown in (stored in degrees).
@@ -241,16 +235,6 @@ impl ViewState {
         self.unit = st.unit;
         self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
         self.slab_depth = st.section.depth;
-        self.soft_points = if st.soft.is_some() {
-            let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
-            let bodies = (!items.is_empty()).then(|| st.bodies_of(&items));
-            st.soft_points(bodies.as_ref())
-                .into_iter()
-                .map(|(_, p, w)| (p, w))
-                .collect()
-        } else {
-            Vec::new()
-        };
         let (tri, ver, edg) = self.doc_scene.highlight(self.doc.selection.items());
         let el = |kind, index| Element { kind, index };
         self.selected = tri
@@ -737,122 +721,6 @@ impl ViewState {
         .map(|_| ())
     }
 
-    /// Changes the soft selection (a recorded step; `merge` joins a drag into one step).
-    pub fn edit_soft(
-        &mut self,
-        f: impl FnOnce(&mut SoftSelection),
-        merge: bool,
-    ) -> Result<(), DocError> {
-        let first = self.doc.state().soft.is_none();
-        let mut soft = self.doc.state().soft.clone().unwrap_or_default();
-        if first && let Some(c) = self.selection_centre() {
-            soft.centre = c;
-        }
-        f(&mut soft);
-        if Some(&soft) == self.doc.state().soft.as_ref() {
-            return Ok(());
-        }
-        let op = Operation::SetSoftSelection { soft };
-        if merge {
-            self.edit_merging(op)
-        } else {
-            self.edit(op)
-        }
-        .map(|_| ())
-    }
-
-    /// Mean world position of the selected vertices.
-    pub fn selection_centre(&self) -> Option<DVec3> {
-        let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
-        self.doc.state().centre_of(&items)
-    }
-
-    /// The section plane the soft selection's rings lie on while a section is shown: the
-    /// active plane's origin (`None` without a section).
-    fn soft_section_point(&self) -> Option<DVec3> {
-        (self.mode != SectionMode::Off).then(|| self.doc.active_plane().origin)
-    }
-
-    /// The radius rings of the soft selection (0 inner, 1 outer) in world coordinates: through
-    /// its centre, or while a section is shown where its falloff cuts the active plane
-    /// (`[MATH-8.3]`; a ring the plane misses is left out).
-    fn soft_rings(&self) -> Vec<(usize, Vec<DVec3>)> {
-        let st = self.doc.state();
-        let (Some(soft), Some(frame)) =
-            (st.soft.as_ref().filter(|_| self.heat_map), st.soft_frame())
-        else {
-            return Vec::new();
-        };
-        let section = self.soft_section_point();
-        [soft.r_in, soft.r_out]
-            .iter()
-            .enumerate()
-            .filter_map(|(k, r)| {
-                let ring = match section {
-                    Some(p) => sketch_core::soft_ring_in_plane(&frame, soft.radii, *r, p, 96)?,
-                    None => sketch_core::soft_ring(&frame, soft.radii, *r, 96),
-                };
-                Some((k, ring))
-            })
-            .collect()
-    }
-
-    /// The radius ring under a logical pointer position (0 inner, 1 outer).
-    fn ring_at(&self, x: f64, y: f64) -> Option<usize> {
-        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
-        let shapes: Vec<(GizmoHandle, Vec<DVec3>)> = self
-            .soft_rings()
-            .into_iter()
-            .map(|(k, ring)| {
-                (
-                    if k == 0 {
-                        GizmoHandle::U
-                    } else {
-                        GizmoHandle::W
-                    },
-                    ring,
-                )
-            })
-            .collect();
-        gizmo_handle_at(
-            &shapes,
-            |p| self.camera.project(p, w, h),
-            x,
-            y,
-            f64::from(PICK_RADIUS),
-        )
-        .map(|tag| usize::from(tag == GizmoHandle::W))
-    }
-
-    /// Drags a radius ring to the pointer: the inner radius stays within the outer one.
-    fn drag_ring(&mut self, ring: usize, x: f64, y: f64) -> Result<(), DocError> {
-        let Some(soft) = self.doc.state().soft.clone() else {
-            return Ok(());
-        };
-        let (Some(frame), ray) = (self.doc.state().soft_frame(), self.ray_at(x, y)) else {
-            return Ok(());
-        };
-        let r = match self.soft_section_point() {
-            Some(p) => {
-                sketch_core::ring_radius_in_plane(&frame, soft.radii, p, ray.origin, ray.dir)
-            }
-            None => sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir),
-        };
-        let Some(r) = r else {
-            return Ok(());
-        };
-        self.edit_soft(
-            |s| {
-                if ring == 0 {
-                    s.r_in = r.min(s.r_out);
-                } else {
-                    s.r_out = r.max(s.r_in);
-                }
-            },
-            true,
-        )
-    }
-
     /// Chooses where clicks and region picks reach; the section scope shows the slab.
     pub fn set_scope(&mut self, scope: sketch_doc::Scope) -> Result<(), DocError> {
         if scope == sketch_doc::Scope::InSection {
@@ -1193,21 +1061,6 @@ impl ViewState {
             moves: &[],
             ghosts: &self.see_through.ghosts,
         };
-        scene.soft = self
-            .doc
-            .state()
-            .soft
-            .as_ref()
-            .filter(|_| self.heat_map)
-            .and_then(|s| {
-                Some(SoftOverlay {
-                    points: &self.soft_points,
-                    frame: self.doc.state().soft_frame()?,
-                    radii: [s.r_in, s.r_out],
-                    axes: s.radii,
-                    section: self.soft_section_point(),
-                })
-            });
         scene
     }
 
@@ -1289,11 +1142,8 @@ impl Viewport {
             transform_drag: None,
             gizmo_hover: None,
             copy: false,
-            soft_points: Vec::new(),
-            heat_map: true,
             see_through: sketch_doc::overlay::SeeThrough::default(),
             elsewhere: Vec::new(),
-            ring_drag: None,
             unit: Unit::Millimetre,
             angle_unit: sketch_core::AngleUnit::Degree,
             locale: "en".into(),
@@ -1843,8 +1693,6 @@ impl Viewport {
                     let frame = st.gizmo_frame();
                     st.gizmo_drag = Some((handle, frame, ray));
                 }
-            } else if g.current_button() == 1 {
-                st.ring_drag = st.ring_at(x, y);
             }
             let start = st.camera.begin_drag(x, y, w, h);
             let band = st.box_select && g.current_button() == 1;
@@ -1865,21 +1713,6 @@ impl Viewport {
                 let mut st = this.state.borrow_mut();
                 let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
                 let Some(mut d) = st.drag else { return };
-                if let Some(ring) = st.ring_drag {
-                    // Radius rings: the dragged radius follows the pointer on the ring's plane;
-                    // the whole drag merges into one undo step.
-                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
-                    st.drag = Some(d);
-                    if d.moving
-                        && let Err(e) = st.drag_ring(ring, d.x0 + dx, d.y0 + dy)
-                    {
-                        eprintln!("soft ring: {}", e.message_id());
-                    }
-                    drop(st);
-                    this.refresh();
-                    this.notify_document();
-                    return;
-                }
                 if let Some(t) = st
                     .transform_drag
                     .as_ref()
@@ -1997,15 +1830,10 @@ impl Viewport {
         drag.connect_drag_end(move |g, dx, dy| {
             let ended = this.state.borrow_mut().drag.take();
             let gizmo = this.state.borrow_mut().gizmo_drag.take();
-            let ring = this.state.borrow_mut().ring_drag.take();
             if this.state.borrow().transform_drag.is_some() {
                 this.state.borrow_mut().finish_transform();
                 this.refresh();
                 this.notify_document();
-                return;
-            }
-            if ring.is_some() && ended.is_some_and(|d| d.moving) {
-                this.state.borrow_mut().doc.end_merge();
                 return;
             }
             if gizmo.is_some() {
