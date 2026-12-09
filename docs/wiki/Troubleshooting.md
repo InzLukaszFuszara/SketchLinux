@@ -58,7 +58,7 @@ focus. Click the view and try again.
   edge.
 - A **locked** or **hidden** tag keeps elements from being selected (see
   [[Groups, components and tags]]).
-- In the section modes **Cut** and **Slab**, hidden parts cannot be picked.
+- In the section mode **Cut**, or with **Isolate** on, hidden parts cannot be picked.
 - Parts inside a component instance cannot be picked yet; the click picks the whole instance.
 
 ## Settings

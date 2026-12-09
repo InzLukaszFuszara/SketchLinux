@@ -26,20 +26,20 @@ pub fn clip_distances(slab: &Slab, x: DVec3) -> (f64, f64) {
 pub const MAX_SERIES: usize = 1000;
 
 /// Offsets along the normal of the planes of a series through a model that spans `lo ..= hi`
-/// along it, `depth` apart and in step with the plane at offset 0 — `[MATH-15.3]`:
-/// `t_k = k·D` for every whole `k` with `lo ≤ k·D ≤ hi` (a relative tolerance of 1e-9 keeps
-/// planes that touch the ends). `None` when `depth` is not a positive finite length, the span
-/// is not finite or the series would hold more than [`MAX_SERIES`] planes.
+/// along it, `depth` apart and in step with the plane at offset 0 — `[MATH-15.3]`: every
+/// section plane holds the slab `k·D − D/2 … k·D + D/2` centred on it, and the series is
+/// `t_k = k·D` for every whole `k` whose slab overlaps the span, `⌊lo/D − ½⌋ + 1 ≤ k ≤
+/// ⌈hi/D + ½⌉ − 1`, so the slabs cover the whole model; a flat model on the border of two
+/// slabs gets the one above (a relative tolerance of 1e-9 drops slabs that only touch the
+/// ends). `None` when `depth` is not a positive finite length, the span is not finite or the
+/// series would hold more than [`MAX_SERIES`] planes.
 pub fn series_offsets(lo: f64, hi: f64, depth: f64) -> Option<Vec<f64>> {
     if !(depth > 0.0 && depth.is_finite() && lo.is_finite() && hi.is_finite()) || lo > hi {
         return None;
     }
     let eps = 1e-9;
-    let first = (lo / depth - eps).ceil();
-    let last = (hi / depth + eps).floor();
-    if last < first {
-        return Some(Vec::new());
-    }
+    let first = (lo / depth - 0.5 + eps).floor() + 1.0;
+    let last = ((hi / depth + 0.5 - eps).ceil() - 1.0).max(first);
     if last - first + 1.0 > MAX_SERIES as f64 {
         return None;
     }
@@ -446,14 +446,17 @@ mod tests {
 
     #[test]
     fn a_series_keeps_step_with_the_plane_and_spans_the_model() {
-        // Cylinder 0..100 mm, plane at 50, depth 4: offsets -48 … 48.
+        // Cylinder 0..100 mm, plane at 50, depth 4: offsets -48 … 48, slabs -50 … 50.
         let t = series_offsets(-50.0, 50.0, 4.0).unwrap();
         assert_eq!(t.len(), 25);
         assert_eq!((t[0], t[12], t[24]), (-48.0, 0.0, 48.0));
-        // Planes that touch the ends are kept.
+        // Planes at the ends hold the ends in their slabs.
         assert_eq!(series_offsets(-8.0, 8.0, 4.0).unwrap().len(), 5);
-        // A span between two planes holds none.
-        assert!(series_offsets(1.0, 3.0, 4.0).unwrap().is_empty());
+        // A span between two planes is held by both of their slabs.
+        assert_eq!(series_offsets(1.0, 3.0, 4.0).unwrap(), vec![0.0, 4.0]);
+        // A slab that only touches an end is left out; a flat model on a border gets one.
+        assert_eq!(series_offsets(-6.0, 2.0, 4.0).unwrap(), vec![-4.0, 0.0]);
+        assert_eq!(series_offsets(2.0, 2.0, 4.0).unwrap(), vec![4.0]);
         assert_eq!(series_offsets(0.0, 1.0, 0.0), None);
         assert_eq!(series_offsets(0.0, 1.0, f64::NAN), None);
         assert_eq!(series_offsets(2.0, 1.0, 1.0), None);

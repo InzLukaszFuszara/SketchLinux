@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 @M3
-Feature: Section planes cut the view and export their outline
+Feature: Section planes show their slab and export their outline
   As a designer
   I want to keep named cuts through my object and switch between them
   So that I can look inside it and draw from its sections
@@ -10,12 +10,13 @@ Feature: Section planes cut the view and export their outline
     Given a woven cylinder of radius 20 mm and height 100 mm with 2 mm density
 
   @undoable @persist
-  Scenario: Adding a section plane cuts the view above it
+  Scenario: Adding a section plane shows its whole slab, on both sides of it
     When I add a section plane "Middle" at height 50 mm with vector 0 % X, 0 % Y, 0 % Z
     Then the document should list the section plane "Middle"
     And the section plane "Middle" should be active
     And faces above the slab should be drawn hidden
-    And faces below the slab should be drawn normal
+    And faces inside the slab should be drawn highlighted
+    And faces below the slab should be drawn hidden
 
   @undoable @persist
   Scenario: Switching section planes on and off
@@ -72,6 +73,7 @@ Feature: Section planes cut the view and export their outline
     When I slice the model into section planes
     Then the section planes should lie where the oracle puts a series 4 mm apart through the model
     And there should be 25 section planes from height 2 mm to 98 mm
+    And their slabs should cover the model from 0 mm to 100 mm
     And no section plane should be active
     And every section plane should record the sketch plane's angles and size and the depth 4 mm
 
@@ -88,6 +90,16 @@ Feature: Section planes cut the view and export their outline
     When I add a section plane "Tilted" on the sketch plane
     Then the section plane "Tilted" should pass through (0, 0, 50)
     And the section plane "Tilted" should record the angles 30°, 0°, 45°, the size 120 mm × 80 mm and the depth 6 mm
+
+  Scenario: The slabs of a series cover a model that ends between two planes
+    Given the sketch plane at height 20 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 30 mm
+    When I slice the model into section planes
+    Then there should be 5 section planes from height -10 mm to 110 mm
+    And their slabs should cover the model from 0 mm to 100 mm
+
+  Scenario: A new document's section is one of its unit deep
+    Given a new empty document in "cm"
+    Then the section depth should be 10 mm
 
   Scenario: A series of more than 1000 planes is refused
     When I try to slice the model into section planes "0.05 mm" apart

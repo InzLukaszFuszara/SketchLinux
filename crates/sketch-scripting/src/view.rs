@@ -282,11 +282,15 @@ impl View {
         self.section_slab
     }
 
-    /// What cuts the view: the section display, or else the active section plane (*Cut*
-    /// with a single plane: everything in front of it is removed and the cut is capped).
+    /// What cuts the view: the section display, or else the active section plane: the slab
+    /// it was made with, both sides of it, with only its contents (*Cut* for a plane without
+    /// a depth: everything in front of it is removed and the cut is capped).
     fn cut(&self) -> (Option<Slab>, SectionMode) {
         match (self.mode(), &self.section_plane) {
-            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (SectionMode::Off, Some(plane)) => match plane.view() {
+                Some((slab, true)) => (Some(slab), SectionMode::Slab),
+                view => (view.map(|v| v.0), SectionMode::Cut),
+            },
             (mode, _) => (self.slab(), mode),
         }
     }

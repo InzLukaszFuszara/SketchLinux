@@ -123,14 +123,15 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **Highlight** | The slab is highlighted, the rest is dimmed |
 | **X-ray** | The model is see-through; the slab stays solid |
 | **Cut** | Everything above the slab is removed |
-| **Slab** | Only the slab is shown |
 
+**Isolate** next to the depth shows only the slab, whatever the mode.
 **Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
 it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
-tab or type it in the Measurements box, for example `4 mm`; move or turn the plane on the
+tab or type it in the Measurements box, for example `4 mm`; a new document's slab is one of
+its unit deep (1 mm, 1 cm, 1 in …); move or turn the plane on the
 **Plane** tab to move the slab.
 Parts that a section hides cannot be selected, and a click reaches what lies behind them:
-in **Cut** or **Slab** mode you can pick the inside of the model.
+in **Cut** mode or with **Isolate** on you can pick the inside of the model.
 
 Where a closed model is cut, the cut face is filled with blue and hatched with diagonal
 lines, so you can tell it apart without relying on colour. A model that is not closed (for
@@ -165,13 +166,15 @@ you see directly:
 
 A **section plane** keeps a cut through the model so you can come back to it. On the
 **Section** tab, **Add section plane** places one on the active plane, the one chosen on the
-**Plane** tab, and switches it on; the slab lies on the same plane. While a section plane is
-on and the section mode is **Off**, everything in front of the plane is hidden and the cut is filled with the blue hatched section
-fill, as in the **Cut** mode.
+**Plane** tab, and switches it on; it keeps the section slab, centred on the plane and
+reaching half the section depth to either side. While a section plane is on and the section
+mode is **Off**, only what lies in its slab is shown, on both sides of the plane, and both
+cuts are filled with the blue hatched section fill.
 
 **Slice into planes** cuts the whole model into section planes in one step, like the slices of
-a scan: parallel to the active plane, one section **Depth** apart and in step with the plane,
-from one end of the model to the other (at most 1000). None of them is switched on; switch the
+a scan: parallel to the active plane, one section **Depth** apart and in step with the plane;
+their slabs follow on from each other and cover the model from one end to the other, also
+where it ends between two planes (at most 1000). None of them is switched on; switch the
 one you want in the outliner. One Ctrl+Z removes the whole series.
 
 Every section plane remembers where it was made: its origin, the turn (angles) and size of the

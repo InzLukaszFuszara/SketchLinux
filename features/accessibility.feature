@@ -134,12 +134,14 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls named "Slice forward", "Follow view" and "Select in slab"
+    And there should be controls named "Slice forward", "Follow view" and "Isolate"
+    And there should be no control named "Select in slab"
+    And there should be no control named "Slab"
     And the 3D view should announce the section mode "<mode>" and the slab keys
 
     Examples:
       | locale | mode  |
-      | en     | Slab  |
+      | en     | Cut   |
       | pl     | X-ray |
 
   @M3

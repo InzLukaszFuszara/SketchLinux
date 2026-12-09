@@ -176,3 +176,18 @@ Then("there should be {int} section planes named {string} to {string}") do |n, f
   expect(names.size).to eq(n)
   expect([names.first, names.last]).to eq([first, last])
 end
+
+Then("their slabs should cover the model from {float} mm to {float} mm") do |lo, hi|
+  slabs = doc.section_planes.map { [_1.origin[2] - (_1.depth / 2), _1.origin[2] + (_1.depth / 2)] }.sort
+  expect(slabs.first[0]).to be <= lo
+  expect(slabs.last[1]).to be >= hi
+  slabs.each_cons(2) { |(_, top), (bottom, _)| expect(bottom).to be_within(1e-9).of(top) }
+end
+
+Given("a new empty document in {string}") do |unit|
+  SketchLinux.reset!(locale: LOCALE, unit: unit)
+end
+
+Then("the section depth should be {float} mm") do |mm|
+  expect(doc.view.slab.depth).to be_within(1e-9).of(mm)
+end

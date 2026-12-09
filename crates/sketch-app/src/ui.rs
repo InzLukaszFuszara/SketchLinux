@@ -622,9 +622,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     );
 
     // ---------------------------------------------------------------- Section tab
-    let mode_icons = ["○", "◐", "◌", "◒", "▤"];
+    let mode_icons = ["○", "◐", "◌", "◒"];
     let mut mode_buttons: Vec<gtk::ToggleButton> = Vec::new();
-    for (mode, icon) in SectionMode::ALL.iter().zip(mode_icons) {
+    for (mode, icon) in SECTION_MODES.iter().zip(mode_icons) {
         let b = ribbon_toggle(
             icon,
             &t(mode.name()),
@@ -669,15 +669,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &t("Turn the active plane and its slab to face the camera"),
     );
     follow_view.set_action_name(Some("win.slab-follow-view"));
-    let select_slab = ribbon_button(
-        "⬚",
-        &t("Select in slab"),
-        &format!(
-            "{} (Shift+S)",
-            t("Add everything inside the slab to the selection, with the filter")
-        ),
-    );
-    select_slab.set_action_name(Some("win.select-in-slab"));
     let add_section_plane = ribbon_button(
         "⊘",
         &t("Add section plane"),
@@ -713,7 +704,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     follow_view.upcast_ref(),
                 ],
             ),
-            group(&t("Pick"), &[select_slab.upcast_ref()]),
             group(
                 &t("Section planes"),
                 &[add_section_plane.upcast_ref(), section_series.upcast_ref()],
@@ -1271,7 +1261,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let st = vp.state.borrow();
             // Controls follow the document (undo, open, timeline edits) without re-applying.
             syncing.set(true);
-            if let Some(i) = SectionMode::ALL.iter().position(|m| *m == st.mode)
+            if let Some(i) = SECTION_MODES.iter().position(|m| *m == shown_mode(&st))
                 && !mode_buttons[i].is_active()
             {
                 mode_buttons[i].set_active(true);
@@ -1363,7 +1353,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
             let section = &st.doc.state().section;
             syncing.set(true);
-            isolate_toggle.set_active(section.isolate);
+            // A document stored in the Slab mode isolates (the tab offers Isolate for it).
+            isolate_toggle.set_active(section.isolate || section.mode == "slab");
             syncing.set(false);
         })
     };
@@ -1834,10 +1825,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         isolate_toggle.connect_toggled(move |b| {
             if !syncing.get() {
                 let on = b.is_active();
-                let _ = vp
-                    .state
-                    .borrow_mut()
-                    .edit_section(|s| s.isolate = on, false);
+                let _ = vp.state.borrow_mut().edit_section(
+                    |s| {
+                        s.isolate = on;
+                        if !on && s.mode == "slab" {
+                            s.mode = "cut".into();
+                        }
+                    },
+                    false,
+                );
                 sync();
                 vp.refresh();
                 vp.notify_document();
@@ -1852,7 +1848,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 let _ = vp
                     .state
                     .borrow_mut()
-                    .set_section(Some(SectionMode::ALL[i]), None, false);
+                    .set_section(Some(SECTION_MODES[i]), None, false);
                 sync();
                 vp.refresh();
                 vp.notify_document();
@@ -2464,7 +2460,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             move || f(),
         );
     }
-    for (i, mode) in SectionMode::ALL.iter().enumerate() {
+    for (i, mode) in SECTION_MODES.iter().enumerate() {
         let b = mode_buttons[i].clone();
         commands.add(
             w,
@@ -2486,11 +2482,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             Some("<primary>m"),
             None,
             move || {
-                let next = vp.state.borrow().mode.next();
-                let i = SectionMode::ALL
+                let shown = shown_mode(&vp.state.borrow());
+                let i = SECTION_MODES
                     .iter()
-                    .position(|m| *m == next)
-                    .unwrap_or(0);
+                    .position(|m| *m == shown)
+                    .map_or(0, |i| (i + 1) % SECTION_MODES.len());
                 buttons[i].set_active(true);
             },
         );
@@ -2593,24 +2589,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 vp.refresh();
                 vp.notify_document();
                 vp.announce_slab();
-            },
-        );
-    }
-    {
-        let (vp, show_error, tt) = (viewport.clone(), show_error.clone(), tt.clone());
-        commands.add(
-            w,
-            "select-in-slab",
-            t("Select in slab"),
-            section("Selection"),
-            Some("<shift>s"),
-            None,
-            move || {
-                if let Err(e) = vp.state.borrow_mut().select_in_slab(None) {
-                    return show_error(tt(e.message_id()));
-                }
-                vp.refresh();
-                vp.notify_document();
             },
         );
     }
@@ -2872,7 +2850,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         load_sample(&name);
     }
     if let Some(mode) = env("SKETCHLINUX_SECTION_MODE")
-        && let Some(i) = SectionMode::ALL
+        && let Some(i) = SECTION_MODES
             .iter()
             .position(|m| m.name().eq_ignore_ascii_case(&mode))
     {
@@ -2989,6 +2967,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             crate::a11y::write_report(&win, &path, &locale, &view, &tool, planes);
             app.quit();
         });
+    }
+}
+
+/// The section modes offered on the Section tab: *Slab* is the same as *Isolate*, which the
+/// tab offers instead.
+const SECTION_MODES: [SectionMode; 4] = [
+    SectionMode::Off,
+    SectionMode::Highlight,
+    SectionMode::XRay,
+    SectionMode::Cut,
+];
+
+/// The mode button that shows the stored section mode: a document stored in *Slab* (or with
+/// *Isolate* on) shows *Cut*, with *Isolate* on.
+fn shown_mode(st: &crate::viewport::ViewState) -> SectionMode {
+    match SectionMode::parse(&st.doc.state().section.mode).unwrap_or(SectionMode::Off) {
+        SectionMode::Slab => SectionMode::Cut,
+        m => m,
     }
 }
 
@@ -3380,9 +3376,5 @@ fn query_dialog(
 
 /// A new empty document in `unit`, without a step to undo.
 fn blank_document(unit: Unit) -> sketch_doc::Document {
-    let base = sketch_doc::DocumentState {
-        unit,
-        ..Default::default()
-    };
-    sketch_doc::Document::from_parts(base, Default::default())
+    sketch_doc::Document::in_unit(unit)
 }

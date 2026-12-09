@@ -1271,7 +1271,13 @@ impl Host {
                 if let Some(locale) = p.get("locale").and_then(Value::as_str) {
                     self.locale = locale.into();
                 }
-                self.document = Document::new();
+                // `unit` (a symbol such as "cm"): the new document's unit, mm by default.
+                let unit = match p.get("unit").and_then(Value::as_str) {
+                    Some(u) => sketch_core::Unit::from_symbol(u)
+                        .ok_or_else(|| invalid_params("unit: a unit symbol, e.g. mm"))?,
+                    None => sketch_core::Unit::default(),
+                };
+                self.document = Document::in_unit(unit);
                 self.path = None;
                 self.autosave_key = file::autosave_key();
                 self.autosaved_at = 0;

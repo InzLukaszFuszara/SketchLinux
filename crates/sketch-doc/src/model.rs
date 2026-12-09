@@ -379,8 +379,8 @@ pub struct DocumentState {
     pub unit: Unit,
     /// Next id handed out when an operation does not bring its own.
     pub next_id: u64,
-    /// Section display of the document (ROADMAP §3.15).
-    #[serde(default)]
+    /// Section display of the document (ROADMAP §3.15); files without one had a 16 mm slab.
+    #[serde(default = "Section::legacy")]
     pub section: Section,
     /// Scale of 100 % (mm) given to new planes and tool frames (ROADMAP §3.1).
     #[serde(default = "unset_scale")]
@@ -562,6 +562,19 @@ impl SectionPlane {
     pub fn slab(&self) -> Option<Slab> {
         Slab::new(self.origin, self.pov, 0.0, SlabMode::InFront).ok()
     }
+
+    /// What the plane shows while it is switched on: the section slab it was made with,
+    /// centred on it (both sides, `[MATH-4.1]`), with only its contents drawn — `true`; or,
+    /// without a depth, the cut of [`SectionPlane::slab`] — `false`.
+    pub fn view(&self) -> Option<(Slab, bool)> {
+        if self.depth > 0.0 && self.depth.is_finite() {
+            Slab::new(self.origin, self.pov, self.depth, SlabMode::Centred)
+                .ok()
+                .map(|s| (s, true))
+        } else {
+            self.slab().map(|s| (s, false))
+        }
+    }
 }
 
 /// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
@@ -636,7 +649,7 @@ impl SoftSelection {
 pub struct Section {
     /// Mode name.
     pub mode: String,
-    /// Slab depth (mm), centred on the active plane.
+    /// Slab depth (mm), centred on the active plane; a new document's is one of its unit.
     pub depth: f64,
     /// Show only what lies in the slab.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -647,13 +660,29 @@ impl Default for Section {
     fn default() -> Self {
         Self {
             mode: "off".into(),
-            depth: 16.0,
+            depth: 1.0,
             isolate: false,
         }
     }
 }
 
 impl Section {
+    /// A new document's section: one of its `unit` deep.
+    pub fn in_unit(unit: sketch_core::Unit) -> Self {
+        Self {
+            depth: unit.mm_per_unit(),
+            ..Self::default()
+        }
+    }
+
+    /// The section of files written before documents kept one: 16 mm deep.
+    pub fn legacy() -> Self {
+        Self {
+            depth: 16.0,
+            ..Self::default()
+        }
+    }
+
     /// The section slab on `plane`: its reference plane is the plane, and it reaches half its
     /// depth to either side — `[MATH-4.1]`.
     pub fn slab_on(&self, plane: &Plane) -> Slab {

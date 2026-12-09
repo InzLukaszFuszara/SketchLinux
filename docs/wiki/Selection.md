@@ -133,14 +133,14 @@ A **section slab** is a layer of space of a given depth (see [[Section views|Win
 In dense models it lets you select slice by slice:
 
 1. Open the **Section** tab and choose a mode other than **Off**. If the mode is **Off**,
-   **Slice back**, **Slice forward**, **Follow view** and **Select in slab** switch to
-   **Highlight** first, so you always see the slab you work with.
+   **Slice back**, **Slice forward** and **Follow view** switch to **Highlight** first, so you
+   always see the slab you work with.
 2. The slab always lies on the active sketch plane, centred on it: type its **Depth**, and
    place it by moving and turning the plane on the **Plane** tab, or click **Follow view** to
    turn the plane, and the slab with it, to face you. With the **Gizmo** on, drag the arrows
    to move the plane and its slab and the rings to turn them.
-3. Click **Select in slab** (Shift+S). Everything inside the slab that the filter allows is
-   **added** to the selection.
+3. On the **Select** tab choose the scope **In section** and click **All** (Ctrl+A), or click
+   and drag a box: you pick only what lies in the slab.
 4. Press `]` to move the plane and its slab through the model by the slab's depth
    (**Slice forward**), `[` to go back, and select again.
 
@@ -183,7 +183,7 @@ everything except the section.
 In section, **Move**, **Rotate**, **Scale** and **Mirror** change only what lies in the
 section: they cut it out of the selected objects first (see [[Moving and copying]]).
 
-The scope does not change **Select in slab**, queries or the other pick methods. Scripts use
+The scope does not change queries or the other pick methods. Scripts use
 `doc.selection.scope = :in_section` (or `:free`).
 
 ## Soft selection

@@ -29,8 +29,9 @@ module SketchLinux
     def version = rpc("version")
 
     # Discards the document and starts a new one; optionally switches the UI language.
-    def reset!(locale: nil)
-      rpc("reset", locale ? { locale: locale } : nil)
+    def reset!(locale: nil, unit: nil)
+      params = { locale: locale, unit: unit }.compact
+      rpc("reset", params.empty? ? nil : params)
     end
 
     # @return [Document]

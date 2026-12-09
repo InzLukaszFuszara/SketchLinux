@@ -1265,12 +1265,6 @@ msgstr ""
 msgid "Follow view"
 msgstr ""
 
-msgid "Select in slab"
-msgstr ""
-
-msgid "Add everything inside the slab to the selection, with the filter"
-msgstr ""
-
 msgid "Slab follows the view"
 msgstr ""
 

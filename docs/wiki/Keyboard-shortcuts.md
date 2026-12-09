@@ -39,7 +39,6 @@ This page lists them for version 0.3. *Ctrl* is the Control key.
 | B | Box select on or off |
 | Ctrl+Alt+Z | Undo the last selection step |
 | Ctrl+Alt+Shift+Z | Redo the selection step |
-| Shift+S | Add everything inside the section slab |
 
 ## View
 

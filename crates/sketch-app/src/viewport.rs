@@ -21,7 +21,7 @@ use sketch_core::construction::{
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, FrameSource, Operation, Operator, PickMethod,
-    Section, SelectionError, SoftSelection, ToolFrame, TransformKind,
+    Section, SoftSelection, ToolFrame, TransformKind,
 };
 use sketch_render::{
     Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
@@ -171,8 +171,8 @@ impl ViewState {
         self.doc.state().section_slab()
     }
 
-    /// The cut drawn: the section slab and mode, or the active section plane in Cut mode while
-    /// no section mode is on (ROADMAP §7 M3.8).
+    /// The cut drawn: the section slab and mode, or, while no section mode is on, the active
+    /// section plane's slab with only its contents (ROADMAP §7 M3.8).
     fn cut(&self) -> (Option<Slab>, SectionMode) {
         let st = self.doc.state();
         match (
@@ -180,7 +180,10 @@ impl ViewState {
             st.active_section_plane
                 .and_then(|id| st.section_planes.get(&id)),
         ) {
-            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (SectionMode::Off, Some(plane)) => match plane.view() {
+                Some((slab, true)) => (Some(slab), SectionMode::Slab),
+                view => (view.map(|v| v.0), SectionMode::Cut),
+            },
             (mode, _) => (self.slab(), mode),
         }
     }
@@ -881,30 +884,6 @@ impl ViewState {
             .angles();
         self.edit(Operation::SetPlaneAngles { plane, angles })
             .map(|_| ())
-    }
-
-    /// Picks every element inside the slab with the selection filter; without an operator the
-    /// slab adds to the selection.
-    pub fn select_in_slab(&mut self, operator: Option<Operator>) -> Result<(), SelectionError> {
-        let Some(slab) = sketch_doc::pick::SlabPick::of_section(self.doc.state()) else {
-            return Err(SelectionError::BadSeed);
-        };
-        // The slab is shown, so the picked elements and the ones left outside can be told apart.
-        if self.mode == SectionMode::Off {
-            let _ = self.edit_section(show_slab, false);
-        }
-        let st = self.doc.state().clone();
-        self.doc.selection.pick(
-            &st,
-            PickMethod::Slab {
-                slab,
-                crossing: false,
-            },
-            operator,
-        )?;
-        self.doc.selection_changed();
-        self.sync();
-        Ok(())
     }
 
     /// Activates a plane (a recorded step).

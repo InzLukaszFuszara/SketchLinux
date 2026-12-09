@@ -1276,12 +1276,6 @@ msgstr "Warstwa naprzód"
 msgid "Follow view"
 msgstr "Za widokiem"
 
-msgid "Select in slab"
-msgstr "Zaznacz w warstwie"
-
-msgid "Add everything inside the slab to the selection, with the filter"
-msgstr "Dodaj do zaznaczenia wszystko wewnątrz warstwy, z filtrem"
-
 msgid "Slab follows the view"
 msgstr "Warstwa za widokiem"
 
