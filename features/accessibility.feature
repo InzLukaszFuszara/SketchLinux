@@ -169,9 +169,9 @@ Feature: Every control can be used with a screen reader and the keyboard
     Then the section plane "Section plane 1" should have the vector "<vector>"
 
     Examples:
-      | plane         | actions                       | vector        |
-      | -100; -100; 0 | save-plane, add-section-plane | -100; -100; 0 |
-      | 0; 0; 50      | add-section-plane             | 0; 0; 50      |
+      | plane            | actions                       | vector     |
+      | angles 0; -45; 0 | save-plane, add-section-plane | 0; 0; 100  |
+      | angles 0; -45; 0 | add-section-plane             | 0; 0; 100  |
 
   @M3
   Scenario Outline: The open group or component and its breadcrumbs are announced

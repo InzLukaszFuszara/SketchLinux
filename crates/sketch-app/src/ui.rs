@@ -2918,7 +2918,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         unit_drop.set_selected(Unit::ALL.iter().position(|x| *x == u).unwrap_or(0) as u32);
     }
     if let Some(text) = env("SKETCHLINUX_PLANE") {
-        // Like the Measurements box: "0; 0; 100", "0; 0; 100; 2 m" or "100 % = 2 m".
+        // Like the Measurements box: "0; 0; 100" (origin in %), "angles 90; 0; 0" or "100 % = 2 m".
         let unit = viewport.state.borrow().unit;
         if let Ok(entry) = PovEntry::parse(&text, unit) {
             let _ = viewport.state.borrow_mut().set_plane_entry(entry);

@@ -52,12 +52,12 @@ Feature: Placing, viewing and saving sketch planes
     And the last undo step should be "Move plane origin"
 
   @undoable
-  Scenario: Dragging the ring of the gizmo tilts the plane and updates the percentages
+  Scenario: Dragging the ring of the gizmo tilts the plane and updates its angles
     Given a box of 1000 mm seen from the Iso view
     When I drag the ring about U of the gizmo by 45°
     Then the sketch plane normal should be approximately (0.0, -0.7071, 0.7071)
-    And the active sketch plane vector should be 0 % X, -100 % Y, 0 % Z
-    And the last undo step should be "Change plane vector"
+    And the active plane should be turned by 45° X, 0° Y, 0° Z
+    And the last undo step should be "Turn plane"
 
   @undoable
   Scenario: Moving the origin with the keyboard

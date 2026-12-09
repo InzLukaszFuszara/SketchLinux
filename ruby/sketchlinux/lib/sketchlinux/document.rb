@@ -370,15 +370,18 @@ module SketchLinux
     # Adds a plane. `origin` in mm; `angles` about the world axes in degrees ([MATH-2.9]), or
     # else `pov`, an array, a {Pov} or text ("0; 0; 100"), for its normal.
     def add(name:, pov: [0, 0, 0], origin: [0, 0, 0], angles: nil)
-      params = { name: name, origin: origin.map(&:to_f) }
+      params = { name: name, origin: origin.map(&:to_f) }.merge(Planes.pov_params(pov))
       params[:angles] = angles.is_a?(String) ? angles : angles.map(&:to_f) if angles
-      params[:scale] = pov.scale if pov.is_a?(Pov) && pov.scale
-      if pov.is_a?(String)
-        params[:text] = pov
-      else
-        params[:pov] = pov.to_a.map(&:to_f)
-      end
       Plane.new(@client, @client.call("plane.add", params)["id"])
+    end
+
+    # The "pov"/"text" and "scale" parameters of a plane added with `pov`.
+    def self.pov_params(pov)
+      return { text: pov } if pov.is_a?(String)
+
+      params = { pov: pov.to_a.map(&:to_f) }
+      params[:scale] = pov.scale if pov.is_a?(Pov) && pov.scale
+      params
     end
 
     # Adds a construction plane that follows its inputs (ROADMAP §7 M3.4). Inputs are points
