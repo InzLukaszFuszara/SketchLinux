@@ -6,6 +6,7 @@
 //! universal selection with operators, pick methods, queries, history and sets.
 
 pub mod construct;
+pub mod cut;
 pub mod document;
 pub mod editing;
 pub mod file;
@@ -30,7 +31,7 @@ pub use model::{
     Definition, DocumentState, ElementRef, Existence, FLOOR_PLAN, FrameSource, Id, Kind, Object,
     ObjectKind, Plane, Section, SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
 };
-pub use ops::{DocError, LibraryBody, Lineage, Operation, TransformKind};
+pub use ops::{DocError, LibraryBody, Lineage, Operation, SlabCut, SlabPiece, TransformKind};
 pub use pick::Region;
 pub use polymesh::PolyMesh;
 pub use query::QueryError;

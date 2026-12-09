@@ -212,14 +212,16 @@ fn transforms_through_an_instance_use_its_placement() {
         scale: 100.0,
         locked: false,
     };
-    let (op, _) = doc.plan_transform(
-        vec![ElementRef::Object(LEG)],
-        frame,
-        crate::ops::TransformKind::Move {
-            by: DVec3::new(0.0, 0.0, 3.0),
-        },
-        false,
-    );
+    let (op, _) = doc
+        .plan_transform(
+            vec![ElementRef::Object(LEG)],
+            frame,
+            crate::ops::TransformKind::Move {
+                by: DVec3::new(0.0, 0.0, 3.0),
+            },
+            false,
+        )
+        .unwrap();
     doc.apply(op).unwrap();
     // The leg's placement in the definition moved along local Y.
     let t = doc.state().objects[&LEG].transform.translation;

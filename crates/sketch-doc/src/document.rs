@@ -15,7 +15,7 @@ use std::hash::{Hash, Hasher};
 use serde::{Deserialize, Serialize};
 
 use crate::model::{DocumentState, ElementRef, Id, Plane, SectionPlane};
-use crate::ops::{DocError, Lineage, Operation};
+use crate::ops::{DocError, Lineage, Operation, SlabCut};
 use crate::selection::Selection;
 
 /// Continuous edits closer together than this merge into one undo step (ROADMAP §5.2).
@@ -86,6 +86,9 @@ pub struct Document {
     pub selection: Selection,
     /// Open groups and instances, outermost first (ROADMAP §7 M3.12); not part of model undo.
     editing: Vec<Id>,
+    /// Name of the object a slice cut out by a transform in the section scope becomes; `{}`
+    /// stands for the name of the body it was cut from (the window sets a translation).
+    pub slice_name: String,
 }
 
 impl Default for Document {
@@ -121,6 +124,7 @@ impl Document {
             parametric: false,
             selection: Selection::default(),
             editing: Vec::new(),
+            slice_name: "{} slice".into(),
         };
         doc.replay();
         doc
@@ -246,16 +250,28 @@ impl Document {
     }
 
     /// The operation of a Move, Rotate, Scale, Mirror or Array of `elements` in `frame`, with
-    /// fresh ids for the copies, and the top-level copies it will create (one per copied
-    /// object and copy, in order).
+    /// fresh ids for the copies, and what it leaves to select: the top-level copies it will
+    /// create (one per copied object and copy, in order) or, in the section scope, the slices.
+    ///
+    /// In the section scope (ROADMAP §3.15 *Transforms in the section*) a Move, Rotate, Scale
+    /// or Mirror first cuts the section slab out of the bodies that hold the selection: each
+    /// slice becomes a new object and is what moves; a body wholly in the slab moves whole,
+    /// and what lies outside the slab stays. With `copy` the bodies stay whole and the slices
+    /// are copies (a body wholly in the slab is copied too). Arrays and edits inside an open
+    /// group or component do not cut. Fails when nothing selected reaches into the slab.
     pub fn plan_transform(
         &mut self,
         elements: Vec<ElementRef>,
         frame: crate::model::ToolFrame,
         kind: crate::ops::TransformKind,
         copy: bool,
-    ) -> (Operation, Vec<ElementRef>) {
-        let copies = kind.copies(copy);
+    ) -> Result<(Operation, Vec<ElementRef>), DocError> {
+        let cut = if kind.is_array() {
+            None
+        } else {
+            self.plan_cut(&elements, copy)?
+        };
+        let copies = if cut.is_some() { 0 } else { kind.copies(copy) };
         let sizes: Vec<(Id, usize)> = elements
             .iter()
             .filter_map(|e| match e {
@@ -276,6 +292,9 @@ impl Document {
                 }
             }
         }
+        if let Some(c) = &cut {
+            tops = c.results();
+        }
         let op = Operation::Transform {
             elements,
             frame,
@@ -283,8 +302,96 @@ impl Document {
             copy,
             ids,
             via: Vec::new(),
+            cut,
         };
-        (op, tops)
+        Ok((op, tops))
+    }
+
+    /// The slab a transform of `elements` cuts out first, if any (see
+    /// [`Document::plan_transform`]).
+    fn plan_cut(
+        &mut self,
+        elements: &[ElementRef],
+        copy: bool,
+    ) -> Result<Option<SlabCut>, DocError> {
+        use crate::selection::Scope;
+        if self.selection.scope != Scope::InSection || !self.editing.is_empty() {
+            return Ok(None);
+        }
+        let Some(slab) = self.state.section_slab() else {
+            return Ok(None);
+        };
+        // A drag goes on with the slices the previous step of the same drag cut out.
+        if !copy
+            && self.last_edit_ms.is_some()
+            && let Some(previous) = self.timeline.marker.checked_sub(1)
+            && let Operation::Transform { cut: Some(c), .. } = &self.timeline.features[previous].op
+        {
+            let a: BTreeSet<ElementRef> = c.results().into_iter().collect();
+            let b: BTreeSet<ElementRef> = elements.iter().copied().collect();
+            if a == b {
+                return Ok(None);
+            }
+        }
+        let (lo, hi) = slab.range();
+        let (n, o) = (slab.frame.n, slab.frame.origin);
+        let eps = 1e-9 * (1.0 + slab.depth);
+        let mut pieces = Vec::new();
+        let mut whole = Vec::new();
+        for body in self.state.bodies_of(elements) {
+            let (Some(mesh), t) = (self.state.mesh(body), self.state.world_transform(body)) else {
+                continue;
+            };
+            let (min, max) = mesh
+                .vertices
+                .iter()
+                .map(|v| n.dot(t.transform_point3(v.pos) - o))
+                .fold((f64::MAX, f64::MIN), |(a, b), d| (a.min(d), b.max(d)));
+            let scale = 1e-9 * (1.0 + min.abs().max(max.abs()));
+            let tol = eps.max(scale);
+            if max <= lo + tol || min >= hi - tol {
+                continue;
+            }
+            if !copy && min >= lo - tol && max <= hi + tol {
+                whole.push(body);
+                continue;
+            }
+            let name = self
+                .slice_name
+                .replace("{}", &self.state.objects[&body].name);
+            pieces.push(crate::ops::SlabPiece {
+                body,
+                piece: self.fresh_id(),
+                name,
+            });
+        }
+        if pieces.is_empty() && whole.is_empty() {
+            return Err(DocError::NothingInSection);
+        }
+        Ok(Some(SlabCut {
+            normal: n,
+            origin: o,
+            range: (lo, hi),
+            pieces,
+            whole,
+            keep: copy,
+        }))
+    }
+
+    /// Where the transform gizmo of `elements` sits: the middle of their vertices; in the
+    /// section scope moved along the slab's normal into the slab, to the middle of what a
+    /// transform there changes. `None` when they have no vertices.
+    pub fn gizmo_centre(&self, elements: &[ElementRef]) -> Option<glam::DVec3> {
+        let c = self.state.centre_of(elements)?;
+        if self.selection.scope != crate::selection::Scope::InSection {
+            return Some(c);
+        }
+        let Some(slab) = self.state.section_slab() else {
+            return Some(c);
+        };
+        let (lo, hi) = slab.range();
+        let d = slab.signed_distance(c);
+        Some(c + slab.frame.n * (d.clamp(lo, hi) - d))
     }
 
     /// The highest id handed out by [`Document::fresh_id`] (stored in files).
@@ -652,6 +759,7 @@ impl Document {
                 copy,
                 ids,
                 via,
+                cut,
             } if via.is_empty() => Operation::Transform {
                 elements,
                 frame,
@@ -659,6 +767,7 @@ impl Document {
                 copy,
                 ids,
                 via: self.editing.clone(),
+                cut,
             },
             other => other,
         }

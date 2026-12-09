@@ -60,7 +60,7 @@ This page lists them for version 0.3. *Ctrl* is the Control key.
 | Ctrl+M | Next section display mode |
 | [ and ] | Move the section slab back or forward by its depth |
 | Ctrl+wheel | Make the section slab deeper or thinner |
-| Shift+arrows, Shift+Page Up/Down | Move the plane, or on the Section tab the slab, with the gizmo |
+| Shift+arrows, Shift+Page Up/Down | Move the plane, on the Section tab the slab, or on the Modify tab the selection, with the gizmo |
 
 The plain keys (1, 3, 7, 0, 5, +, −, arrows, Home, B, Esc, [, ]) work when the 3D view has the
 keyboard focus. Click the view first if you were typing elsewhere.

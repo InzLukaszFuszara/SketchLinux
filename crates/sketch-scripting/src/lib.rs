@@ -814,8 +814,8 @@ impl Host {
             None => self.document.selection.items().iter().copied().collect(),
         };
         let centre = self
-            .st()
-            .centre_of(&elements)
+            .document
+            .gizmo_centre(&elements)
             .ok_or_else(|| self.message_error("Select something to transform"))?;
         let f = frame
             .frame()
@@ -965,9 +965,14 @@ impl Host {
             return Err(self.message_error("Select something to transform"));
         }
         let copy = p.get("copy").and_then(Value::as_bool).unwrap_or(false);
+        if p.get("at_ms").is_none() {
+            // Not part of a drag: a cut in the section scope starts afresh.
+            self.document.end_merge();
+        }
         let (op, tops) = self
             .document
-            .plan_transform(elements.clone(), frame, kind, copy);
+            .plan_transform(elements.clone(), frame, kind, copy)
+            .map_err(|e| self.domain(&e))?;
         let r = self.edit(op, p)?;
         if !tops.is_empty() {
             let mut selected = if kind.is_array() {

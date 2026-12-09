@@ -1276,6 +1276,7 @@ fn transform(
         copy,
         ids,
         via: Vec::new(),
+        cut: None,
     }
 }
 
@@ -1781,4 +1782,216 @@ fn insert_component_refuses_bad_ids_bodies_and_transforms() {
         bodies[0].mesh = Arc::new(mesh);
     }
     refused(op);
+}
+
+fn slab_cut(pieces: Vec<SlabPiece>, whole: Vec<Id>) -> SlabCut {
+    SlabCut {
+        normal: DVec3::Z,
+        origin: DVec3::new(0.0, 0.0, 5.0),
+        range: (-2.0, 2.0),
+        pieces,
+        whole,
+        keep: false,
+    }
+}
+
+fn piece(body: Id, piece: Id) -> SlabPiece {
+    SlabPiece {
+        body,
+        piece,
+        name: "Box slice".into(),
+    }
+}
+
+fn cutting(cut: SlabCut, copy: bool) -> Operation {
+    let Operation::Transform {
+        elements,
+        frame,
+        kind,
+        ids,
+        via,
+        ..
+    } = transform(
+        vec![ElementRef::Face { body: BOX, f: 0 }],
+        TransformKind::Move { by: DVec3::X },
+        copy,
+        vec![],
+    )
+    else {
+        unreachable!()
+    };
+    Operation::Transform {
+        elements,
+        frame,
+        kind,
+        copy,
+        ids,
+        via,
+        cut: Some(cut),
+    }
+}
+
+#[test]
+fn a_transform_with_a_cut_moves_the_slice_and_the_selection_follows_it() {
+    let mut st = with_box();
+    let lineage = cutting(slab_cut(vec![piece(BOX, Id(300))], vec![]), false)
+        .apply(&mut st)
+        .unwrap();
+    assert_eq!(origin_of(&st, Id(300)), DVec3::X);
+    assert_eq!(origin_of(&st, BOX), DVec3::ZERO);
+    assert_eq!(st.objects[&Id(300)].name, "Box slice");
+    assert_eq!(
+        lineage.split,
+        vec![(
+            ElementRef::Face { body: BOX, f: 0 },
+            vec![ElementRef::Object(Id(300))]
+        )]
+    );
+    assert_eq!(
+        slab_cut(vec![piece(BOX, Id(300))], vec![Id(7)]).results(),
+        [ElementRef::Object(Id(300)), ElementRef::Object(Id(7))]
+    );
+    // A slab that misses the body after an earlier edit cuts nothing.
+    let mut st = with_box();
+    let mut far = slab_cut(vec![piece(BOX, Id(300))], vec![]);
+    far.origin.z = 100.0;
+    cutting(far, false).apply(&mut st).unwrap();
+    assert!(!st.objects.contains_key(&Id(300)));
+    assert_eq!(origin_of(&st, BOX), DVec3::ZERO);
+    // A slab around the whole body moves it whole.
+    let mut around = slab_cut(vec![piece(BOX, Id(300))], vec![]);
+    around.range = (-20.0, 20.0);
+    cutting(around, false).apply(&mut st).unwrap();
+    assert!(!st.objects.contains_key(&Id(300)));
+    assert_eq!(origin_of(&st, BOX), DVec3::X);
+}
+
+#[test]
+fn a_transform_with_a_bad_cut_changes_nothing() {
+    let st = with_box();
+    let refused = |cut: SlabCut, copy: bool| {
+        let mut s = st.clone();
+        let r = cutting(cut, copy).apply(&mut s);
+        assert_eq!(s, st);
+        r.err()
+    };
+    let ok = || slab_cut(vec![piece(BOX, Id(300))], vec![]);
+    let mut c = ok();
+    c.normal = DVec3::new(0.0, 0.0, 2.0);
+    assert_eq!(refused(c, false), Some(DocError::WrongKind));
+    let mut c = ok();
+    c.range = (2.0, -2.0);
+    assert_eq!(refused(c, false), Some(DocError::WrongKind));
+    let mut c = ok();
+    c.origin.x = f64::NAN;
+    assert_eq!(refused(c, false), Some(DocError::WrongKind));
+    // The new object's id is in use, or one body is cut twice.
+    assert_eq!(
+        refused(slab_cut(vec![piece(BOX, BOX)], vec![]), false),
+        Some(DocError::WrongKind)
+    );
+    assert_eq!(
+        refused(
+            slab_cut(vec![piece(BOX, Id(300)), piece(BOX, Id(301))], vec![]),
+            false
+        ),
+        Some(DocError::WrongKind)
+    );
+    // Missing bodies and copies.
+    assert_eq!(
+        refused(slab_cut(vec![piece(Id(9), Id(300))], vec![]), false),
+        Some(DocError::NoSuchElement)
+    );
+    assert_eq!(
+        refused(slab_cut(vec![], vec![Id(9)]), false),
+        Some(DocError::NoSuchElement)
+    );
+    assert_eq!(refused(ok(), true), Some(DocError::WrongKind));
+    // A locked body is not cut.
+    let mut locked = st.clone();
+    Operation::CreateTag {
+        id: Id(500),
+        name: "Locked".into(),
+    }
+    .apply(&mut locked)
+    .unwrap();
+    Operation::SetTags {
+        objects: vec![BOX],
+        tags: vec![Id(500)],
+    }
+    .apply(&mut locked)
+    .unwrap();
+    Operation::SetTagLocked {
+        tag: Id(500),
+        locked: true,
+    }
+    .apply(&mut locked)
+    .unwrap();
+    assert_eq!(
+        cutting(ok(), false).apply(&mut locked).err(),
+        Some(DocError::Locked)
+    );
+}
+
+#[test]
+fn a_copy_with_a_cut_keeps_the_body_whole_and_moves_a_copy_of_the_slice() {
+    let mut st = with_box();
+    let mut cut = slab_cut(vec![piece(BOX, Id(300))], vec![]);
+    cut.keep = true;
+    let lineage = cutting(cut.clone(), true).apply(&mut st).unwrap();
+    assert_eq!(st.mesh(BOX).unwrap().faces.len(), 6);
+    assert_eq!(origin_of(&st, Id(300)), DVec3::X);
+    let zs: Vec<f64> = st
+        .mesh(Id(300))
+        .unwrap()
+        .vertices
+        .iter()
+        .map(|v| v.pos.z)
+        .collect();
+    assert!(zs.iter().all(|z| (3.0..=7.0).contains(z)));
+    assert_eq!(lineage.split[0].1, [ElementRef::Object(Id(300))]);
+    // A slab around the whole body copies it whole.
+    let mut st = with_box();
+    let mut around = cut.clone();
+    around.range = (-20.0, 20.0);
+    cutting(around, true).apply(&mut st).unwrap();
+    assert_eq!(st.mesh(Id(300)).unwrap().faces.len(), 6);
+    assert_eq!(origin_of(&st, BOX), DVec3::ZERO);
+    // The copy flag and the cut must agree.
+    let mut s = with_box();
+    assert_eq!(
+        cutting(cut, false).apply(&mut s).err(),
+        Some(DocError::WrongKind)
+    );
+}
+
+#[test]
+fn a_drag_after_a_cut_merges_into_the_cut() {
+    let cut = cutting(slab_cut(vec![piece(BOX, Id(300))], vec![]), false);
+    let next = transform(
+        vec![ElementRef::Object(Id(300))],
+        TransformKind::Move { by: DVec3::X },
+        false,
+        vec![],
+    );
+    let Some(Operation::Transform {
+        kind: TransformKind::Move { by },
+        cut: Some(_),
+        elements,
+        ..
+    }) = next.merge_after(&cut)
+    else {
+        panic!("not merged")
+    };
+    assert_eq!(by, DVec3::new(2.0, 0.0, 0.0));
+    assert_eq!(elements, [ElementRef::Face { body: BOX, f: 0 }]);
+    // Another element, or a second cut, starts a new step.
+    let other = transform(
+        vec![ElementRef::Object(BOX)],
+        TransformKind::Move { by: DVec3::X },
+        false,
+        vec![],
+    );
+    assert!(other.merge_after(&cut).is_none());
+    assert!(cut.merge_after(&cut).is_none());
 }

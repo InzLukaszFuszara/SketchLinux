@@ -386,6 +386,12 @@ impl Selection {
         Ok(self.items.len())
     }
 
+    /// Shows `items` as the selection without recording a step: a preview while dragging,
+    /// whose end records the step.
+    pub fn show(&mut self, items: impl IntoIterator<Item = ElementRef>) {
+        self.items = items.into_iter().collect();
+    }
+
     /// Keeps only the selected elements for which `keep` holds (not a recorded step).
     pub fn retain(&mut self, keep: impl Fn(&ElementRef) -> bool) {
         self.items.retain(|e| keep(e));

@@ -27,7 +27,7 @@ use crate::model::DocumentState;
 use crate::polymesh::PolyMesh;
 
 /// The format version written by this build.
-pub const FORMAT_VERSION: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 
 /// Largest uncompressed entry accepted (guards against zip bombs).
 const MAX_ENTRY: u64 = 2 * 1024 * 1024 * 1024;
@@ -224,7 +224,7 @@ type Migration = fn(&mut DocumentFile) -> Result<(), FileError>;
 
 /// Migrations, indexed by the version they upgrade from. Every format change appends a step
 /// here and a golden file to `features/reference/files/` (`v<version>-*.skl`).
-const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4];
+const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
 
 /// Version 1 adds the scale of 100 % (ROADMAP §3.1): old files get 100 of their unit (the one
 /// the document shows, after the active timeline), for the document default and every plane.
@@ -287,6 +287,14 @@ fn v3_to_v4(file: &mut DocumentFile) -> Result<(), FileError> {
         plane.size = None;
         plane.depth = depth;
     }
+    Ok(())
+}
+
+/// Version 5 lets a transform in the timeline cut the section slab out first (`cut`, ROADMAP
+/// §3.15 *Transforms in the section*). Older files hold no such transform and need no change;
+/// the version is raised so that older builds refuse files with cuts instead of moving whole
+/// bodies where only their slices were moved.
+fn v4_to_v5(_file: &mut DocumentFile) -> Result<(), FileError> {
     Ok(())
 }
 

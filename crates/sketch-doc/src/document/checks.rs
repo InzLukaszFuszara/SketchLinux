@@ -10,6 +10,7 @@ use glam::DVec3;
 
 use super::*;
 use crate::model::FLOOR_PLAN;
+use crate::ops::TransformKind;
 use crate::polymesh::PolyMesh;
 use crate::selection::PickMethod;
 
@@ -260,7 +261,9 @@ fn a_planned_transform_hands_out_ids_for_every_copied_object() {
         spacing: 20.0,
     };
     let start = doc.issued_ids();
-    let (op, tops) = doc.plan_transform(elements.clone(), frame, array, false);
+    let (op, tops) = doc
+        .plan_transform(elements.clone(), frame, array, false)
+        .unwrap();
     // Two copies of the group (2 objects) and of the box (1): 6 ids, 4 top-level copies.
     let Operation::Transform { ids, .. } = &op else {
         panic!("{op:?}")
@@ -274,13 +277,13 @@ fn a_planned_transform_hands_out_ids_for_every_copied_object() {
     // The face cannot be copied; with the objects alone the copies are made.
     assert!(doc.apply(op).is_err());
     let objects = vec![ElementRef::Object(group), ElementRef::Object(b)];
-    let (op, tops) = doc.plan_transform(objects, frame, array, false);
+    let (op, tops) = doc.plan_transform(objects, frame, array, false).unwrap();
     doc.apply(op).unwrap();
     assert_eq!(tops.len(), 4);
     assert!(tops.iter().all(|t| doc.state().kind_of(t).is_some()));
     // Without copies, no ids.
     let mv = TransformKind::Move { by: DVec3::X };
-    let (op, tops) = doc.plan_transform(elements, frame, mv, false);
+    let (op, tops) = doc.plan_transform(elements, frame, mv, false).unwrap();
     assert!(tops.is_empty());
     assert!(matches!(op, Operation::Transform { ref ids, copy: false, .. } if ids.is_empty()));
 }
@@ -347,4 +350,220 @@ fn a_series_refuses_ids_in_use_and_bad_planes() {
         doc.apply(Operation::AddSectionPlanes { planes }).err(),
         Some(DocError::WrongKind)
     );
+}
+
+/// A 10 mm box at the origin, the floor plan at height 5 with a 4 mm section (3 … 7 mm), and
+/// the section scope chosen.
+fn box_in_section() -> (Document, Id) {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    doc.apply(Operation::SetPlaneOrigin {
+        plane: FLOOR_PLAN,
+        origin: DVec3::new(0.0, 0.0, 5.0),
+    })
+    .unwrap();
+    doc.apply(Operation::SetSection {
+        section: crate::model::Section {
+            mode: "highlight".into(),
+            depth: 4.0,
+            isolate: false,
+        },
+    })
+    .unwrap();
+    doc.selection.scope = crate::selection::Scope::InSection;
+    (doc, b)
+}
+
+fn heights(doc: &Document, id: Id) -> (f64, f64) {
+    let t = doc.state().world_transform(id);
+    doc.state()
+        .mesh(id)
+        .unwrap()
+        .vertices
+        .iter()
+        .map(|v| t.transform_point3(v.pos).z)
+        .fold((f64::MAX, f64::MIN), |(a, b), z| (a.min(z), b.max(z)))
+}
+
+#[test]
+fn a_move_in_the_section_cuts_the_slab_out_and_moves_the_slice() {
+    let (mut doc, b) = box_in_section();
+    let frame = doc.state().tool_frame();
+    let up = TransformKind::Move {
+        by: DVec3::new(0.0, 0.0, 20.0),
+    };
+    let steps = doc.undo_labels().len();
+    let (op, tops) = doc
+        .plan_transform(vec![ElementRef::Object(b)], frame, up, false)
+        .unwrap();
+    let Operation::Transform { cut: Some(cut), .. } = &op else {
+        panic!("{op:?}")
+    };
+    assert_eq!(cut.range, (-2.0, 2.0));
+    assert_eq!(cut.pieces.len(), 1);
+    assert_eq!(cut.pieces[0].name, "Box slice");
+    assert_eq!(tops, [ElementRef::Object(cut.pieces[0].piece)]);
+    let slice = cut.pieces[0].piece;
+    doc.apply(op).unwrap();
+    // One undo step; the box keeps 0 … 3 and 7 … 10, the slice moved from 3 … 7 to 23 … 27.
+    assert_eq!(doc.undo_labels().len(), steps + 1);
+    assert_eq!(heights(&doc, b), (0.0, 10.0));
+    assert_eq!(heights(&doc, slice), (23.0, 27.0));
+    assert_eq!(doc.state().objects[&slice].name, "Box slice");
+    assert_eq!(doc.state().objects[&slice].parent, None);
+    let rest = doc.state().mesh(b).unwrap();
+    assert!(
+        rest.vertices
+            .iter()
+            .all(|v| v.pos.z <= 3.0 || v.pos.z >= 7.0)
+    );
+    assert_eq!(rest.faces.len(), 12);
+    rest.validate().unwrap();
+    // Undo brings the box back whole.
+    doc.undo().unwrap();
+    assert!(!doc.state().objects.contains_key(&slice));
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 6);
+}
+
+#[test]
+fn the_selection_follows_the_slice_and_a_drag_cuts_once() {
+    let (mut doc, b) = box_in_section();
+    let frame = doc.state().tool_frame();
+    let face = ElementRef::Face { body: b, f: 0 };
+    let st = doc.state().clone();
+    doc.selection
+        .pick(
+            &st,
+            PickMethod::Elements {
+                elements: vec![ElementRef::Object(b)],
+                how: "script".into(),
+            },
+            None,
+        )
+        .unwrap();
+    let step = TransformKind::Move { by: DVec3::X };
+    let mut slices = Vec::new();
+    for k in 0..3u64 {
+        let elements: Vec<ElementRef> = doc.selection.items().iter().copied().collect();
+        let (op, tops) = doc.plan_transform(elements, frame, step, false).unwrap();
+        doc.apply_merging(op, 1000 + 16 * k).unwrap();
+        if !tops.is_empty() {
+            doc.selection.show(tops.iter().copied());
+            slices = tops;
+        }
+    }
+    doc.end_merge();
+    // One cut, one undo step, one slice moved 3 mm along X.
+    assert_eq!(slices.len(), 1);
+    let ElementRef::Object(slice) = slices[0] else {
+        panic!()
+    };
+    assert_eq!(doc.state().objects.len(), 2);
+    assert_eq!(doc.undo_labels().last(), Some(&"Move"));
+    let t = doc.state().world_transform(slice);
+    let xs: Vec<f64> = doc
+        .state()
+        .mesh(slice)
+        .unwrap()
+        .vertices
+        .iter()
+        .map(|v| t.transform_point3(v.pos).x)
+        .collect();
+    assert_eq!(xs.iter().copied().fold(f64::MAX, f64::min), 3.0);
+    // The lineage of a cut maps the selected body, and its faces, to the slice.
+    let (op, _) = {
+        doc.undo().unwrap();
+        doc.plan_transform(vec![ElementRef::Object(b), face], frame, step, false)
+            .unwrap()
+    };
+    let lineage = op.apply(&mut doc.state().clone()).unwrap();
+    assert_eq!(lineage.split.len(), 2);
+    assert!(lineage.split.iter().all(|(_, to)| to.len() == 1));
+}
+
+#[test]
+fn in_the_section_a_body_wholly_inside_moves_whole_and_one_outside_stays() {
+    let (mut doc, b) = box_in_section();
+    let far = doc.fresh_id();
+    doc.apply(Operation::AddBody {
+        id: far,
+        name: "Far".into(),
+        mesh: Arc::new(PolyMesh::cuboid(
+            DVec3::new(0.0, 0.0, 100.0),
+            DVec3::splat(10.0),
+        )),
+        parent: None,
+    })
+    .unwrap();
+    // A section deeper than the box holds it whole.
+    let mut section = doc.state().section.clone();
+    section.depth = 30.0;
+    doc.apply(Operation::SetSection { section }).unwrap();
+    let frame = doc.state().tool_frame();
+    let up = TransformKind::Move { by: DVec3::Z };
+    let both = vec![ElementRef::Object(b), ElementRef::Object(far)];
+    let (op, tops) = doc.plan_transform(both, frame, up, false).unwrap();
+    assert_eq!(tops, [ElementRef::Object(b)]);
+    doc.apply(op).unwrap();
+    assert_eq!(doc.state().objects.len(), 2);
+    assert_eq!(heights(&doc, b), (1.0, 11.0));
+    assert_eq!(heights(&doc, far), (100.0, 110.0));
+    // Nothing selected in the slab: refused.
+    assert_eq!(
+        doc.plan_transform(vec![ElementRef::Object(far)], frame, up, false)
+            .err(),
+        Some(DocError::NothingInSection)
+    );
+    // The free scope, copies and arrays do not cut.
+    doc.selection.scope = crate::selection::Scope::Free;
+    let (op, _) = doc
+        .plan_transform(vec![ElementRef::Object(far)], frame, up, false)
+        .unwrap();
+    assert!(matches!(op, Operation::Transform { cut: None, .. }));
+    doc.selection.scope = crate::selection::Scope::InSection;
+    // Arrays do not cut; a copy cuts a copy of the slab and keeps the body whole.
+    let array = TransformKind::LinearArray {
+        axis: sketch_core::Axis::U,
+        count: 2,
+        spacing: 20.0,
+    };
+    let (op, _) = doc
+        .plan_transform(vec![ElementRef::Object(b)], frame, array, false)
+        .unwrap();
+    assert!(matches!(op, Operation::Transform { cut: None, .. }));
+    let mut section = doc.state().section.clone();
+    section.depth = 4.0;
+    doc.apply(Operation::SetSection { section }).unwrap();
+    let (op, tops) = doc
+        .plan_transform(vec![ElementRef::Object(b)], frame, up, true)
+        .unwrap();
+    let Operation::Transform {
+        cut: Some(c), ids, ..
+    } = &op
+    else {
+        panic!("{op:?}")
+    };
+    assert!(c.keep && ids.is_empty() && c.whole.is_empty());
+    assert_eq!(tops, c.results());
+    doc.apply(op).unwrap();
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 6);
+    assert_eq!(doc.state().objects.len(), 3);
+}
+
+#[test]
+fn the_gizmo_sits_in_the_middle_of_what_a_transform_in_the_section_changes() {
+    let (mut doc, b) = box_in_section();
+    let box_ref = [ElementRef::Object(b)];
+    // The section 3 … 7 mm: the middle of the box (5, 5, 5) lies in it.
+    assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::splat(5.0)));
+    // Moved up to 7 … 11 mm, the gizmo goes to the slab's lower face.
+    doc.apply(Operation::SetPlaneOrigin {
+        plane: FLOOR_PLAN,
+        origin: DVec3::new(0.0, 0.0, 9.0),
+    })
+    .unwrap();
+    assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::new(5.0, 5.0, 7.0)));
+    doc.selection.scope = crate::selection::Scope::Free;
+    assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::splat(5.0)));
+    assert_eq!(doc.gizmo_centre(&[]), None);
 }

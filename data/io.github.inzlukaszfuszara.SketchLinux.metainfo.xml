@@ -39,6 +39,7 @@
           <li>The transform gizmo moves, turns and scales the selection, with typed values</li>
           <li>A Delete tool removes selected vertices, edges, faces and objects</li>
           <li>Groups fold in the outliner</li>
+          <li>In the section scope, tools cut the slice out and change only it</li>
           <li>The model can be sliced into section planes in one step</li>
           <li>Section planes record the plane they were made on</li>
           <li>Transforms of large selections are fast</li>

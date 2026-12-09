@@ -126,7 +126,12 @@ selection elements that vanished.
   Measurements box would hold for the tool), `elements` (default: the selection), `copy`,
   `frame` (default: the tool frame), `at_ms` (steps of a drag within 500 ms merge into one undo
   step) and `preview` (sets the see-through preview without changing the model). Each returns
-  `copies` (new object ids), `selection` and `revision`.
+  `copies` (new object ids), `selection` and `revision`. In the section scope
+  (`selection.set_scope` `in_section`) a move, rotate, scale or mirror without `copy` first
+  cuts the section slab out of the bodies that hold the elements: `copies` then lists the
+  slices (new objects named after their body, e.g. *Block slice*) and the bodies wholly in the
+  slab, which are what moved and become the selection. With nothing in the slab it fails with
+  *Nothing selected reaches into the section*.
   `transform.gizmo` (`tool`, default `move`) returns the transform gizmo of the selection:
   `origin` (the middle of the selection), the tool frame's axes `u`, `w`, `n` and its `size`,
   or `null` with nothing selected. `transform.drag_gizmo` (`tool`, `handle` — `u`, `w`, `n` for

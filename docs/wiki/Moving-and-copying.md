@@ -44,9 +44,13 @@ On the Modify tab the **Measurements** box also sets the frame:
 
 ### With the gizmo
 
-With **Move**, **Rotate** or **Scale** on and something selected, the gizmo sits at the
-middle of the selection and stays there while you change it. Its arrows and rings point along
-the tool frame's axes U, W and N.
+On the Modify tab the gizmo sits at the middle of the selection and stays there while you
+change it; when you select something else it moves to the middle of the new selection. In
+the **In section** scope it sits at the middle of what lies in the slab. With nothing
+selected there is no gizmo. Its arrows and rings point along the tool frame's axes U, W and N.
+With **Move**, **Rotate** or **Scale** on the gizmo does what that tool does; with another
+tool its arrows move and its rings rotate the selection. Shift with the arrow keys and Page
+Up/Down moves the selection one step along U, W or N.
 
 - Hover over an arrow or a ring: it lights up in amber, so you see what a drag will take.
 - Drag an **arrow** to move the selection along that axis. With **Scale** on, dragging an
@@ -80,6 +84,27 @@ of the arc.
 Turn on **Copy** to keep the original and transform a copy. Copies are new objects with new
 ids, and they become the selection; after an array, the original and all its copies are
 selected. Only whole objects can be copied.
+
+### Changing only what lies in the section
+
+With the selection scope **In section** (on the Select tab, see [[Selection]]), **Move**,
+**Rotate**, **Scale** and **Mirror** change only what lies in the section slab:
+
+1. The slab is cut out of every selected object it passes through, along its two faces. Both
+   cuts are closed by flat faces, so the slice and what is left of the object stay solid; a
+   cut through a ring or a tube leaves its hole open.
+2. The slice becomes a new object next to the original, named after it (*Block slice*), and
+   the tool moves, turns, scales or mirrors only the slice. The rest of the object stays where
+   it was.
+3. The slice becomes the selection, so the next tool changes it again.
+
+An object that lies wholly in the slab is changed whole; selected objects that do not reach
+into the slab stay as they are. If nothing selected reaches into the slab, the tool says
+*Nothing selected reaches into the section*. Cutting and changing the slice is one step of
+undo, also for a whole gizmo drag. With **Copy** on, the objects stay whole: a copy of the
+slice is made and changed, and becomes the selection. Arrays, edits inside an open group or
+component, and component instances are not cut. In the **Anywhere** scope the tools change the whole
+selection as before.
 
 Each tool is one step on the timeline and one step to undo. Inside a section slab, the preview
 of a tool is drawn in the see-through pass, so you can see where hidden parts would go (see

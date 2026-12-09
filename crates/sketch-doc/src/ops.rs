@@ -60,6 +60,8 @@ pub enum DocError {
     NothingToCut,
     /// A section plane series would hold more than `sketch_core::section::MAX_SERIES` planes.
     TooManySectionPlanes,
+    /// A transform in the section scope found nothing selected in the slab.
+    NothingInSection,
 }
 
 impl From<crate::mjcf::MjcfError> for DocError {
@@ -102,6 +104,7 @@ impl DocError {
             DocError::TooManySectionPlanes => {
                 "That would be more than 1000 section planes: make the section deeper"
             }
+            DocError::NothingInSection => "Nothing selected reaches into the section",
         }
     }
 }
@@ -166,6 +169,109 @@ pub enum TransformKind {
         /// Angle covered (360: a full turn).
         angle: f64,
     },
+}
+
+/// The slab a transform in the section scope cuts out first (ROADMAP §3.15 *Transforms in the
+/// section*): the bodies it crosses are cut along its two planes, each slice becomes a new
+/// object beside its body, and the slices, with the objects that lie wholly in the slab, are
+/// what the transform moves.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SlabCut {
+    /// Unit normal of the slab (world).
+    pub normal: DVec3,
+    /// A point of its mid-plane (world, mm).
+    pub origin: DVec3,
+    /// Signed distances of its two planes from `origin` along `normal` (mm, `lo < hi`).
+    pub range: (f64, f64),
+    /// Bodies the slab crosses, and the new objects that get their slices.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<SlabPiece>,
+    /// Objects that lie wholly in the slab: they move whole.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub whole: Vec<Id>,
+    /// Copy mode: the bodies stay whole and the slices are copies of what lies in the slab.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep: bool,
+}
+
+/// A body cut by a [`SlabCut`] and the new object its slice becomes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SlabPiece {
+    /// The body cut (it keeps what lies outside the slab).
+    pub body: Id,
+    /// Id of the new object holding the slice.
+    pub piece: Id,
+    /// Name of the new object.
+    pub name: String,
+}
+
+impl SlabCut {
+    /// What the transform moves: the slices and the objects wholly in the slab.
+    pub fn results(&self) -> Vec<ElementRef> {
+        self.pieces
+            .iter()
+            .map(|p| ElementRef::Object(p.piece))
+            .chain(self.whole.iter().map(|id| ElementRef::Object(*id)))
+            .collect()
+    }
+
+    /// Cuts the slab out of the bodies and returns, for each body, what now stands for it
+    /// (its slice, or the body itself when it lies wholly in the slab).
+    fn apply(&self, st: &mut DocumentState) -> Result<BTreeMap<Id, Id>, DocError> {
+        let (lo, hi) = self.range;
+        if !(self.normal.is_finite()
+            && self.origin.is_finite()
+            && lo.is_finite()
+            && hi.is_finite()
+            && lo < hi
+            && (self.normal.length() - 1.0).abs() < 1e-6)
+        {
+            return Err(DocError::WrongKind);
+        }
+        let mut stands = BTreeMap::new();
+        for p in &self.pieces {
+            check_editable(st, &ElementRef::Object(p.body))?;
+            if st.objects.contains_key(&p.piece) || stands.contains_key(&p.body) {
+                return Err(DocError::WrongKind);
+            }
+            let mesh = st.mesh(p.body).ok_or(DocError::WrongKind)?;
+            // In the body's own coordinates the slab is `lo ≤ m·p + c ≤ hi`.
+            let world = st.world_transform(p.body);
+            let m = world.matrix3.transpose() * self.normal;
+            let c = self.normal.dot(world.translation - self.origin);
+            let (outside, slice) = crate::cut::cut_slab(mesh, m, lo - c, hi - c);
+            if slice.faces.is_empty() {
+                // After an earlier edit the slab may miss the body: nothing to cut.
+                continue;
+            }
+            if outside.faces.is_empty() && !self.keep {
+                stands.insert(p.body, p.body);
+                continue;
+            }
+            let body = st.objects[&p.body].clone();
+            if !self.keep {
+                *st.mesh_mut(p.body).expect("a body") = outside;
+            }
+            st.reserve(p.piece);
+            st.objects.insert(
+                p.piece,
+                Object {
+                    name: p.name.clone(),
+                    kind: ObjectKind::Body(Arc::new(slice)),
+                    parent: body.parent,
+                    transform: body.transform,
+                    tags: body.tags,
+                    mjcf: None,
+                },
+            );
+            stands.insert(p.body, p.piece);
+        }
+        for id in &self.whole {
+            check_editable(st, &ElementRef::Object(*id))?;
+            stands.insert(*id, *id);
+        }
+        Ok(stands)
+    }
 }
 
 impl TransformKind {
@@ -743,6 +849,10 @@ pub enum Operation {
         /// Open instances the edit is made through (see [`Operation::Move`]).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         via: Vec<Id>,
+        /// In the section scope: the slab cut out first, whose slices are moved instead of
+        /// `elements` (ROADMAP §3.15).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cut: Option<SlabCut>,
     },
 }
 
@@ -860,6 +970,7 @@ impl Operation {
                     copy: false,
                     ids: i0,
                     via: v0,
+                    cut: c0,
                 },
                 Operation::Transform {
                     elements: e1,
@@ -868,8 +979,20 @@ impl Operation {
                     copy: false,
                     ids: i1,
                     via: v1,
+                    cut: None,
                 },
-            ) if e0 == e1 && f0 == f1 && v0 == v1 && i0.is_empty() && i1.is_empty() => {
+            ) if f0 == f1 && v0 == v1 && i0.is_empty() && i1.is_empty() => {
+                // A drag goes on with what the previous step moved: after a cut, its slices.
+                let moved = match c0 {
+                    Some(c) => c.results(),
+                    None => e0.clone(),
+                };
+                let same = |a: &[ElementRef], b: &[ElementRef]| {
+                    a.iter().collect::<BTreeSet<_>>() == b.iter().collect::<BTreeSet<_>>()
+                };
+                if !same(&moved, e1) {
+                    return None;
+                }
                 let kind = match (k0, k1) {
                     (TransformKind::Move { by: a }, TransformKind::Move { by: b }) => {
                         TransformKind::Move { by: *a + *b }
@@ -899,6 +1022,7 @@ impl Operation {
                     copy: false,
                     ids: Vec::new(),
                     via: v0.clone(),
+                    cut: c0.clone(),
                 })
             }
             (
@@ -1529,6 +1653,7 @@ impl Operation {
                 copy,
                 ids,
                 via,
+                cut,
             } => {
                 if !frame.is_valid() {
                     return Err(DocError::WrongKind);
@@ -1536,7 +1661,37 @@ impl Operation {
                 let f = frame.frame().ok_or(DocError::WrongKind)?;
                 let transforms = kind.transforms(&f).map_err(DocError::Transform)?;
                 let copies = kind.copies(*copy);
-                if copies == 0 {
+                if let Some(cut) = cut {
+                    if kind.is_array() || cut.keep != *copy || !ids.is_empty() || !via.is_empty() {
+                        return Err(DocError::WrongKind);
+                    }
+                    let stands = cut.apply(st)?;
+                    let moved: Vec<ElementRef> = stands
+                        .values()
+                        .collect::<BTreeSet<_>>()
+                        .into_iter()
+                        .map(|id| ElementRef::Object(*id))
+                        .collect();
+                    transform_in_place(st, &moved, transforms[0], via)?;
+                    // The selection follows the slices: every selected element of a cut body,
+                    // or object that holds one, stands for the slices it held.
+                    for e in elements {
+                        let held: Vec<ElementRef> = st
+                            .bodies_of(std::slice::from_ref(e))
+                            .into_iter()
+                            .chain(match e {
+                                ElementRef::Object(id) => Some(*id),
+                                _ => None,
+                            })
+                            .filter_map(|b| stands.get(&b).map(|s| ElementRef::Object(*s)))
+                            .collect::<BTreeSet<_>>()
+                            .into_iter()
+                            .collect();
+                        if !held.is_empty() && held != [*e] {
+                            lineage.split.push((*e, held));
+                        }
+                    }
+                } else if copies == 0 {
                     transform_in_place(st, elements, transforms[0], via)?;
                 } else {
                     let mut objects = Vec::new();

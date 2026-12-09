@@ -63,6 +63,16 @@ REFERENCE_FILES = {
     plane.size = [800, 500]
     doc.view.slab.depth = 100
     doc.slice_into_section_planes(name: "Slice")
+  end,
+  # Format 5 lets a transform cut the section slab out first: the middle 100 mm of a column,
+  # moved 500 mm along X in the section scope, leaving the column's foot and head in place.
+  "v5-lift.skl" => lambda do |doc|
+    column = doc.add_box(size: [200, 200, 1000], name: "Column")
+    doc.active_plane.origin = [0, 0, 500]
+    doc.view.slab.depth = 100
+    doc.selection.scope = "in_section"
+    doc.view.select([column.ref])
+    doc.transform.move(by: [500, 0, 0])
   end
 }.freeze
 

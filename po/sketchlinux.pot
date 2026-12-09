@@ -2254,3 +2254,9 @@ msgstr ""
 
 msgid "That would be more than 1000 section planes: make the section deeper"
 msgstr ""
+
+msgid "Nothing selected reaches into the section"
+msgstr ""
+
+msgid "{} slice"
+msgstr ""

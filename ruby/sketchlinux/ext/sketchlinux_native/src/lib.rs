@@ -107,6 +107,30 @@ fn slab_contains(
     Ok(slab.contains(vec3(ruby, point)?))
 }
 
+/// `Slab.reached_by?(origin, pov, depth, centred, points)` — the crossing test of `[MATH-4.2]`:
+/// some part of a connected element with these vertices lies in the slab.
+fn slab_reached_by(
+    ruby: &Ruby,
+    origin: Vec<f64>,
+    p: Vec<f64>,
+    depth: f64,
+    centred: bool,
+    points: Vec<Vec<f64>>,
+) -> Result<bool, Error> {
+    let mode = if centred {
+        SlabMode::Centred
+    } else {
+        SlabMode::InFront
+    };
+    let slab = Slab::new(vec3(ruby, origin)?, pov(ruby, p)?, depth, mode)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let points = points
+        .into_iter()
+        .map(|q| vec3(ruby, q))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(slab.reached_by(points))
+}
+
 /// `Falloff.weight(profile, d, r_in, r_out)` — `[MATH-8.1]`.
 fn falloff_weight(
     ruby: &Ruby,
@@ -287,6 +311,21 @@ fn section_plane(
 /// `Section.series_offsets(lo, hi, depth) → [t, …]` or nil — `[MATH-15.3]`.
 fn section_series_offsets(lo: f64, hi: f64, depth: f64) -> Option<Vec<f64>> {
     sketch_core::section::series_offsets(lo, hi, depth)
+}
+
+/// `Section.level_crossing(a, b, fa, fb, level) → [x, y, z]` or nil — `[MATH-15.4]`.
+fn section_level_crossing(
+    ruby: &Ruby,
+    a: Vec<f64>,
+    b: Vec<f64>,
+    fa: f64,
+    fb: f64,
+    level: f64,
+) -> Result<Option<Vec<f64>>, Error> {
+    Ok(
+        sketch_core::section::level_crossing(vec3(ruby, a)?, vec3(ruby, b)?, fa, fb, level)
+            .map(|x| x.to_array().to_vec()),
+    )
 }
 
 /// `Section.clip_distances(origin, pov, depth, centred, point) → [top, bottom]` — `[MATH-15.2]`.
@@ -633,6 +672,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     tool_frame.define_singleton_method("transform", function!(tool_frame_transform, 5))?;
     let slab = native.define_module("Slab")?;
     slab.define_singleton_method("contains?", function!(slab_contains, 5))?;
+    slab.define_singleton_method("reached_by?", function!(slab_reached_by, 5))?;
     let falloff = native.define_module("Falloff")?;
     falloff.define_singleton_method("weight", function!(falloff_weight, 4))?;
     falloff.define_singleton_method("soft_distance", function!(falloff_soft_distance, 4))?;
@@ -668,6 +708,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     units.define_singleton_method("format", function!(units_format, 4))?;
     let sec = native.define_module("Section")?;
     sec.define_singleton_method("series_offsets", function!(section_series_offsets, 3))?;
+    sec.define_singleton_method("level_crossing", function!(section_level_crossing, 5))?;
     sec.define_singleton_method("plane_section", function!(section_plane, 4))?;
     sec.define_singleton_method("clip_distances", function!(section_clip, 5))?;
     sec.define_singleton_method("total_length_packed", function!(section_total_length, 4))?;
