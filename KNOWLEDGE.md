@@ -43,7 +43,7 @@ it replaces exploring the tree. Human rules live in [CONTRIBUTING.md](CONTRIBUTI
 | CI | `.github/workflows/ci.yml` (push), `nightly.yml` (Sundays: fuzz, fresh seeds, random-order BDD), `packages.yml`, `release.yml`, `wiki.yml` |
 
 Large files — never read whole; `grep -n` then read ±40 lines: `ui.rs` (~3400), `sketch-scripting/src/lib.rs`
-(~3000), `viewport.rs` (~2000), `ops.rs` (~1800), `ROADMAP.md` (~1400), `po/pl.po` (~2200).
+(~3000), `viewport.rs` (~2000), `ops.rs` (~1800), `ROADMAP.md` (~1550), `po/pl.po` (~2200).
 
 ## 3. Checklist for a feature (touch only the layers it needs)
 
@@ -57,7 +57,10 @@ Large files — never read whole; `grep -n` then read ±40 lines: `ui.rs` (~3400
 5. RPC method in `sketch-scripting` (add to the method list), Ruby API in `document.rb`, steps.
 6. Window: widget in `ui.rs`, state in `viewport.rs`, inspector row, a11y report fields, env switch
    for scenarios, palette command, translations.
-7. Docs: ROADMAP checkbox/text, wiki page (+ `Pierwsze-kroki.md`), README if user-visible.
+7. Docs: ROADMAP checkbox/text (§3 is normative: keep it matching the program), wiki page
+   (+ `Pierwsze-kroki.md`), release notes of the next version, README if user-visible.
+8. Something removed: a row in ROADMAP §12 *Withdrawn during the work* (what, version, why,
+   instead / comes back), and the future milestone that brings it back, if any.
 
 ## 4. Commands
 
@@ -128,9 +131,17 @@ Remove msgids that are no longer used, or `i18n:check` / reviewers will flag the
 
 ## 7. Current design notes (keep short; update when they change)
 
-- Plane = origin + angles X, Y, Z in degrees, extrinsic X→Y→Z: `R = R_z·R_y·R_x` [MATH-2.9].
-  Origin may be typed as percent of the plane's 100 % scale. Slabs, section planes and the tool
-  frame use the plane's canonical POV of the normal (`Plane::pov()`, [MATH-13.1]).
-- File format version 2 (`v1_to_v2` turns the stored plane POV into angles).
-- Soft selection: toggled on/off by `selection.clear_soft` / Ruby `soft.clear`.
-- Slab tools switch the section mode to Highlight when it is Off.
+- Plane = origin + angles X, Y, Z (degrees or radians in the UI), extrinsic X→Y→Z:
+  `R = R_z·R_y·R_x` [MATH-2.9]. Origin typed as lengths (percent of the 100 % scale still
+  accepted). Slabs, section planes and the tool frame use the plane's canonical POV of the
+  normal (`Plane::pov()`, [MATH-13.1]). The tool frame is set the same way, plus a source.
+- File format version 6 (0.3.5: `cut_out` features; 5 = 0.3.4, 4 = 0.3.2). A released
+  version's format is frozen: new saved data needs the next version.
+- Section: the slab lies on the active plane; modes Off, Highlight, X-ray, Cut + *Isolate*
+  (internally `SectionMode::Slab`); a switched-on section plane draws its own slab
+  (`view.drawn_section`). `section_in_use()` = scope In section, a mode, Isolate or a plane.
+- Selection scope: Anywhere reaches what the view shows and turns the section view off;
+  In section isolates the slab; Invert reaches the whole model. No box select in the window.
+- In the section scope transforms cut the slab out first (`cut.rs`, [MATH-15.4]); *Cut out*
+  makes the body a group of its rest and the slice.
+- No soft selection in the window or the API (falloff core only, back in M9).

@@ -43,11 +43,11 @@ element. The filter also limits *All*, *Invert* and queries.
 | **All** | Ctrl+A | Selects everything the filter allows |
 | **None** | Esc | Clears the selection |
 | **Invert** | Ctrl+I | Selects everything that is not selected, and deselects the rest |
+| **Query** | Ctrl+F | Selects by properties (see below) |
 
 **Invert** works on the kinds already selected (or the filter's kinds; whole objects when
 nothing is selected) and reaches the whole model, whatever the scope and the section view
 show: select one face and invert, and every other face of the model is selected.
-| **Query** | Ctrl+F | Selects by properties (see below) |
 
 ### Only what you see
 

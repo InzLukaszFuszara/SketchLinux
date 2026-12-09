@@ -1,11 +1,14 @@
 # SketchLinux Roadmap
 
 The planned path from an empty repository to SketchLinux 1.0. This is a living document: scope
-changes are made by pull requests that edit this file.
+changes are made by pull requests that edit this file. It holds the plan and the normative
+definitions; where the code lives, the checklist for a change and the commands are in
+[KNOWLEDGE.md](KNOWLEDGE.md), the contribution rules in [CONTRIBUTING.md](CONTRIBUTING.md), and
+what each release changed in [docs/releases/](docs/releases/).
 
 | | |
 |---|---|
-| **Status** | M0 (foundation) nearly done; M1 (application shell and Vulkan viewport) implemented and released as 0.1.0 (pre-release), waiting for the iGPU performance check; the first usability test with participants took place during M2; first parts of M3 (section display modes) running — see the checklists |
+| **Status** | M0–M2 done and released (0.0.1, 0.1.0, 0.2.0); M3 (planes, sections and transforms) nearly done: released in 0.3.0–0.3.4, 0.3.5 next with Cut out (`.skl` format version 6). Open for M3: 60 fps on a real mid-range iGPU (also open from M1), its usability test and the full check on its final commit. M4 (curves) is next — see the checklists in §7 |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
@@ -26,6 +29,7 @@ changes are made by pull requests that edit this file.
 9. [After 1.0](#9-after-10)
 10. [Licensing](#10-licensing)
 11. [Risks](#11-risks)
+12. [Withdrawn during the work](#12-withdrawn-during-the-work)
 
 ---
 
@@ -120,13 +124,10 @@ plan.)
   is half the scale (extrude distance, offsets, slab height and depth, falloff radii); **percent
   coordinates** `a; b; c` in the tool frame; the inspector shows `|V|` and `s` in the
   document's unit next to the tilt.
-- **Setting it:** a *100 % =* length field next to the three percentage fields (any unit,
-  §3.16: `2 m`, `3' 6"`, `1 1/2 in`); in the Measurements box as a fourth value
-  (`0; 0; 100; 2 m`) or on its own (`100 % = 2 m`, `scale 2 m`).
-- **Metre presets:** one click sets the scale to **0.1 m, 1 m, 10 m or 100 m** (`1 %` =
-  1 mm, 1 cm, 10 cm or 1 m), from a menu next to the *100 % =* field, the tool frame and the
-  command palette (*"Scale 100 % = 1 m"*). The presets are the same in every document; the field
-  then shows the value in the document's unit (`1 m` in an inch document reads `39.37 in`).
+- **Setting it:** in the Measurements box as a fourth value (`0; 0; 100; 2 m`) or on its own
+  (`100 % = 2 m`, `scale 2 m`), in any unit (§3.16: `2 m`, `3' 6"`, `1 1/2 in`), and from
+  scripts (`Plane#pov_scale=`, `Document#pov_scale=`). The ribbon types positions and sizes as
+  lengths; its *100 % =* field and metre presets were withdrawn in 0.3.4 (§12).
 - **Default and storage:** a new document starts with `100 % = 100` of its unit (`100 mm`, so
   `1 % = 1 mm`; `100 in` in an inch document). The scale is stored as a length, so changing the
   document's unit later converts its display but never its value. Each plane and each tool
@@ -215,19 +216,19 @@ ring about unit a through o:   xᵢ = rᵢ ∩ {(x − o)·a = 0},  vᵢ = xᵢ 
                                θ = atan2(a·(v₀ × v₁), v₀·v₁),   m' = rot(a, θ) m             [MATH-3.3]
 ```
 
-**Transform gizmo.** With Move, Rotate or Scale chosen on the Modify tab and something
-selected, the same gizmo sits at the centre of the selection with the tool frame's axes, and a
-third ring turns about `N`. Dragging transforms the selection live, as one undo step: an arrow
-moves it by `Δt = t_now − t_press` along its axis (`[MATH-3.2]`), a ring rotates it about its
-axis through the centre by `θ` (`[MATH-3.3]`), and with Scale an arrow of length `g` scales
-along its axis about the centre so that its tip follows the pointer:
+**Transform gizmo.** On the Modify tab, with something selected, the same gizmo sits at the
+centre of the selection with the tool frame's axes, and a third ring turns about `N`. Dragging
+transforms the selection live, as one undo step: an arrow moves it by `Δt = t_now − t_press`
+along its axis (`[MATH-3.2]`), a ring rotates it about its axis through the centre by `θ`
+(`[MATH-3.3]`) with any tool (there is no Rotate button), and with Scale an arrow of length `g`
+scales along its axis about the centre so that its tip follows the pointer:
 
 ```
 k = max((g + Δt) / g, 0.01)                                                            [MATH-3.4]
 ```
 
-The handle under the pointer is highlighted; a right click on it asks for the value instead (a
-length, a factor or an angle).
+The handle under the pointer is highlighted; a right click on it, or holding the left button
+on it for a second, asks for the value instead (a length, a factor or an angle).
 
 From the keyboard, `Shift+←/→` and `Shift+↑/↓` move the origin along `U` and `W`, and
 `Shift+Page Up/Down` along `N`, by 10 % of the scale of 100 %; the percentages can be typed.
@@ -255,7 +256,10 @@ source ids, solid faces by persistent naming — never raw indices.
 inside), right→left *crossing* (touched); lasso; touch (drag a line across); paint (brush);
 section slab; connected, loop/ring, grow/shrink, faces within an angle; similar (kind, tag,
 material, definition, size within tolerance); query (`face.area < 1 mm² and material == "Red PLA"`);
-all / none / invert. Screen regions `R` act on projected elements `E` `[MATH-4.3]`:
+all / none / invert. In the window: click, the section slab, all / none / invert and queries;
+the region picks (rubber band, lasso, touch, paint) are in the scripting API, and come back to
+the window with the curve tools in M4. Screen regions `R` act on projected elements `E`
+`[MATH-4.3]`:
 
 ```
 window(E, R)   ⇔ every vertex of E lies in R
@@ -289,6 +293,12 @@ range, even with no vertex inside (a box spanning a thin slab). Depth is typed, 
 and turns with the plane (typing, gizmo, *follow view*), or the plane and slab are **stepped
 through the model** by `D`. On a flat sketch it appears as a **band**.
 
+**Scope** (Select tab). *Anywhere*: clicks and *all* reach only what the view shows (not what a
+hidden tag, the Cut mode, an isolated slab or a switched-on section plane hides). *In section*:
+clicks and *all* reach only elements reaching into the slab, which is isolated so that only
+what can be picked is drawn; going back to *Anywhere* turns the section view off and keeps the
+selection. *Invert* always reaches the whole model, of the kinds already selected.
+
 **Persistence.** A selection is **never lost implicitly**: it survives orbiting, view changes,
 tool and plane switches and **slab rotations or moves**; only *replace*, *select none* or deleting
 elements change it. The **selection history** lists every step (method, operator, filter, slab,
@@ -298,8 +308,9 @@ their **own undo** (Ctrl+Alt+Z), separate from model undo.
 **Selection sets.** Static (identities) or live (recipe: history or query, recomputed on change);
 combinable with the operators; stored in `.skl`; usable by every tool.
 
-**Soft falloff.** Any selection can carry the falloff of §3.8; transforms then move nearby
-elements with weight `wᵢ`, shown as a heat map in 2D and 3D.
+**Soft falloff** (M9). A selection will carry the falloff of §3.8; transforms then move nearby
+elements with weight `wᵢ`, shown as a heat map in 2D and 3D. (A first soft selection that only
+showed weights was withdrawn in 0.3.4, §12.)
 
 **Under edits.** Split elements pass selection to all children; merged elements are selected if
 any parent was; vanished elements are reported, never silently dropped.
@@ -365,6 +376,9 @@ deviation from the source curves `[MATH-7.1]`.
 
 ### 3.8 Soft-selection deformation `[MATH-8]`
 
+The falloff maths `[MATH-8.1]`–`[MATH-8.3]` is in `sketch-core` and verified; the window and
+the scripting API get the soft selection back together with the deformation itself in M9.
+
 With selection centre `c`, inner radius `r_in`, outer radius `r_out`, frame `R` = the axes
 `(U, W, N)` of the **active sketch plane** (§3.2; like the section slab, the falloff turns with the
 plane), displacement `Δ` in frame coordinates:
@@ -424,14 +438,16 @@ feature size.
 
 Every 3D modelling tool works in a **tool frame** `(origin o, POV p)` with axes `U, W, N`
 (§3.3) — exactly like sketch planes and slabs. The frame is set with the **same widget in every
-tool**: three percentage fields, the **scale of 100 %** (§3.1), origin, and a source:
+tool**, as a plane is: **Position** X, Y, Z in the document unit, **Angles** `[MATH-2.9]` in
+degrees or radians, *Lock*, and a source:
 
 | Source | Result |
 |---|---|
-| active sketch plane (default) | its POV and origin — extruding a sketch goes "straight out" of its plane |
-| typed POV / expression | any direction, e.g. `0 %, 0 %, 100 %` |
-| picked face, edge, two or three points | converted to the **canonical POV** below and shown as numbers |
-| view / world | POV of the view direction / zero POV |
+| active sketch plane (default) | its origin and turn — extruding a sketch goes "straight out" of its plane |
+| selection | the centre of the selection, turned as the active plane |
+| typed | the position and angles typed (scripts may still give a POV or expression) |
+| picked face, edge, two or three points | converted to the **canonical POV** below |
+| view / world | the view direction / the world axes |
 
 **Canonical POV of a direction** (used whenever geometry is picked): for a wanted normal `m`,
 `n = Q⁻¹·m = (m_z, m_y, −m_x)`, and
@@ -445,8 +461,8 @@ so a face tilted 45° up towards +X reads `0 %, 0 %, 100 %`, a front face `−10
 matching the presets. A picked direction keeps the frame's scale; picking **two points**
 also sets the scale to their distance, so `100 %` is exactly the picked span. The frame is
 drawn as a gizmo, can be **locked** across tool switches, and is always visible in the context
-bar. The Measurements box accepts frame coordinates (`u; w; n`, also in percent of the scale:
-`50 %; 0; 25 %`), an inline override (`pov 0 0 100`) and a scale (`100 % = 2 m`).
+bar. The Measurements box accepts the origin (`origin 0; 0; 3 m`) and frame coordinates
+(`u; w; n`).
 
 **Transforms in the frame.** With `F = [U W N]` and the origin `o`, a tool's local transform `T`
 acts on a world point as `x' = o + F·T·Fᵀ·(x − o)` — the world transform conjugated by the frame:
@@ -463,8 +479,8 @@ circular array about N:           rotate by k·φ, φ = angle/c for ±360°, ang
 ```
 
 A move "by V" uses the frame's POV vector `V(p, s)` `[MATH-1.3]` (in frame coordinates
-`Fᵀ·V`), so with a scale of 1 m it moves exactly 1 m along the POV direction. A mirror (or a
-negative scale) flips the winding of the faces, so the renderer and the mesh export reverse
+`Fᵀ·V`), so with a scale of 1 m it moves exactly 1 m along the POV direction (scripts only
+since 0.3.4). A mirror (or a negative scale) flips the winding of the faces, so the renderer and the mesh export reverse
 them to keep the faces pointing outwards.
 
 | Tool | Use of the tool frame | Main options |
@@ -474,12 +490,13 @@ them to keep the faces pointing outwards.
 | **Revolve** | axis = `N` through `o` (or a picked edge → POV) | angle, full / partial, both directions |
 | **Sweep / Follow Me** | profile in its POV plane; orientation kept relative to the frame or the path | twist, scale along path |
 | **Loft** | sections on POV planes (e.g. a POV array, §3.11) | guide rails, closed loft |
-| **Move / Rotate / Scale** | along / about `U`, `W`, `N` | copies, non-uniform scale in the frame, typed values |
+| **Move / Rotate / Scale** | along / about `U`, `W`, `N` (rotation by the gizmo rings) | copies, non-uniform scale in the frame, typed values, in the section scope only the slice |
+| **Cut out** (done, M3) | the section slab (§3.15) | closed for whole bodies, open for faces; Copy keeps the body |
 | **Mirror** | across the `U–W` plane | keep original, merge seam |
 | **Array** | linear along `U`/`W`/`N`, circular about `N`, along a path | count, spacing, angle |
 | **Shell, Offset faces, Thicken** | thickness along face normals; `N` for directional thickening | inside / outside / both |
 | **Draft** | pull direction = `N` | angle, neutral plane = `U–W` |
-| **Split / Slice, Section** | the `U–W` plane (same as a slab mid-plane) | keep both, cap |
+| **Split / Slice, Section** | the `U–W` plane (same as a slab mid-plane); builds on the cut of `[MATH-15.4]` | keep both, cap |
 | **Project, Intersect with plane** | curves projected along `N`; intersection with the `U–W` plane | onto faces / bodies |
 | **Mesh tools** (face extrude, inset, bevel, bridge, knife) | along `N` or along face normals | per face / region |
 | **Deformers** (bend, twist, taper, stretch) | axis `N`, bend plane `U–N` | angle, falloff, POV interpolation |
@@ -582,8 +599,8 @@ edge and silhouette lines, a distinct back-face colour (so the inside is readabl
 and thick anti-aliased lines. Selected and hovered elements get an outline **and** a tint, never
 colour alone.
 
-When a section slab (§3.4) is active, the user chooses a **section display mode** (context bar,
-shortcut, or `view.section_mode =` in Ruby). The mode decides how the object is drawn so that the
+When a section slab (§3.4) is active, the user chooses a **section display mode** (Section
+tab, Ctrl+M, or `view.section_mode =` in Ruby). The mode decides how the object is drawn so that the
 **operations inside the object are emphasised**:
 
 | Mode | Above the slab (`δ > D/2`) | Inside the slab | Below the slab | Cut faces |
@@ -592,7 +609,10 @@ shortcut, or `view.section_mode =` in Ruby). The mode decides how the object is 
 | **Highlight** | dimmed | **highlighted** | dimmed | section outline |
 | **X-ray** | translucent | **highlighted**, hidden edges dashed | translucent | section outline |
 | **Cut** | hidden | **highlighted** | normal | capped with section fill |
-| **Slab** | hidden | **highlighted** | hidden | both sides capped |
+| **Isolate** (switch, any mode) | hidden | **highlighted** | hidden | both sides capped |
+
+*Isolate* replaced the *Slab* mode in 0.3.4; a switched-on section plane draws its own slab
+(origin, angles, depth) in the chosen mode, or isolated when the mode is Off.
 
 Rules:
 
@@ -648,8 +668,8 @@ Rules:
   section mode, isolation or a switched-on section plane). Stored as a `cut_out` feature
   (format version 6).
 - **X-ray** uses weighted blended order-independent transparency.
-- **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
-  *Slab* mode reaches the inside of the object.
+- **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut*
+  mode or with *Isolate* reaches the inside of the object.
 - Colours come from a colour-blind-safe palette; highlighted elements also get outlines and,
   for faces, a hatch pattern; the active mode is shown and announced for screen readers.
 - Target: 60 fps with any section mode on 1 M triangles on a mid-range iGPU.
@@ -671,8 +691,9 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
   separators. Invalid text is refused with *"Not a length"*.
 - **Display** uses the chosen unit, trailing zeros removed, decimal comma in Polish, feet and
   inches as `3' 6"`.
-- Later (M6): expressions mixing units (`2 in + 5 mm`), angles in degrees, and per-dimension
-  precision settings.
+- Lengths take fractions (`1/2 m`, `1 ¼ m`, `½ m`, also `1/4 %`); angles are shown and typed in
+  degrees or radians, as chosen next to the angle fields (0.3.4).
+- Later (M6): expressions mixing units (`2 in + 5 mm`) and per-dimension precision settings.
 
 ---
 
@@ -697,24 +718,13 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 | Scripting | Ruby ≥ 3.3, out of process, JSON-RPC 2.0 over stdio with binary attachments / `memfd` shared memory |
 | Native extensions | `magnus` + `rb-sys`, `rake-compiler`, `rb-sys-dock`; links `sketch-core`, `sketch-solver`, `sketch-ops` |
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
-| Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-fuzz`, RuboCop; Mesa lavapipe in CI |
+| Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-fuzz`, RuboCop; Mesa lavapipe in CI; MuJoCo through `mujoco-rs` (MIT, Linux test dependency) simulates exported models |
 | Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and a **Windows installer** (MSYS2 UCRT64 Rust and GTK, Inno Setup; system Vulkan driver). The Flatpak was dropped during M3 |
 | CI | GitHub Actions: partial check on every pull request, full check every week and before every release (§6.4); `cargo-deny`; REUSE |
 | Design | Penpot (open source) files in `design/`; GNOME Icon Library style symbolic icons |
 | Later | OpenCASCADE (LGPL) for B-rep/STEP; slicer hand-off only via the slicer's own CLI |
 
-```
-SketchLinux/
-├── crates/        sketch-core · sketch-solver · sketch-ops · sketch-print ·
-│                  sketch-doc · sketch-render · sketch-scripting · sketch-app
-├── features/      *.feature · step_definitions/ (public gem only) · support/ · reference/ (images)
-├── verification/  oracle/ (pure Ruby) · fixtures/ (closed-form TOML) · spec/
-├── ruby/          sketchlinux/ (gem, ext/sketchlinux_native) · extensions/ (bundled)
-├── design/      personas, journeys, Penpot mockups, HIG checklist, usability-test reports (CC BY-SA)
-├── packaging/   appimage/ · windows/ (build script, Inno Setup installer, smoke tests)
-├── po/ · assets/ (CC) · data/ (.desktop, AppStream, GSettings) · docs/
-└── crates/sketch-doc/tests/bdd.rs   fast Rust runner for @core scenarios
-```
+The layout of the repository, file by file, is the map in [KNOWLEDGE.md §2](KNOWLEDGE.md#2-map-where-things-are).
 
 ---
 
@@ -770,7 +780,7 @@ with constraints*, *two-colour print export*, *write a first extension*.
 ┌───────────────────────────────────────────────────────────────────────────────────┐
 │ ↶ ↷              model.skl — SketchLinux                    [⌕ Command] [◧] [☰]   │ header bar
 ├───────────────────────────────────────────────────────────────────────────────────┤
-│ [Home] [View] [Plane] [Section] [Draw] [Weave] [Model] [Print]                     │ ribbon tabs
+│ [View] [Plane] [Section] [Select] [Modify] (+ Draw, Weave, Model, Print later)     │ ribbon tabs
 │  ↖     ✎    〰     ⋈    │  ◧    ◨    ◩    ◈  │  ⊕     ⊖     ⤢   │ ⟳      ◫   │ mm ▾ │ ribbon
 │ Select Pen Curve Weave  │ Front Right Top Iso │ Zoom+ Zoom− All │ Turn- Par- │ Units│
 │        Tools            │       Views         │      Zoom       │   Orbit    │      │
@@ -780,13 +790,13 @@ with constraints*, *two-colour print export*, *write a first extension*.
 │                                                                  │  Weave / Mesh  │
 │  ⓘ Drag to orbit, Shift+drag to pan, scroll to zoom    renderer  │  Outliner ·    │
 ├──────────────────────────────────────────────────────────────────┴────────────────┤
-│ Measurements [ 0; 0; 100     ]          Plane: Custom (0 %; 0 %; 100 %) │ Units: mm │ context bar
+│ Measurements [ 0; 0; 100 mm  ]   Plane: Custom (0 mm; 0 mm; 100 mm · 0°; 0°; 0°)  │ context bar
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Header bar**: undo/redo, document title, command palette, inspector toggle, primary menu.
-- **Ribbon** instead of a tool palette: tabs (*Home, View, Plane, Section, Draw, Weave, Model,
-  Print* — added as their milestones land) with **groups** of large buttons. Every button shows a
+- **Ribbon** instead of a tool palette: tabs (*View, Plane, Section, Select, Modify* now; *Draw,
+  Weave, Model, Print* added as their milestones land) with **groups** of large buttons. Every button shows a
   **UTF-8 symbol** (no image assets needed, scales with text size and themes, e.g. `↖ ✎ ⊕ ⊖ ⤢ ⟳ ◧
   ◐ ▤`) above a short caption, and a **tooltip** with the full name, a one-line hint and the
   shortcut. Groups have captions; fields (POV percentages, slab height/depth) sit directly in
@@ -795,22 +805,23 @@ with constraints*, *two-colour print export*, *write a first extension*.
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
 - **Plane tab**: three length fields for the position of the origin (X, Y, Z in the document's
   unit; `1 cm` is converted, `50 %` is a percent of the scale of 100 %; Enter applies, invalid
-  input is marked and explained in a toast), the
-  *100 % =* scale field with its metre presets (§3.1), three angle fields (X °, Y °, Z °,
-  `[MATH-2.9]`), presets, live tilt readout
-  (*"Tilt 26.6°, rising towards +X"*).
+  input is marked and explained in a toast), three angle fields (`[MATH-2.9]`, degrees or
+  radians), the plane's width × height, presets and named planes.
+- **Section tab**: the section view (Off · Highlight · X-ray · Cut, *Isolate* beside them),
+  the slab depth, *Follow view*, section planes and *Slice into planes*.
+- **Select tab**: filter, operator, scope (*Anywhere* / *In section*), All, None, Invert and
+  Query; the selection history and sets are in the side panel.
+- **Modify tab**: the tool frame (§3.13), Move, Scale, Mirror, Array, Delete and Cut out, Copy.
 - **Viewport**: renders the 3D object (§3.15); navigation never needs a tool switch — quaternion
   trackball orbit around the point under the cursor (middle-drag), Shift+middle pan, wheel zoom to
   cursor, touchpad gestures, navigation cube with animated views (§3.14); hover pre-highlights what
   a click would pick.
-- **Section display mode** switch (Off · Highlight · X-ray · Cut · Slab) in the context bar next
-  to the slab, with a shortcut to cycle modes; operations inside the slab are highlighted within
-  the object.
 - **Inspector** (right, `AdwOverlaySplitView`): context-sensitive properties of the selection
   and active tool; panels for plane/POV, slab, weave settings, materials; outliner, selection
   history and timeline as tabs.
-- **Context bar** (bottom): Measurements box (typed plane vector; on the Section tab the
-  slab depth with units), active plane with its POV, slab/filter/operator, units; clicking any
+- **Context bar** (bottom): Measurements box (plane position, angles or scale; the slab depth
+  on the Section tab; amounts of the Modify tools), active plane with its position and angles,
+  slab/filter/operator, units; clicking any
   item opens its setting. Instruction text and renderer status sit on the viewport's edge.
 - **Timeline** strip (when enabled) along the bottom, Fusion-style.
 - Standard libadwaita components: `AdwToast` for notifications, `AdwPreferencesDialog`,
@@ -864,7 +875,7 @@ with constraints*, *two-colour print export*, *write a first extension*.
   graphics driver. Documents, autosaves and settings are kept in the user's Windows folders.
 - Both builds carry the same features, icons and translations; the AppImage also carries the
   AppStream metadata and the desktop file.
-- The Flatpak was dropped during M3, in favour of the Windows installer.
+- The Flatpak was withdrawn during M3 in favour of the Windows installer (§12).
 
 ---
 
@@ -996,8 +1007,9 @@ doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
 
 **Partial check** (`.github/workflows/ci.yml`), on every pull request and push to `main`: the
 same steps a change goes through before it is committed — `cargo fmt --check`, `cargo clippy
--D warnings`, `cargo test`, `bundle exec rake` (RuboCop, gem specs, translations, BDD in
-English and Polish, mathematical verification) and `reuse lint`.
+-D warnings`, `cargo test` (with the MuJoCo physics tests, `scripts/fetch-mujoco.sh`),
+`bundle exec rake` (RuboCop, gem specs, translations, BDD in English and Polish, mathematical
+verification) and `reuse lint`. The commands are listed in [KNOWLEDGE.md §4](KNOWLEDGE.md#4-commands).
 
 **Full check** (the Nightly workflow, `.github/workflows/nightly.yml`), every Sunday, by hand,
 and as part of every release; the release workflow publishes nothing unless it passes on the
@@ -1042,16 +1054,16 @@ milestone added (§5.8).
 
 | # | Version | Goal | Ruby API added | Scenarios |
 |---|---|---|---|---|
-| M0 | 0.0.x | Foundation, test harness, AppImage + Flatpak, design base | `version`, `reset!`, `Testing` | — |
+| M0 | 0.0.x | Foundation, test harness, AppImage (+ Flatpak, withdrawn), design base | `version`, `reset!`, `Testing` | — |
 | M1 | 0.1 | Application shell with ribbon, 3D object rendering, quaternion trackball, zoom, units | `Camera` (quaternion, pivot, `zoom`, `set_view`, `cube_views`, `drag(about:)`), `View#screenshot`, `#pick`, `#select`, `#style`, `Units` | `viewport_navigation`, `units`, `accessibility` |
 | M2 | 0.2 | Document, undo, timeline, universal selection | `Document`, `Selection`, `SelectionSet`, `Timeline`, `Component` | `selection_rules` |
-| M3 | 0.3 | Planes, POV with the scale of 100 %, tool frame, slabs with section display modes, soft falloff, transforms | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `SoftFalloff`, `Transform` | `planes`, `selection_slabs`, `section_rendering` |
+| M3 | 0.3 | Planes, POV with the scale of 100 %, tool frame, slabs with section display modes and section planes, transforms, Cut out | `Pov`, `Plane`, `ToolFrame`, `SectionSlab`, `View#section_mode`, `Transform` (with `cut_out`) | `planes`, `selection_slabs`, `section_rendering`, `section_planes`, `section_transforms`, `cut_out`, `tool_frame`, `transform_tools` |
 | M4 | 0.4 | Bézier curve tools | `Curve`, `Anchor`, `WeavePoint` | — |
 | M5 | 0.5 | Advanced plane editing (Inkscape) | `Shape`, `CurveEffect`, `ReferenceImage` | `curve_preparation`, `node_editing`, `path_operations` |
 | M6 | 0.6 | Constraints and user parameters | `Constraint`, `Dimension`, `Parameter` | `constraints_parameters` |
 | M7 | 0.7 | Weaving with density, accuracy, selection | `Mesh`, `weave`, `WeaveSettings` | `weaving` |
 | M8 | 0.8 | Densification and Form mode | `densify`, `FormCage` | — |
-| M9 | 0.9 | Sculpting in rotated space | `Sculpt`, `Brush` | `soft_deformation` |
+| M9 | 0.9 | Soft selection and sculpting in rotated space | `SoftFalloff`, `Sculpt`, `Brush` | `soft_deformation` |
 | M10 | 0.10 | Solid and modelling operations in the tool frame | `Extrude`, `PushPull`, `Revolve`, `Sweep`, `Loft`, `Shell`, `Draft`, `Split`, `Boolean` | `solids_timeline`, `modelling_pov` |
 | M11 | 0.11 | Ruby extension platform | `extension`, `Ui`, `Native` (complete) | extension features |
 | M12 | 0.12 | Interoperability and presentation | importers, exporters, `Scene`, `Style` | — |
@@ -1073,20 +1085,14 @@ milestone added (§5.8).
       pure Ruby with targets (`rake bench`: Bézier sampling ×57, section outline ×52 locally)
 - [x] `verification/` harness: exact oracle, fixtures, `rantly`, differential tests against the native
       extension, formula coverage (19/19 implemented formulas verified)
-- [x] Nightly workflow: `cargo-mutants` on `sketch-core` (709 mutants: 644 caught, 32 unviable,
-      21 equivalent survivors reviewed with a reason in `.cargo/mutants-baseline.txt`, which may
-      only shrink; any new survivor fails `scripts/check-mutants.rb`), `cargo-fuzz` (4 targets × 10 min),
-      verification with fresh seeds, benchmarks with targets
-- [x] Nightly suite completed (M2): `cargo-mutants` also on `sketch-doc` (529 mutants: 411 caught,
-      41 unviable, 77 survivors recorded as known test gaps in
-      `.cargo/mutants-baseline-sketch-doc.txt`), all 6 fuzz targets (a new target missing from
-      the workflow fails the job), property tests with 4096 fresh cases, scenarios in random
-      order (en and pl), strict criterion targets (`scripts/check-criterion.rb`), `cargo audit`;
-      **every release runs the whole Nightly suite first** and publishes nothing if it fails
+- [x] Nightly workflow (completed in M2, now the full check of §6.4): `cargo-fuzz` on every
+      target, verification and property tests with fresh seeds, scenarios in random order (en
+      and pl), criterion targets, `cargo audit`; **every release runs it first** and publishes
+      nothing if it fails. Mutation testing ran there until M3 and is now done by hand (§12;
+      equivalent mutants with reasons in `.cargo/mutants.toml`)
 - [x] Translations `en`/`pl` embedded at build time, completeness check (`rake i18n:check`)
-- [x] GitHub Actions (build, lint, tests, BDD, verification, licences, AppImage, Flatpak); CONTRIBUTING, templates
-- [x] **Flatpak**: manifest on the GNOME runtime, vendored sources for offline builds, BDD run
-      against it in CI — dropped during M3 in favour of the Windows installer (§5.7)
+- [x] GitHub Actions (build, lint, tests, BDD, verification, licences, packages); CONTRIBUTING,
+      templates; the Flatpak built then was withdrawn in M3 (§12)
 - [x] **Design base** in `design/`: personas, key user journeys, HIG checklist, M0 screenshots
 - [x] Mockups of the main window as Penpot-importable SVG (wide, medium, narrow; English and
       Polish) in `design/mockups/m1/`
@@ -1095,10 +1101,10 @@ milestone added (§5.8).
 - [x] Recruit the first five participants (people, not code: organised by the maintainers;
       the first test with them took place during M2)
 
-**Exit:** the AppImage and the Flatpak open a libadwaita window titled "SketchLinux" in English
-and in Polish (window smoke test with screenshots in CI), and the test suites run in CI against
-both — BDD against the AppImage and the Flatpak, Rust tests, verification and gem installation.
-(The Flatpak has since been replaced by the Windows installer.)
+**Exit:** the packages open a libadwaita window titled "SketchLinux" in English and in Polish
+(window smoke test with screenshots in CI), and the test suites run in CI against them — BDD
+against the AppImage, Rust tests, verification and gem installation. Done; the Flatpak of
+that time is now the Windows installer (§12).
 
 ### M1 — Application shell and Vulkan viewport
 
@@ -1133,7 +1139,7 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
 - [x] Standard views with slerp transitions (reduced-motion aware); **full navigation cube with 26
       views** `[MATH-14.6]`
 - [x] **GPU picking** (ID buffer) for points, curves, edges, faces; click selection (Shift adds,
-      Ctrl toggles, Esc clears), hover highlight; section modes Cut and Slab are respected
+      Ctrl toggles, Esc clears), hover highlight; section modes Cut and Slab (now Isolate) are respected
 
 **Exit:** `viewport_navigation.feature` passes; 60 fps orbiting of 1 M segments on a mid-range
 iGPU; `@render` and `@a11y` scenarios work on lavapipe; first usability test of navigation
@@ -1176,23 +1182,24 @@ redoing restores the final one; the timeline records each edit (`timeline.featur
 JSON-RPC coverage report lists no uncalled methods. Translations are complete
 (`rake i18n:check`). The usability test with participants (§5.6) was carried out in M2.
 
-### M3 — Planes, POV, section slabs and soft falloff
+### M3 — Planes, POV, section slabs and transforms
+
+(Named *… and soft falloff* until 0.3.4; the soft selection moved to M9.)
 
 - [x] `Pov`, plane and frame maths `[MATH-1…3]` in `sketch-core`; planes are document
       objects (add, rename, delete, origin, active plane — all undoable and saved); Ruby
       `SketchLinux::Pov` and `Document#planes`; metamorphic frame check in the oracle
 - [x] **Scale of 100 %** (§3.1) `[MATH-1.3]` `[MATH-1.4]`: POV vector, percent lengths and percent
       frame coordinates in `sketch-core` with oracle specs (incl. the metamorphic check that the
-      normal does not depend on `s`); *100 % =* field on the Plane tab and in the tool frame,
-      metre presets 0.1 m, 1 m, 10 m, 100 m (menu and command palette),
-      fourth value and `100 % = …` in the Measurements box, `%` accepted in length fields;
+      normal does not depend on `s`); fourth value and `100 % = …` in the Measurements box, `%`
+      accepted in length fields (the *100 % =* field and metre presets: withdrawn, §12);
       per-document default, per-plane and per-frame values; `.skl` format version 1 with a
       migration from version 0 (old files get `100` of their unit); Ruby
       `Pov.new(x, y, z, scale:)`, `Pov#vector`, `Pov#length(percent)`, `Plane#pov_scale=`,
       `Document#pov_scale=`; scenarios in `planes.feature` (the field in the tool frame and
       per-frame values come with the tool frame below)
-- [x] Plane panel: three percentage fields for the origin and three angle fields `[MATH-2.9]`
-      (expressions later in M6), live tilt readout, presets; **new documents open on the
+- [x] Plane panel: three length fields for the origin and three angle fields `[MATH-2.9]` in
+      degrees or radians (expressions later in M6), presets; **new documents open on the
       floor plan**; `.skl` format version 2 with a migration from version 1 (planes keep
       their place); Ruby `Plane#angles=`, `Plane#origin_percent=`
 - [x] Plane origin by click (snapping to vertices and faces) or typed (`origin x; y; z`);
@@ -1216,12 +1223,14 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       selection is kept while the slab moves and the history records each step's slab; Ruby
       `SectionSlab`, `View#slab`; `selection_slabs.feature`; Criterion: 1 M vertices in < 100 ms
       (the band on sketches comes with the curves in M4)
-- [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
-      bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
-- [x] **Selection scope**: *anywhere* or *in section* on the Select tab — in section, clicks
-      and regions pick only elements reaching into the slab, and the slab is shown; the soft
-      selection measures along the active plane's axes (format version 3 drops its `pov`);
-      `selection_slabs.feature`, `soft_falloff.feature`
+- [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut and *Isolate* (which replaced
+      the Slab mode), on the Section tab with the slab depth; clip distances `[MATH-15.2]`
+      (fragment discard for now)
+- [x] **Selection scope** (§3.4): *anywhere* or *in section* on the Select tab — in section,
+      clicks and *all* pick only elements reaching into the slab, which is isolated; *anywhere*
+      reaches only what the view shows and turns the section view off; *invert* reaches the
+      whole model; the selection is kept across scopes and section planes;
+      `selection_slabs.feature`
 - [x] **Section on the plane**: the slab is always centred on the active sketch plane and drawn as
       an orange band around it; its own height, vector, origin and placement are gone (format
       version 3 drops them), *slice-through* and *follow view* move and turn the plane;
@@ -1243,21 +1252,26 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       switched on and off in the outliner, also drawn with its own slab while a section mode
       is on; export as curves on the plane follows with curves in M4); a new document's slab
       is one of its unit deep
-- [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
-      the POV frame with ellipsoid radii (the math stays in `sketch-core`; the soft selection
-      with its heat map and radius rings was taken out of the window and the scripting API in
-      0.3.4, until a tool deforms the model with it)
-- [x] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
-      canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
+- [x] **Soft falloff core** `[MATH-8.1]`–`[MATH-8.3]`: standard profiles, Euclidean metric in
+      the POV frame with ellipsoid radii, in `sketch-core` with oracle specs (the soft selection
+      in the window and the API: withdrawn in 0.3.4, back in M9)
+- [x] **Tool frame** (§3.13): shared widget with position and angles, sources (plane, selection,
+      typed, picked geometry, view, world), canonical POV `[MATH-13.1]`, gizmo, frame lock,
+      `origin …` and `u; w; n` in the Measurements box — `tool_frame.feature`
 - [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
       `[MATH-13.2]`–`[MATH-13.6]`: typed values, copies with new ids, timeline features, a
-      dragged step merges into one undo step, preview in the see-through pass
+      dragged step merges into one undo step, preview in the see-through pass; the transform
+      gizmo with hover, right click or long press for typed values; rotation by its rings;
+      Mirror acts at once, Array asks for count and step — `transform_tools.feature`,
+      `transform_gizmo.feature`
+- [x] **Delete** of selected vertices, edges, faces and objects (Modify tab, Delete key) —
+      `delete_selection.feature`
 - [x] **Transforms in the section** `[MATH-15.4]`: in the section scope Move, Rotate, Scale and
       Mirror cut the slab out of the selected bodies, closed by flat faces, and move the slice
       as a new object, in one undo step — `section_transforms.feature`
 - [x] **Cut out** on the Modify tab: what lies in the section becomes a child body in a group of
       the cut body's name, closed for whole bodies and open for faces, edges and vertices; Copy
-      keeps the body whole — `cut_out.feature`
+      keeps the body whole; `.skl` format version 6 — `cut_out.feature`
 - [x] **Open groups and component instances** to edit them in place (carried over from M2):
       double-click, Enter in the outliner or the palette opens, Esc or a click outside closes;
       the outside is dimmed and cannot be picked; faces, edges and vertices inside an instance
@@ -1273,9 +1287,22 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] **Ruby style and lint**: RuboCop (`.rubocop.yml`, `bundle exec rake rubocop`) checks the
       gem, the steps, the oracle and the scripts in CI; mutation testing (`cargo-mutants`) is no
       longer part of CI or the Nightly suite
+- [x] **Window details**: the floor grid size in the preferences, the newest feature first on
+      the timeline, a long press as a right click, ribbon captions on one line, outliner rows
+      that do not flicker
+- [x] **Physics tests**: exported MJCF models are loaded and simulated in MuJoCo
+      (`mujoco-rs`), checking masses, joints and contacts (`physics_simulation.feature`)
+- [ ] 60 fps in every section mode on 1 M triangles on a real mid-range iGPU
+- [ ] Usability test of M3 (planes, sections, transforms) and the full check on the final commit
 
 **Exit:** `planes.feature`, `selection_slabs.feature` and `section_rendering.feature` pass; 60 fps
 in every section mode on 1 M triangles.
+
+Status of the exit criteria: the three features pass, with `section_planes`,
+`section_transforms`, `cut_out`, `tool_frame` and `transform_tools`; released in 0.3.0–0.3.4,
+0.3.5 next. Still open: the 60 fps measurement on a real iGPU (lavapipe cannot show it), the
+usability test and the full check on the final commit. Moved on: the slab band on sketches and
+the section outline as curves (M4), the soft selection (M9).
 
 ### M4 — Bézier curve tools
 
@@ -1285,6 +1312,11 @@ in every section mode on 1 M triangles.
       tangent; Shift lock, arrow-key axis lock); Measurements box
 - [ ] Construction geometry: Tape Measure, Protractor (excluded from weaving and export)
 - [ ] Move a curve to another plane (re-project) or keep its 3D position; live **mirror**
+- [ ] From M3: the section slab drawn as a **band** on flat sketches; section-plane outlines
+      exported as **curves on the plane**
+- [ ] **Region picks in the window** (rubber band window/crossing, lasso), rebuilt on the
+      curve and mesh picking so that they work at any depth; the scripting API has them already
+      (`selection.region`); box select was withdrawn from the window in 0.3.5 (§12)
 
 ### M5 — Advanced plane editing (Inkscape-inspired)
 
@@ -1331,8 +1363,11 @@ Works in plane coordinates `(s, t)`; `u`/`w` play Inkscape's horizontal/vertical
 - [ ] **Mesh tools in the tool frame**: face extrude (along `N` or normals), inset, bevel,
       bridge, knife projected along `N`
 
-### M9 — Sculpting in rotated space
+### M9 — Soft selection and sculpting in rotated space
 
+- [ ] **Soft selection** back in the window and the API, this time moving the model: radii,
+      profile, heat map and radius rings on the plane `[MATH-8.3]`, `SoftFalloff` in Ruby;
+      falloff frame from the active plane (the core of M3 is reused)
 - [ ] Deformation POV frame (free or linked to the plane); translate, rotate, scale, inflate by
       gizmo or typed values `[MATH-8]`
 - [ ] Geodesic metric, ellipsoid radii, user-drawn Bézier falloff, falloff preview
@@ -1349,8 +1384,8 @@ Works in plane coordinates `(s, t)`; `u`/`w` play Inkscape's horizontal/vertical
 - [ ] **Extrude** (perpendicular and oblique, two-sided, taper, up to, new/join/cut/intersect,
       soft extrude) and **Push/Pull**
 - [ ] **Revolve** about `N`, **Sweep / Follow Me** (twist, scale), **Loft** with rails
-- [ ] **Shell**, **Thicken**, **Offset faces**, **Draft**, **Split / Slice**, **Project**,
-      **Intersect with plane**, **Align / Orient**
+- [ ] **Shell**, **Thicken**, **Offset faces**, **Draft**, **Split / Slice** (on the slab cut and
+      capping of *Cut out*, `[MATH-15.4]`), **Project**, **Intersect with plane**, **Align / Orient**
 - [ ] **Fillet**, **Chamfer**, **Boolean** (Manifold)
 - [ ] All are editable timeline features; their frame (POV + origin) is a feature parameter that
       can reference user parameters
@@ -1399,7 +1434,8 @@ end
 - [ ] `sketch-print`; *Export for 3D printing* dialog; printer profiles (single, IDEX, 4/5/8-slot, resin)
 - [ ] Printability checks with highlighting (watertight, holes, self-intersections, normals, thin
       walls per material, small features, overhangs, build volume, units) and one-click repair
-- [ ] Orientation helper, plate placement, splitting by a POV plane with pins/dovetails, hollowing
+- [ ] Orientation helper, plate placement, splitting by a plane with pins/dovetails (on the cut of
+      *Cut out*), hollowing
 - [ ] Material library; assignment to bodies/components/tags; **painting via the universal
       selection** (brush, angle, connected, slabs) stored as live sets; modifier volumes
 - [ ] Priority-based disjoint resolution, interface overlap; colour reduction to N tools (CIELAB);
@@ -1420,7 +1456,8 @@ slicers and passes the 3MF Consortium validator.
       screenshots, release notes and content rating
 - [ ] Final accessibility audit (Orca screen reader, keyboard-only, high contrast, large text) and
       usability study; **SUS score ≥ 75** and all critical findings fixed
-- [ ] `.skl` format v1 and Ruby API v1 frozen
+- [ ] `.skl` format (version 6 now, with migrations from every earlier version) and Ruby API v1
+      frozen
 
 ---
 
@@ -1440,7 +1477,7 @@ slicers and passes the 3MF Consortium validator.
 | Weaving curves into meshes | – | – | – | **M7 (unique)** |
 | Subdivision Form modelling | – | ✔ | – | M8 |
 | Sculpting in POV space | – | partial | – | **M9 (unique)** |
-| Section planes | ✔ | ✔ | – | M3 |
+| Section planes, slicing into planes, Cut out of a section | ✔ | ✔ | – | ✔ M3 |
 | Quaternion trackball, orbit about cursor, navigation cube | partial | ✔ | – | M1 |
 | Ribbon with symbol buttons and tooltips | – (toolbars) | ✔ (toolbar tabs) | – | M1 |
 | Metric and US units with mixed input (`3' 6"`, `2,5 cm`) | ✔ | ✔ | ✔ | M1 |
@@ -1491,3 +1528,25 @@ Every file carries an SPDX header (REUSE).
 | Timeline may confuse SketchUp users | Direct modelling is the default; timeline opt-in per document |
 | Constraint solver on Bézier handles | Property tests; partial solutions with highlighted conflicts |
 | Booleans on non-manifold woven meshes | Validation and repair step first; clear messages |
+
+## 12. Withdrawn during the work
+
+What was built or planned and then taken out, so that it is not planned again by mistake. Data
+of withdrawn features in older files is upgraded or left out when they are opened
+([docs/file-format.md](docs/file-format.md)).
+
+| Withdrawn | In | Why | Instead / comes back |
+|---|---|---|---|
+| Flatpak bundle | 0.3.0 (M3) | A second Linux package with its own runtime to keep green | Windows installer; the AppImage on Linux |
+| Mutation testing in CI and the Nightly suite | 0.3.0 | Takes hours | By hand on the crates a milestone changed (CONTRIBUTING.md) |
+| Sample objects on the empty document | 0.3.0 | Not documents of the user | The CC component library |
+| The section slab's own height, origin, vector and placement | 0.3.1 (format 3) | Two places to set one plane | The slab lies on the active plane |
+| Soft selection in the window and the API (radii, heat map, rings, `selection.set_soft` …) | 0.3.4 (format 5 drops it) | Only showed weights, moved nothing | Falloff core kept; back with the deformation in M9 |
+| *100 % =* field, metre presets and tilt readout on the Plane tab | 0.3.4 | Positions read better as lengths | Lengths in any unit; the scale stays in the Measurements box and the API |
+| *Vector* and *100 % =* fields of the tool frame, Move by `V` in the window | 0.3.4 | Two ways to turn one frame | Position and angles, as for planes; `V` in scripts |
+| *Slab* section mode | 0.3.4 | Did what *Isolate* does | *Isolate* beside the modes |
+| *Select in slab* | 0.3.4 | Duplicated the scope | Scope *In section* + *All* |
+| *Delete*, *Grow*, *Shrink*, *Connected* on the Select tab (Ctrl+], Ctrl+[) | 0.3.4 | The Select tab selects, the Modify tab changes | *Delete* on the Modify tab and the Delete key; the rest in scripts |
+| Picking by clicks on the Modify tab | 0.3.4 | Clicks changed the selection a tool was about to use | Select on the Select tab |
+| Box select (B) in the window | 0.3.5 | Did not work reliably | `selection.region` in scripts; region picks back in M4 |
+| *Rotate* button on the Modify tab | 0.3.5 | The gizmo rings rotate with any tool | Rings, right click or long press for a typed angle |
