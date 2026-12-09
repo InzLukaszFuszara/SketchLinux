@@ -36,10 +36,10 @@ selection elements that vanished.
   `timeline.edit`, `timeline.delete`, `timeline.set_parametric`
 - **Selection**: `selection.get`, `selection.pick` (`elements` or a `method`: all, none, invert,
   connected, grow, shrink, loop, ring, angle, similar), `selection.region` (rect, lasso, touch,
-  paint), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
-  `selection.set_filter`, `selection.set_sticky`, `selection.set_scope` (`free`, or
-  `in_section`: clicks and regions pick only what reaches into the section slab, which it
-  shows), `selection.history`,
+  paint; with no filter the kinds selected, or objects), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
+  `selection.set_filter`, `selection.set_sticky`, `selection.set_scope` (`free`: clicks,
+  regions, `all` and `invert` pick only what the view shows; or `in_section`: they pick only
+  what reaches into the section slab, which it isolates), `selection.history`,
   `selection.undo_step`, `selection.redo_step`, `selection.edit_step`; every pick takes an
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,

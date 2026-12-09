@@ -574,6 +574,19 @@ impl SectionPlane {
     }
 }
 
+/// The part of the model the view shows ([`DocumentState::shown`]): what picks that reach only
+/// the displayed model may pick.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Shown {
+    /// The whole model (no section, or a section that only dims or shows through).
+    Everything,
+    /// Only what reaches into the slab.
+    Inside(Slab),
+    /// What lies below the slab's top (on the side its normal points away from), the slab
+    /// included: the Cut mode.
+    Below(Slab),
+}
+
 /// Section display settings (ROADMAP §3.4, §3.15): mode name (`off`, `highlight`, `x-ray`,
 /// `cut`, `slab`), the depth of the section slab and whether only its contents are shown. The
 /// slab itself always lies on the active sketch plane, centred on it: moving or turning the
@@ -951,12 +964,75 @@ impl DocumentState {
     /// bodies) lies inside — the *crossing* test of `[MATH-4.2]`, so a box that spans a thin
     /// slab reaches into it though none of its corners do.
     pub fn reaches_into(&self, slab: &Slab, e: &ElementRef) -> bool {
+        self.reaches(e, &|points| slab.reached_by(points))
+    }
+
+    /// The part of the model the view shows (ROADMAP §3.15): the slab alone while it is
+    /// isolated (or while a section plane shows its slab), what lies below the slab's top in
+    /// the Cut mode (or under a section plane that cuts in front of it), else everything.
+    pub fn shown(&self) -> Shown {
+        let mode = self.section.mode.as_str();
+        if mode != "off" {
+            let Some(slab) = self.section_slab() else {
+                return Shown::Everything;
+            };
+            return if self.section.isolate || mode == "slab" {
+                Shown::Inside(slab)
+            } else if mode == "cut" {
+                Shown::Below(slab)
+            } else {
+                Shown::Everything
+            };
+        }
+        match self
+            .active_section_plane
+            .and_then(|id| self.section_planes.get(&id))
+            .and_then(SectionPlane::view)
+        {
+            Some((slab, true)) => Shown::Inside(slab),
+            Some((slab, false)) => Shown::Below(slab),
+            None => Shown::Everything,
+        }
+    }
+
+    /// Whether some part of an element is drawn in `shown`; objects hidden by a tag are not.
+    pub fn shows(&self, shown: &Shown, e: &ElementRef) -> bool {
+        let object = match *e {
+            ElementRef::Vertex { body, .. }
+            | ElementRef::Edge { body, .. }
+            | ElementRef::Face { body, .. } => Some(body),
+            ElementRef::Object(id) => Some(id),
+            _ => None,
+        };
+        if object.is_some_and(|o| !self.is_visible(o)) {
+            return false;
+        }
+        match shown {
+            Shown::Everything => true,
+            Shown::Inside(slab) => self.reaches_into(slab, e),
+            Shown::Below(slab) => {
+                let top = slab.range().1 + 1e-9 * (1.0 + slab.depth);
+                self.reaches(e, &|points| {
+                    Iterator::any(&mut &mut *points, |p| slab.signed_distance(p) <= top)
+                })
+            }
+        }
+    }
+
+    /// Whether `test` holds for the world positions of an element's vertices (for an object,
+    /// of one of its bodies).
+    fn reaches(
+        &self,
+        e: &ElementRef,
+        test: &dyn Fn(&mut dyn Iterator<Item = DVec3>) -> bool,
+    ) -> bool {
         let inside = |body: Id, ids: &mut dyn Iterator<Item = u32>| {
             let (Some(mesh), t) = (self.mesh(body), self.world_transform(body)) else {
                 return false;
             };
-            slab.reached_by(
-                ids.filter_map(|id| mesh.position(id))
+            test(
+                &mut ids
+                    .filter_map(|id| mesh.position(id))
                     .map(|p| t.transform_point3(p)),
             )
         };
@@ -978,7 +1054,7 @@ impl DocumentState {
                     let (Some(mesh), t) = (self.mesh(b), self.world_transform(b)) else {
                         return false;
                     };
-                    slab.reached_by(mesh.vertices.iter().map(|v| t.transform_point3(v.pos)))
+                    test(&mut mesh.vertices.iter().map(|v| t.transform_point3(v.pos)))
                 }),
             _ => false,
         }

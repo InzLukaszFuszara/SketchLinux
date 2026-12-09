@@ -721,10 +721,17 @@ impl ViewState {
         .map(|_| ())
     }
 
-    /// Chooses where clicks and region picks reach; the section scope shows the slab.
+    /// Chooses where clicks and region picks reach. The section scope isolates the slab, so
+    /// that only what can be picked is drawn; the free scope keeps the section as it is.
     pub fn set_scope(&mut self, scope: sketch_doc::Scope) -> Result<(), DocError> {
         if scope == sketch_doc::Scope::InSection {
-            self.edit_section(show_slab, false)?;
+            self.edit_section(
+                |s| {
+                    show_slab(s);
+                    s.isolate = true;
+                },
+                false,
+            )?;
         }
         self.doc.selection.scope = scope;
         self.sync();
@@ -1618,12 +1625,18 @@ impl Viewport {
                 from: [a.0, a.1],
                 to: [b.0, b.1],
             };
+            // A box with no filter takes the kinds All would: those selected, or objects.
+            let kinds = sketch_doc::pick::wide_kinds(
+                st.doc.state(),
+                &st.doc.selection.filter,
+                st.doc.selection.items(),
+            );
             let elements = sketch_doc::pick::region_pick(
                 st.doc.state(),
                 &st.camera,
                 [w, h],
                 &region,
-                &st.doc.selection.filter,
+                &sketch_doc::Filter::of(kinds),
             );
             let how = region.how().to_owned();
             st.select(

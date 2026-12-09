@@ -2538,12 +2538,18 @@ impl Host {
                 let region: sketch_doc::Region = param(p, "region")?;
                 let vp = viewport_param(p);
                 self.view.sync(&self.document);
+                // With no filter a region takes the kinds All would: those selected, or objects.
+                let kinds = sketch_doc::pick::wide_kinds(
+                    self.st(),
+                    &self.document.selection.filter,
+                    self.document.selection.items(),
+                );
                 let elements = sketch_doc::pick::region_pick(
                     self.st(),
                     &self.view.camera,
                     [vp[0], vp[1]],
                     &region,
-                    &self.document.selection.filter,
+                    &sketch_doc::Filter::of(kinds),
                 );
                 let how = region.how().to_owned();
                 self.pick(PickMethod::Elements { elements, how }, p)
@@ -2578,20 +2584,21 @@ impl Host {
                 Ok(self.selection_json())
             }
             "selection.set_scope" => {
-                // In the section scope the slab is shown (Highlight when no mode shows it), so
-                // that what pointing can reach is visible.
+                // In the section scope the slab is isolated (shown alone, in Highlight when no
+                // mode shows it), so that what pointing can reach is all that is drawn. Going
+                // back to the free scope keeps the section as it is.
                 let text: String = param(p, "scope")?;
                 let scope = sketch_doc::Scope::parse(&text)
                     .ok_or_else(|| invalid_params("scope: free or in_section"))?;
-                if scope == sketch_doc::Scope::InSection
-                    && sketch_render::SectionMode::effective(
-                        &self.st().section.mode,
-                        self.st().section.isolate,
-                    ) == sketch_render::SectionMode::Off
-                {
+                if scope == sketch_doc::Scope::InSection {
                     let mut section = self.st().section.clone();
-                    section.mode = "highlight".into();
-                    self.edit(Operation::SetSection { section }, p)?;
+                    if section.mode == "off" {
+                        section.mode = "highlight".into();
+                    }
+                    section.isolate = true;
+                    if section != self.st().section {
+                        self.edit(Operation::SetSection { section }, p)?;
+                    }
                 }
                 self.document.selection.scope = scope;
                 Ok(self.selection_json())

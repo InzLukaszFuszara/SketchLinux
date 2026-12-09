@@ -929,24 +929,6 @@ msgstr ""
 msgid "Invert the selection"
 msgstr ""
 
-msgid "Add one ring of neighbours (Ctrl+])"
-msgstr ""
-
-msgid "Grow the selection"
-msgstr ""
-
-msgid "Remove the outer ring (Ctrl+[)"
-msgstr ""
-
-msgid "Shrink the selection"
-msgstr ""
-
-msgid "Add everything connected"
-msgstr ""
-
-msgid "Select everything connected"
-msgstr ""
-
 msgid "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
 msgstr ""
 

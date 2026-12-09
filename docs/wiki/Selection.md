@@ -43,9 +43,6 @@ element. The filter also limits *All*, box select and queries.
 | **All** | Ctrl+A | Selects everything the filter allows |
 | **None** | Esc | Clears the selection |
 | **Invert** | Ctrl+I | Selects everything that is not selected, and deselects the rest |
-| **Grow** | Ctrl+] | Adds one ring of neighbours around the selection |
-| **Shrink** | Ctrl+[ | Removes the outer ring of the selection |
-| **Connected** | | Adds everything connected to the selection |
 | **Query** | Ctrl+F | Selects by properties (see below) |
 
 ### Box select
@@ -59,6 +56,18 @@ While box select is on, the left button draws rectangles instead of orbiting; yo
 orbit with the middle button. Press **B** again to turn box select off. The keys and the
 sticky operator work as for clicks: Shift + drag adds, and so on. Box select
 is fast even on large models, about 0.1 s for a million faces.
+
+The box reaches through the whole depth of the model: it picks what lies behind other parts
+too, within the rectangle you drew on the screen. When no filter button is on, it picks the
+kinds already selected, or whole objects when nothing is selected, as **All** does.
+
+### Only what you see
+
+In the **Anywhere** scope, clicks, the box, **All** and **Invert** reach only what the 3D view
+shows. Points hidden by a tag, cut away by the **Cut** mode, or outside an isolated slab or a
+switched-on section plane are not picked, and **Invert** leaves them as they are. The
+selection itself stays: switch section planes, or show the whole model again, and what you
+selected before is still selected.
 
 ## Queries
 
@@ -100,7 +109,7 @@ which operator and filter, and how many elements were selected after it.
 
 ## Deleting what is selected
 
-**Delete** on the Select and Modify tabs, or the Delete key in the 3D view, deletes whatever is
+**Delete** on the Modify tab, or the Delete key in the 3D view, deletes whatever is
 selected in one step you can undo:
 
 - a **vertex** takes the faces around it, an **edge** the faces on both sides, and a **face**
@@ -171,19 +180,20 @@ The **Scope** group on the Select tab decides where clicks and the box reach:
 - **Anywhere** (the default): they pick whatever they reach.
 - **In section**: they pick only elements that reach into the section slab on the active
   plane (an element counts when any part of it lies inside, so a box that spans a thin slab
-  counts though none of its corners do). Choosing it shows the
-  section in **Highlight** mode if no mode was on, so you see what can be picked. A click on
-  something outside the slab picks nothing.
+  counts though none of its corners do). Choosing it isolates the slab: only its contents are
+  drawn (in **Highlight** mode if no mode was on), so you see exactly what can be picked. A
+  click on something outside the slab picks nothing.
 
 In section, **All** selects everything in the slab, and **Invert** flips only what lies in the
-slab: the rest of the selection stays as it is. Switching the scope keeps the selection, so
-you can select all in the section, switch to **Anywhere** and press **Invert** to select
-everything except the section.
+slab: the rest of the selection stays as it is. Switching back to **Anywhere** keeps the
+selection and the section view; clicks then reach what the view shows. To select everything
+except the section, select all in the section, switch to **Anywhere**, turn the section off
+on the Section tab (or turn off **Isolate**) and press **Invert**.
 
 In section, **Move**, **Rotate**, **Scale** and **Mirror** change only what lies in the
 section: they cut it out of the selected objects first (see [[Moving and copying]]).
 
-The scope does not change queries or the other pick methods. Scripts use
+The scope and the view do not change queries or the other pick methods. Scripts use
 `doc.selection.scope = :in_section` (or `:free`).
 
 ## Coming later

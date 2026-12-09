@@ -17,26 +17,70 @@ Feature: Section slabs in the universal selection
     When a script tries to place the slab apart from the plane
     Then the script should be told that the section lies on the active plane
 
-  Scenario: In the section scope a box picks only what lies in the slab
+  Scenario: In the section scope a box picks only what lies in the slab, which is isolated
     Given the camera looks at the model from "Front"
     And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     When I choose the selection scope "in section"
     Then the section should be shown in the mode "highlight"
+    And the slab should be isolated
     When I select points with a box over the whole view
     Then every selected point should lie between height 48 mm and 52 mm
     When I choose the selection scope "free"
+    Then the section should be shown in the mode "highlight"
+    And the slab should be isolated
+    When I select points with a box over the whole view
+    Then every selected point should lie between height 48 mm and 52 mm
+    When I show the whole model
     And I select points with a box over the whole view
     Then the selected points should not all lie in the slab
 
-  Scenario: Switching the scope keeps the selection, and Invert then reaches everywhere
+  Scenario: The selection is kept until the whole model is shown, and Invert then reaches everywhere
     Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     When I choose the selection scope "in section"
     And I select all points the scope reaches
-    Then no point outside the slab should be selected
+    Then exactly the points in the slab should be selected
     When I choose the selection scope "free"
-    Then no point outside the slab should be selected
+    And I show the whole model
+    Then exactly the points in the slab should be selected
     When I invert the selection
     Then exactly the points outside the slab should be selected
+
+  Scenario: In the free scope All and Invert reach only what the cut leaves in the view
+    Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
+    And the section display mode is "cut"
+    When I select all points the scope reaches
+    Then exactly the points up to height 52 mm should be selected
+    When I invert the selection
+    Then no point should be selected
+    When I select all points the scope reaches
+    And I show the whole model
+    And I invert the selection
+    Then exactly the points above height 52 mm should be selected
+
+  Scenario: A section plane's slab limits the free scope, and the selection outlives switching planes
+    Given the section depth is 4 mm
+    And a section plane "Low" at height 30 mm with vector 0 % X, 0 % Y, 0 % Z
+    And a section plane "High" at height 70 mm with vector 0 % X, 0 % Y, 0 % Z
+    When I switch on the section plane "Low"
+    And I select all points the scope reaches
+    Then every selected point should lie between height 28 mm and 32 mm
+    When I switch on the section plane "High"
+    Then every selected point should lie between height 28 mm and 32 mm
+    When I add all points the scope reaches
+    Then the selected points should lie at heights from 28 mm to 32 mm and from 68 mm to 72 mm
+    When I switch off the section plane "High"
+    Then the selected points should lie at heights from 28 mm to 32 mm and from 68 mm to 72 mm
+
+  Scenario: Points hidden by a tag are not picked by All in the free scope
+    Given a box tagged "Hidden" that is hidden
+    When I select all points the scope reaches
+    Then only points of the cylinder should be selected
+
+  Scenario: With no filter a box picks the objects it reaches
+    Given the camera looks at the model from "Front"
+    And nothing is selected and no kind is filtered
+    When I drag a box over the whole view
+    Then the selection should be the cylinder object
 
   Scenario: In the section scope Invert flips only what lies in the slab
     Given all points of the cylinder are selected

@@ -69,15 +69,16 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 - Na karcie **Zaznaczanie** przyciski **Wierzchołki**, **Krawędzie**, **Ściany** i
   **Obiekty** decydują, co da się kliknąć. Gdy włączone są np. tylko **Wierzchołki**,
   kliknięcie ściany zaznacza jej najbliższy narożnik.
-- **Wszystko** (Ctrl+A), **Odwróć** (Ctrl+I), powiększanie i zmniejszanie zaznaczenia
-  (Ctrl+] i Ctrl+[).
+- **Wszystko** (Ctrl+A) i **Odwróć** (Ctrl+I).
 - **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
-  do lewej wszystko, czego ramka dotyka.
-- Grupa **Zakres**: **Swobodne** zaznacza wszystko, czego sięgnie kliknięcie lub ramka, a
-  **W przekroju** tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie (włącza też
-  przekrój w trybie Podświetlenie).
-- **Miękkie** zaznaczenie mierzy odległość wzdłuż osi aktywnej płaszczyzny: obrócenie
-  płaszczyzny obraca też jego zasięg.
+  do lewej wszystko, czego ramka dotyka. Ramka sięga przez całą głębokość modelu. Bez
+  włączonego filtra zaznacza rodzaje już zaznaczone, a gdy nic nie jest zaznaczone, całe
+  obiekty.
+- Grupa **Zakres**: **Swobodne** zaznacza tylko to, co widać w widoku 3D (cięcie, izolowana
+  warstwa, włączona płaszczyzna przekroju i ukryte tagi chowają resztę), a **W przekroju**
+  tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; ten zakres izoluje
+  warstwę. Powrót do zakresu Swobodne nie wyłącza widoku przekroju. Zaznaczenie zostaje przy
+  przełączaniu płaszczyzn przekroju i po pokazaniu całego modelu.
 - **Zapytanie** (Ctrl+F), np. `face.area < 1 mm²` albo `face.normal.z > 0.9`. Nazwy w
   zapytaniach są po angielsku; opis języka: [[Selection]].
 - Strona **Historia** w panelu bocznym pokazuje każdy krok zaznaczania. Krok można wyłączyć,
@@ -116,7 +117,7 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   ten wycinek, który staje się nowym obiektem, np. „Block – wycinek”. Z włączoną **Kopią**
   obiekty zostają całe, a zmienia się kopia wycinka. Więcej:
   [[Moving and copying]].
-- **Usuń** na kartach **Zaznacz** i **Modyfikuj** (albo klawisz Delete) usuwa zaznaczone
+- **Usuń** na karcie **Modyfikuj** (albo klawisz Delete) usuwa zaznaczone
   wierzchołki, krawędzie, ściany i obiekty.
 - Dwukrotne kliknięcie grupy albo komponentu otwiera go do edycji; Esc zamyka.
 

@@ -820,34 +820,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             "select-invert",
         ),
         (
-            "⊞",
-            "Grow",
-            "Add one ring of neighbours (Ctrl+])",
-            "select-grow",
-        ),
-        (
-            "⊟",
-            "Shrink",
-            "Remove the outer ring (Ctrl+[)",
-            "select-shrink",
-        ),
-        (
-            "⛓",
-            "Connected",
-            "Add everything connected",
-            "select-connected",
-        ),
-        (
             "?",
             "Query",
             "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)",
             "select-query",
-        ),
-        (
-            "✕",
-            "Delete",
-            "Delete the selected vertices, edges, faces and objects (Delete)",
-            "delete",
         ),
     ] {
         let b = ribbon_button(icon, &t(label), &t(tip));
@@ -3175,24 +3151,6 @@ fn add_document_actions(
             PickMethod::Invert,
             Some("<primary>i"),
             "Invert the selection",
-        ),
-        (
-            "select-grow",
-            PickMethod::Grow,
-            Some("<primary>bracketright"),
-            "Grow the selection",
-        ),
-        (
-            "select-shrink",
-            PickMethod::Shrink,
-            Some("<primary>bracketleft"),
-            "Shrink the selection",
-        ),
-        (
-            "select-connected",
-            PickMethod::Connected,
-            None,
-            "Select everything connected",
         ),
     ] {
         let vp = viewport.clone();

@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{DocumentState, ElementRef, Id, Kind};
+use crate::model::{DocumentState, ElementRef, Id, Kind, Shown};
 use crate::ops::Lineage;
 use crate::pick;
 use crate::query;
@@ -349,29 +349,23 @@ impl Selection {
         };
         let operator = operator.or(self.sticky).unwrap_or(default);
         let mut p = evaluate(st, &method, &self.items, &self.filter)?;
-        // In the section scope, pointing reaches only what lies in the slab (crossing: an
-        // element counts when any of its vertices lies inside).
-        if self.scope == Scope::InSection
-            && let PickMethod::Elements { how, .. } = &method
-            && POINTED.contains(&how.as_str())
-            && let Some(slab) = st.section_slab()
-        {
-            p.retain(|e| st.reaches_into(&slab, e));
-        }
-        // All and Invert reach the slab too: Invert flips what lies in the slab and keeps the
-        // rest of the selection as it is, so switching back to the free scope finds it intact.
-        if self.scope == Scope::InSection
-            && matches!(method, PickMethod::All | PickMethod::Invert)
-            && let Some(slab) = st.section_slab()
-        {
-            p.retain(|e| st.reaches_into(&slab, e));
-            if matches!(method, PickMethod::Invert) {
-                p.extend(
-                    self.items
-                        .iter()
-                        .filter(|e| !st.reaches_into(&slab, e))
-                        .copied(),
-                );
+        // Pointing, All and Invert reach only what they may: in the section scope what lies in
+        // the slab (crossing: an element counts when any part of it lies inside), in the free
+        // scope what the view shows (a cut or an isolated slab hides the rest, and so do
+        // hidden tags). Invert flips what they reach and keeps the rest of the selection as it
+        // is, so switching the scope or the view finds it intact.
+        let pointed =
+            matches!(&method, PickMethod::Elements { how, .. } if POINTED.contains(&how.as_str()));
+        if pointed || matches!(method, PickMethod::All | PickMethod::Invert) {
+            let shown = match self.scope {
+                Scope::InSection => st.section_slab().map(Shown::Inside),
+                Scope::Free => Some(st.shown()),
+            };
+            if let Some(shown) = shown {
+                p.retain(|e| st.shows(&shown, e));
+                if matches!(method, PickMethod::Invert) {
+                    p.extend(self.items.iter().filter(|e| !st.shows(&shown, e)).copied());
+                }
             }
         }
         self.save_undo();

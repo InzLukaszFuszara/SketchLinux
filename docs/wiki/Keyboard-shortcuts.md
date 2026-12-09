@@ -33,8 +33,6 @@ This page lists them for version 0.3. *Ctrl* is the Control key.
 | Esc | Close the open group or component; with none open, select none |
 | Ctrl+A | Select all that the filter allows |
 | Ctrl+I | Invert the selection |
-| Ctrl+] | Grow the selection |
-| Ctrl+[ | Shrink the selection |
 | Ctrl+F | Select by a query |
 | B | Box select on or off |
 | Ctrl+Alt+Z | Undo the last selection step |

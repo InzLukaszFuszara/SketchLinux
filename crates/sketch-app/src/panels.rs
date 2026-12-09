@@ -161,6 +161,17 @@ impl Outliner {
             if this.updating.get() {
                 return;
             }
+            // A section plane's row switches the plane on or off (on activation) and is no
+            // element: choosing it keeps the selection as it is.
+            let sections = this.section_rows.borrow();
+            if list
+                .selected_rows()
+                .iter()
+                .any(|r| sections.iter().any(|(s, _)| s == r))
+            {
+                return;
+            }
+            drop(sections);
             // One click on a plane makes it the active plane; on a selection set, selects
             // what the set holds — so the rows can be clicked from one to the next.
             let single = match list.selected_rows().as_slice() {

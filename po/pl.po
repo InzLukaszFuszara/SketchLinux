@@ -937,24 +937,6 @@ msgstr "Zaznacz wszystko, co nie jest zaznaczone (Ctrl+I)"
 msgid "Invert the selection"
 msgstr "Odwróć zaznaczenie"
 
-msgid "Add one ring of neighbours (Ctrl+])"
-msgstr "Dodaj jeden pierścień sąsiadów (Ctrl+])"
-
-msgid "Grow the selection"
-msgstr "Powiększ zaznaczenie"
-
-msgid "Remove the outer ring (Ctrl+[)"
-msgstr "Usuń zewnętrzny pierścień (Ctrl+[)"
-
-msgid "Shrink the selection"
-msgstr "Zmniejsz zaznaczenie"
-
-msgid "Add everything connected"
-msgstr "Dodaj wszystko, co połączone"
-
-msgid "Select everything connected"
-msgstr "Zaznacz wszystko, co połączone"
-
 msgid "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
 msgstr "Zaznacz zapytaniem, np. face.area < 1 mm² (Ctrl+F)"
 

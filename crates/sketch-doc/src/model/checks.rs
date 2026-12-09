@@ -271,3 +271,65 @@ fn plane_sizes_are_read_in_any_unit_or_percent() {
     assert!(read("big").is_err());
     assert!(read("1; 2; 3").is_err());
 }
+
+#[test]
+fn the_view_shows_what_the_cut_or_the_isolated_slab_leaves() {
+    let mut st = with_box();
+    st.planes.get_mut(&FLOOR_PLAN).unwrap().origin = DVec3::new(0.0, 0.0, 0.5);
+    st.section.depth = 0.2;
+    let mesh = st.mesh(BOX).unwrap().clone();
+    let vertex_at = |z: f64| {
+        let v = mesh.vertices.iter().find(|v| v.pos.z == z).unwrap();
+        ElementRef::Vertex { body: BOX, v: v.id }
+    };
+    let (low, high, body) = (vertex_at(0.0), vertex_at(1.0), ElementRef::Object(BOX));
+    assert_eq!(st.shown(), Shown::Everything);
+    assert!(st.shows(&st.shown(), &high));
+    // Highlight and X-ray only dim or show through: everything is still drawn.
+    st.section.mode = "x-ray".into();
+    assert_eq!(st.shown(), Shown::Everything);
+    // Cut hides what lies above the slab's top.
+    st.section.mode = "cut".into();
+    let shown = st.shown();
+    assert!(matches!(shown, Shown::Below(_)));
+    assert!(st.shows(&shown, &low) && !st.shows(&shown, &high) && st.shows(&shown, &body));
+    // An isolated slab shows only what reaches into it: the box spans it, its corners do not.
+    st.section.isolate = true;
+    let shown = st.shown();
+    assert!(matches!(shown, Shown::Inside(_)));
+    assert!(!st.shows(&shown, &low) && !st.shows(&shown, &high) && st.shows(&shown, &body));
+    // With no section mode, an active section plane shows its slab.
+    st.section = Section {
+        depth: 0.2,
+        ..Section::default()
+    };
+    let id = Id(300);
+    st.section_planes.insert(
+        id,
+        SectionPlane {
+            name: "Low".into(),
+            origin: DVec3::ZERO,
+            pov: sketch_core::Pov::new(0.0, 0.0, 0.0),
+            scale: 100.0,
+            angles: DVec3::ZERO,
+            size: None,
+            depth: 0.2,
+        },
+    );
+    st.active_section_plane = Some(id);
+    let shown = st.shown();
+    assert!(st.shows(&shown, &low) && !st.shows(&shown, &high));
+    // A hidden tag hides its objects whatever the section.
+    st.active_section_plane = None;
+    let tag = Id(400);
+    st.tags.insert(
+        tag,
+        Tag {
+            name: "Hidden".into(),
+            visible: false,
+            locked: false,
+        },
+    );
+    st.objects.get_mut(&BOX).unwrap().tags.insert(tag);
+    assert!(!st.shows(&Shown::Everything, &low));
+}

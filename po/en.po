@@ -933,24 +933,6 @@ msgstr "Select everything not selected (Ctrl+I)"
 msgid "Invert the selection"
 msgstr "Invert the selection"
 
-msgid "Add one ring of neighbours (Ctrl+])"
-msgstr "Add one ring of neighbours (Ctrl+])"
-
-msgid "Grow the selection"
-msgstr "Grow the selection"
-
-msgid "Remove the outer ring (Ctrl+[)"
-msgstr "Remove the outer ring (Ctrl+[)"
-
-msgid "Shrink the selection"
-msgstr "Shrink the selection"
-
-msgid "Add everything connected"
-msgstr "Add everything connected"
-
-msgid "Select everything connected"
-msgstr "Select everything connected"
-
 msgid "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
 msgstr "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
 

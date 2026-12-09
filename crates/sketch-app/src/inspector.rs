@@ -170,7 +170,34 @@ impl Inspector {
             }
         };
         let mut new_rows = Vec::new();
-        if st.selected.is_empty() {
+        // Selected objects are named, not described by their drawn faces.
+        let doc = st.doc.state();
+        let objects: Vec<sketch_doc::Id> = st
+            .doc
+            .selection
+            .items()
+            .iter()
+            .map(|e| match e {
+                sketch_doc::ElementRef::Object(id) => Some(*id),
+                _ => None,
+            })
+            .collect::<Option<_>>()
+            .unwrap_or_default();
+        if !objects.is_empty() {
+            for id in objects.iter().take(8) {
+                let Some(o) = doc.objects.get(id) else {
+                    continue;
+                };
+                let r = row(&o.name);
+                if let Some(m) = doc.mesh(*id) {
+                    r.set_subtitle(&format!("{}: {}", t("Faces"), m.faces.len()));
+                }
+                new_rows.push(r);
+            }
+            if objects.len() > 8 {
+                new_rows.push(row(&format!("… +{}", objects.len() - 8)));
+            }
+        } else if st.selected.is_empty() {
             new_rows.push(row(&t("Nothing selected")));
         } else {
             for e in st.selected.iter().take(8) {
