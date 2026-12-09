@@ -120,6 +120,13 @@ Then("there should be controls named {string}, {string} and {string}") do |*name
   names.each { |n| expect(texts).to include(a_string_including(SketchLinux.t(n))) }
 end
 
+Then("there should be controls labelled {string} and {string}") do |*names|
+  labels = @report["controls"].map { _1["label"] }
+  names.each do |n|
+    expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}"
+  end
+end
+
 Then("there should be controls labelled {string}, {string} and {string}") do |*names|
   labels = @report["controls"].map { _1["label"] }
   names.each do |n|
@@ -196,10 +203,10 @@ Then("the ribbon should offer the arrow {string} but not {string}") do |shown, h
   expect(tips).not_to include(a_string_starting_with(SketchLinux.t(hidden)))
 end
 
-Then("the tool frame should have position and angle fields for X, Y and Z") do
+Then("the tool frame should have position fields for X, Y and Z") do
   labels = @report["controls"].map { _1["label"] }
-  ["Tool frame position", "Tool frame angle"].product(%w[X Y Z]).each do |name, axis|
-    label = "#{SketchLinux.t(name)} #{axis}"
+  %w[X Y Z].each do |axis|
+    label = "#{SketchLinux.t("Tool frame position")} #{axis}"
     expect(labels).to include(label), "no control labelled #{label.inspect}"
   end
 end
@@ -261,6 +268,11 @@ Then("the window should list section planes from {string} on") do |first|
   names = @report["planes"]["section_planes"].map { _1["name"] }
   expect(names.size).to be > 1
   expect(names.first).to eq(first.sub(/\ASection plane/, SketchLinux.t("Section plane")))
+end
+
+Then("the tool frame should have no angle fields") do
+  prefix = SketchLinux.t("Tool frame angle")
+  expect(@report["controls"].map { _1["label"].to_s }).not_to include(a_string_starting_with(prefix))
 end
 
 Then("there should be no control labelled {string}") do |name|

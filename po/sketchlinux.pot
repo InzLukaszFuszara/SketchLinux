@@ -2120,12 +2120,6 @@ msgstr ""
 msgid "Tool frame position"
 msgstr ""
 
-msgid "Angle of the tool frame about its origin, turning about the world axis"
-msgstr ""
-
-msgid "Tool frame angle"
-msgstr ""
-
 msgid "Type u; w; n to move the tool frame"
 msgstr ""
 

@@ -92,7 +92,7 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   jednostce wybranej ostatnio, a zmiana jednostki nie zmienia modelu (pudło 10 mm staje się
   pudłem 1 cm). Pola **Kąt X**, **Y**, **Z** obracają ją wokół
   osi świata (najpierw X, potem Y, potem Z), w stopniach albo radianach — jednostkę kąta
-  wybiera się obok nich (i tak samo na karcie **Modyfikuj**). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
+  wybiera się obok nich (obowiązuje też dla kątów wpisywanych na karcie **Modyfikuj**). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
   płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
   i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m`, `1/2 m; 3/4 m` albo `50 %; 50 %`; puste pole
   albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
@@ -111,9 +111,9 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 - Karta **Modyfikuj** działa na tym, co zaznaczono na karcie **Zaznacz** (kliknięcia w widoku
   nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Skaluj**), wpisz
   wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter. **Odbij** działa od razu po
-  naciśnięciu, a **Szyk** pyta o liczbę i krok, np. `5; 20 mm`. Układ narzędzia ustawia się jak
-  płaszczyznę: **Położenie** X, Y, Z w jednostce dokumentu i **Kąty** w stopniach lub radianach;
-  źródło **Zaznaczenie** stawia go w środku zaznaczenia.
+  naciśnięciu, a **Szyk** pyta o liczbę i krok, np. `5; 20 mm`. Układ narzędzia ma
+  **Położenie** X, Y, Z w jednostce dokumentu, a obrót daje mu źródło (np. aktywna płaszczyzna,
+  wybrana ściana, widok); źródło **Zaznaczenie** stawia go w środku zaznaczenia.
   **Kopia** przekształca kopię zamiast oryginału. Można też przeciągać strzałki i okręgi
   gizma, które stoi w środku zaznaczenia i przechodzi do środka nowego zaznaczenia (bez
   zaznaczenia gizma nie ma): oś pod kursorem podświetla się na bursztynowo, a

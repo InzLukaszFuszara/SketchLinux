@@ -2131,12 +2131,6 @@ msgstr "Położenie początku układu narzędzia w aktywnej jednostce, wzdłuż"
 msgid "Tool frame position"
 msgstr "Położenie układu narzędzia"
 
-msgid "Angle of the tool frame about its origin, turning about the world axis"
-msgstr "Kąt układu narzędzia wokół jego początku, obrót wokół osi świata"
-
-msgid "Tool frame angle"
-msgstr "Kąt układu narzędzia"
-
 msgid "Type u; w; n to move the tool frame"
 msgstr "Wpisz u; w; n, aby przesunąć układ narzędzia"
 

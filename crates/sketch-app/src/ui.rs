@@ -172,7 +172,7 @@ fn page(tr: &dyn Fn(&str) -> String, groups: &[gtk::Box]) -> gtk::Overlay {
     ribbon::scrolling(&p, tr)
 }
 
-/// A drop-down of the angle units (degrees, radians) for the Plane and Modify tabs.
+/// A drop-down of the angle units (degrees, radians) for the Plane tab.
 fn angle_unit_drop(t: &dyn Fn(&str) -> String, unit: sketch_core::AngleUnit) -> gtk::DropDown {
     let names: Vec<String> = sketch_core::AngleUnit::ALL
         .iter()
@@ -865,14 +865,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     );
 
     // ---------------------------------------------------------------- Modify tab
-    let modify_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
     let (frame_groups, frame_label, tools_group, copy_toggle) = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
             toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
         });
-        let (frames, label) =
-            modify::frame_groups(&viewport, &tt, comma, &modify_angle_unit, error.clone());
+        let (frames, label) = modify::frame_groups(&viewport, &tt, comma, error.clone());
         let (tools, copy) = modify::tools_group(&viewport, &tt, error);
         (frames, label, tools, copy)
     };
@@ -1820,19 +1818,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.notify_document();
         });
     }
-    // The angle unit, chosen on the Plane or the Modify tab (both show the same choice).
-    for drop in [&plane_angle_unit, &modify_angle_unit] {
-        let (vp, settings, sync, syncing) = (
-            viewport.clone(),
-            settings.clone(),
-            sync.clone(),
-            syncing.clone(),
-        );
-        let others = [plane_angle_unit.clone(), modify_angle_unit.clone()];
-        drop.connect_selected_notify(move |d| {
-            if syncing.get() {
-                return;
-            }
+    // The angle unit, chosen on the Plane tab: also for typed angles on the Modify tab.
+    {
+        let (vp, settings, sync) = (viewport.clone(), settings.clone(), sync.clone());
+        plane_angle_unit.connect_selected_notify(move |d| {
             let Some(unit) = sketch_core::AngleUnit::ALL
                 .get(d.selected() as usize)
                 .copied()
@@ -1842,13 +1831,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.state.borrow_mut().angle_unit = unit;
             settings.borrow_mut().angle_unit = unit;
             settings.borrow().save();
-            syncing.set(true);
-            for o in &others {
-                if o.selected() != d.selected() {
-                    o.set_selected(d.selected());
-                }
-            }
-            syncing.set(false);
             sync();
             vp.refresh();
             vp.notify_document();

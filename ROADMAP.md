@@ -438,14 +438,14 @@ feature size.
 
 Every 3D modelling tool works in a **tool frame** `(origin o, POV p)` with axes `U, W, N`
 (§3.3) — exactly like sketch planes and slabs. The frame is set with the **same widget in every
-tool**, as a plane is: **Position** X, Y, Z in the document unit, **Angles** `[MATH-2.9]` in
-degrees or radians, *Lock*, and a source:
+tool**: **Position** X, Y, Z in the document unit, *Lock*, and a source that gives its turn
+(its angles `[MATH-2.9]` are typed only in scripts):
 
 | Source | Result |
 |---|---|
 | active sketch plane (default) | its origin and turn — extruding a sketch goes "straight out" of its plane |
 | selection | the centre of the selection, turned as the active plane |
-| typed | the position and angles typed (scripts may still give a POV or expression) |
+| typed | the position typed (scripts may also give angles, a POV or an expression) |
 | picked face, edge, two or three points | converted to the **canonical POV** below |
 | view / world | the view direction / the world axes |
 
@@ -1551,3 +1551,4 @@ of withdrawn features in older files is upgraded or left out when they are opene
 | Picking by clicks on the Modify tab | 0.3.4 | Clicks changed the selection a tool was about to use | Select on the Select tab |
 | Box select (B) in the window | 0.3.5 | Did not work reliably | `selection.region` in scripts; region picks back in M4 |
 | *Rotate* button on the Modify tab | 0.3.5 | The gizmo rings rotate with any tool | Rings, right click or long press for a typed angle |
+| *Angles* group (tool frame angles, angle unit) on the Modify tab | 0.3.6 | The source turns the frame; the angle unit is chosen once | Sources (active plane, picked geometry, view, world); angles in scripts; the angle unit on the Plane tab |

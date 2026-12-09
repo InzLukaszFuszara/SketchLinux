@@ -9,10 +9,10 @@ whole objects, faces, edges or vertices (see [[Selection]]).
 ## The tool frame
 
 The tool frame is a small coordinate system: an **origin** and three axes, **U** and **W** in
-its plane and **N** across it. It is set as a sketch plane is (see [[Sketch planes]]): its
-**Position** X, Y and Z in the document unit, and its **Angles** about the world X, Y and Z
-axes in degrees or radians, as chosen next to them. One frame is shared by all the tools, so a
-direction you set up once is used by the next tool too.
+its plane and **N** across it. Its **Position** X, Y and Z is typed in the document unit; its
+turn comes from the **Source** (in scripts it can also be typed as angles, see
+[[Scripting with Ruby]]). One frame is shared by all the tools, so a direction you set up once
+is used by the next tool too.
 
 Choose where the frame comes from in **Source**:
 
@@ -20,7 +20,7 @@ Choose where the frame comes from in **Source**:
 |---|---|
 | **Active plane** (default) | follows the active sketch plane |
 | **Selection** | sits at the centre of what is selected, turned as the active plane |
-| **Typed** | the position and angles you type; typing angles makes the frame typed |
+| **Typed** | the position you type, keeping the turn it had |
 | **Picked geometry** | the selected face, edge, or two or three vertices |
 | **View** | faces you, from the current view direction |
 | **World** | the world axes at the world origin |
@@ -35,7 +35,7 @@ the plane gizmo. The status bar always shows it, e.g.
 When you pick another tool, an unlocked frame goes back to the active plane. Press **Lock** to
 keep the frame while you switch tools.
 
-Type in a **Position** or **Angles** field and press Enter to apply all three. On the Modify
+Type in a **Position** field and press Enter to apply all three. On the Modify
 tab the **Measurements** box also moves the frame:
 
 - `origin 0; 0; 3 m` sets the origin;

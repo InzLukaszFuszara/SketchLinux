@@ -178,8 +178,10 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "modify" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls labelled "Tool frame source", "Angle unit" and "Array"
-    And the tool frame should have position and angle fields for X, Y and Z
+    And there should be controls labelled "Tool frame source" and "Array"
+    And the tool frame should have position fields for X, Y and Z
+    And there should be no control labelled "Angle unit"
+    And the tool frame should have no angle fields
     And there should be no control labelled "Tool frame vector"
     And there should be no control labelled "Tool frame scale of 100 %"
     And there should be controls named "Lock"

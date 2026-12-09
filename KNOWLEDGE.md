@@ -134,7 +134,7 @@ Remove msgids that are no longer used, or `i18n:check` / reviewers will flag the
 - Plane = origin + angles X, Y, Z (degrees or radians in the UI), extrinsic X→Y→Z:
   `R = R_z·R_y·R_x` [MATH-2.9]. Origin typed as lengths (percent of the 100 % scale still
   accepted). Slabs, section planes and the tool frame use the plane's canonical POV of the
-  normal (`Plane::pov()`, [MATH-13.1]). The tool frame is set the same way, plus a source.
+  normal (`Plane::pov()`, [MATH-13.1]). The tool frame takes its position from the Modify tab and its turn from a source (angles only in scripts).
 - File format version 6 (0.3.5: `cut_out` features; 5 = 0.3.4, 4 = 0.3.2). A released
   version's format is frozen: new saved data needs the next version.
 - Section: the slab lies on the active plane; modes Off, Highlight, X-ray, Cut + *Isolate*

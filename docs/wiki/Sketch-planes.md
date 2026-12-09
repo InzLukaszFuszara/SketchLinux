@@ -21,7 +21,7 @@ and `x=0 y=0 z=100` work too. With `;` between the numbers you can use a decimal
 **Angles.** The angle fields **X**, **Y** and **Z** turn the plane about its origin, starting
 from the floor plan: first about the world X axis, then about Y, then about Z. Press Enter or
 click **Turn**. The drop-down next to them chooses the **angle unit**, degrees (`°`) or
-radians (`rad`); the Modify tab offers the same choice, and SketchLinux remembers it. A value
+radians (`rad`), also for angles typed on the Modify tab, and SketchLinux remembers it. A value
 may carry its own unit: `90°` or `1,5708 rad`. In the Measurements box type
 `angles 90; 0; 30` (Polish: `kąty 90; 0; 30`), in degrees.
 
