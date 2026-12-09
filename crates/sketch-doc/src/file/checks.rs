@@ -193,12 +193,54 @@ fn autosaves_are_written_listed_and_removed() {
     assert!(a.starts_with(&format!("{}-", std::process::id())));
     let path = autosave_path(&a);
     assert_eq!(path, autosave_dir().join(format!("{a}.skl")));
-    assert_eq!(write_autosave(b"autosave", &a), Ok(path.clone()));
+    assert_eq!(write_autosave(b"autosave", &a), Ok(true));
     assert_eq!(std::fs::read(&path).unwrap(), b"autosave");
     assert!(autosaves().iter().any(|s| s.path == path));
     remove_autosave(&a);
     assert!(!path.exists());
     assert!(autosaves().iter().all(|s| s.path != path));
+    // A write of the removed key still on its way does not bring it back.
+    assert_eq!(write_autosave(b"late", &a), Ok(false));
+    assert!(!path.exists());
+}
+
+#[test]
+fn discarded_autosaves_are_removed_and_failures_reported() {
+    let dir = scratch("discard");
+    let (a, b) = (dir.join("1-a-0.skl"), dir.join("2-b-0.skl"));
+    std::fs::write(&a, b"x").unwrap();
+    std::fs::write(&b, b"x").unwrap();
+    // One already gone (another window discarded it) is no failure.
+    std::fs::remove_file(&b).unwrap();
+    assert!(remove_autosaves(&[a.clone(), b.clone()]).is_empty());
+    assert!(!a.exists());
+    // A directory in its place cannot be removed as a file: reported, not ignored.
+    std::fs::create_dir(&a).unwrap();
+    let failed = remove_autosaves(std::slice::from_ref(&a));
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].0, a);
+}
+
+#[test]
+fn only_autosaves_of_ended_processes_are_offered() {
+    let dir = scratch("orphans");
+    for name in ["10-a-0.skl", "20-b-0.skl", "30-c-0.skl", "notes-x.skl"] {
+        std::fs::write(dir.join(name), b"x").unwrap();
+    }
+    assert_eq!(autosave_pid(&dir.join("10-a-0.skl")), Some(10));
+    assert_eq!(autosave_pid(&dir.join("notes-x.skl")), None);
+    // Process 10 is this one, 20 is another open window, 30 has ended.
+    let mut names: Vec<String> = orphaned_in(&dir, 10, |pid| pid == 20)
+        .iter()
+        .map(|a| a.path.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["30-c-0.skl", "notes-x.skl"]);
+    // Keys retired in a directory are not written there again.
+    remove_autosave_in(&dir, "30-c-0");
+    assert!(!dir.join("30-c-0.skl").exists());
+    assert_eq!(write_autosave_in(&dir, b"y", "30-c-0"), Ok(false));
+    assert_eq!(write_autosave_in(&dir, b"y", "40-d-0"), Ok(true));
 }
 
 #[test]

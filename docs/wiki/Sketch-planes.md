@@ -11,12 +11,14 @@ active plane.
 
 A plane is placed by its **origin** and turned by three **angles**.
 
-**Position.** The **X %**, **Y %** and **Z %** fields give the origin as percentages of the
-scale of 100 % (see below) along the world axes. With 100 % = 100 mm, `0; 0; 100` puts the
-origin 100 mm above the world origin, and `0; 100; 100` 100 mm along Y and 100 mm up. Press
-Enter or click **Apply**. You can also type the position in the **Measurements** box at the
-bottom of the window: `0; 0; 100`, `0 %, 0 %, 100 %` or `x=0 y=0 z=100`. With `;` between
-the numbers you can use a decimal comma: `12,5; 0; 0`.
+**Position.** The **X**, **Y** and **Z** fields give the origin along the world axes as
+lengths in the document's unit, for example `100 mm`; a length in another unit is converted
+(`1 cm` shows as `10 mm` in a millimetre document), and `50 %` is a percent of the scale of
+100 % (see below). Press Enter or click **Apply**. You can also type the position in the
+**Measurements** box at the bottom of the window as percentages of the scale of 100 %: with
+100 % = 100 mm, `0; 0; 100` puts the origin 100 mm above the world origin; `0 %, 0 %, 100 %`
+and `x=0 y=0 z=100` work too. With `;` between the numbers you can use a decimal comma:
+`12,5; 0; 0`.
 
 **Angles.** The **X °**, **Y °** and **Z °** fields turn the plane about its origin, starting
 from the floor plan: first about the world X axis, then about Y, then about Z. Press Enter or
@@ -63,6 +65,17 @@ scale `s`.
 
 Every plane has its own scale. New planes get the document's default scale, which scripts
 set with `doc.pov_scale = "1 m"`.
+
+## The size of a plane
+
+A plane is drawn as a rectangle with a grid, centred on its origin. Type its width (along U)
+and height (along W) in the **Size** field of the Plane tab and press Enter: `2 m; 1 m`,
+`30 cm × 15 cm`, or percentages of the scale of 100 %, `50 %; 50 %`. One value makes a square.
+Leave the field empty, or type `auto`, and the plane is sized to the model again, as new
+planes are. Both lengths must be positive; otherwise SketchLinux says "The size of a plane
+must be two positive lengths, e.g. 2 m; 1 m". The size is one step of undo and is saved with
+the document. In scripts: `doc.active_plane.size = "2 m; 1 m"`, `= [2000, 1000]` (mm) or
+`= nil`.
 
 ## The origin and the gizmo
 
@@ -160,4 +173,5 @@ missing". Moving or tilting a construction plane by hand turns it into an ordina
 ## Files
 
 Documents saved by SketchLinux 0.3 use file format version 1, which stores the scales. Files
-from version 0.2 open as before: they get a scale of 100 of their unit.
+from version 0.2 open as before: they get a scale of 100 of their unit. Format version 3 also
+stores the size of each plane; planes from older files are sized to the model.

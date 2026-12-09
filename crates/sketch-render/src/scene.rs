@@ -276,6 +276,9 @@ pub struct Scene<'a> {
     pub plane: Option<Frame>,
     /// Draw the active plane's grid (it follows the plane; off hides it).
     pub plane_grid: bool,
+    /// Width (along U) and height (along W) of the active plane in mm, centred on its origin;
+    /// `None` sizes it to the model. A sized floor plan is drawn too.
+    pub plane_size: Option<glam::DVec2>,
     /// Draw the plane gizmo (U, W, N arrows and tilt rings) at the plane's origin.
     pub gizmo: bool,
     /// Where the gizmo is drawn instead of the plane (the section slab's frame).
@@ -316,6 +319,7 @@ impl<'a> Scene<'a> {
             grid_spacing: 10.0,
             plane: None,
             plane_grid: true,
+            plane_size: None,
             gizmo: false,
             gizmo_frame: None,
             curves: &[],

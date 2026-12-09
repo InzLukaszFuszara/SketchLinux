@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Preferences (with the diagnostics page), the first-run welcome and the empty state with
-//! sample files (ROADMAP §5.2, §5.3, §5.6).
+//! the component library (ROADMAP §5.2, §5.3, §5.6).
 
 use std::rc::Rc;
 
@@ -415,61 +415,37 @@ pub fn welcome(parent: &adw::ApplicationWindow, tr: &dyn Fn(&str) -> String) {
     dialog.present(Some(parent));
 }
 
-/// Empty state shown over the 3D view when the document has no object yet.
-pub fn empty_state(
-    tr: &dyn Fn(&str) -> String,
-    open_sample: Rc<dyn Fn(&str)>,
-    start_empty: Rc<dyn Fn()>,
-) -> adw::StatusPage {
+/// Empty state shown over the 3D view when the document has no object yet: insert parts
+/// from the component library, or start on the empty floor plan.
+pub fn empty_state(tr: &dyn Fn(&str) -> String, start_empty: Rc<dyn Fn()>) -> adw::StatusPage {
     let page = adw::StatusPage::builder()
         .title(tr("Start sketching"))
         .description(tr(
-            "Open a sample file to explore the 3D view, or start on the empty floor plan",
+            "Drag ready-made parts from the component library, or start on the empty floor plan",
         ))
         .css_classes(["empty-state"])
         .build();
-    let samples = gtk::Box::builder()
-        .spacing(12)
+    let library = gtk::Button::builder()
+        .label(tr("Component library"))
+        .css_classes(["pill"])
         .halign(gtk::Align::Center)
+        .tooltip_text(tr(
+            "Open the component library: drag a part into the 3D view",
+        ))
         .build();
-    for (name, icon, label) in [
-        ("vase", "⚱", "Vase"),
-        ("torus", "◎", "Torus"),
-        ("cylinder", "▮", "Cylinder"),
-    ] {
-        let content = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .spacing(4)
-            .build();
-        content.append(
-            &gtk::Label::builder()
-                .label(icon)
-                .css_classes(["sample-icon"])
-                .build(),
-        );
-        content.append(&gtk::Label::new(Some(&tr(label))));
-        let b = gtk::Button::builder()
-            .child(&content)
-            .css_classes(["card", "sample-button"])
-            .tooltip_text(format!("{}: {}", tr("Open the sample"), tr(label)))
-            .build();
-        b.update_property(&[gtk::accessible::Property::Label(&tr(label))]);
-        let open = open_sample.clone();
-        b.connect_clicked(move |_| open(name));
-        samples.append(&b);
-    }
+    library.set_action_name(Some("win.show-library"));
     let empty = gtk::Button::builder()
         .label(tr("Start on the empty floor plan"))
         .css_classes(["pill", "suggested-action"])
         .halign(gtk::Align::Center)
-        .margin_top(18)
         .build();
     empty.connect_clicked(move |_| start_empty());
     let column = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
-        .spacing(6)
+        .spacing(12)
+        .halign(gtk::Align::Center)
         .build();
-    column.append(&samples);
+    column.append(&library);
     column.append(&empty);
     page.set_child(Some(&column));
     page

@@ -244,3 +244,43 @@ Feature: Sketch planes placed in percent and turned by angles
     And I add a plane "Roof" with vector 0 % X, 0 % Y, 100 % Z at (0, 0, 3000)
     And I make the plane "Roof" active
     Then the scale of 100 % of the active plane should be 1000 mm
+
+  # Size of the active plane (ROADMAP §5.3 Plane tab)
+
+  @undoable @persist
+  Scenario Outline: The user sets the size of the active plane
+    Given a new empty document
+    And the scale of 100 % of the active plane is "200 mm"
+    When I set the size of the active plane to "<text>"
+    Then the active plane should be <width> mm wide and <height> mm high
+
+    Examples:
+      | text          | width | height |
+      | 2 m; 1 m      | 2000  | 1000   |
+      | 30 cm × 15 cm | 300   | 150    |
+      | 50 %; 200 %   | 100   | 400    |
+      | 1 m           | 1000  | 1000   |
+
+  Scenario: A new plane is sized to the model
+    Given a new empty document
+    Then the active plane should be sized to the model
+
+  @undoable
+  Scenario: Sizing the active plane to the model again
+    Given a new empty document
+    And the size of the active plane is "2 m; 1 m"
+    When I set the size of the active plane to "auto"
+    Then the active plane should be sized to the model
+
+  @i18n
+  Scenario Outline: A size that is not two positive lengths is refused
+    Given a new empty document
+    When I set the size of the active plane to "<text>"
+    Then the sketch plane should be unchanged
+    And I should see the message "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+
+    Examples:
+      | text     |
+      | 0 m; 1 m |
+      | -2 m     |
+      | big      |

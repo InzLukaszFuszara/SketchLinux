@@ -122,6 +122,17 @@ fn label_of(w: &gtk::Widget) -> Option<String> {
     })
 }
 
+/// What an entry holds or a drop-down shows as chosen.
+fn value_of(w: &gtk::Widget) -> Option<String> {
+    if let Some(e) = w.downcast_ref::<gtk::Entry>() {
+        return Some(e.text().to_string());
+    }
+    w.downcast_ref::<gtk::DropDown>()
+        .and_then(|d| d.selected_item())
+        .and_then(|i| i.downcast::<gtk::StringObject>().ok())
+        .map(|s| s.string().to_string())
+}
+
 fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     // Minimise, maximise and close are deliberately not in the focus chain on GNOME (Super+H,
     // Super+Up and Ctrl+Q / Alt+F4 do their work). A dialog's close button lives in
@@ -155,6 +166,7 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
             "role": format!("{:?}", w.accessible_role()),
             "name_source": source,
             "text": content_text(w),
+            "value": value_of(w),
             "label": label_of(w),
             "description": description_of(w),
             "tooltip": w.tooltip_text().map(|t| t.to_string()),

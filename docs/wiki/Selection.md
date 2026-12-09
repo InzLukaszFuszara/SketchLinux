@@ -122,17 +122,17 @@ In dense models it lets you select slice by slice:
 1. Open the **Section** tab and choose a mode other than **Off**. If the mode is **Off**,
    **Slice back**, **Slice forward**, **Follow view** and **Select in slab** switch to
    **Highlight** first, so you always see the slab you work with.
-2. Place the slab: type its **Height** and **Depth**, type a **Vector** such as `-100; -100; 0`
-   to turn it (it turns about its own centre), or click **Follow view** to turn it to face
-   you. With the **Gizmo** on, drag the arrows to move the slab and the rings to turn it.
+2. The slab always lies on the active sketch plane, centred on it: type its **Depth**, and
+   place it by moving and turning the plane on the **Plane** tab, or click **Follow view** to
+   turn the plane, and the slab with it, to face you. With the **Gizmo** on, drag the arrows
+   to move the plane and its slab and the rings to turn them.
 3. Click **Select in slab** (Shift+S). Everything inside the slab that the filter allows is
    **added** to the selection.
-4. Press `]` to move the slab through the model by its depth (**Slice forward**), `[` to go
-   back, and select again.
+4. Press `]` to move the plane and its slab through the model by the slab's depth
+   (**Slice forward**), `[` to go back, and select again.
 
-**Centred** makes the slab reach half its depth to each side of its plane; **In front** makes
-it reach its whole depth in front of it. Ctrl+wheel in the 3D view makes the slab deeper or
-thinner. Moving or turning the slab never changes the selection; the **History** page shows
+The slab reaches half its depth to each side of the plane and is drawn as an orange band
+around it. Ctrl+wheel in the 3D view makes the slab deeper or thinner. Moving or turning the slab never changes the selection; the **History** page shows
 each slab pick, and each step remembers where its slab was. Every slab change is a step of
 undo and is saved with the document.
 
@@ -140,15 +140,29 @@ Scripts use `doc.view.slab`:
 
 ```ruby
 slab = doc.view.slab
-doc.view.set_slab(height: 50, depth: 4)   # a 4 mm slab at 50 mm
+plane = doc.active_plane
+plane.origin = [0, 0, 50]                 # the slab follows the plane
+doc.view.set_slab(depth: 4)               # a 4 mm slab, 48 to 52 mm
 doc.selection.filter = [:vertex]
 slab.select                               # add the points inside
-slab.pov = [-100, -100, 0]                # turn it to face the front
+plane.pov = [-100, -100, 0]               # turn the plane, and the slab, to face the front
 slab.select
-slab.mode = :in_front
-slab.slice_through                        # one depth further
+slab.slice_through                        # the plane moves one depth further
 slab.select(operator: :subtract)
 ```
+
+### Picking only inside the section
+
+The **Scope** group on the Select tab decides where clicks and the box reach:
+
+- **Anywhere** (the default): they pick whatever they reach.
+- **In section**: they pick only elements that reach into the section slab on the active
+  plane (an element counts when any of its vertices lies inside). Choosing it shows the
+  section in **Highlight** mode if no mode was on, so you see what can be picked. A click on
+  something outside the slab picks nothing.
+
+The scope does not change **Select in slab**, queries or the other pick methods. Scripts use
+`doc.selection.scope = :in_section` (or `:free`).
 
 ## Soft selection
 
@@ -187,14 +201,17 @@ Scripts use `doc.selection.soft`:
 soft = doc.selection.soft
 soft.set(center: [20, 0, 50], r_in: "10 mm", r_out: "3 cm", profile: :cosine)
 soft.set(center: :selection)              # the middle of the selection
-soft.set(pov: [0, 0, 100], radii: [1, 1, 3])  # an ellipsoid, three times longer along N
+doc.active_plane.pov = [0, 0, 100]       # the falloff turns with the plane
+soft.set(radii: [1, 1, 3])                # an ellipsoid, three times longer along N
 soft.weights                              # { vertex reference => weight }
 soft.weights(all: true)                   # every body, whatever is selected
 soft.clear                                # off again: soft.set? is false
 ```
 
-`pov` turns the frame the distance is measured in, and `radii` stretch it along its `U`, `W`
-and `N` axes: with `[1, 1, 3]` a point 3 mm along `N` counts as 1 mm away.
+The distance is measured along the axes of the active sketch plane, as the section slab is:
+turn the plane on the Plane tab and the falloff turns with it, while its centre stays where it
+is. `radii` stretch it along the plane's `U`, `W` and `N` axes: with `[1, 1, 3]` a point 3 mm
+along `N` counts as 1 mm away.
 
 ## Coming later
 

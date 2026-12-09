@@ -44,8 +44,9 @@ obsługą Vulkan 1.2.
   **Biblioteka**.
 
 Przy pierwszym uruchomieniu pojawia się **Przewodnik powitalny**. Pusty dokument proponuje
-przykłady: **Wazon**, **Torus**, **Walec** i **Prostopadłościan**. Później są dostępne w ☰ →
-**Otwórz przykład**.
+**Bibliotekę komponentów**: otwiera stronę **Biblioteka** panelu bocznego, z której gotowe
+części przeciąga się do widoku 3D (tę samą stronę otwiera **Biblioteka** na zakładce
+**Widok**).
 
 ## Oglądanie modelu
 
@@ -71,6 +72,11 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   (Ctrl+] i Ctrl+[).
 - **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
   do lewej wszystko, czego ramka dotyka.
+- Grupa **Zakres**: **Swobodne** zaznacza wszystko, czego sięgnie kliknięcie lub ramka, a
+  **W przekroju** tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie (włącza też
+  przekrój w trybie Podświetlenie).
+- **Miękkie** zaznaczenie mierzy odległość wzdłuż osi aktywnej płaszczyzny: obrócenie
+  płaszczyzny obraca też jego zasięg.
 - **Zapytanie** (Ctrl+F), np. `face.area < 1 mm²` albo `face.normal.z > 0.9`. Nazwy w
   zapytaniach są po angielsku; opis języka: [[Selection]].
 - Strona **Historia** w panelu bocznym pokazuje każdy krok zaznaczania. Krok można wyłączyć,
@@ -79,14 +85,20 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
 
 ## Płaszczyzny, przekroje i przekształcenia
 
-- Karta **Płaszczyzna** ustawia płaszczyznę szkicu. Pola **X %**, **Y %**, **Z %** to
-  położenie jej początku w procentach skali **100 % =** (przy 100 % = 100 mm `0; 0; 100` to
-  punkt 100 mm nad początkiem układu), a pola **X °**, **Y °**, **Z °** obracają ją wokół
+- Karta **Płaszczyzna** ustawia płaszczyznę szkicu. Pola **X**, **Y**, **Z** to
+  położenie jej początku w aktywnej jednostce: wpisz np. `1 cm`, a w dokumencie w milimetrach
+  pole pokaże `10 mm`; `50 %` to połowa skali **100 % =**. Nowy dokument zaczyna się w
+  jednostce wybranej ostatnio, a zmiana jednostki nie zmienia modelu (pudło 10 mm staje się
+  pudłem 1 cm). Pola **X °**, **Y °**, **Z °** obracają ją wokół
   osi świata (najpierw X, potem Y, potem Z). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
-  płaszczyzna przednia. Więcej: [[Sketch planes]].
-- Karta **Przekrój** przecina model warstwą. Ctrl+M zmienia tryb (Wyłączony, Podświetlenie,
-  Prześwietlenie, Cięcie, Warstwa). **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
-  środku, a `[` i `]` przesuwają warstwę przez model.
+  płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
+  i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m` albo `50 %; 50 %`; puste pole
+  albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
+- Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
+  wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
+  zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie, Warstwa), a pole
+  **Głębokość** ustala jej grubość. **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
+  środku, a `[` i `]` przesuwają płaszczyznę razem z warstwą przez model.
 - Karta **Modyfikuj**: wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**, **Odbij**,
   **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
   **Kopia** przekształca kopię zamiast oryginału. Więcej: [[Moving and copying]].

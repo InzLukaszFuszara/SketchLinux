@@ -54,6 +54,11 @@ const INDEX_MASK: u32 = (1 << 30) - 1;
 
 /// Selection and hover colours (Adwaita blue).
 const SELECTED: [f32; 4] = [0.21, 0.52, 0.89, 1.0];
+/// Fill of the section slab's band around the active plane: translucent orange, apart from
+/// the blue of the plane and the selection colours.
+const SECTION_BAND_FILL: [f32; 4] = [0.96, 0.55, 0.10, 0.07];
+/// Edges of the section slab's band.
+const SECTION_BAND_EDGE: [f32; 4] = [0.93, 0.45, 0.05, 0.9];
 const HOVERED: [f32; 4] = [0.38, 0.63, 0.96, 0.85];
 
 /// An RGBA8 image, rows top to bottom.
@@ -748,7 +753,10 @@ impl OffscreenRenderer {
         // The floor plan at height 0 lies on the floor grid; any other plane gets its own grid,
         // centred at its origin.
         let plane_frame = scene.plane.filter(|f| {
-            scene.plane_grid && (f.n.dot(DVec3::Z) < 1.0 - 1e-12 || f.origin.z.abs() > 1e-9)
+            scene.plane_grid
+                && (scene.plane_size.is_some()
+                    || f.n.dot(DVec3::Z) < 1.0 - 1e-12
+                    || f.origin.z.abs() > 1e-9)
         });
 
         // Opaque surfaces and woven edges come right after the grid.
@@ -835,9 +843,13 @@ impl OffscreenRenderer {
             add(&mut vertices, &mut draws, &seg, p.lines, 5.0, colour);
         }
         if let Some(frame) = plane_frame {
-            // Active sketch plane: translucent fill, its own grid in the plane frame and a border.
-            let extent = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
-            let corner = |a: f64, b: f64| frame.to_world(DVec3::new(a * extent, b * extent, 0.0));
+            // Active sketch plane: translucent fill, its own grid in the plane frame and a border,
+            // at the size the user gave it or sized to the model.
+            let auto = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
+            let (half_u, half_w) = scene
+                .plane_size
+                .map_or((auto, auto), |s| (s.x / 2.0, s.y / 2.0));
+            let corner = |a: f64, b: f64| frame.to_world(DVec3::new(a * half_u, b * half_w, 0.0));
             let fill = [
                 corner(-1.0, -1.0),
                 corner(1.0, -1.0),
@@ -854,18 +866,20 @@ impl OffscreenRenderer {
                 5.0,
                 [0.21, 0.52, 0.89, 0.07],
             );
+            // Grid lines through the origin and every `step` from it, at most 200 to a side.
+            let step = spacing.max(half_u.max(half_w) / 100.0);
             let mut lines = Vec::new();
-            let mut v = -extent;
-            while v <= extent + 1e-9 {
-                lines.extend([
-                    frame.to_world(DVec3::new(v, -extent, 0.0)),
-                    frame.to_world(DVec3::new(v, extent, 0.0)),
-                ]);
-                lines.extend([
-                    frame.to_world(DVec3::new(-extent, v, 0.0)),
-                    frame.to_world(DVec3::new(extent, v, 0.0)),
-                ]);
-                v += spacing;
+            for (half, across, along) in [(half_u, half_w, true), (half_w, half_u, false)] {
+                let k = (half / step + 1e-9).floor() as i64;
+                for i in -k..=k {
+                    let v = i as f64 * step;
+                    let (a, b) = if along {
+                        (DVec3::new(v, -across, 0.0), DVec3::new(v, across, 0.0))
+                    } else {
+                        (DVec3::new(-across, v, 0.0), DVec3::new(across, v, 0.0))
+                    };
+                    lines.extend([frame.to_world(a), frame.to_world(b)]);
+                }
             }
             add(
                 &mut vertices,
@@ -890,6 +904,56 @@ impl OffscreenRenderer {
                 p.lines,
                 4.0,
                 [0.11, 0.44, 0.85, 0.9],
+            );
+        }
+
+        // The section slab around the active plane (ROADMAP §3.15): a translucent orange band
+        // as large as the plane, bounded by its two faces. A section plane's cut has no depth
+        // and no band.
+        if let Some(slab) = scene.slab
+            && scene.mode != SectionMode::Off
+            && slab.depth > 0.0
+        {
+            let auto = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
+            let (half_u, half_w) = scene
+                .plane_size
+                .map_or((auto, auto), |s| (s.x / 2.0, s.y / 2.0));
+            let (lo, hi) = slab.range();
+            let f = slab.frame;
+            let at = |a: f64, b: f64, d: f64| f.to_world(DVec3::new(a * half_u, b * half_w, d));
+            let mut fill = Vec::new();
+            for d in [lo, hi] {
+                fill.extend([
+                    at(-1.0, -1.0, d),
+                    at(1.0, -1.0, d),
+                    at(1.0, 1.0, d),
+                    at(-1.0, -1.0, d),
+                    at(1.0, 1.0, d),
+                    at(-1.0, 1.0, d),
+                ]);
+            }
+            add(
+                &mut vertices,
+                &mut draws,
+                &fill,
+                p.translucent,
+                5.0,
+                SECTION_BAND_FILL,
+            );
+            let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
+            let mut edges = Vec::new();
+            for (i, &(a, b)) in corners.iter().enumerate() {
+                let (c, d) = corners[(i + 1) % 4];
+                edges.extend([at(a, b, lo), at(c, d, lo), at(a, b, hi), at(c, d, hi)]);
+                edges.extend([at(a, b, lo), at(a, b, hi)]);
+            }
+            add(
+                &mut vertices,
+                &mut draws,
+                &edges,
+                p.lines,
+                4.0,
+                SECTION_BAND_EDGE,
             );
         }
 
@@ -2197,10 +2261,14 @@ fn resolve_pick(
             f64::from(y0 + i as u32 / rw) + 0.5,
         )
     };
-    let dist2 = |(px, py): (f64, f64)| (px - x).powi(2) + (py - y).powi(2);
+    // Distances on screen are measured from the centre of the pixel under the cursor, so a
+    // cursor on a pixel corner (integer coordinates, as most pointers report) does not tie
+    // with the neighbouring pixels and the pixel under it is always the nearest one.
+    let (cx, cy) = (x.floor() + 0.5, y.floor() + 0.5);
+    let dist2 = |(px, py): (f64, f64)| (px - cx).powi(2) + (py - cy).powi(2);
     let under_cursor = |i: usize| {
         let (px, py) = pixel(i);
-        (px - 0.5) as i64 == x as i64 && (py - 0.5) as i64 == y as i64
+        (px - 0.5) as i64 == x.floor() as i64 && (py - 0.5) as i64 == y.floor() as i64
     };
     let unproject = |i: usize| {
         let (px, py) = pixel(i);
@@ -2230,10 +2298,10 @@ fn resolve_pick(
     let vertex = candidates
         .iter()
         .map(|v| {
-            (
-                *v,
-                dist2(camera.project(mesh.positions[*v as usize], wf, hf)),
-            )
+            (*v, {
+                let (px, py) = camera.project(mesh.positions[*v as usize], wf, hf);
+                (px - x).powi(2) + (py - y).powi(2)
+            })
         })
         .filter(|(_, d)| *d <= vertex_r2)
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));

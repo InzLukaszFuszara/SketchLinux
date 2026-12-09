@@ -99,8 +99,12 @@ impl Outliner {
             .margin_top(8)
             .build();
         search.update_property(&[gtk::accessible::Property::Label(&t("Find in the document"))]);
+        // A click selects the row; Enter or a double click activates it (opens a group or
+        // instance, makes a plane active). Activating on a single click opened every group
+        // and instance clicked, so the rows could not be selected one after another.
         let list = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::Multiple)
+            .activate_on_single_click(false)
             .css_classes(["navigation-sidebar"])
             .build();
         list.update_property(&[gtk::accessible::Property::Label(&t("Outliner"))]);

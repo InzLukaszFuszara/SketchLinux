@@ -64,6 +64,29 @@ fn picks_faces_edges_and_vertices_of_the_torus() {
 }
 
 #[test]
+fn picks_the_face_under_a_cursor_on_whole_pixels() {
+    // Pointers report whole pixel coordinates: the cursor then sits on a pixel corner and the
+    // four pixels around it are equally near; the one it covers must win, so a click in the
+    // middle of a face picks that face, with the window's pick radius.
+    let Some(mut r) = renderer() else { return };
+    let mesh = TriMesh::torus(40.0, 14.0, 64, 28);
+    let cam = torus_camera(&mesh, StandardView::Top);
+    let mut scene = Scene::new(&mesh, &cam);
+    scene.revision = 1;
+    let (a, v) = (0.37f64, 1.46f64);
+    let rr = 40.0 + 14.0 * v.cos();
+    let p = cam.project(
+        DVec3::new(rr * a.cos(), rr * a.sin(), 14.0 + 14.0 * v.sin()),
+        400.0,
+        300.0,
+    );
+    for (x, y) in [(p.0.floor(), p.1.floor()), (p.0.ceil(), p.1.ceil())] {
+        let hit = r.pick(&scene, 400, 300, x, y, 1).unwrap();
+        assert!(hit.is_some(), "nothing picked at ({x}, {y})");
+    }
+}
+
+#[test]
 fn cut_mode_makes_the_hidden_part_unpickable() {
     let Some(mut r) = renderer() else { return };
     let mesh = TriMesh::sample_cylinder();

@@ -12,7 +12,6 @@ use crate::document::{Document, Timeline};
 use crate::model::{DocumentState, Id};
 use crate::ops::Operation;
 use crate::polymesh::PolyMesh;
-use crate::scene::Scene;
 
 /// Names of the samples.
 pub const NAMES: [&str; 4] = ["vase", "torus", "cylinder", "box"];
@@ -104,8 +103,6 @@ pub fn document(name: &str) -> Option<Document> {
     }
     .apply(&mut base)
     .ok()?;
-    let (lo, hi) = Scene::build(&base, &[]).mesh.bounds();
-    base.section.height = (lo.z + hi.z) / 2.0;
     let mut doc = Document::from_parts(base, Timeline::default());
     doc.mark_saved();
     Some(doc)

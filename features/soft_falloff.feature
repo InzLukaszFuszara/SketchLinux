@@ -29,11 +29,14 @@ Feature: Soft-selection falloff
       | linear     |
       | constant   |
 
-  Scenario: An ellipsoid falloff in a tilted frame
+  Scenario: An ellipsoid falloff along the axes of a tilted sketch plane
     When I set a soft selection centred at (20, 0, 50) with inner radius "5 mm" and outer radius "15 mm"
-    And I tilt the falloff frame to vector 0 % X, 0 % Y, 100 % Z with axis factors (1, 1, 3)
-    Then every weight should match the oracle
+    And I tilt the sketch plane to vector 0 % X, 0 % Y, 100 % Z and give the falloff axis factors (1, 1, 3)
+    Then the falloff axes should be the sketch plane's
+    And every weight should match the oracle
     And the point 30 mm above the centre along the tilted normal direction should be weighted more than the point 30 mm along its first axis
+    When a script tries to tilt the falloff frame on its own
+    Then the script should be told that the falloff frame is the active plane's
 
   @render
   Scenario: The heat map shows the weights through the model, with the radius rings

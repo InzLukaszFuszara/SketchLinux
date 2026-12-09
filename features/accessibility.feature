@@ -53,10 +53,10 @@ Feature: Every control can be used with a screen reader and the keyboard
     And the ribbon tabs should be a menu naming the "View" tab
     And the ribbon should offer the arrow "Scroll the ribbon right" but not "Scroll the ribbon left"
 
-  Scenario: The empty document offers the samples
+  Scenario: The empty document offers the component library
     When the main window opens without a document
     Then every control should have an accessible name
-    And there should be controls named "Vase", "Torus" and "Cylinder"
+    And there should be controls named "Library", "Component library" and "Start on the empty floor plan"
 
   @M2
   Scenario Outline: The outliner, the selection history, the library and the timeline are accessible
@@ -95,6 +95,23 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale |
       | en     |
       | pl     |
+
+  @M3
+  Scenario Outline: The position of the plane is shown in the document's unit
+    When the main window opens on the "plane" tab in "<locale>" with the plane "<plane>"
+    Then the position fields of the plane should show "<x>", "<y>" and "<z>"
+
+    Examples:
+      | locale | plane                | x       | y     | z      |
+      | en     | origin 0; 0; 1 cm    | 0 mm    | 0 mm  | 10 mm  |
+      | pl     | 12.5; 50; 100        | 12,5 mm | 50 mm | 100 mm |
+
+  @M3
+  Scenario: A new document starts in the unit chosen last time
+    When the main window opens on the "view" tab after "cm" was chosen as the unit
+    Then the units should be "cm"
+    When the main window opens on the "plane" tab after "cm" was chosen as the unit
+    Then the position fields of the plane should show "0 cm", "0 cm" and "0 cm"
 
   Scenario Outline: The section mode and the slab are announced
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"
@@ -164,7 +181,7 @@ Feature: Every control can be used with a screen reader and the keyboard
 
   @M3
   Scenario Outline: A section plane is added on the plane chosen on the Plane tab
-    # The slab is off, so the cut lies on the active plane rather than the slab's default.
+    # The slab lies on the active plane, so the cut lies there too.
     When the main window opens on the "section" tab with the plane "<plane>" and the actions "<actions>"
     Then the section plane "Section plane 1" should have the vector "<vector>"
 

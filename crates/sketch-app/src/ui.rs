@@ -13,7 +13,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gdk, gio};
 use sketch_core::units::{format_length, format_number, parse_length, parse_length_or_percent};
-use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, Pov, PovEntry, StandardView, Unit};
+use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, PovEntry, StandardView, Unit};
 use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
@@ -46,8 +46,6 @@ const CSS: &str = "
 .ribbon-group-title { font-size: 0.8em; opacity: 0.65; }
 .ribbon-field { min-width: 64px; }
 .welcome-symbol { font-size: 72px; opacity: 0.8; }
-.sample-icon { font-size: 34px; }
-.sample-button { padding: 12px 18px; min-width: 88px; }
 .empty-state { background: alpha(@view_bg_color, 0.92); }
 .viewport-hint { background: alpha(@view_bg_color, 0.75); border-radius: 6px; padding: 2px 8px; }
 ";
@@ -125,17 +123,6 @@ fn ribbon_toggle(icon: &str, caption: &str, tooltip: &str) -> gtk::ToggleButton 
     button
 }
 
-fn ribbon_menu(icon: &str, caption: &str, tooltip: &str, menu: &gio::Menu) -> gtk::MenuButton {
-    let button = gtk::MenuButton::builder()
-        .child(&ribbon_content(icon, caption))
-        .tooltip_text(tooltip)
-        .menu_model(menu)
-        .css_classes(["flat", "ribbon-button"])
-        .build();
-    button.update_property(&[gtk::accessible::Property::Label(caption)]);
-    button
-}
-
 /// A ribbon group: controls in a row with a title underneath.
 fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
     let row = gtk::Box::builder()
@@ -143,6 +130,7 @@ fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
         .spacing(2)
         .vexpand(true)
         .valign(gtk::Align::Center)
+        .halign(gtk::Align::Center)
         .build();
     for w in widgets {
         row.append(*w);
@@ -162,11 +150,13 @@ fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
     g
 }
 
-/// A ribbon page; scrolls sideways with arrows when the window is too narrow (ROADMAP §5.4).
+/// A ribbon page, centred in the window; scrolls sideways with arrows when the window is too
+/// narrow (ROADMAP §5.4).
 fn page(tr: &dyn Fn(&str) -> String, groups: &[gtk::Box]) -> gtk::Overlay {
     let p = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
+        .halign(gtk::Align::Center)
         .css_classes(["ribbon"])
         .build();
     for (i, g) in groups.iter().enumerate() {
@@ -222,6 +212,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let settings = Rc::new(RefCell::new(Settings::load()));
     let viewport = Viewport::new();
     viewport.state.borrow_mut().locale = locale_owned.clone();
+    // The first empty document starts in the last chosen unit, as File → New does; opening a
+    // file or a recovered document replaces it with that document's own unit.
+    let unit = settings.borrow().unit;
+    viewport
+        .state
+        .borrow_mut()
+        .set_document(blank_document(unit), "", None);
     let toasts = adw::ToastOverlay::new();
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
@@ -282,16 +279,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &format!("{} (Ctrl+N)", t("New empty document")),
     );
     new_button.set_action_name(Some("win.new"));
-    let samples_menu = gio::Menu::new();
-    for (name, label) in [
-        ("vase", "Vase"),
-        ("torus", "Torus"),
-        ("cylinder", "Cylinder"),
-        ("box", "Box"),
-    ] {
-        samples_menu.append(Some(&t(label)), Some(&format!("win.sample-{name}")));
-    }
-    let samples_button = ribbon_menu("⚱", &t("Samples"), &t("Open a sample file"), &samples_menu);
+    // Ready-made objects come from the component library (it replaced the sample files).
+    let library_button = ribbon_button(
+        "⊞",
+        &t("Library"),
+        &t("Open the component library: drag a part into the 3D view"),
+    );
+    library_button.set_action_name(Some("win.show-library"));
 
     let mut view_buttons = Vec::new();
     for (view, icon, key) in [
@@ -369,14 +363,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .unwrap_or(0) as u32,
         )
         .build();
-    unit_drop.update_property(&[gtk::accessible::Property::Label(&t("Units"))]);
+    crate::a11y::name(&unit_drop, &t("Units"));
 
     let view_page = page(
         &t,
         &[
             group(
                 &t("Document"),
-                &[new_button.upcast_ref(), samples_button.upcast_ref()],
+                &[new_button.upcast_ref(), library_button.upcast_ref()],
             ),
             group(
                 &t("Views"),
@@ -399,17 +393,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     );
 
     // ---------------------------------------------------------------- Plane tab
-    // Position of the plane's origin in percent of the scale of 100 % along the world axes,
-    // and its angles about them in degrees ([MATH-2.9]).
+    // Position of the plane's origin along the world axes in the active unit (`50 %` is a
+    // percent of the scale of 100 %), and its angles about them in degrees ([MATH-2.9]).
     let axis_field = |tooltip: String, label: String| {
         let e = gtk::Entry::builder()
             .text("0")
-            .width_chars(6)
+            .width_chars(8)
             .input_purpose(gtk::InputPurpose::Number)
             .css_classes(["ribbon-field"])
             .tooltip_text(tooltip)
             .build();
-        e.update_property(&[gtk::accessible::Property::Label(&label)]);
+        crate::a11y::name(&e, &label);
         e
     };
     let pov_fields: Vec<gtk::Entry> = ["X", "Y", "Z"]
@@ -417,17 +411,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .map(|axis| {
             axis_field(
                 format!(
-                    "{} {axis} [%] (Enter)",
-                    t("Position of the plane's origin in percent of the scale of 100 % along")
+                    "{} {axis} (Enter)",
+                    t("Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along")
                 ),
-                format!("{} {axis} %", t("Position")),
+                format!("{} {axis}", t("Position")),
             )
         })
         .collect();
     let apply_pov = ribbon_button(
         "✓",
         &t("Apply"),
-        &format!("{} (Enter)", t("Move the origin to the typed percentages")),
+        &format!("{} (Enter)", t("Move the origin to the typed position")),
     );
     let angle_fields: Vec<gtk::Entry> = ["X", "Y", "Z"]
         .iter()
@@ -471,7 +465,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .collect();
     let fields_box: Vec<gtk::Widget> = pov_fields
         .iter()
-        .zip(["X %", "Y %", "Z %"])
+        .zip(["X", "Y", "Z"])
         .map(|(e, l)| labelled_entry(l, e))
         .collect();
     let mut angle_widgets: Vec<gtk::Widget> = angle_fields
@@ -580,16 +574,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let _ = b.activate_action("win.delete-plane", None);
     });
     let origin_box = labelled_entry(&t("Origin"), &origin_entry);
+    // Size of the active plane: width; height in any unit or in percent of its scale.
+    let size_entry = gtk::Entry::builder()
+        .width_chars(14)
+        .css_classes(["ribbon-field"])
+        .placeholder_text(t("auto"))
+        .tooltip_text(t(
+            "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)",
+        ))
+        .build();
+    size_entry.update_property(&[gtk::accessible::Property::Label(&t("Plane size"))]);
+    let size_box = labelled_entry(&t("Width; height"), &size_entry);
     let planes_box = gtk::Box::builder().spacing(2).build();
     planes_box.append(&planes_drop);
     planes_box.append(&labelled_entry(&t("Name"), &plane_name_entry));
     let plane_page = page(
         &t,
         &[
-            group(
-                &t("Position (percent of the scale of 100 %)"),
-                &vector_widgets,
-            ),
+            group(&t("Position"), &vector_widgets),
             group(&t("Angles"), &angle_widgets.iter().collect::<Vec<_>>()),
             group(
                 &t("Origin"),
@@ -603,6 +605,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 &t("View"),
                 &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
             ),
+            group(&t("Size"), &[size_box.upcast_ref()]),
             group(
                 &t("Named planes"),
                 &[
@@ -637,59 +640,37 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         mode_buttons.push(b);
     }
     mode_buttons[0].set_active(true);
-    let height_entry = gtk::Entry::builder()
-        .width_chars(9)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t("Slab height, e.g. 50 mm or 2 in"))
-        .build();
     let depth_entry = gtk::Entry::builder()
         .width_chars(9)
         .css_classes(["ribbon-field"])
         .tooltip_text(t("Slab depth, e.g. 16 mm or 5/8\""))
         .build();
-    height_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab height"))]);
     depth_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab depth"))]);
-    let height_w = labelled_entry(&t("Height"), &height_entry);
     let depth_w = labelled_entry(&t("Depth"), &depth_entry);
-    // Slab vector, placement, isolate and moves (ROADMAP §7 M3.5).
-    let slab_vector_entry = gtk::Entry::builder()
-        .width_chars(14)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t(
-            "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)",
-        ))
-        .build();
-    slab_vector_entry.update_property(&[gtk::accessible::Property::Label(&t("Slab vector"))]);
-    let slab_vector_w = labelled_entry(&t("Vector"), &slab_vector_entry);
-    let centred_toggle = ribbon_toggle(
-        "⊟",
-        &t("Centred"),
-        &t("The slab reaches half its depth to each side of its plane"),
-    );
-    let in_front_toggle = ribbon_toggle(
-        "⊏",
-        &t("In front"),
-        &t("The slab reaches its whole depth in front of its plane"),
-    );
-    in_front_toggle.set_group(Some(&centred_toggle));
-    centred_toggle.set_active(true);
+    // The slab lies on the active plane, centred on it; isolate and moves (ROADMAP §7 M3.5).
     let isolate_toggle = ribbon_toggle("◻", &t("Isolate"), &t("Draw only what is inside the slab"));
     let slice_back = ribbon_button(
         "⇤",
         &t("Slice back"),
-        &format!("{} ([)", t("Step the slab back by its depth")),
+        &format!(
+            "{} ([)",
+            t("Step the active plane and its slab back by the slab's depth")
+        ),
     );
     slice_back.set_action_name(Some("win.slice-back"));
     let slice_forward = ribbon_button(
         "⇥",
         &t("Slice forward"),
-        &format!("{} (])", t("Step the slab through the model by its depth")),
+        &format!(
+            "{} (])",
+            t("Step the active plane and its slab through the model by the slab's depth")
+        ),
     );
     slice_forward.set_action_name(Some("win.slice-forward"));
     let follow_view = ribbon_button(
         "⊙",
         &t("Follow view"),
-        &t("Turn the slab to face the camera"),
+        &t("Turn the active plane and its slab to face the camera"),
     );
     follow_view.set_action_name(Some("win.slab-follow-view"));
     let select_slab = ribbon_button(
@@ -719,15 +700,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .map(|b| b.upcast_ref::<gtk::Widget>())
                     .collect::<Vec<_>>(),
             ),
-            group(&t("Slab"), &[&height_w, &depth_w, &slab_vector_w]),
-            group(
-                &t("Placement"),
-                &[
-                    centred_toggle.upcast_ref(),
-                    in_front_toggle.upcast_ref(),
-                    isolate_toggle.upcast_ref(),
-                ],
-            ),
+            group(&t("Slab"), &[&depth_w, isolate_toggle.upcast_ref()]),
             group(
                 &t("Move"),
                 &[
@@ -803,6 +776,36 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             };
             vp.state.borrow_mut().doc.selection.sticky = op;
             vp.notify_document();
+        });
+    }
+    // Scope: free, or only inside the section slab (ROADMAP §3.4).
+    let free_toggle = ribbon_toggle(
+        "◯",
+        &t("Anywhere"),
+        &t("Clicks and the box pick whatever they reach"),
+    );
+    let in_section_toggle = ribbon_toggle(
+        "⊜",
+        &t("In section"),
+        &t(
+            "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section",
+        ),
+    );
+    in_section_toggle.set_group(Some(&free_toggle));
+    free_toggle.set_active(true);
+    for (toggle, scope) in [
+        (&free_toggle, sketch_doc::Scope::Free),
+        (&in_section_toggle, sketch_doc::Scope::InSection),
+    ] {
+        let (vp, syncing) = (viewport.clone(), syncing.clone());
+        toggle.connect_toggled(move |b| {
+            if b.is_active() && !syncing.get() {
+                if let Err(e) = vp.state.borrow_mut().set_scope(scope) {
+                    eprintln!("scope: {}", e.message_id());
+                }
+                vp.refresh();
+                vp.notify_document();
+            }
         });
     }
     let mut select_buttons = Vec::new();
@@ -897,6 +900,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             ),
             group(&t("Operator"), &[sticky_drop.upcast_ref()]),
             group(
+                &t("Scope"),
+                &[free_toggle.upcast_ref(), in_section_toggle.upcast_ref()],
+            ),
+            group(
                 &t("Select"),
                 &select_buttons
                     .iter()
@@ -938,7 +945,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     let switcher = gtk::StackSwitcher::builder()
         .stack(&stack)
-        .halign(gtk::Align::Start)
+        .halign(gtk::Align::Center)
         .hexpand(true)
         .css_classes(["ribbon-tabs"])
         .build();
@@ -966,10 +973,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         ],
         &t,
     );
-    let tab_row = gtk::Box::builder().build();
-    tab_row.append(&tab_menu);
-    tab_row.append(&switcher);
-    tab_row.append(&collapse_button);
+    // The tabs are centred in the window, whatever sits at the ends of the row.
+    let tab_row = gtk::CenterBox::builder()
+        .start_widget(&tab_menu)
+        .center_widget(&switcher)
+        .end_widget(&collapse_button)
+        .build();
     let ribbon = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
@@ -1061,7 +1070,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.refresh();
         })
     };
-    let empty = dialogs::empty_state(&*tt, load_sample.clone(), start_empty.clone());
+    let empty = dialogs::empty_state(&*tt, start_empty.clone());
     overlay.add_overlay(&empty);
 
     // ---------------------------------------------------------------- context bar
@@ -1219,6 +1228,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let sync = {
         let vp = viewport.clone();
         let scale_entry = scale_entry.clone();
+        let size_entry = size_entry.clone();
         let angle_fields = angle_fields.clone();
         let (fields, tilt_label, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
@@ -1227,13 +1237,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             unit_label.clone(),
             section_label.clone(),
         );
-        let (height_entry, depth_entry) = (height_entry.clone(), depth_entry.clone());
-        let (slab_vector_entry, centred_toggle, in_front_toggle, isolate_toggle) = (
-            slab_vector_entry.clone(),
-            centred_toggle.clone(),
-            in_front_toggle.clone(),
-            isolate_toggle.clone(),
-        );
+        let (depth_entry, isolate_toggle) = (depth_entry.clone(), isolate_toggle.clone());
         let delete_plane = delete_plane.clone();
         let (origin_entry, planes_model, planes_drop, plane_ids) = (
             origin_entry.clone(),
@@ -1294,10 +1298,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
             origin_entry.remove_css_class("error");
             let plane = st.doc.active_plane();
-            let p = plane.origin_percent();
-            for (e, v) in fields.iter().zip([p.x, p.y, p.z]) {
+            for (e, v) in fields.iter().zip([o.x, o.y, o.z]) {
                 if !e.has_focus() {
-                    e.set_text(&format_number(v, 3, comma));
+                    e.set_text(&format_length(v, st.unit, 3, comma));
                 }
                 e.remove_css_class("error");
             }
@@ -1310,7 +1313,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
             scale_entry.set_text(&format_length(st.plane_scale, st.unit, 3, comma));
             scale_entry.remove_css_class("error");
-            let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
+            if !size_entry.has_focus() {
+                size_entry.set_text(&plane.size.map_or(String::new(), |s| {
+                    format!(
+                        "{}; {}",
+                        format_length(s.x, st.unit, 2, comma),
+                        format_length(s.y, st.unit, 2, comma)
+                    )
+                }));
+            }
+            size_entry.remove_css_class("error");
+            let len = |v: f64| format_length(v, st.unit, 2, comma);
             let tilt_text = match plane.pov().tilt().ok() {
                 Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
                 Some(tl) => {
@@ -1333,33 +1346,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             plane_label.set_label(&format!(
                 "{}: {name} ({}; {}; {} · {}; {}; {})",
                 tt("Plane"),
-                pct(p.x),
-                pct(p.y),
-                pct(p.z),
+                len(o.x),
+                len(o.y),
+                len(o.z),
                 deg(a.x),
                 deg(a.y),
                 deg(a.z)
             ));
             section_label.set_label(&format!("{}: {}", tt("Section"), tt(st.mode.name())));
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
-            height_entry.set_text(&format_length(st.slab_height, st.unit, 2, comma));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
             let section = &st.doc.state().section;
-            if !slab_vector_entry.has_focus() {
-                let v = section.pov;
-                slab_vector_entry.set_text(&format!(
-                    "{}; {}; {}",
-                    format_number(v.x, 2, comma),
-                    format_number(v.y, 2, comma),
-                    format_number(v.z, 2, comma)
-                ));
-            }
-            slab_vector_entry.remove_css_class("error");
             syncing.set(true);
-            match section.placement {
-                sketch_core::SlabMode::Centred => centred_toggle.set_active(true),
-                sketch_core::SlabMode::InFront => in_front_toggle.set_active(true),
-            }
             isolate_toggle.set_active(section.isolate);
             syncing.set(false);
         })
@@ -1375,12 +1373,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             sticky_drop.clone(),
             syncing.clone(),
         );
+        let (free_toggle, in_section_toggle) = (free_toggle.clone(), in_section_toggle.clone());
         viewport.connect_document(move || {
-            let (filter, sticky) = {
+            let (filter, sticky, scope) = {
                 let st = vp.state.borrow();
-                (st.doc.selection.filter.clone(), st.doc.selection.sticky)
+                let sel = &st.doc.selection;
+                (sel.filter.clone(), sel.sticky, sel.scope)
             };
             syncing.set(true);
+            match scope {
+                sketch_doc::Scope::Free => free_toggle.set_active(true),
+                sketch_doc::Scope::InSection => in_section_toggle.set_active(true),
+            }
             for (b, kinds) in fb.iter() {
                 let on = !filter.0.is_empty() && kinds.iter().all(|k| filter.0.contains(k));
                 if b.is_active() != on {
@@ -1419,17 +1423,25 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             tt.clone(),
         );
         Rc::new(move || {
-            let text = fields
+            let (unit, scale) = {
+                let st = vp.state.borrow();
+                (st.unit, st.plane_scale)
+            };
+            let parsed: Result<Vec<f64>, _> = fields
                 .iter()
-                .map(|e| e.text().to_string())
-                .collect::<Vec<_>>()
-                .join(";");
-            let r = match Pov::parse(&text) {
-                Ok(p) => vp
-                    .state
-                    .borrow_mut()
-                    .set_plane_origin_percent(glam::DVec3::new(p.x, p.y, p.z))
-                    .map_err(|e| e.message_id().to_owned()),
+                .map(|e| sketch_core::units::parse_length_or_percent(&e.text(), unit, scale))
+                .collect();
+            let r = match parsed {
+                Ok(v) => {
+                    let origin = glam::DVec3::new(v[0], v[1], v[2]);
+                    let mut st = vp.state.borrow_mut();
+                    if origin == st.plane_origin {
+                        Ok(())
+                    } else {
+                        st.set_plane_origin(origin, false)
+                            .map_err(|e| e.message_id().to_owned())
+                    }
+                }
                 Err(e) => Err(e.to_string()),
             };
             match r {
@@ -1650,6 +1662,30 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         plane_name_entry.connect_activate(move |_| f());
     }
 
+    // Size of the active plane: "2 m; 1 m", "50 %; 50 %", "1 m" (a square) or "auto".
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        size_entry.connect_activate(move |e| {
+            let result = vp.state.borrow_mut().set_plane_size_text(&e.text());
+            match result {
+                Ok(()) => {
+                    sync();
+                    vp.refresh();
+                    vp.notify_document();
+                }
+                Err(err) => {
+                    e.add_css_class("error");
+                    show_error(tt(err.message_id()));
+                }
+            }
+        });
+    }
+
     // Scale of 100 %: "2 m", "3' 6\"", "100 % = 2 m" or "scale 2 m".
     {
         let (vp, sync, show_error, tt) = (
@@ -1687,8 +1723,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Slab height and depth with units.
-    for (entry, is_height) in [(height_entry.clone(), true), (depth_entry.clone(), false)] {
+    // Slab depth with units.
+    {
+        let entry = depth_entry.clone();
         let (vp, sync, show_error, tt) = (
             viewport.clone(),
             sync.clone(),
@@ -1701,15 +1738,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 (st.unit, st.plane_scale)
             };
             match parse_length_or_percent(&e.text(), unit, scale) {
-                Ok(mm) if is_height || mm > 0.0 => {
-                    {
-                        let mut st = vp.state.borrow_mut();
-                        let _ = if is_height {
-                            st.set_section(None, Some(mm), None, false)
-                        } else {
-                            st.set_section(None, None, Some(mm), false)
-                        };
-                    }
+                Ok(mm) if mm > 0.0 => {
+                    let _ = vp.state.borrow_mut().set_section(None, Some(mm), false);
                     sync();
                     vp.refresh();
                 }
@@ -1721,7 +1751,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Measurements box: plane vector, or "height; depth" on the Section tab.
+    // Measurements box: plane vector, or the slab depth on the Section tab.
     {
         let (vp, sync, show_error, tt, stack, copy_toggle) = (
             viewport.clone(),
@@ -1805,21 +1835,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     let st = vp.state.borrow();
                     (st.unit, st.plane_scale)
                 };
-                let parts: Vec<&str> = text.split(';').collect();
-                let lengths: Result<Vec<f64>, _> = parts
-                    .iter()
-                    .map(|p| parse_length_or_percent(p, unit, scale))
-                    .collect();
-                let result = match lengths.as_deref() {
-                    Ok([h]) => vp
-                        .state
-                        .borrow_mut()
-                        .set_section(None, Some(*h), None, false),
-                    Ok([h, d]) if *d > 0.0 => {
-                        vp.state
-                            .borrow_mut()
-                            .set_section(None, Some(*h), Some(*d), false)
-                    }
+                let result = match parse_length_or_percent(&text, unit, scale) {
+                    Ok(d) if d > 0.0 => vp.state.borrow_mut().set_section(None, Some(d), false),
                     _ => return show_error(tt("Not a length")),
                 };
                 if let Err(e) = result {
@@ -1843,77 +1860,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Slab vector: "-100; -100; 0" turns the slab about its reference point; "origin 0; 0; 50"
-    // moves it.
-    {
-        let (vp, sync, show_error, tt) = (
-            viewport.clone(),
-            sync.clone(),
-            show_error.clone(),
-            tt.clone(),
-        );
-        slab_vector_entry.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            let entry = match PovEntry::parse(&e.text(), unit) {
-                Ok(entry) if entry.pov.is_some() || entry.origin.is_some() => entry,
-                Ok(_) => {
-                    e.add_css_class("error");
-                    return show_error(tt("Type the slab vector, e.g. -100; -100; 0"));
-                }
-                Err(err) => {
-                    e.add_css_class("error");
-                    return show_error(tt(&err.to_string()));
-                }
-            };
-            if let Some(pov) = entry.pov
-                && let Err(err) = pov.plane_normal()
-            {
-                e.add_css_class("error");
-                return show_error(tt(&err.to_string()));
-            }
-            let r = vp.state.borrow_mut().edit_section(
-                |s| {
-                    if let Some(pov) = entry.pov {
-                        if let Some(f) = s.frame() {
-                            s.origin = f.origin;
-                            s.height = 0.0;
-                        }
-                        s.pov = pov;
-                    }
-                    if let Some(o) = entry.origin {
-                        s.origin = o;
-                        s.height = 0.0;
-                    }
-                },
-                false,
-            );
-            if let Err(err) = r {
-                return show_error(tt(err.message_id()));
-            }
-            sync();
-            vp.refresh();
-            vp.notify_document();
-            vp.announce_slab();
-        });
-    }
-    for (toggle, placement) in [
-        (&centred_toggle, sketch_core::SlabMode::Centred),
-        (&in_front_toggle, sketch_core::SlabMode::InFront),
-    ] {
-        let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
-        toggle.connect_toggled(move |b| {
-            if b.is_active() && !syncing.get() {
-                let _ = vp
-                    .state
-                    .borrow_mut()
-                    .edit_section(|s| s.placement = placement, false);
-                sync();
-                vp.refresh();
-                vp.notify_document();
-                vp.announce_slab();
-            }
-        });
-    }
     {
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         isolate_toggle.connect_toggled(move |b| {
@@ -1934,10 +1880,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let (vp, sync, syncing) = (viewport.clone(), sync.clone(), syncing.clone());
         b.connect_toggled(move |b| {
             if b.is_active() && !syncing.get() {
-                let _ =
-                    vp.state
-                        .borrow_mut()
-                        .set_section(Some(SectionMode::ALL[i]), None, None, false);
+                let _ = vp
+                    .state
+                    .borrow_mut()
+                    .set_section(Some(SectionMode::ALL[i]), None, false);
                 sync();
                 vp.refresh();
                 vp.notify_document();
@@ -2024,7 +1970,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     file_section.append(Some(&t("Open…")), Some("win.open"));
     let recent_menu = gio::Menu::new();
     file_section.append_submenu(Some(&t("Open recent")), &recent_menu);
-    file_section.append_submenu(Some(&t("Open sample")), &samples_menu);
     file_section.append(Some(&t("Save")), Some("win.save"));
     file_section.append(Some(&t("Save As…")), Some("win.save-as"));
     file_section.append(Some(&t("Export to MuJoCo…")), Some("win.export-mjcf"));
@@ -2258,12 +2203,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 files.confirm_discard(Box::new(move || {
                     reset_empty.set(false);
                     let unit = settings_new.borrow().unit;
-                    let base = sketch_doc::DocumentState {
-                        unit,
-                        ..Default::default()
-                    };
-                    let doc = sketch_doc::Document::from_parts(base, Default::default());
-                    vp.state.borrow_mut().set_document(doc, "", None);
+                    vp.state
+                        .borrow_mut()
+                        .set_document(blank_document(unit), "", None);
                     vp.refresh();
                     vp.notify_document();
                 }));
@@ -2279,23 +2221,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         tt.clone(),
         &[undo_button.clone(), redo_button.clone()],
     );
-    for (name, label) in [
-        ("vase", "Vase"),
-        ("torus", "Torus"),
-        ("cylinder", "Cylinder"),
-        ("box", "Box"),
-    ] {
-        let load = load_sample.clone();
-        commands.add(
-            w,
-            &format!("sample-{name}"),
-            format!("{}: {}", t("Open the sample"), t(label)),
-            section("Document"),
-            None,
-            None,
-            move || load(name),
-        );
-    }
     for (view, key) in [
         (StandardView::Front, Some("1")),
         (StandardView::Back, None),
@@ -2725,6 +2650,29 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         move || cb.set_active(!cb.is_active()),
     );
     {
+        let (split, side_stack, dismissed, vp) = (
+            split.clone(),
+            side_stack.clone(),
+            empty_dismissed.clone(),
+            viewport.clone(),
+        );
+        commands.add(
+            w,
+            "show-library",
+            t("Component library"),
+            section("Window"),
+            None,
+            None,
+            move || {
+                // The parts are dragged onto the floor plan, so the empty state steps aside.
+                dismissed.set(true);
+                split.set_show_sidebar(true);
+                side_stack.set_visible_child_name("library");
+                vp.refresh();
+            },
+        );
+    }
+    {
         let (split, narrow, win, tt, vp) = (
             split.clone(),
             narrow.clone(),
@@ -2892,10 +2840,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     });
     app.add_action(&about);
     let quit = gio::SimpleAction::new("quit", None);
+    // Quitting closes the windows like their close buttons do, so unsaved changes are asked
+    // about and the autosave of a closed document is removed (app.quit() would skip both).
     let app_weak = app.downgrade();
     quit.connect_activate(move |_, _| {
         if let Some(app) = app_weak.upgrade() {
-            app.quit();
+            for w in app.windows() {
+                w.close();
+            }
         }
     });
     app.add_action(&quit);
@@ -2904,6 +2856,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // Optional start-up state for screenshots and demos.
     let env = |k: &str| std::env::var(k).ok();
+    // Built-in test documents (box, table, torus…) for screenshots and the window scenarios;
+    // they are not offered in the interface, where the component library replaced them.
     if let Some(name) = env("SKETCHLINUX_SAMPLE") {
         load_sample(&name);
     }
@@ -3429,4 +3383,13 @@ fn query_dialog(
         }
     });
     dialog.present(Some(win));
+}
+
+/// A new empty document in `unit`, without a step to undo.
+fn blank_document(unit: Unit) -> sketch_doc::Document {
+    let base = sketch_doc::DocumentState {
+        unit,
+        ..Default::default()
+    };
+    sketch_doc::Document::from_parts(base, Default::default())
 }

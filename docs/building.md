@@ -37,7 +37,9 @@ selection elements that vanished.
 - **Selection**: `selection.get`, `selection.pick` (`elements` or a `method`: all, none, invert,
   connected, grow, shrink, loop, ring, angle, similar), `selection.region` (rect, lasso, touch,
   paint), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
-  `selection.set_filter`, `selection.set_sticky`, `selection.history`,
+  `selection.set_filter`, `selection.set_sticky`, `selection.set_scope` (`free`, or
+  `in_section`: clicks and regions pick only what reaches into the section slab, which it
+  shows), `selection.history`,
   `selection.undo_step`, `selection.redo_step`, `selection.edit_step`; every pick takes an
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,
@@ -67,10 +69,12 @@ selection elements that vanished.
   `"Top Front Right"`; returns `transition_ms`), `camera.cube_views`, `camera.set_mode`,
   `camera.drag` (`about: "cursor"` orbits about the picked surface point and returns
   `orbit_centre`), `camera.orbit_step`, `camera.zoom`, `camera.project`
-- **Section slabs**: `view.set_section` (an undoable document edit) takes `mode`, `height` and
-  `depth` (mm or `"50 %"`), `origin`, `pov` or `text` (turns the slab about its reference
-  point), `placement` (`centred`, `in_front`), `isolate` and `follow_view`; `view.slab`
-  returns the slab with `reference` and `normal`; `view.slice_through` (`steps`, by the depth);
+- **Section slabs**: the slab lies on the active plane, centred on it. `view.set_section` (an
+  undoable document edit) takes `mode`, `depth` (mm or `"50 %"`), `isolate` and
+  `follow_view` (turns the active plane to face the camera); `height`, `origin`, `pov`, `text`
+  and `placement` are refused. `view.slab` returns the slab with `reference` (the plane's
+  origin), `normal` and `pov`; `view.slice_through` (`steps`) moves the active plane by the
+  depth;
   `selection.slab` (`crossing`, `operator` — *add* by default) picks everything inside;
   `selection.pick` also takes the method `{"slab": {"slab": {...}, "crossing": false}}` and
   `selection.history` lists each step's `slab`; `view.section_outline_length` returns the
@@ -78,8 +82,10 @@ selection elements that vanished.
 - **Soft selection** (ROADMAP §3.8): `selection.set_soft` (an undoable document edit) takes
   `centre` (`[x, y, z]`, a text such as `"0; 0; 3 m"`, or `"selection"`), `r_in` and `r_out`
   (mm, `"2 cm"` or `"50 %"`), `profile` (`smoothstep`, `cosine`, `gaussian`, `linear`,
-  `constant`), `pov` and `radii` (ellipsoid factors along `U`, `W`, `N`); unset values keep
-  their current setting. `selection.soft` returns the settings or `null`;
+  `constant`) and `radii` (ellipsoid factors along the active plane's `U`, `W`, `N`; `pov` is
+  refused: the falloff turns with the plane); unset values keep their current setting.
+  `selection.soft` returns the settings, with the plane's `angles` and axes `u`, `w`, `n`, or
+  `null`;
   `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
   selection's bodies (every body when nothing is selected or with `all: true`).
   `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings

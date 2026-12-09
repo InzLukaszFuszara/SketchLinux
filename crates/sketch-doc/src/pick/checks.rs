@@ -1105,26 +1105,21 @@ fn slabs_through_a_box() {
 }
 
 #[test]
-fn slab_picks_record_the_section_slab() {
-    let section = crate::model::Section {
-        height: 12.0,
-        depth: 4.0,
-        origin: DVec3::new(1.0, 2.0, 3.0),
-        placement: SlabMode::InFront,
-        ..crate::model::Section::default()
-    };
-    let pick = SlabPick::of_section(&section).unwrap();
+fn slab_picks_record_the_section_slab_on_the_active_plane() {
+    let mut st = crate::model::DocumentState::default();
+    st.section.depth = 4.0;
+    let plane = st.planes.get_mut(&st.active_plane).unwrap();
+    plane.origin = DVec3::new(1.0, 2.0, 15.0);
+    plane.angles = DVec3::new(90.0, 0.0, 30.0);
+    let normal = plane.frame().n;
+    let pick = SlabPick::of_section(&st).unwrap();
     assert_eq!(pick.origin, DVec3::new(1.0, 2.0, 15.0));
-    assert_eq!(pick.pov, Pov::FLOOR_PLAN);
     assert_eq!(pick.depth, 4.0);
-    assert_eq!(pick.placement, SlabMode::InFront);
-    assert_eq!(pick.slab(), section.slab());
-    assert!(pick.slab().is_some());
-    let flat = crate::model::Section {
-        pov: Pov::new(-100.0, 0.0, 0.0),
-        ..section
-    };
-    assert_eq!(SlabPick::of_section(&flat), None);
+    assert_eq!(pick.placement, SlabMode::Centred);
+    let slab = pick.slab().unwrap();
+    assert!((slab.frame.n - normal).length() < 1e-9);
+    assert_eq!(slab.range(), st.section_slab().unwrap().range());
+    assert!((slab.frame.origin - st.section_slab().unwrap().frame.origin).length() < 1e-12);
     let bad = SlabPick {
         pov: Pov::new(-100.0, 0.0, 0.0),
         ..pick

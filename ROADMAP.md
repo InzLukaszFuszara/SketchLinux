@@ -265,10 +265,13 @@ slab = (origin o, POV p, depth D, mode),   m = plane normal of p (§3.2)
 inside ⇔ −D/2 ≤ δ ≤ D/2  ("centred")   |   inside ⇔ 0 ≤ δ ≤ D  ("in front")
 ```
 
-Shown as two translucent planes; outside can be dimmed or hidden (*isolate*). Edges/faces count
-as inside when all vertices are (window) or any part is (crossing) `[MATH-4.2]`. Depth is typed,
-Ctrl+scroll, or a tool preset; the slab is moved/rotated by typing, gizmo, *follow view*, or
-**stepped through the model** by `D`. On a flat sketch it appears as a **band**.
+The **section slab lies on the active sketch plane**, centred on it (`o` and `m` are the plane's
+origin and normal, mode "centred"); section planes and slab picks keep their own `(o, p)`. It is
+shown as a translucent orange band around the plane, bounded by its two faces; outside can be
+dimmed or hidden (*isolate*). Edges/faces count as inside when all vertices are (window) or any
+part is (crossing) `[MATH-4.2]`. Depth is typed, Ctrl+scroll, or a tool preset; the slab moves
+and turns with the plane (typing, gizmo, *follow view*), or the plane and slab are **stepped
+through the model** by `D`. On a flat sketch it appears as a **band**.
 
 **Persistence.** A selection is **never lost implicitly**: it survives orbiting, view changes,
 tool and plane switches and **slab rotations or moves**; only *replace*, *select none* or deleting
@@ -346,7 +349,9 @@ deviation from the source curves `[MATH-7.1]`.
 
 ### 3.8 Soft-selection deformation `[MATH-8]`
 
-With selection centre `c`, inner radius `r_in`, outer radius `r_out`, POV frame `R = F(p)` (§3.3), displacement `Δ` in frame coordinates:
+With selection centre `c`, inner radius `r_in`, outer radius `r_out`, frame `R` = the axes
+`(U, W, N)` of the **active sketch plane** (§3.2; like the section slab, the falloff turns with the
+plane), displacement `Δ` in frame coordinates:
 
 ```
 dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A        (A = optional ellipsoid radii)                 [MATH-8.2]
@@ -728,8 +733,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
   the ribbon. The ribbon can be collapsed to its tabs (double-click a tab) and keeps keyboard
   navigation (Alt+letter to open a tab). Symbols are chosen from fonts available on GNOME
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
-- **Plane tab**: three percentage fields for the position of the origin (X %, Y %, Z % of the
-  scale of 100 %; Enter applies, invalid input is marked and explained in a toast), the
+- **Plane tab**: three length fields for the position of the origin (X, Y, Z in the document's
+  unit; `1 cm` is converted, `50 %` is a percent of the scale of 100 %; Enter applies, invalid
+  input is marked and explained in a toast), the
   *100 % =* scale field with its metre presets (§3.1), three angle fields (X °, Y °, Z °,
   `[MATH-2.9]`), presets, live tilt readout
   (*"Tilt 26.6°, rising towards +X"*).
@@ -743,8 +749,8 @@ with constraints*, *two-colour print export*, *write a first extension*.
 - **Inspector** (right, `AdwOverlaySplitView`): context-sensitive properties of the selection
   and active tool; panels for plane/POV, slab, weave settings, materials; outliner, selection
   history and timeline as tabs.
-- **Context bar** (bottom): Measurements box (typed plane vector; on the Section tab
-  `height; depth` with units), active plane with its POV, slab/filter/operator, units; clicking any
+- **Context bar** (bottom): Measurements box (typed plane vector; on the Section tab the
+  slab depth with units), active plane with its POV, slab/filter/operator, units; clicking any
   item opens its setting. Instruction text and renderer status sit on the viewport's edge.
 - **Timeline** strip (when enabled) along the bottom, Fusion-style.
 - Standard libadwaita components: `AdwToast` for notifications, `AdwPreferencesDialog`,
@@ -786,7 +792,8 @@ with constraints*, *two-colour print export*, *write a first extension*.
 4. **Measure, then change defaults**: opt-in, local-only usage statistics (never uploaded
    without explicit consent) and test results decide defaults and tool placement.
 5. **Help in context**: tooltips, context-bar hints, *Learn more* links to Yelp/HTML help pages,
-   short interactive tutorials for each key journey, sample files on the welcome screen.
+   short interactive tutorials for each key journey, the component library on the empty
+   document (it replaced the sample files in M3).
 
 ### 5.7 Distribution as part of the experience
 
@@ -1041,7 +1048,8 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
       windows; ribbon collapse (Ctrl+F1, double-click a tab) and Alt+letter tabs; adaptive
       breakpoints at 1000 sp and 640 sp (§5.4)
 - [x] **Command palette** (Ctrl+K), keyboard shortcuts window (Ctrl+?), preferences dialog
-      (Ctrl+,), about dialog, toasts, empty state with sample files and a first-run welcome —
+      (Ctrl+,), about dialog, toasts, empty state (sample files, replaced by the component
+      library in M3) and a first-run welcome —
       all built from one command registry
 - [x] **Units** mm, cm, m, in, ft (§3.16) with input in any unit, decimal comma in Polish, unit
       switching in the ribbon, unit-dependent grid; [x] stored per document (M2)
@@ -1132,6 +1140,11 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       plane-aligned grid (can be switched off); *look at plane* `[MATH-14.9]`; named planes
       (save the active plane, list them on the Plane tab and in the outliner, activate);
       scenarios in `plane_tools.feature`
+- [x] **Plane size**: the user sets the width (along U) × height (along W) of the active plane
+      on the Plane tab, in any unit or in % of its scale; the plane is drawn as a rectangle
+      with a grid centred on its origin, or sized to the model when no size is set; `.skl`
+      format version 3 with a migration (older planes are sized to the model); Ruby
+      `Plane#size=`; scenarios in `planes.feature`
 - [x] **Construction planes** `[MATH-2.4]`–`[MATH-2.8]`: three points, tangent, angle to edge,
       mid-plane, offset (length or percent) — each converted to a POV `[MATH-13.1]`, editable
       like any plane; timeline features that reference their inputs, follow them and are
@@ -1145,6 +1158,14 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       (the band on sketches comes with the curves in M4)
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
+- [x] **Selection scope**: *anywhere* or *in section* on the Select tab — in section, clicks
+      and regions pick only elements reaching into the slab, and the slab is shown; the soft
+      selection measures along the active plane's axes (format version 3 drops its `pov`);
+      `selection_slabs.feature`, `soft_falloff.feature`
+- [x] **Section on the plane**: the slab is always centred on the active sketch plane and drawn as
+      an orange band around it; its own height, vector, origin and placement are gone (format
+      version 3 drops them), *slice-through* and *follow view* move and turn the plane;
+      `selection_slabs.feature`
 - [x] Stencil caps with the hatched section fill on watertight meshes (open meshes get the
       outline only); weighted blended OIT for X-ray (accumulation and revealage images,
       composited before the overlays)

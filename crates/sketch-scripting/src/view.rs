@@ -31,15 +31,21 @@ pub(crate) struct View {
     dimmed: Vec<u32>,
     revision: u64,
     section: Section,
+    /// The section slab, on the active plane.
+    section_slab: Option<Slab>,
     /// The active section plane, which cuts the view while no section mode is on.
     section_plane: Option<sketch_doc::SectionPlane>,
     selected: Vec<Element>,
     /// The active sketch plane, drawn with its own grid.
     plane: Option<sketch_core::Frame>,
+    /// Drawn size of the active plane (`None`: sized to the model).
+    plane_size: Option<glam::DVec2>,
     plane_grid: bool,
     gizmo: bool,
     /// Soft selection of the document and the weighted points of the selection's bodies.
     soft: Option<sketch_doc::SoftSelection>,
+    /// The soft selection's falloff frame (its centre, the active plane's axes).
+    soft_frame: Option<sketch_core::Frame>,
     soft_points: Vec<(DVec3, f64)>,
     /// Draw the soft selection's heat map and radius rings.
     heat_map: bool,
@@ -65,12 +71,15 @@ impl Default for View {
             dimmed: Vec::new(),
             revision: 0,
             section: Section::default(),
+            section_slab: None,
             section_plane: None,
             selected: Vec::new(),
             plane: None,
+            plane_size: None,
             plane_grid: true,
             gizmo: false,
             soft: None,
+            soft_frame: None,
             soft_points: Vec::new(),
             heat_map: true,
             preview: None,
@@ -117,13 +126,16 @@ impl View {
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         self.section = doc.state().section.clone();
+        self.section_slab = doc.state().section_slab();
         let st = doc.state();
         self.section_plane = st
             .active_section_plane
             .and_then(|id| st.section_planes.get(&id))
             .cloned();
         self.plane = Some(doc.active_plane().frame());
+        self.plane_size = doc.active_plane().size;
         self.soft = doc.state().soft.clone();
+        self.soft_frame = doc.state().soft_frame();
         self.soft_points = if self.soft.is_some() {
             let items: Vec<_> = doc.selection.items().iter().copied().collect();
             let bodies = (!items.is_empty()).then(|| doc.state().bodies_of(&items));
@@ -213,6 +225,7 @@ impl View {
         scene.dimmed = &self.dimmed;
         scene.revision = self.revision;
         scene.plane = self.plane;
+        scene.plane_size = self.plane_size;
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
         scene.see_through = sketch_render::SeeThroughOverlay {
@@ -223,7 +236,7 @@ impl View {
         scene.soft = self.soft.as_ref().filter(|_| self.heat_map).and_then(|s| {
             Some(SoftOverlay {
                 points: &self.soft_points,
-                frame: s.frame()?,
+                frame: self.soft_frame?,
                 radii: [s.r_in, s.r_out],
                 axes: s.radii,
             })
@@ -262,7 +275,7 @@ impl View {
     }
 
     fn slab(&self) -> Option<Slab> {
-        self.section.slab()
+        self.section_slab
     }
 
     /// What cuts the view: the section display, or else the active section plane (*Cut*

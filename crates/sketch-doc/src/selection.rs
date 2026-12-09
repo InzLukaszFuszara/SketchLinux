@@ -252,6 +252,45 @@ impl SelectionError {
 
 type Snapshot = (BTreeSet<ElementRef>, Vec<Step>);
 
+/// Where clicks and region picks reach (ROADMAP §3.4): anywhere, or only inside the section
+/// slab on the active plane.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    /// Clicks and regions pick whatever they reach.
+    #[default]
+    Free,
+    /// Clicks and regions pick only elements that reach into the section slab.
+    InSection,
+}
+
+impl Scope {
+    /// Script name (`free`, `in_section`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Scope::Free => "free",
+            Scope::InSection => "in_section",
+        }
+    }
+
+    /// Parses a script name.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s
+            .trim()
+            .to_ascii_lowercase()
+            .replace([' ', '-'], "_")
+            .as_str()
+        {
+            "free" => Some(Scope::Free),
+            "in_section" | "section" | "in_slab" => Some(Scope::InSection),
+            _ => None,
+        }
+    }
+}
+
+/// How an explicit pick was made by pointing in the view: the picks the scope restricts.
+const POINTED: [&str; 6] = ["click", "window", "crossing", "lasso", "touch", "paint"];
+
 /// The selection with its history and its own undo.
 #[derive(Debug, Clone, Default)]
 pub struct Selection {
@@ -263,6 +302,8 @@ pub struct Selection {
     pub sticky: Option<Operator>,
     /// The filter bar.
     pub filter: Filter,
+    /// Where clicks and region picks reach.
+    pub scope: Scope,
 }
 
 impl Selection {
@@ -307,7 +348,16 @@ impl Selection {
             Operator::Replace
         };
         let operator = operator.or(self.sticky).unwrap_or(default);
-        let p = evaluate(st, &method, &self.items, &self.filter)?;
+        let mut p = evaluate(st, &method, &self.items, &self.filter)?;
+        // In the section scope, pointing reaches only what lies in the slab (crossing: an
+        // element counts when any of its vertices lies inside).
+        if self.scope == Scope::InSection
+            && let PickMethod::Elements { how, .. } = &method
+            && POINTED.contains(&how.as_str())
+            && let Some(slab) = st.section_slab()
+        {
+            p.retain(|e| st.reaches_into(&slab, e));
+        }
         self.save_undo();
         self.items = operator.combine(&self.items, &p);
         self.history.push(Step {

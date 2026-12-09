@@ -84,7 +84,7 @@ pub fn slab_in_use(st: &DocumentState, selection: &Selection) -> Option<Slab> {
         .iter()
         .any(|s| matches!(s.method, PickMethod::Slab { .. }));
     if shown || picked {
-        st.section.slab()
+        st.section_slab()
     } else {
         None
     }

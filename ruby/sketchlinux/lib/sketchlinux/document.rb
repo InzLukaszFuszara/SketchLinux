@@ -161,6 +161,17 @@ module SketchLinux
       @client.call("plane.set_scale", target.merge(params))
     end
 
+    # Drawn size `[width, height]` in mm (along U and W, centred on the origin), or nil when
+    # the plane is sized to the model.
+    def size = data["size"]
+
+    # Sets the drawn size: `[width, height]` in mm, text such as "2 m; 1 m", "50 %; 50 %" or
+    # "1 m" (a square), or nil (or "auto") to size the plane to the model.
+    def size=(value)
+      params = value.is_a?(String) ? { text: value } : { size: value&.map { Float(_1) } }
+      @client.call("plane.set_size", target.merge(params))
+    end
+
     # Plane normal `N` (ROADMAP [MATH-2.1]).
     def normal = data["normal"]
     def u = data["u"]

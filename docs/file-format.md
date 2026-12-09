@@ -1,8 +1,8 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 2**, which SketchLinux 0.3.1
-writes (version 1 was written by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 3**, which SketchLinux 0.3.1
+writes (version 2 was written by its development builds, version 1 was written by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
@@ -30,7 +30,7 @@ DocumentFile(
         sets: { … },            // named selection sets (static ids or a live recipe)
         unit: Millimetre,
         next_id: 100,
-        section: Section(mode: "off", height: 0.0, depth: 16.0),
+        section: Section(mode: "off", depth: 16.0),   // the slab lies on the active plane
         pov_scale: 100.0,       // default scale of 100 % (mm) for new planes and tool frames
         soft: Some(SoftSelection(centre: (20.0, 0.0, 50.0), r_in: 10.0, r_out: 30.0,
             profile: Smoothstep, pov: (0.0, 0.0, 0.0), radii: (1.0, 1.0, 1.0))),
@@ -49,6 +49,16 @@ DocumentFile(
 )
 ```
 
+- **Section** (version 3): `section` keeps the display `mode`, the slab's `depth` and
+  `isolate`. The slab is always centred on the active plane, so the reference plane a section
+  had of its own in older versions (`height`, `origin`, `pov`, `placement`) is no longer
+  stored, and is ignored when an older file is read. Likewise the soft selection (`soft`) no
+  longer stores a `pov`: its falloff takes the axes of the active plane.
+- **Plane size** (version 3): a plane may store `size: Some(DVec2(width, height))`, its
+  width along U and height along W in millimetres, both positive and finite; the plane is
+  drawn as a rectangle of that size centred on its origin. A plane without `size` (the field
+  is left out) is sized to the model, as every plane was before version 3. In the timeline,
+  `set_plane_size` sets or clears it.
 - **Plane angles** (version 2): a plane stores `angles`, its turn about the world X, Y and Z
   axes in degrees, applied in that order to the floor plan about the plane's origin (ROADMAP
   §3.2, `[MATH-2.9]`), instead of the percent-offset vector `pov` of version 1. In the
@@ -139,11 +149,12 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   |---|---|
   | 0 → 1 | Adds the scale of 100 %: the document default and every plane get 100 of the unit the document shows (e.g. `1000.0` mm for a document in cm). |
   | 1 → 2 | Turns planes by angles: each plane of the base state gets the angles of the frame its `pov` gave (ROADMAP `[MATH-2.2]`), so it lies exactly where it did. |
+  | 2 → 3 | Adds the plane size: every plane is sized to the model (`size` left out), so it is drawn as before. The section's own reference plane and the soft selection's `pov` are dropped: both follow the active plane. |
 
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
 - `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
-  `v1-roof.skl`, `v2-wall.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
   existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.

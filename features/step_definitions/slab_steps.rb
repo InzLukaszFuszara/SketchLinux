@@ -16,35 +16,60 @@ module SlabHelpers
   def selected_points = doc.selection.items.filter_map { cylinder_points[_1] }
 
   # The references of the points inside the current slab, by the oracle.
+  # The slab is always centred on the active plane.
   def points_in_slab(slab = doc.view.slab.state)
-    centred = slab["placement"] == "centred"
     cylinder_points.select do |_, p|
-      Oracle::Slab.contains?(slab["reference"], slab["pov"], slab["depth"], centred, p)
+      Oracle::Slab.contains?(slab["reference"], slab["pov"], slab["depth"], true, p)
     end.keys
   end
 
-  def place_slab(origin: [0, 0, 0], height: 0, pov: [0, 0, 0], depth: nil, mode: nil)
-    doc.view.set_slab(origin: origin, height: height, pov: pov, depth: depth, mode: mode)
+  # Turns the active sketch plane to `pov` and puts its origin `height` along its normal from
+  # `origin`; the section slab, of `depth`, lies on it.
+  def place_slab(origin: [0, 0, 0], height: 0, pov: [0, 0, 0], depth: nil)
+    plane = doc.active_plane
+    plane.pov = pov
+    plane.origin = origin.zip(plane.normal).map { |o, n| o + height * n }
+    doc.view.set_slab(depth: depth) if depth
   end
 end
 World(SlabHelpers)
 
-When(/^I place a section slab at height (-?[\d.]+) mm with vector (-?[\d.]+) % X, (-?[\d.]+) % Y, (-?[\d.]+) % Z and depth ([\d.]+) mm$/) do |h, x, y, z, d|
-  place_slab(height: h.to_f, pov: [x.to_f, y.to_f, z.to_f], depth: d.to_f, mode: :centred)
+When(/^I place the sketch plane at height (-?[\d.]+) mm with vector (-?[\d.]+) % X, (-?[\d.]+) % Y, (-?[\d.]+) % Z and a section slab of depth ([\d.]+) mm$/) do |h, x, y, z, d|
+  place_slab(height: h.to_f, pov: [x.to_f, y.to_f, z.to_f], depth: d.to_f)
 end
 
-Given("a section slab at height {float} mm with vector {float} % X, {float} % Y, {float} % Z and depth {float} mm") do |h, x, y, z, d|
-  place_slab(height: h, pov: [x, y, z], depth: d, mode: :centred)
+Given("the sketch plane at height {float} mm with vector {float} % X, {float} % Y, {float} % Z and a section slab of depth {float} mm") do |h, x, y, z, d|
+  place_slab(height: h, pov: [x, y, z], depth: d)
 end
 
-When("I place a section slab at height {float} mm with depth {float} mm in mode {string}") do |h, d, mode|
-  place_slab(height: h, depth: d, mode: mode)
+When("I place the sketch plane at height {float} mm with a section slab of depth {float} mm") do |h, d|
+  place_slab(height: h, depth: d)
 end
 
-When("I rotate the slab to vector {float} % X, {float} % Y, {float} % Z") do |x, y, z|
+When("I turn the sketch plane to vector {float} % X, {float} % Y, {float} % Z") do |x, y, z|
   @slabs ||= []
   @slabs << doc.view.slab.state
-  doc.view.slab.pov = [x, y, z]
+  doc.active_plane.pov = [x, y, z]
+end
+
+Then("the slab should be centred on the sketch plane with its normal") do
+  plane = doc.active_plane
+  slab = doc.view.slab
+  expect(slab.reference).to be_close_to_vector(plane.origin, 1e-9)
+  expect(slab.normal).to be_close_to_vector(plane.normal, 1e-9)
+end
+
+When("I move the sketch plane's origin to {float}, {float}, {float}") do |x, y, z|
+  doc.active_plane.origin = [x, y, z]
+end
+
+When("a script tries to place the slab apart from the plane") do
+  @error = capture_api_error { SketchLinux.client.call("view.set_section", { height: 10 }) }
+end
+
+Then("the script should be told that the section lies on the active plane") do
+  expect(@error).not_to be_nil
+  expect(@error.message).to include("the section lies on the active plane")
 end
 
 Given("all points of the cylinder are selected") do
@@ -99,8 +124,9 @@ When("I slice through the model {int} times, adding the points of each slice") d
   end
 end
 
-Then("the slab should be at height {float} mm") do |h|
+Then("the slab and the sketch plane should be at height {float} mm") do |h|
   expect(doc.view.slab.reference[2]).to be_within(1e-9).of(h)
+  expect(doc.active_plane.origin[2]).to be_within(1e-9).of(h)
 end
 
 Given("the camera looks at the model from {string}") do |view|
@@ -115,6 +141,26 @@ When("I isolate the slab") do
   doc.view.slab.isolate = true
 end
 
-Then("the slab normal should be the camera's back axis") do
+Then("the slab normal and the sketch plane's normal should be the camera's back axis") do
   doc.view.slab.normal.zip(doc.camera.back).each { |a, b| expect(a).to be_within(1e-9).of(b) }
+  doc.active_plane.normal.zip(doc.camera.back).each { |a, b| expect(a).to be_within(1e-9).of(b) }
+end
+
+# Selection scope (ROADMAP §3.4): free, or only inside the section slab.
+When("I choose the selection scope {string}") do |scope|
+  doc.selection.scope = scope.tr(" ", "_")
+end
+
+When("I select points with a box over the whole view") do
+  doc.selection.filter = [:vertex]
+  doc.selection.region(rect: [[0, 0], [800, 600]])
+end
+
+Then("the section should be shown in the mode {string}") do |mode|
+  expect(doc.view.slab.state["mode"]).to eq(mode)
+end
+
+Then("the selected points should not all lie in the slab") do
+  expect(selected_points).not_to be_empty
+  expect(doc.selection.items - points_in_slab).not_to be_empty
 end

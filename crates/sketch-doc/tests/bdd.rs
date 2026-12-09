@@ -202,6 +202,33 @@ fn scale_is(w: &mut CoreWorld, mm: f64) {
     assert!((w.doc.active_plane().scale - mm).abs() < 1e-9);
 }
 
+#[when(regex = r#"^I set the size of the active plane to "(.+)"$"#)]
+#[given(regex = r#"^the size of the active plane is "(.+)"$"#)]
+fn size_to(w: &mut CoreWorld, text: String) {
+    let plane = w.doc.active_plane().clone();
+    match sketch_doc::Plane::parse_size(&text, w.doc.state().unit, plane.scale) {
+        Ok(size) => {
+            let id = w.doc.state().active_plane;
+            w.error = w
+                .doc
+                .apply(Operation::SetPlaneSize { plane: id, size })
+                .err();
+        }
+        Err(_) => w.error = Some(DocError::PlaneSize),
+    }
+}
+
+#[then(regex = r"^the active plane should be (\S+) mm wide and (\S+) mm high$")]
+fn size_is(w: &mut CoreWorld, width: f64, height: f64) {
+    let size = w.doc.active_plane().size.expect("a size");
+    assert!((size.x - width).abs() < 1e-9 && (size.y - height).abs() < 1e-9);
+}
+
+#[then("the active plane should be sized to the model")]
+fn sized_to_model(w: &mut CoreWorld) {
+    assert_eq!(w.doc.active_plane().size, None);
+}
+
 #[then(regex = r"^the default scale of 100 % should be (\S+) mm$")]
 fn default_scale_is(w: &mut CoreWorld, mm: f64) {
     assert!((w.doc.state().pov_scale - mm).abs() < 1e-9);

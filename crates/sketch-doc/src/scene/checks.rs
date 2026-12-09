@@ -110,6 +110,13 @@ fn highlights_of_selected_elements_and_objects() {
     );
     let (tris, _, _) = sel(&[ElementRef::Object(Id(300))]);
     assert_eq!(tris, (12..24).collect::<Vec<u32>>());
+    // A body inside a closed group, selected in the outliner, is highlighted too.
+    let (tris, _, _) = sel(&[ElementRef::Object(Id(301))]);
+    assert_eq!(tris, (12..24).collect::<Vec<u32>>());
+    assert_eq!(
+        scene.placements,
+        vec![vec![Id(200)], vec![Id(300), Id(301)]]
+    );
     assert_eq!(
         sel(&[
             ElementRef::Vertex {
@@ -133,4 +140,101 @@ fn a_mirrored_placement_keeps_its_faces_outwards() {
     assert_eq!(mirrored.mesh.triangles[0], [a, c, b]);
     // The other box is placed normally and keeps its winding.
     assert_eq!(mirrored.mesh.triangles[12], plain.mesh.triangles[12]);
+}
+
+#[test]
+fn a_click_snaps_to_the_nearest_element_the_filter_allows() {
+    use crate::selection::Filter;
+    let st = doc();
+    let scene = Scene::build(&st, &[]);
+    // Seen from above, 100 px per unit, y down: the top face of box A is the square
+    // (0, 0)–(100, −100) on screen.
+    let project = |p: DVec3| [p.x * 100.0, -p.y * 100.0];
+    let top = (0..scene.mesh.triangles.len())
+        .find(|&i| {
+            scene.triangle_faces[i]
+                == ElementRef::Face {
+                    body: Id(200),
+                    f: 1,
+                }
+        })
+        .unwrap();
+    let corner = scene
+        .mesh
+        .positions
+        .iter()
+        .position(|p| *p == DVec3::new(1.0, 1.0, 1.0))
+        .unwrap();
+    let back_top = scene
+        .mesh
+        .edges
+        .iter()
+        .position(|e| {
+            let ends = e.map(|v| scene.mesh.positions[v as usize]);
+            ends.contains(&DVec3::new(1.0, 1.0, 1.0)) && ends.contains(&DVec3::new(0.0, 1.0, 1.0))
+        })
+        .unwrap();
+    let snap = |filter: Filter, kind, index, cursor| {
+        scene.snap_to_filter(&st, &filter, kind, index, cursor, &project)
+    };
+    // Every kind allowed: the pick itself.
+    assert_eq!(
+        snap(Filter::default(), PickedKind::Face, top, [90.0, -90.0]),
+        Some((PickedKind::Face, top))
+    );
+    // Only vertices: the face's corner nearest to the cursor.
+    assert_eq!(
+        snap(
+            Filter::of([Kind::Vertex]),
+            PickedKind::Face,
+            top,
+            [90.0, -90.0]
+        ),
+        Some((PickedKind::Vertex, corner))
+    );
+    // Only edges: the face's side nearest to the cursor.
+    assert_eq!(
+        snap(
+            Filter::of([Kind::Edge]),
+            PickedKind::Face,
+            top,
+            [50.0, -95.0]
+        ),
+        Some((PickedKind::Edge, back_top))
+    );
+    // Only edges, on a vertex: an edge meeting there.
+    let (k, e) = snap(
+        Filter::of([Kind::Edge]),
+        PickedKind::Vertex,
+        corner,
+        [60.0, -99.0],
+    )
+    .unwrap();
+    assert_eq!((k, e), (PickedKind::Edge, back_top));
+    // Only faces, on an edge: the face under the cursor that uses the edge.
+    let (k, t) = snap(
+        Filter::of([Kind::Face]),
+        PickedKind::Edge,
+        back_top,
+        [50.0, -95.0],
+    )
+    .unwrap();
+    assert_eq!(k, PickedKind::Face);
+    assert_eq!(
+        scene.triangle_faces[t],
+        ElementRef::Face {
+            body: Id(200),
+            f: 1
+        }
+    );
+    // Only objects: nothing to snap to (the object stands for the pick).
+    assert_eq!(
+        snap(
+            Filter::of([Kind::Body]),
+            PickedKind::Face,
+            top,
+            [50.0, -50.0]
+        ),
+        None
+    );
 }

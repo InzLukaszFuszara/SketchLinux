@@ -53,6 +53,14 @@ RSpec.describe "[MATH-8.2] soft-selection distance in the POV frame" do
     expect(Oracle::Falloff.soft_distance([0, 0, 0], [0, 0, 0], [2, 4, 8], [6, 16, 0])).to eq(5)
   end
 
+  it "measures along a plane's axes given by its angles (the active plane's frame)" do
+    front = Oracle::Plane.frame_from_angles([90, 0, 0]) # U = X, W = Z, N = -Y
+    d = Oracle::Falloff.soft_distance_in([0, 0, 0], front, [1, 1, 2], [0, -6, 0])
+    expect((d - 3).abs).to be < BigDecimal("1e-40")
+    floor = Oracle::Plane.frame_from_angles([0, 0, 0])
+    expect(Oracle::Falloff.soft_distance_in([1, 2, 3], floor, [1, 1, 1], [4, 6, 3])).to eq(5)
+  end
+
   it "is the world distance of the point rotated into the frame (metamorphic)" do
     property_of { [Array.new(3) { range(-200, 200) }, Array.new(3) { range(-30, 30) }, Array.new(3) { range(1, 5) }] }
       .check(200) do |pov, local, radii|

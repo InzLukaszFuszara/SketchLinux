@@ -715,6 +715,33 @@ fn planes_check_their_inputs() {
     .apply(&mut st)
     .unwrap();
     assert_eq!(st.planes[&Id(10)].scale, 250.0);
+    let size = |s| Operation::SetPlaneSize {
+        plane: Id(10),
+        size: s,
+    };
+    for bad in [
+        DVec2::new(0.0, 1.0),
+        DVec2::new(1.0, -1.0),
+        DVec2::new(f64::NAN, 1.0),
+    ] {
+        assert_eq!(size(Some(bad)).apply(&mut st), Err(DocError::PlaneSize));
+    }
+    size(Some(DVec2::new(300.0, 200.0))).apply(&mut st).unwrap();
+    assert_eq!(st.planes[&Id(10)].size, Some(DVec2::new(300.0, 200.0)));
+    assert_eq!(
+        size(None).merge_after(&size(Some(DVec2::ONE))),
+        Some(size(None))
+    );
+    size(None).apply(&mut st).unwrap();
+    assert_eq!(st.planes[&Id(10)].size, None);
+    assert_eq!(
+        Operation::SetPlaneSize {
+            plane: Id(99),
+            size: None
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
     Operation::SetDefaultScale { scale: 40.0 }
         .apply(&mut st)
         .unwrap();
@@ -791,19 +818,11 @@ fn section_settings_are_checked() {
             ..ok.clone()
         },
         Section {
-            height: f64::NAN,
-            ..ok.clone()
-        },
-        Section {
             depth: f64::INFINITY,
             ..ok.clone()
         },
         Section {
             depth: -1.0,
-            ..ok.clone()
-        },
-        Section {
-            origin: DVec3::new(0.0, f64::NAN, 0.0),
             ..ok.clone()
         },
     ] {
@@ -869,10 +888,6 @@ fn soft_selection_settings_are_checked() {
         },
         SoftSelection {
             radii: DVec3::new(1.0, 1.0, f64::INFINITY),
-            ..ok.clone()
-        },
-        SoftSelection {
-            pov: Pov::new(f64::NAN, 0.0, 0.0),
             ..ok.clone()
         },
     ] {

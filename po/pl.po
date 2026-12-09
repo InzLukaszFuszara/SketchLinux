@@ -91,14 +91,8 @@ msgstr "Cięcie"
 msgid "Slab"
 msgstr "Warstwa"
 
-msgid "Height"
-msgstr "Wysokość"
-
 msgid "Depth"
 msgstr "Głębokość"
-
-msgid "Slab height"
-msgstr "Wysokość warstwy"
 
 msgid "Slab depth"
 msgstr "Głębokość warstwy"
@@ -232,9 +226,6 @@ msgstr "Pokaż cały obiekt"
 msgid "Slab depth, e.g. 16 mm or 5/8\""
 msgstr "Głębokość warstwy, np. 16 mm albo 5/8\""
 
-msgid "Slab height, e.g. 50 mm or 2 in"
-msgstr "Wysokość warstwy, np. 50 mm albo 2 in"
-
 msgid "Tilt"
 msgstr "Nachylenie"
 
@@ -297,12 +288,6 @@ msgstr "Nowy"
 msgid "New empty document"
 msgstr "Nowy pusty dokument"
 
-msgid "Samples"
-msgstr "Przykłady"
-
-msgid "Open a sample file"
-msgstr "Otwórz plik przykładowy"
-
 msgid "Document"
 msgstr "Dokument"
 
@@ -333,9 +318,6 @@ msgstr "Przeciągnij, aby obrócić, Shift+przeciągnij, aby przesunąć, przewi
 msgid "no Vulkan device"
 msgstr "brak urządzenia Vulkan"
 
-msgid "Open sample"
-msgstr "Otwórz przykład"
-
 msgid "Preferences"
 msgstr "Preferencje"
 
@@ -353,9 +335,6 @@ msgstr "Paleta poleceń"
 
 msgid "Inspector"
 msgstr "Inspektor"
-
-msgid "Open the sample"
-msgstr "Otwórz przykład"
 
 msgid "Orbit left by 15°"
 msgstr "Obróć w lewo o 15°"
@@ -581,9 +560,6 @@ msgstr "Dalej"
 
 msgid "Get Started"
 msgstr "Zaczynamy"
-
-msgid "Open a sample file to explore the 3D view, or start on the empty floor plan"
-msgstr "Otwórz plik przykładowy, aby poznać widok 3D, albo zacznij na pustym rzucie"
 
 msgid "Start on the empty floor plan"
 msgstr "Zacznij na pustym rzucie"
@@ -1024,7 +1000,6 @@ msgstr "Historia"
 msgid "Find in the document"
 msgstr "Znajdź w dokumencie"
 
-
 msgid "Rename"
 msgstr "Zmień nazwę"
 
@@ -1250,9 +1225,6 @@ msgstr "Płaszczyzna szkicu"
 msgid "origin"
 msgstr "początek"
 
-msgid "vector"
-msgstr "wektor"
-
 msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
 msgstr "Początek płaszczyzny: x; y; z w dowolnej jednostce, np. 0; 0; 3 m (Enter)"
 
@@ -1313,24 +1285,6 @@ msgstr "Płaszczyzna konstrukcyjna"
 msgid "active"
 msgstr "aktywna"
 
-msgid "Slab vector: x; y; z in %, may add the origin, e.g. -100; -100; 0 or origin 0; 0; 50 (Enter)"
-msgstr "Wektor warstwy: x; y; z w %, można dodać początek, np. -100; -100; 0 lub origin 0; 0; 50 (Enter)"
-
-msgid "Slab vector"
-msgstr "Wektor warstwy"
-
-msgid "Centred"
-msgstr "Środkowo"
-
-msgid "The slab reaches half its depth to each side of its plane"
-msgstr "Warstwa sięga połowy głębokości po obu stronach swojej płaszczyzny"
-
-msgid "In front"
-msgstr "Przed"
-
-msgid "The slab reaches its whole depth in front of its plane"
-msgstr "Warstwa sięga całej głębokości przed swoją płaszczyzną"
-
 msgid "Isolate"
 msgstr "Izoluj"
 
@@ -1340,20 +1294,11 @@ msgstr "Rysuj tylko to, co jest wewnątrz warstwy"
 msgid "Slice back"
 msgstr "Warstwa wstecz"
 
-msgid "Step the slab back by its depth"
-msgstr "Cofnij warstwę o jej głębokość"
-
 msgid "Slice forward"
 msgstr "Warstwa naprzód"
 
-msgid "Step the slab through the model by its depth"
-msgstr "Przesuń warstwę przez model o jej głębokość"
-
 msgid "Follow view"
 msgstr "Za widokiem"
-
-msgid "Turn the slab to face the camera"
-msgstr "Obróć warstwę przodem do kamery"
 
 msgid "Select in slab"
 msgstr "Zaznacz w warstwie"
@@ -1361,23 +1306,8 @@ msgstr "Zaznacz w warstwie"
 msgid "Add everything inside the slab to the selection, with the filter"
 msgstr "Dodaj do zaznaczenia wszystko wewnątrz warstwy, z filtrem"
 
-msgid "Placement"
-msgstr "Położenie"
-
-msgid "Type the slab vector, e.g. -100; -100; 0"
-msgstr "Wpisz wektor warstwy, np. -100; -100; 0"
-
 msgid "Slab follows the view"
 msgstr "Warstwa za widokiem"
-
-msgid "centred"
-msgstr "środkowo"
-
-msgid "in front"
-msgstr "przed płaszczyzną"
-
-msgid "slab height"
-msgstr "wysokość warstwy"
 
 msgid "depth"
 msgstr "głębokość"
@@ -1387,9 +1317,6 @@ msgstr "izolowana"
 
 msgid "[ and ] step the slab through the model, Ctrl+wheel changes its depth"
 msgstr "[ i ] przesuwają warstwę przez model, Ctrl+kółko zmienia jej głębokość"
-
-msgid "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth"
-msgstr "Uchwyt warstwy: Shift+strzałki przesuwają warstwę wzdłuż U i W, Shift+Page Up i Page Down o jej głębokość"
 
 msgid "The slab needs a positive depth"
 msgstr "Warstwa musi mieć dodatnią głębokość"
@@ -2210,20 +2137,11 @@ msgstr "Wpisz trzy kąty w stopniach, np. 0; 45; 0"
 msgid "Turn plane"
 msgstr "Obróć płaszczyznę"
 
-msgid "Position (percent of the scale of 100 %)"
-msgstr "Położenie (procent skali 100 %)"
-
 msgid "Angles"
 msgstr "Kąty"
 
-msgid "Position of the plane's origin in percent of the scale of 100 % along"
-msgstr "Położenie początku płaszczyzny w procentach skali 100 % wzdłuż osi"
-
 msgid "Position"
 msgstr "Położenie"
-
-msgid "Move the origin to the typed percentages"
-msgstr "Przesuń początek do wpisanych procentów"
 
 msgid "Angle of the plane about its origin, turning about the world axis"
 msgstr "Kąt płaszczyzny wokół jej początku, obrót wokół osi świata"
@@ -2239,3 +2157,69 @@ msgstr "Obróć płaszczyznę o wpisane kąty: wokół X, potem Y, potem Z"
 
 msgid "angles"
 msgstr "kąty"
+
+msgid "The autosave could not be removed:"
+msgstr "Nie udało się usunąć autozapisu:"
+
+msgid "Open the component library: drag a part into the 3D view"
+msgstr "Otwórz bibliotekę komponentów: przeciągnij część do widoku 3D"
+
+msgid "Drag ready-made parts from the component library, or start on the empty floor plan"
+msgstr "Przeciągnij gotowe części z biblioteki komponentów albo zacznij na pustym rzucie"
+
+msgid "auto"
+msgstr "auto"
+
+msgid "Plane size"
+msgstr "Rozmiar płaszczyzny"
+
+msgid "Width; height"
+msgstr "Szerokość; wysokość"
+
+msgid "Size"
+msgstr "Rozmiar"
+
+msgid "Change plane size"
+msgstr "Zmiana rozmiaru płaszczyzny"
+
+msgid "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+msgstr "Rozmiar płaszczyzny to dwie dodatnie długości, np. 2 m; 1 m"
+
+msgid "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"
+msgstr "Rozmiar aktywnej płaszczyzny: szerokość; wysokość, np. 2 m; 1 m albo 50 %; 50 %; puste lub auto dopasowuje ją do modelu (Enter)"
+
+msgid "Step the active plane and its slab back by the slab's depth"
+msgstr "Cofnij aktywną płaszczyznę razem z warstwą o głębokość warstwy"
+
+msgid "Step the active plane and its slab through the model by the slab's depth"
+msgstr "Przesuń aktywną płaszczyznę razem z warstwą przez model o głębokość warstwy"
+
+msgid "Turn the active plane and its slab to face the camera"
+msgstr "Obróć aktywną płaszczyznę razem z warstwą przodem do kamery"
+
+msgid "slab centred on the plane"
+msgstr "warstwa wyśrodkowana na płaszczyźnie"
+
+msgid "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth"
+msgstr "Uchwyt warstwy: Shift+strzałki przesuwają płaszczyznę z warstwą wzdłuż U i W, Shift+Page Up i Page Down o głębokość warstwy"
+
+msgid "Anywhere"
+msgstr "Swobodne"
+
+msgid "In section"
+msgstr "W przekroju"
+
+msgid "Scope"
+msgstr "Zakres"
+
+msgid "Clicks and the box pick whatever they reach"
+msgstr "Kliknięcia i ramka zaznaczają wszystko, czego sięgną"
+
+msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
+msgstr "Kliknięcia i ramka zaznaczają tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; włącza przekrój"
+
+msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
+msgstr "Położenie początku płaszczyzny w aktywnej jednostce albo 50 % skali 100 %, wzdłuż"
+
+msgid "Move the origin to the typed position"
+msgstr "Przesuń początek do wpisanego położenia"

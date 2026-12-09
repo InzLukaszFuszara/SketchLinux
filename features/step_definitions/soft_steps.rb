@@ -11,8 +11,11 @@ module SoftHelpers
   # Weights by the program, keyed by the vertex reference.
   def soft_weights = soft.weights(all: true)
 
+  # The falloff frame: the active plane's axes, from its angles by the oracle.
+  def soft_axes(state = soft.state) = Oracle::Plane.frame_from_angles(state["angles"])
+
   def soft_distance(point, state = soft.state)
-    Oracle::Falloff.soft_distance(state["centre"], state["pov"], state["radii"], point)
+    Oracle::Falloff.soft_distance_in(state["centre"], soft_axes(state), state["radii"], point)
   end
 
   def oracle_weight(point, state = soft.state)
@@ -51,8 +54,24 @@ When("I try to change the inner radius to {string}") do |text|
   @error = capture_api_error { soft.set(r_in: text) }
 end
 
-When("I tilt the falloff frame to vector {float} % X, {float} % Y, {float} % Z with axis factors {vector}") do |x, y, z, radii|
-  soft.set(pov: [x, y, z], radii: radii)
+When("I tilt the sketch plane to vector {float} % X, {float} % Y, {float} % Z and give the falloff axis factors {vector}") do |x, y, z, radii|
+  doc.active_plane.pov = [x, y, z]
+  soft.set(radii: radii)
+end
+
+When("a script tries to tilt the falloff frame on its own") do
+  @error = capture_api_error { SketchLinux.client.call("selection.set_soft", { pov: [0, 0, 100] }) }
+end
+
+Then("the script should be told that the falloff frame is the active plane's") do
+  expect(@error).not_to be_nil
+  expect(@error.message).to include("the soft selection's frame is the active plane's")
+end
+
+Then("the falloff axes should be the sketch plane's") do
+  plane = doc.active_plane
+  expected = Oracle::Plane.frame_from_angles(plane.angles)
+  soft.axes.zip(%w[u w n]).each { |axis, k| expect(axis).to be_close_to_vector(expected[k].map(&:to_f), 1e-9) }
 end
 
 When("I centre the soft selection on the selection with outer radius {string}") do |text|
@@ -94,7 +113,7 @@ end
 
 Then("the point {float} mm above the centre along the tilted normal direction should be weighted more than the point {float} mm along its first axis") do |a, b|
   state = soft.state
-  frame = Oracle::Plane.frame(state["pov"])
+  frame = soft_axes(state)
   along = ->(axis, d) { Oracle::Vec.add(state["centre"].map(&:to_r), Oracle::Vec.scale(frame[axis], d.to_r)) }
   expect(oracle_weight(along.call("n", a), state)).to be > oracle_weight(along.call("u", b), state)
 end
@@ -160,7 +179,7 @@ end
 
 Then("their highlight should show their soft-selection weights") do
   state = soft.state
-  normal = Oracle::Plane.frame(state["pov"])["n"].map(&:to_f)
+  normal = soft_axes(state)["n"].map(&:to_f)
   @see_through["affected"].each do |m|
     w = oracle_weight(m["point"], state).to_f
     expect(m["weight"]).to be_within(1e-9).of(w)
@@ -169,8 +188,9 @@ Then("their highlight should show their soft-selection weights") do
   end
 end
 
-When("I move the slab to height {float} mm") do |h|
-  doc.view.slab.height = h
+When("I move the sketch plane to height {float} mm") do |h|
+  plane = doc.active_plane
+  plane.origin = plane.origin[0, 2] + [h]
 end
 
 Then("the points selected at height {float} mm should be drawn with the {string} marker") do |_h, marker|

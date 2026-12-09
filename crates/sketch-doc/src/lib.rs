@@ -36,5 +36,5 @@ pub use polymesh::PolyMesh;
 pub use query::QueryError;
 pub use scene::{PickedKind, Scene};
 pub use selection::{
-    Filter, Operator, PickMethod, Selection, SelectionError, SetRecipe, Similarity, Step,
+    Filter, Operator, PickMethod, Scope, Selection, SelectionError, SetRecipe, Similarity, Step,
 };

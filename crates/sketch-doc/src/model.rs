@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use sketch_core::{Falloff, Frame, Pov, Slab, SlabMode, Unit, default_scale, soft_distance};
 
@@ -247,6 +247,10 @@ pub struct Plane {
     /// Why a construction plane could not be recomputed (message id); it keeps its last place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub broken: Option<String>,
+    /// Width (along `U`) and height (along `W`) of the plane as drawn, in mm, centred on its
+    /// origin (format version 3); `None`: sized to the model, as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<DVec2>,
 }
 
 /// Reads the bare POV of a version 1 plane (RON writes no `Some(…)` around it).
@@ -276,6 +280,7 @@ impl Plane {
             scale: default_scale(Unit::default()),
             construction: None,
             broken: None,
+            size: None,
         }
     }
 
@@ -289,6 +294,7 @@ impl Plane {
             scale,
             construction: None,
             broken: None,
+            size: None,
         }
     }
 
@@ -320,6 +326,28 @@ impl Plane {
     /// 100 mm above the world origin when 100 % = 100 mm.
     pub fn origin_percent(&self) -> DVec3 {
         self.origin * (100.0 / self.scale)
+    }
+
+    /// Reads a typed plane size: `width; height` (or `width × height`, `width x height`),
+    /// each a length in any unit or a percentage of the plane's scale of 100 %; one length
+    /// gives a square; empty or `auto` sizes the plane to the model (`None`). Whether the
+    /// lengths are positive is checked when the size is set.
+    pub fn parse_size(
+        text: &str,
+        unit: Unit,
+        scale: f64,
+    ) -> Result<Option<DVec2>, sketch_core::units::UnitError> {
+        let text = text.trim();
+        if text.is_empty() || ["auto", "automatic"].contains(&text.to_lowercase().as_str()) {
+            return Ok(None);
+        }
+        let parts: Vec<&str> = text.split([';', '×', 'x', 'X']).map(str::trim).collect();
+        let one = |t: &str| sketch_core::units::parse_length_or_percent(t, unit, scale);
+        match parts.as_slice() {
+            [side] => one(side).map(|a| Some(DVec2::splat(a))),
+            [w, h] => Ok(Some(DVec2::new(one(w)?, one(h)?))),
+            _ => Err(sketch_core::units::UnitError::NotALength),
+        }
     }
 }
 
@@ -521,8 +549,9 @@ impl SectionPlane {
 }
 
 /// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
-/// to nothing at `r_out`, measured in the frame of `pov` with ellipsoid factors `radii`
-/// along `U`, `W` and `N` — `[MATH-8.1]`, `[MATH-8.2]`.
+/// to nothing at `r_out`, measured with ellipsoid factors `radii` along the `U`, `W` and `N`
+/// axes of the active sketch plane — `[MATH-8.1]`, `[MATH-8.2]`. Like the section slab, the
+/// soft selection takes its frame from the plane: turning the plane turns the falloff.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SoftSelection {
     /// Centre `c` (mm).
@@ -534,9 +563,6 @@ pub struct SoftSelection {
     /// Profile `f(τ)`.
     #[serde(default)]
     pub profile: Falloff,
-    /// Orientation of the falloff frame (zero = world axes).
-    #[serde(default)]
-    pub pov: Pov,
     /// Ellipsoid factors along `U`, `W`, `N` (`(1, 1, 1)`: a sphere).
     #[serde(default = "unit_radii")]
     pub radii: DVec3,
@@ -553,7 +579,6 @@ impl Default for SoftSelection {
             r_in: 0.0,
             r_out: 100.0,
             profile: Falloff::Smoothstep,
-            pov: Pov::FLOOR_PLAN,
             radii: DVec3::ONE,
         }
     }
@@ -561,7 +586,7 @@ impl Default for SoftSelection {
 
 impl SoftSelection {
     /// Whether the settings can be used: finite centre, `0 ≤ r_in ≤ r_out`, positive finite
-    /// ellipsoid factors and a valid POV.
+    /// ellipsoid factors.
     pub fn is_valid(&self) -> bool {
         self.centre.is_finite()
             && self.r_in.is_finite()
@@ -570,44 +595,33 @@ impl SoftSelection {
             && self.r_out >= self.r_in
             && self.radii.is_finite()
             && self.radii.min_element() > 0.0
-            && self.pov.plane_normal().is_ok()
     }
 
-    /// The falloff frame: origin at the centre, axes from the POV.
-    pub fn frame(&self) -> Option<Frame> {
-        Frame::new(self.centre, self.pov).ok()
+    /// The falloff frame on `plane`: origin at the centre, the plane's axes.
+    pub fn frame_on(&self, plane: &Plane) -> Frame {
+        Frame {
+            origin: self.centre,
+            ..plane.frame()
+        }
     }
 
-    /// Weight of a world point — `[MATH-8.1]` of the distance `[MATH-8.2]`.
-    pub fn weight(&self, x: DVec3) -> f64 {
-        self.frame().map_or(0.0, |f| {
-            self.profile
-                .weight(soft_distance(&f, self.radii, x), self.r_in, self.r_out)
-        })
+    /// Weight of a world point in `frame` — `[MATH-8.1]` of the distance `[MATH-8.2]`.
+    pub fn weight_in(&self, frame: &Frame, x: DVec3) -> f64 {
+        self.profile
+            .weight(soft_distance(frame, self.radii, x), self.r_in, self.r_out)
     }
 }
 
-/// Section display settings and the section slab (ROADMAP §3.4, §3.15): mode name (`off`,
-/// `highlight`, `x-ray`, `cut`, `slab`), the slab's reference plane (origin and POV, like a
-/// sketch plane), its offset along the normal (`height`), depth and placement.
+/// Section display settings (ROADMAP §3.4, §3.15): mode name (`off`, `highlight`, `x-ray`,
+/// `cut`, `slab`), the depth of the section slab and whether only its contents are shown. The
+/// slab itself always lies on the active sketch plane, centred on it: moving or turning the
+/// plane moves the section with it ([`DocumentState::section_slab`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
     /// Mode name.
     pub mode: String,
-    /// Offset of the slab's reference plane from `origin` along its normal (mm); for the
-    /// floor-plan slab at the world origin, its height.
-    pub height: f64,
-    /// Slab depth (mm).
+    /// Slab depth (mm), centred on the active plane.
     pub depth: f64,
-    /// Origin of the slab's plane (mm).
-    #[serde(default)]
-    pub origin: DVec3,
-    /// Orientation of the slab (percent-offset vector, zero = horizontal).
-    #[serde(default)]
-    pub pov: Pov,
-    /// Centred on its plane or in front of it.
-    #[serde(default)]
-    pub placement: SlabMode,
     /// Show only what lies in the slab.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub isolate: bool,
@@ -617,32 +631,17 @@ impl Default for Section {
     fn default() -> Self {
         Self {
             mode: "off".into(),
-            height: 0.0,
             depth: 16.0,
-            origin: DVec3::ZERO,
-            pov: Pov::FLOOR_PLAN,
-            placement: SlabMode::Centred,
             isolate: false,
         }
     }
 }
 
 impl Section {
-    /// The slab: its reference plane passes through `origin + height · m` — `[MATH-4.1]`.
-    pub fn slab(&self) -> Option<Slab> {
-        let n = self.pov.plane_normal().ok()?;
-        Slab::new(
-            self.origin + n * self.height,
-            self.pov,
-            self.depth,
-            self.placement,
-        )
-        .ok()
-    }
-
-    /// The slab's frame (reference plane), for the gizmo and *look at*.
-    pub fn frame(&self) -> Option<Frame> {
-        self.slab().map(|s| s.frame)
+    /// The section slab on `plane`: its reference plane is the plane, and it reaches half its
+    /// depth to either side — `[MATH-4.1]`.
+    pub fn slab_on(&self, plane: &Plane) -> Slab {
+        Slab::from_frame(plane.frame(), self.depth, SlabMode::Centred)
     }
 }
 
@@ -697,6 +696,18 @@ impl DocumentState {
     /// Makes sure that `next_id` stays above an id brought by an operation.
     pub fn reserve(&mut self, id: Id) {
         self.next_id = self.next_id.max(id.0);
+    }
+
+    /// The section slab: centred on the active sketch plane, of the section's depth.
+    pub fn section_slab(&self) -> Option<Slab> {
+        let plane = self.planes.get(&self.active_plane)?;
+        Some(self.section.slab_on(plane))
+    }
+
+    /// The soft selection's falloff frame: its centre with the active plane's axes.
+    pub fn soft_frame(&self) -> Option<Frame> {
+        let plane = self.planes.get(&self.active_plane)?;
+        Some(self.soft.as_ref()?.frame_on(plane))
     }
 
     /// The mesh of a body.
@@ -969,7 +980,7 @@ impl DocumentState {
 
     /// Like [`Self::soft_weights`], with the world position of each vertex.
     pub fn soft_points(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, DVec3, f64)> {
-        let Some(soft) = &self.soft else {
+        let (Some(soft), Some(frame)) = (&self.soft, self.soft_frame()) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -987,10 +998,49 @@ impl DocumentState {
             let t = self.world_transform(*id);
             for v in &mesh.vertices {
                 let p = t.transform_point3(v.pos);
-                out.push((ElementRef::Vertex { body: *id, v: v.id }, p, soft.weight(p)));
+                out.push((
+                    ElementRef::Vertex { body: *id, v: v.id },
+                    p,
+                    soft.weight_in(&frame, p),
+                ));
             }
         }
         out
+    }
+
+    /// Whether an element reaches into a slab: any of its vertices (for an object, any vertex
+    /// of its bodies) lies inside — the *crossing* test of `[MATH-4.2]`.
+    pub fn reaches_into(&self, slab: &Slab, e: &ElementRef) -> bool {
+        let inside = |body: Id, ids: &mut dyn Iterator<Item = u32>| {
+            let (Some(mesh), t) = (self.mesh(body), self.world_transform(body)) else {
+                return false;
+            };
+            ids.filter_map(|id| mesh.position(id))
+                .any(|p| slab.contains(t.transform_point3(p)))
+        };
+        match *e {
+            ElementRef::Vertex { body, v } => inside(body, &mut std::iter::once(v)),
+            ElementRef::Edge { body, a, b } => inside(body, &mut [a, b].into_iter()),
+            ElementRef::Face { body, f } => {
+                let verts = self
+                    .mesh(body)
+                    .and_then(|m| m.face(f))
+                    .map(|f| f.verts.clone())
+                    .unwrap_or_default();
+                inside(body, &mut verts.into_iter())
+            }
+            ElementRef::Object(_) => self
+                .bodies_of(std::slice::from_ref(e))
+                .into_iter()
+                .any(|b| {
+                    let ids: Vec<u32> = self
+                        .mesh(b)
+                        .map(|m| m.vertices.iter().map(|v| v.id).collect())
+                        .unwrap_or_default();
+                    inside(b, &mut ids.into_iter())
+                }),
+            _ => false,
+        }
     }
 
     /// Approximate memory use of the meshes (for the undo budget).

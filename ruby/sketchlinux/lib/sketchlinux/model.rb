@@ -102,6 +102,14 @@ module SketchLinux
       call("selection.set_sticky", { operator: operator&.to_s })
     end
 
+    # Where clicks and region picks reach: :free, or :in_section (only elements reaching into
+    # the section slab on the active plane; choosing it shows the slab).
+    def scope = state["scope"].to_sym
+
+    def scope=(value)
+      call("selection.set_scope", { scope: value.to_s })
+    end
+
     # @return [Array<Hash>] steps with "method", "operator", "filter", "count", "enabled"
     def history = @client.call("selection.history")
 
@@ -127,8 +135,9 @@ module SketchLinux
   end
 
   # Soft-selection falloff (ROADMAP §3.8): full strength within the inner radius of the centre,
-  # fading to nothing at the outer radius, in the frame of a POV with optional ellipsoid
-  # factors along U, W and N. Changing it is one undoable step on the timeline.
+  # fading to nothing at the outer radius, with optional ellipsoid factors along the U, W and N
+  # axes of the active plane (turn the plane to turn the falloff). Changing it is one undoable
+  # step on the timeline.
   class SoftFalloff
     PROFILES = %i[smoothstep cosine gaussian linear constant].freeze
 
@@ -140,24 +149,25 @@ module SketchLinux
     # "2 cm" or "50 %" (of the active plane's 100 %); the centre is a point, a text such as
     # "0; 0; 3 m", or :selection (the mean of the selected vertices).
     # @return [Hash] the new settings
-    def set(center: nil, r_in: nil, r_out: nil, profile: nil, pov: nil, radii: nil)
+    def set(center: nil, r_in: nil, r_out: nil, profile: nil, radii: nil)
       centre = center == :selection ? "selection" : center
       @client.call("selection.set_soft",
-                   { centre: centre, r_in: r_in, r_out: r_out, profile: profile&.to_s, pov: pov, radii: radii }.compact)
+                   { centre: centre, r_in: r_in, r_out: r_out, profile: profile&.to_s, radii: radii }.compact)
     end
 
     # Turns the soft selection off (one undoable step): moves are rigid again. Setting any
     # value turns it on again.
     def clear = @client.call("selection.clear_soft")
 
-    # @return [Hash, nil] "centre", "r_in", "r_out", "profile", "pov", "radii" (nil until set)
+    # @return [Hash, nil] "centre", "r_in", "r_out", "profile", "radii", and the active plane's
+    #   "angles" and axes "u", "w", "n" the falloff is measured along (nil until set)
     def state = @client.call("selection.soft")
     def set? = !state.nil?
     def center = state&.fetch("centre")
     def r_in = state&.fetch("r_in")
     def r_out = state&.fetch("r_out")
     def profile = state&.fetch("profile")&.to_sym
-    def pov = state&.fetch("pov")
+    def axes = state&.values_at("u", "w", "n")
     def radii = state&.fetch("radii")
 
     # Weights of the vertices of the bodies holding the selection (every body when nothing is

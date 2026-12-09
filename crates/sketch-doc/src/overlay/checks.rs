@@ -304,18 +304,19 @@ fn the_slab_is_in_use_when_shown_or_picked_with() {
     let mut sel = Selection::default();
     assert!(slab_in_use(&st, &sel).is_none());
     st.section.mode = "x-ray".into();
-    assert_eq!(slab_in_use(&st, &sel), st.section.slab());
+    assert_eq!(slab_in_use(&st, &sel), st.section_slab());
     st.section.mode = "off".into();
     sel.pick(
         &st,
         PickMethod::Slab {
-            slab: SlabPick::of_section(&st.section).unwrap(),
+            slab: SlabPick::of_section(&st).unwrap(),
             crossing: false,
         },
         None,
     )
     .unwrap();
-    assert_eq!(slab_in_use(&st, &sel), st.section.slab());
-    st.section.pov = Pov::new(f64::NAN, 0.0, 0.0);
-    assert!(slab_in_use(&st, &sel).is_none());
+    assert_eq!(slab_in_use(&st, &sel), st.section_slab());
+    // The slab follows the active plane.
+    st.planes.get_mut(&st.active_plane).unwrap().origin.z = 7.0;
+    assert_eq!(slab_in_use(&st, &sel).unwrap().frame.origin.z, 7.0);
 }

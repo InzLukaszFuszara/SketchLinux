@@ -85,7 +85,6 @@ pub struct ViewState {
     pub revision: u64,
     pub camera: Camera,
     pub mode: SectionMode,
-    pub slab_height: f64,
     pub slab_depth: f64,
     /// Angles of the active sketch plane about the world axes (degrees; zero = floor plan).
     pub plane_angles: DVec3,
@@ -148,7 +147,7 @@ pub struct ViewState {
 
 impl ViewState {
     fn slab(&self) -> Option<Slab> {
-        self.doc.state().section.slab()
+        self.doc.state().section_slab()
     }
 
     /// The cut drawn: the section slab and mode, or the active section plane in Cut mode while
@@ -217,7 +216,6 @@ impl ViewState {
         self.plane_origin = self.doc.active_plane().origin;
         self.unit = st.unit;
         self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
-        self.slab_height = st.section.height;
         self.slab_depth = st.section.depth;
         self.soft_points = if st.soft.is_some() {
             let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
@@ -277,10 +275,8 @@ impl ViewState {
     pub fn add_section_plane(&mut self, name: &str) -> Result<EditReport, DocError> {
         let st = self.doc.state();
         let plane = self.doc.active_plane();
-        let (origin, pov, scale) = match st.section.frame() {
-            Some(f) if self.mode != SectionMode::Off => (f.origin, f.pov, st.pov_scale),
-            _ => (plane.origin, plane.pov(), plane.scale),
-        };
+        // The slab lies on the active plane, so both give the same cut.
+        let (origin, pov, scale) = (plane.origin, plane.pov(), plane.scale);
         let name = format!("{name} {}", st.section_planes.len() + 1);
         let id = self.doc.fresh_id();
         self.edit(Operation::AddSectionPlane {
@@ -330,6 +326,20 @@ impl ViewState {
         }
         let plane = self.doc.state().active_plane;
         self.edit(Operation::SetPlaneScale { plane, scale })
+            .map(|_| ())
+    }
+
+    /// Sets the size of the active plane from typed text (`Plane::parse_size`): `2 m; 1 m`,
+    /// `50 %; 50 %`, one length for a square, or empty / `auto` to size it to the model.
+    pub fn set_plane_size_text(&mut self, text: &str) -> Result<(), DocError> {
+        let plane = self.doc.active_plane();
+        let size = sketch_doc::Plane::parse_size(text, self.unit, plane.scale)
+            .map_err(|_| DocError::PlaneSize)?;
+        if size == plane.size {
+            return Ok(());
+        }
+        let plane = self.doc.state().active_plane;
+        self.edit(Operation::SetPlaneSize { plane, size })
             .map(|_| ())
     }
 
@@ -394,8 +404,8 @@ impl ViewState {
             } else {
                 step
             };
-            let origin = frame.origin + dir * step * sign;
-            return self.edit_section(|s| place_slab(s, origin), false);
+            // The slab lies on the active plane: the plane moves, by the slab's depth along N.
+            return self.set_plane_origin(frame.origin + dir * step * sign, false);
         }
         self.set_plane_origin(frame.origin + dir * step * sign, false)
     }
@@ -480,11 +490,6 @@ impl ViewState {
         {
             return f;
         }
-        if self.slab_gizmo
-            && let Some(f) = self.doc.state().section.frame()
-        {
-            return f;
-        }
         self.doc.active_plane().frame()
     }
 
@@ -540,10 +545,10 @@ impl ViewState {
 
     /// The radius rings of the soft selection (inner, outer) in world coordinates.
     fn soft_rings(&self) -> Vec<Vec<DVec3>> {
-        let Some(soft) = self.doc.state().soft.as_ref().filter(|_| self.heat_map) else {
-            return Vec::new();
-        };
-        let Some(frame) = soft.frame() else {
+        let st = self.doc.state();
+        let (Some(soft), Some(frame)) =
+            (st.soft.as_ref().filter(|_| self.heat_map), st.soft_frame())
+        else {
             return Vec::new();
         };
         [soft.r_in, soft.r_out]
@@ -576,7 +581,7 @@ impl ViewState {
         let Some(soft) = self.doc.state().soft.clone() else {
             return Ok(());
         };
-        let (Some(frame), ray) = (soft.frame(), self.ray_at(x, y)) else {
+        let (Some(frame), ray) = (self.doc.state().soft_frame(), self.ray_at(x, y)) else {
             return Ok(());
         };
         let Some(r) = sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir)
@@ -595,33 +600,43 @@ impl ViewState {
         )
     }
 
-    /// Steps the slab through the model by its depth (`steps` may be negative).
-    pub fn slice_through(&mut self, steps: f64) -> Result<(), DocError> {
-        self.edit_section(
-            |s| {
-                show_slab(s);
-                s.height += steps * s.depth;
-            },
-            false,
-        )
+    /// Chooses where clicks and region picks reach; the section scope shows the slab.
+    pub fn set_scope(&mut self, scope: sketch_doc::Scope) -> Result<(), DocError> {
+        if scope == sketch_doc::Scope::InSection {
+            self.edit_section(show_slab, false)?;
+        }
+        self.doc.selection.scope = scope;
+        self.sync();
+        Ok(())
     }
 
-    /// Turns the slab about its reference point to face the camera.
+    /// Steps the active plane, and the slab on it, through the model by the slab's depth
+    /// (`steps` may be negative).
+    pub fn slice_through(&mut self, steps: f64) -> Result<(), DocError> {
+        self.edit_section(show_slab, false)?;
+        let frame = self.doc.active_plane().frame();
+        let depth = self.doc.state().section.depth;
+        self.set_plane_origin(frame.origin + frame.n * (steps * depth), false)
+    }
+
+    /// Turns the active plane, and the slab on it, about its origin to face the camera.
     pub fn slab_follow_view(&mut self) -> Result<(), DocError> {
-        let pov = Pov::canonical_from_normal(self.camera.axes().2)?;
-        self.edit_section(
-            |s| {
-                show_slab(s);
-                turn_slab(s, pov);
-            },
-            false,
-        )
+        self.edit_section(show_slab, false)?;
+        let plane = self.doc.state().active_plane;
+        let angles = self
+            .doc
+            .active_plane()
+            .frame()
+            .turned_to(self.camera.axes().2)?
+            .angles();
+        self.edit(Operation::SetPlaneAngles { plane, angles })
+            .map(|_| ())
     }
 
     /// Picks every element inside the slab with the selection filter; without an operator the
     /// slab adds to the selection.
     pub fn select_in_slab(&mut self, operator: Option<Operator>) -> Result<(), SelectionError> {
-        let Some(slab) = sketch_doc::pick::SlabPick::of_section(&self.doc.state().section) else {
+        let Some(slab) = sketch_doc::pick::SlabPick::of_section(self.doc.state()) else {
             return Err(SelectionError::BadSeed);
         };
         // The slab is shown, so the picked elements and the ones left outside can be told apart.
@@ -662,6 +677,12 @@ impl ViewState {
             scale: p.scale,
             angles: Some(p.angles),
         })?;
+        if p.size.is_some() {
+            self.edit(Operation::SetPlaneSize {
+                plane: id,
+                size: p.size,
+            })?;
+        }
         self.edit(Operation::SetActivePlane { plane: id })?;
         Ok(id)
     }
@@ -771,7 +792,6 @@ impl ViewState {
     pub fn set_section(
         &mut self,
         mode: Option<SectionMode>,
-        height: Option<f64>,
         depth: Option<f64>,
         merge: bool,
     ) -> Result<(), DocError> {
@@ -779,9 +799,6 @@ impl ViewState {
             |section| {
                 if let Some(m) = mode {
                     section.mode = m.name().to_lowercase();
-                }
-                if let Some(h) = height {
-                    section.height = h;
                 }
                 if let Some(d) = depth {
                     section.depth = d;
@@ -845,13 +862,55 @@ impl ViewState {
     /// What a click on a GPU pick selects (see `Scene::click_target`): an element whose kind
     /// the filter excludes stands for its object, a closed instance for its contents, and
     /// nothing outside an open group or component is picked (ROADMAP §7 M3.12).
-    pub fn element_of(&self, pick: &sketch_render::Pick) -> Option<ElementRef> {
-        self.doc_scene.click_target(
-            self.doc.state(),
-            &self.doc.selection.filter,
-            picked_kind(pick.element.kind)?,
-            pick.element.index as usize,
+    pub fn element_of(&self, pick: &sketch_render::Pick, x: f64, y: f64) -> Option<ElementRef> {
+        let (kind, index) = self.snapped(pick, x, y)?;
+        self.doc_scene
+            .click_target(self.doc.state(), &self.doc.selection.filter, kind, index)
+    }
+
+    /// The buffer element a GPU pick at a logical position stands for with the selection
+    /// filter: the nearest vertex, edge or face of an allowed kind (`Scene::snap_to_filter`),
+    /// else the pick itself.
+    fn snapped(
+        &self,
+        pick: &sketch_render::Pick,
+        x: f64,
+        y: f64,
+    ) -> Option<(sketch_doc::PickedKind, usize)> {
+        let kind = picked_kind(pick.element.kind)?;
+        let index = pick.element.index as usize;
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let project = |p: DVec3| {
+            let (px, py) = self.camera.project(p, w, h);
+            [px, py]
+        };
+        Some(
+            self.doc_scene
+                .snap_to_filter(
+                    self.doc.state(),
+                    &self.doc.selection.filter,
+                    kind,
+                    index,
+                    [x, y],
+                    &project,
+                )
+                .unwrap_or((kind, index)),
         )
+    }
+
+    /// The renderer element to pre-highlight under the pointer (see `snapped`).
+    fn hover_element(&self, pick: &sketch_render::Pick, x: f64, y: f64) -> sketch_render::Element {
+        let Some((kind, index)) = self.snapped(pick, x, y) else {
+            return pick.element;
+        };
+        sketch_render::Element {
+            kind: match kind {
+                sketch_doc::PickedKind::Face => ElementKind::Face,
+                sketch_doc::PickedKind::Vertex => ElementKind::Vertex,
+                sketch_doc::PickedKind::Edge => ElementKind::Edge,
+            },
+            index: index as u32,
+        }
     }
 
     /// The object (in the open context) under a GPU pick, whatever the filter, if it lies
@@ -885,6 +944,7 @@ impl ViewState {
         scene.grid_spacing = self.unit.grid_spacing_mm();
         scene.plane = Some(self.doc.active_plane().frame());
         scene.plane_grid = self.plane_grid;
+        scene.plane_size = self.doc.active_plane().size;
         scene.gizmo = self.gizmo;
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
         scene.selected = &self.selected;
@@ -908,7 +968,7 @@ impl ViewState {
             .and_then(|s| {
                 Some(SoftOverlay {
                     points: &self.soft_points,
-                    frame: s.frame()?,
+                    frame: self.doc.state().soft_frame()?,
                     radii: [s.r_in, s.r_out],
                     axes: s.radii,
                 })
@@ -980,7 +1040,6 @@ impl Viewport {
             revision: 0,
             camera: Camera::default(),
             mode: SectionMode::Off,
-            slab_height: 0.0,
             slab_depth: 16.0,
             plane_angles: DVec3::ZERO,
             plane_scale: sketch_core::default_scale(Unit::default()),
@@ -1277,10 +1336,11 @@ impl Viewport {
                 t("Everything else is dimmed and cannot be picked; Esc closes it")
             )
         };
+        // Like the plane and slab announcements, through the description: GTK 4.14's
+        // gtk_accessible_announce() crashes where the accessibility backend has no
+        // announcements (no AT-SPI bus, Windows).
         self.widget
             .update_property(&[gtk::accessible::Property::Description(&text)]);
-        self.widget
-            .announce(&text, gtk::AccessibleAnnouncementPriority::Medium);
         self.state.borrow_mut().description = text;
     }
 
@@ -1311,7 +1371,7 @@ impl Viewport {
                 let hovered = st
                     .pick(x, y)
                     .filter(|p| st.object_of(p).is_some())
-                    .map(|p| p.element);
+                    .map(|p| st.hover_element(&p, x, y));
                 let changed = hovered != st.hovered;
                 st.hovered = hovered;
                 changed
@@ -1345,7 +1405,7 @@ impl Viewport {
         {
             let mut st = self.state.borrow_mut();
             let operator = operator_of(modifiers);
-            let picked = st.pick(x, y).and_then(|p| st.element_of(&p));
+            let picked = st.pick(x, y).and_then(|p| st.element_of(&p, x, y));
             match picked {
                 None if operator.is_none() => {
                     if !st.doc.selection.items().is_empty() {
@@ -1494,24 +1554,6 @@ impl Viewport {
                                 Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
                                     .map_err(DocError::from)
                                     .and_then(|pov| st.edit_tool_frame(|f| f.pov = pov, true)),
-                                None => Ok(()),
-                            };
-                            if let Err(e) = r {
-                                eprintln!("gizmo: {}", e.message_id());
-                            }
-                            drop(st);
-                            this.refresh();
-                            this.notify_document();
-                            return;
-                        }
-                        if st.slab_gizmo {
-                            let r = match change {
-                                Some(GizmoChange::Origin(o)) => {
-                                    st.edit_section(|s| place_slab(s, o), true)
-                                }
-                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
-                                    .map_err(DocError::from)
-                                    .and_then(|pov| st.edit_section(|s| turn_slab(s, pov), true)),
                                 None => Ok(()),
                             };
                             if let Err(e) = r {
@@ -1912,26 +1954,12 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
     }
 }
 
-/// Puts the slab's reference point at `point` (the gizmo's origin).
-fn place_slab(s: &mut Section, point: DVec3) {
-    s.origin = point;
-    s.height = 0.0;
-}
-
 /// Shows the slab (the Highlight mode) when no section mode shows it: moving or picking with
 /// an invisible slab would show nothing.
 fn show_slab(s: &mut Section) {
     if SectionMode::effective(&s.mode, s.isolate) == SectionMode::Off {
         s.mode = SectionMode::Highlight.name().to_lowercase();
     }
-}
-
-/// Turns the slab to `pov` about its reference point.
-fn turn_slab(s: &mut Section, pov: Pov) {
-    if let Some(f) = s.frame() {
-        place_slab(s, f.origin);
-    }
-    s.pov = pov;
 }
 
 /// The screen-reader text for the section display: mode, slab and keys.
@@ -1946,23 +1974,20 @@ pub fn slab_description(
     let comma = locale == "pl";
     let s = &st.section;
     let len = |v: f64| sketch_core::units::format_length(v, unit, 1, comma);
-    let num = |v: f64| sketch_core::units::format_number(v, 2, comma);
     let mut text = format!("{}: {}", t("Section view"), t(mode.name()));
     if mode != SectionMode::Off {
-        let placement = match s.placement {
-            sketch_core::SlabMode::Centred => t("centred"),
-            sketch_core::SlabMode::InFront => t("in front"),
-        };
+        let plane = &st.planes[&st.active_plane];
+        let o = plane.origin;
         text.push_str(&format!(
-            " — {} {}, {} {} ({placement}), {} {} %; {} %; {} %",
-            t("slab height"),
-            len(s.height),
+            " — {} {}, {} {}; {} {}; {}; {}",
+            t("slab centred on the plane"),
+            plane.name,
             t("depth"),
             len(s.depth),
-            t("vector"),
-            num(s.pov.x),
-            num(s.pov.y),
-            num(s.pov.z),
+            t("origin"),
+            len(o.x),
+            len(o.y),
+            len(o.z),
         ));
         if s.isolate {
             text.push_str(&format!(", {}", t("isolated")));
@@ -1974,7 +1999,7 @@ pub fn slab_description(
         if gizmo {
             text.push_str("; ");
             text.push_str(&t(
-                "Slab gizmo: Shift+arrows move the slab along U and W, Shift+Page Up and Page Down by its depth",
+                "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth",
             ));
         }
     }

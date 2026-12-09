@@ -23,6 +23,17 @@ pub enum PickedKind {
     Edge,
 }
 
+/// Where an object is placed while the scene is built: its parent's world transform, the
+/// ancestor reported as its object (`None` above the open context), how many entries of the
+/// editing path the objects above have matched (`None`: off the path, outside the open
+/// context) and the objects above it.
+struct Place<'a> {
+    world: DAffine3,
+    top: Option<Id>,
+    on_path: Option<usize>,
+    ancestors: &'a [Id],
+}
+
 /// A document flattened for drawing and picking.
 #[derive(Debug, Clone, Default)]
 pub struct Scene {
@@ -44,6 +55,12 @@ pub struct Scene {
     pub triangle_inside: Vec<bool>,
     /// Whether each position lies inside the open context.
     pub vertex_inside: Vec<bool>,
+    /// Objects from the document root down to each placed body (groups, instances and the
+    /// body itself), so an object selected anywhere in the tree — e.g. in the outliner —
+    /// highlights the triangles placed under it.
+    pub placements: Vec<Vec<Id>>,
+    /// Placement (index into `placements`) of each triangle.
+    pub triangle_placements: Vec<u32>,
 }
 
 impl Scene {
@@ -54,25 +71,24 @@ impl Scene {
     pub fn build(st: &DocumentState, editing: &[Id]) -> Self {
         let mut scene = Scene::default();
         for id in st.children(None) {
-            scene.add(st, id, DAffine3::IDENTITY, None, Some(0), editing);
+            let root = Place {
+                world: DAffine3::IDENTITY,
+                top: None,
+                on_path: Some(0),
+                ancestors: &[],
+            };
+            scene.add(st, id, &root, editing);
         }
         scene
     }
 
-    /// `on_path`: how many entries of `editing` the objects above have matched (`None`: off
-    /// the path, outside the open context).
-    fn add(
-        &mut self,
-        st: &DocumentState,
-        id: Id,
-        parent_world: DAffine3,
-        top: Option<Id>,
-        on_path: Option<usize>,
-        editing: &[Id],
-    ) {
+    fn add(&mut self, st: &DocumentState, id: Id, parent: &Place<'_>, editing: &[Id]) {
+        let (parent_world, top, on_path, ancestors) =
+            (parent.world, parent.top, parent.on_path, parent.ancestors);
         let Some(obj) = st.objects.get(&id) else {
             return;
         };
+        let path: Vec<Id> = ancestors.iter().copied().chain([id]).collect();
         if !st.is_visible(id) {
             return;
         }
@@ -102,6 +118,8 @@ impl Scene {
                     self.vertex_objects.push(owner);
                     self.vertex_inside.push(inside);
                 }
+                let placement = self.placements.len() as u32;
+                self.placements.push(path);
                 let (tris, faces) = mesh.triangulate();
                 // A mirrored placement turns the faces inside out: keep them facing outwards.
                 let mirrored = world.matrix3.determinant().is_sign_negative();
@@ -111,6 +129,7 @@ impl Scene {
                     self.triangle_faces.push(ElementRef::Face { body: id, f });
                     self.triangle_objects.push(owner);
                     self.triangle_inside.push(inside);
+                    self.triangle_placements.push(placement);
                 }
                 for (a, b) in mesh.edges() {
                     if let (Some(&ia), Some(&ib)) = (index.get(&a), index.get(&b)) {
@@ -120,13 +139,25 @@ impl Scene {
                 }
             }
             ObjectKind::Group => {
+                let place = Place {
+                    world,
+                    top,
+                    on_path: below,
+                    ancestors: &path,
+                };
                 for child in st.children(Some(id)) {
-                    self.add(st, child, world, top, below, editing);
+                    self.add(st, child, &place, editing);
                 }
             }
             ObjectKind::Instance { definition } => {
+                let place = Place {
+                    world,
+                    top,
+                    on_path: below,
+                    ancestors: &path,
+                };
                 for child in st.children(Some(*definition)) {
-                    self.add(st, child, world, top, below, editing);
+                    self.add(st, child, &place, editing);
                 }
             }
         }
@@ -175,6 +206,95 @@ impl Scene {
         }
     }
 
+    /// The buffer element a click selects with the filter (ROADMAP §3.4): the GPU pick
+    /// itself when the filter allows its kind, otherwise the element of an allowed mesh kind
+    /// nearest to the cursor on screen among those of the picked face, edge or vertex — so
+    /// with only *Vertices* (or *Edges*) on, a click on a face picks its nearest corner (or
+    /// side), and with only *Faces* on, a click near an edge picks the face under the cursor.
+    /// `project` maps a world point to the screen; `None` when no element of an allowed kind
+    /// is near (the object then stands for the pick, see `click_target`).
+    pub fn snap_to_filter(
+        &self,
+        st: &DocumentState,
+        filter: &crate::selection::Filter,
+        kind: PickedKind,
+        index: usize,
+        cursor: [f64; 2],
+        project: &dyn Fn(glam::DVec3) -> [f64; 2],
+    ) -> Option<(PickedKind, usize)> {
+        use crate::pick::{point_in_polygon, point_segment_distance};
+        let (element, _) = self.element_at(kind, index)?;
+        if filter.0.is_empty() || filter.allows(st.kind_of(&element)?) {
+            return Some((kind, index));
+        }
+        let screen = |v: u32| project(self.mesh.positions[v as usize]);
+        // Positions of the picked element: every triangle of the picked face, or the edge's
+        // ends, or the vertex.
+        let mut around: Vec<u32> = match kind {
+            PickedKind::Face => {
+                let face = self.triangle_faces.get(index)?;
+                let object = self.triangle_objects.get(index)?;
+                self.mesh
+                    .triangles
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| {
+                        self.triangle_faces[*i] == *face && self.triangle_objects[*i] == *object
+                    })
+                    .flat_map(|(_, t)| *t)
+                    .collect()
+            }
+            PickedKind::Edge => self.mesh.edges.get(index)?.to_vec(),
+            PickedKind::Vertex => vec![index as u32],
+        };
+        around.sort_unstable();
+        around.dedup();
+        let dist2 = |p: [f64; 2]| (p[0] - cursor[0]).powi(2) + (p[1] - cursor[1]).powi(2);
+        let mut best: Option<(f64, PickedKind, usize)> = None;
+        let mut offer = |d: f64, k: PickedKind, i: usize| {
+            if best.is_none_or(|b| d < b.0) {
+                best = Some((d, k, i));
+            }
+        };
+        if filter.allows(Kind::Vertex) {
+            for &v in &around {
+                if self.is_inside(PickedKind::Vertex, v as usize) {
+                    offer(dist2(screen(v)).sqrt(), PickedKind::Vertex, v as usize);
+                }
+            }
+        }
+        if filter.allows(Kind::Edge) {
+            for (i, [a, b]) in self.mesh.edges.iter().enumerate() {
+                let touches = match kind {
+                    // Sides of the face, or edges meeting at the vertex.
+                    PickedKind::Face => around.contains(a) && around.contains(b),
+                    PickedKind::Edge => i == index,
+                    PickedKind::Vertex => around.contains(a) || around.contains(b),
+                };
+                if touches && self.is_inside(PickedKind::Edge, i) {
+                    offer(
+                        point_segment_distance(cursor, screen(*a), screen(*b)),
+                        PickedKind::Edge,
+                        i,
+                    );
+                }
+            }
+        }
+        if filter.allows(Kind::Face) && kind != PickedKind::Face {
+            // The triangle using the picked edge or vertex that lies under the cursor.
+            for (i, t) in self.mesh.triangles.iter().enumerate() {
+                let uses = t.iter().filter(|v| around.contains(v)).count() == around.len();
+                if uses
+                    && self.is_inside(PickedKind::Face, i)
+                    && point_in_polygon(cursor, &t.map(screen))
+                {
+                    offer(0.0, PickedKind::Face, i);
+                }
+            }
+        }
+        best.map(|(_, k, i)| (k, i))
+    }
+
     /// Triangles outside the open context (drawn dimmed).
     pub fn dimmed(&self) -> Vec<u32> {
         (0..self.triangle_inside.len() as u32)
@@ -207,10 +327,14 @@ impl Scene {
         // Only the open placement shows the selection, not other instances of a definition.
         let tri = (0..self.triangle_faces.len() as u32)
             .filter(|&i| {
+                let placement = &self.placements[self.triangle_placements[i as usize] as usize];
                 self.triangle_inside[i as usize]
                     && (selected.contains(&self.triangle_faces[i as usize])
                         || selected
-                            .contains(&ElementRef::Object(self.triangle_objects[i as usize])))
+                            .contains(&ElementRef::Object(self.triangle_objects[i as usize]))
+                        || placement
+                            .iter()
+                            .any(|o| selected.contains(&ElementRef::Object(*o))))
             })
             .collect();
         let ver = (0..self.vertices.len() as u32)

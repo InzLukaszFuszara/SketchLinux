@@ -89,9 +89,12 @@ Drag the cube to orbit the view.
 ## Units
 
 Choose the unit on **View → Units**: millimetres, centimetres, metres, inches or feet. Since
-version 0.2 the unit is stored in the document. You can type a length in any unit, whatever
-unit the document uses, for example `25 mm`, `2,5 cm`, `3' 6"` or `1 1/2 in`. In
-Polish, numbers use a decimal comma.
+version 0.2 the unit is stored in the document, and a new document starts in the unit you
+chose last. Changing the unit does not resize the model: a 10 mm box becomes a 1 cm box, and
+every length the window shows (the plane's position and size, the scale of 100 %, lengths and
+areas in the inspector) is converted. You can type a length in any unit, whatever unit the
+document uses, for example `25 mm`, `2,5 cm`, `3' 6"` or `1 1/2 in`: typing `1 cm` in a
+millimetre document shows `10 mm`. In Polish, numbers use a decimal comma.
 
 ## Sketch planes
 
@@ -99,8 +102,9 @@ The **Plane** tab sets the *active plane*, the plane you will draw on (drawing a
 version 0.4). The default is the **Floor plan**. The presets are **Floor plan**, **Front**,
 **Right** and **45° slope**.
 
-Type the position of the plane's origin as three percentages of the scale of 100 % in the
-X %, Y % and Z % fields of the tab or in the Measurements box, for example `0; 0; 100` (100 mm
+Type the position of the plane's origin as three lengths in the X, Y and Z fields of the tab,
+for example `0 mm`, `0 mm` and `1 cm` (`50 %` in a field is half the scale of 100 %), or as
+three percentages of the scale of 100 % in the Measurements box, for example `0; 0; 100` (100 mm
 up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the X °, Y ° and
 Z ° fields, for example `90; 0; 0` (standing up, facing −Y). Press Enter, or click **Apply**
 or **Turn**. The tab shows how much the plane is tilted.
@@ -119,8 +123,10 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **Cut** | Everything above the slab is removed |
 | **Slab** | Only the slab is shown |
 
-**Ctrl+M** switches to the next mode. Set the **Slab height** and **Slab depth** in the
-tab or type them in the Measurements box as `height; depth`, for example `50 mm; 4 mm`.
+**Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
+it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
+tab or type it in the Measurements box, for example `4 mm`; move or turn the plane on the
+**Plane** tab to move the slab.
 Parts that a section hides cannot be selected, and a click reaches what lies behind them:
 in **Cut** or **Slab** mode you can pick the inside of the model.
 
@@ -131,11 +137,11 @@ the see-through parts are blended in the right order however they overlap.
 
 ![Cut mode: the cut is filled and hatched](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-slab-en.png)
 
-The slab does not have to be horizontal. Type a **Vector** on the Section tab (as for
+The slab turns with the plane: turn the plane on the Plane tab (see
 [[sketch planes|Sketch planes]]) or click **Follow view**; with the **Gizmo** on, the gizmo
-moves and turns the slab while the Section tab is open. **Centred** and **In front** say on
-which side of its plane the slab lies, **Isolate** shows only what is inside it, `[` and `]`
-step it through the model, and Ctrl+wheel changes its depth. A screen reader announces the
+moves and turns the plane and its slab while the Section tab is open. **Isolate** shows only
+what is inside the slab, `[` and `]` step the plane and its slab through the model, and
+Ctrl+wheel changes the depth. A screen reader announces the
 mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.
 
 ### What stays visible inside

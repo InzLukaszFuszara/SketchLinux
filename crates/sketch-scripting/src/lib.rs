@@ -101,6 +101,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.clear",
     "selection.set_filter",
     "selection.set_sticky",
+    "selection.set_scope",
     "selection.history",
     "selection.undo_step",
     "selection.redo_step",
@@ -121,6 +122,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "plane.set_active",
     "plane.set_origin",
     "plane.set_scale",
+    "plane.set_size",
     "plane.scale_presets",
     "plane.set_pov",
     "plane.set_angles",
@@ -361,25 +363,32 @@ fn tool_frame_json(f: &ToolFrame) -> Value {
 
 /// A section as JSON: display mode, slab place and size, and the slab's reference point and
 /// normal (ROADMAP §7 M3.5).
-fn section_json(s: &Section) -> Value {
-    let frame = s.frame();
+fn section_json(st: &sketch_doc::DocumentState) -> Value {
+    let s = &st.section;
+    let slab = st.section_slab();
     json!({
-        "mode": s.mode, "height": s.height, "depth": s.depth, "origin": s.origin.to_array(),
-        "pov": [s.pov.x, s.pov.y, s.pov.z], "placement": s.placement.name(),
-        "isolate": s.isolate,
-        "reference": frame.map(|f| f.origin.to_array()),
-        "normal": frame.map(|f| f.n.to_array()),
+        "mode": s.mode, "depth": s.depth, "isolate": s.isolate,
+        "reference": slab.map(|f| f.frame.origin.to_array()),
+        "normal": slab.map(|f| f.frame.n.to_array()),
+        // The slab's normal as a POV, as a slab pick records it.
+        "pov": slab
+            .and_then(|f| Pov::canonical_from_normal(f.frame.n).ok())
+            .map(|p| [p.x, p.y, p.z]),
     })
 }
 
 /// Soft-selection settings as JSON (ROADMAP §3.8).
-fn soft_json(s: &SoftSelection) -> Value {
+fn soft_json(st: &sketch_doc::DocumentState, s: &SoftSelection) -> Value {
     let profile = serde_json::to_value(s.profile)
         .ok()
         .and_then(|v| v.as_str().map(str::to_lowercase));
+    // The falloff frame is the active plane's: its turn as angles and its axes.
+    let plane = &st.planes[&st.active_plane];
+    let f = plane.frame();
     json!({
         "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
-        "profile": profile, "pov": [s.pov.x, s.pov.y, s.pov.z], "radii": s.radii.to_array(),
+        "profile": profile, "radii": s.radii.to_array(), "angles": plane.angles.to_array(),
+        "u": f.u.to_array(), "w": f.w.to_array(), "n": f.n.to_array(),
     })
 }
 
@@ -402,15 +411,6 @@ fn profile_param(name: &str) -> Result<sketch_core::Falloff, Value> {
 
 /// Turns the slab to `pov` about its reference point: the slab stays where it was and only
 /// its direction changes.
-fn rotate_section(mut s: Section, pov: Pov) -> Section {
-    if let Some(f) = s.frame() {
-        s.origin = f.origin;
-        s.height = 0.0;
-    }
-    s.pov = pov;
-    s
-}
-
 impl Host {
     /// Creates a host with a fresh document.
     pub fn new(locale: &str, translate: Translator) -> Self {
@@ -665,7 +665,10 @@ impl Host {
             soft.profile = profile_param(name)?;
         }
         if p.get("pov").is_some() {
-            soft.pov = parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z] required"))?;
+            // Like the section slab, the falloff takes its axes from the active plane.
+            return Err(invalid_params(
+                "the soft selection's frame is the active plane's: turn the plane instead",
+            ));
         }
         if p.get("radii").is_some() {
             soft.radii = vec3(p, "radii")?;
@@ -1000,6 +1003,7 @@ impl Host {
             "count_by_kind": counts,
             "filter": self.document.selection.filter.0.iter().map(|k| k.name()).collect::<Vec<_>>(),
             "sticky": self.document.selection.sticky.map(|o| o.name()),
+            "scope": self.document.selection.scope.name(),
         })
     }
 
@@ -1074,6 +1078,7 @@ impl Host {
             "angles": plane.angles.to_array(),
             "pov": [pov.x, pov.y, pov.z],
             "scale": plane.scale,
+            "size": plane.size.map(|s| s.to_array()),
             "vector": plane.vector().to_array(),
             "vector_length": plane.vector().length(),
             "normal": frame.n.to_array(),
@@ -1131,45 +1136,20 @@ impl Host {
                     .ok_or_else(|| invalid_params("a length, e.g. 4 mm or 50 %")),
             }
         };
-        if p.get("pov").is_some() || p.get("text").is_some() {
-            let entry = self.pov_input(p, None)?;
-            if let Some(pov) = entry.pov {
-                pov.plane_normal()
-                    .map_err(|e| self.message_error(&e.to_string()))?;
-                section = rotate_section(section, pov);
-            }
-            if let Some(o) = entry.origin {
-                section.origin = o;
-                section.height = 0.0;
-            }
-        }
-        if let Some(o) = p.get("origin").filter(|v| !v.is_null()) {
-            section.origin = match o.as_str() {
-                Some(t) => sketch_core::pov::parse_point(t, self.st().unit),
-                None => vec(o)
-                    .filter(|v| v.len() == 3)
-                    .map(|v| DVec3::new(v[0], v[1], v[2])),
-            }
-            .filter(|o| o.is_finite())
-            .ok_or_else(|| {
-                invalid_params("origin: three lengths, e.g. [0, 0, 0] or \"0; 0; 3 m\"")
-            })?;
-            if p.get("height").is_none() {
-                section.height = 0.0;
-            }
-        }
-        if let Some(h) = length("height")? {
-            section.height = h;
+        // The slab lies on the active plane (ROADMAP §3.4): it has no place of its own.
+        if ["pov", "text", "origin", "height", "placement"]
+            .iter()
+            .any(|k| p.get(*k).is_some_and(|v| !v.is_null()))
+        {
+            return Err(invalid_params(
+                "the section lies on the active plane: move or turn the plane instead",
+            ));
         }
         if let Some(d) = length("depth")? {
             if d < 0.0 {
                 return Err(self.message_error("The slab depth cannot be negative"));
             }
             section.depth = d;
-        }
-        if let Some(m) = p.get("placement").and_then(Value::as_str) {
-            section.placement = sketch_core::SlabMode::parse(m)
-                .ok_or_else(|| invalid_params("placement: centred or in_front"))?;
         }
         if let Some(i) = p.get("isolate").and_then(Value::as_bool) {
             section.isolate = i;
@@ -1504,6 +1484,35 @@ impl Host {
                 self.edit(Operation::SetPlaneScale { plane, scale }, p)?;
                 Ok(self.plane_json(plane))
             }
+            "plane.set_size" => {
+                // {"size": [width, height]} in mm, {"size": null} to size it to the model, or
+                // {"text": "2 m; 1 m"} (also "50 %; 50 %", "auto").
+                let plane = self.plane_param(p)?;
+                let size = match p.get("text").and_then(Value::as_str) {
+                    Some(text) => {
+                        let scale = self.st().planes.get(&plane).map_or(100.0, |pl| pl.scale);
+                        sketch_doc::Plane::parse_size(text, self.st().unit, scale)
+                            .map_err(|_| self.message_error(DocError::PlaneSize.message_id()))?
+                    }
+                    None => match p.get("size") {
+                        Some(Value::Null) => None,
+                        Some(v) => {
+                            let [w, h]: [f64; 2] =
+                                serde_json::from_value(v.clone()).map_err(|_| {
+                                    invalid_params("size: [width, height] in mm or null")
+                                })?;
+                            Some(glam::DVec2::new(w, h))
+                        }
+                        None => {
+                            return Err(invalid_params(
+                                "expected {\"size\": [w, h]}, {\"size\": null} or {\"text\": \"2 m; 1 m\"}",
+                            ));
+                        }
+                    },
+                };
+                self.edit(Operation::SetPlaneSize { plane, size }, p)?;
+                Ok(self.plane_json(plane))
+            }
             "pov.parse" => {
                 let entry = self.pov_input(p, None)?;
                 Ok(
@@ -1553,30 +1562,40 @@ impl Host {
                 self.sample(name)
             }
             "view.set_section" => {
-                let mut section = self.section_input(p)?;
+                let section = self.section_input(p)?;
                 if p.get("follow_view").and_then(Value::as_bool) == Some(true) {
+                    // Turns the active plane, and the section on it, to face the view.
                     let back = self.view.camera.axes().2;
-                    let pov = Pov::canonical_from_normal(back)
-                        .map_err(|e| self.message_error(&e.to_string()))?;
-                    section = rotate_section(section, pov);
+                    let plane = self.st().active_plane;
+                    let angles = self
+                        .document
+                        .active_plane()
+                        .frame()
+                        .turned_to(back)
+                        .map_err(|e| self.domain(&e.into()))?
+                        .angles();
+                    self.edit(Operation::SetPlaneAngles { plane, angles }, p)?;
                 }
                 if section != self.st().section {
                     self.edit(Operation::SetSection { section }, p)?;
                 }
-                Ok(section_json(&self.st().section))
+                Ok(section_json(self.st()))
             }
             "view.slice_through" => {
-                // Steps the slab through the model by its depth (ROADMAP §7 M3.5).
+                // Steps the active plane, and the slab on it, through the model by the slab's
+                // depth (ROADMAP §7 M3.5).
                 let steps = p.get("steps").and_then(Value::as_f64).unwrap_or(1.0);
-                let mut section = self.st().section.clone();
-                if section.depth <= 0.0 {
+                let depth = self.st().section.depth;
+                if depth <= 0.0 {
                     return Err(self.message_error("The slab needs a positive depth"));
                 }
-                section.height += steps * section.depth;
-                self.edit(Operation::SetSection { section }, p)?;
-                Ok(section_json(&self.st().section))
+                let plane = self.st().active_plane;
+                let frame = self.document.active_plane().frame();
+                let origin = frame.origin + frame.n * (steps * depth);
+                self.edit(Operation::SetPlaneOrigin { plane, origin }, p)?;
+                Ok(section_json(self.st()))
             }
-            "view.slab" => Ok(section_json(&self.st().section)),
+            "view.slab" => Ok(section_json(self.st())),
             "view.pick" => {
                 let at = p
                     .get("at")
@@ -1652,9 +1671,7 @@ impl Host {
                     Some(along) => {
                         let frame = self
                             .st()
-                            .soft
-                            .as_ref()
-                            .and_then(SoftSelection::frame)
+                            .soft_frame()
                             .or_else(|| self.st().tool_frame().frame())
                             .unwrap_or_else(|| self.document.active_plane().frame());
                         let dir = match along.as_str() {
@@ -2152,7 +2169,9 @@ impl Host {
                 file::save(&self.document, Path::new(&path), None)
                     .map_err(|e| self.file_error(&e))?;
                 self.document.mark_saved();
+                // The saved document's autosave goes; later edits autosave under a new key.
                 file::remove_autosave(&self.autosave_key);
+                self.autosave_key = file::autosave_key();
                 self.path = Some(path.clone());
                 Ok(json!({"path": path, "state_hash": self.document.state_hash()}))
             }
@@ -2454,13 +2473,13 @@ impl Host {
                 Ok(json!(self.document.parametric))
             }
             "selection.get" => Ok(self.selection_json()),
-            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json)),
+            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s))),
             "selection.set_soft" => {
                 let soft = self.soft_input(p)?;
                 if Some(&soft) != self.st().soft.as_ref() {
                     self.edit(Operation::SetSoftSelection { soft }, p)?;
                 }
-                Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json))
+                Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s)))
             }
             "selection.clear_soft" => {
                 if self.st().soft.is_some() {
@@ -2510,7 +2529,7 @@ impl Host {
                 self.pick(PickMethod::Query { text }, p)
             }
             "selection.slab" => {
-                let slab = sketch_doc::pick::SlabPick::of_section(&self.st().section)
+                let slab = sketch_doc::pick::SlabPick::of_section(self.st())
                     .ok_or_else(|| self.message_error("The slab needs a valid plane vector"))?;
                 let crossing = p.get("crossing").and_then(Value::as_bool).unwrap_or(false);
                 self.pick(PickMethod::Slab { slab, crossing }, p)
@@ -2532,6 +2551,25 @@ impl Host {
             }
             "selection.set_sticky" => {
                 self.document.selection.sticky = operator_param(p)?;
+                Ok(self.selection_json())
+            }
+            "selection.set_scope" => {
+                // In the section scope the slab is shown (Highlight when no mode shows it), so
+                // that what pointing can reach is visible.
+                let text: String = param(p, "scope")?;
+                let scope = sketch_doc::Scope::parse(&text)
+                    .ok_or_else(|| invalid_params("scope: free or in_section"))?;
+                if scope == sketch_doc::Scope::InSection
+                    && sketch_render::SectionMode::effective(
+                        &self.st().section.mode,
+                        self.st().section.isolate,
+                    ) == sketch_render::SectionMode::Off
+                {
+                    let mut section = self.st().section.clone();
+                    section.mode = "highlight".into();
+                    self.edit(Operation::SetSection { section }, p)?;
+                }
+                self.document.selection.scope = scope;
                 Ok(self.selection_json())
             }
             "selection.history" => Ok(json!(

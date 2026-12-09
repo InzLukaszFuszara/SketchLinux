@@ -13,7 +13,7 @@ settings.
 | Start a new document | ☰ → **New**, or Ctrl+N |
 | Open a document | ☰ → **Open…**, or Ctrl+O |
 | Open a recent document | ☰ → **Open recent** |
-| Open a sample | ☰ → **Open sample** |
+| Insert ready-made parts | **View** tab → **Library**, then drag a part into the 3D view |
 | Save | ☰ → **Save**, or Ctrl+S |
 | Save under another name | ☰ → **Save As…**, or Ctrl+Shift+S |
 
