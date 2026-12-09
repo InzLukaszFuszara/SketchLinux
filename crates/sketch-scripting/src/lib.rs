@@ -28,7 +28,7 @@ use sketch_doc::file::{self, FileError};
 use sketch_doc::{
     Construction, Distance, DocError, Document, DocumentState, EditReport, ElementRef, Filter,
     FrameSource, Id, Input, Kind, ObjectKind, Operation, Operator, PickMethod, PolyMesh, Section,
-    SelectionError, SetRecipe, SoftSelection, ToolFrame,
+    SelectionError, SetRecipe, ToolFrame,
 };
 
 use crate::view::{View, vec, viewport_param};
@@ -106,10 +106,6 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.undo_step",
     "selection.redo_step",
     "selection.edit_step",
-    "selection.set_soft",
-    "selection.soft",
-    "selection.soft_weights",
-    "selection.clear_soft",
     "set.create",
     "set.list",
     "set.elements",
@@ -359,6 +355,7 @@ fn tool_frame_json(f: &ToolFrame) -> Value {
     json!({
         "source": f.source.name(), "origin": f.origin.to_array(),
         "pov": [f.pov.x, f.pov.y, f.pov.z], "scale": f.scale, "locked": f.locked,
+        "angles": f.angles().map(|a| a.to_array()),
         "u": frame.map(|f| f.u.to_array()), "w": frame.map(|f| f.w.to_array()),
         "n": frame.map(|f| f.n.to_array()),
     })
@@ -377,55 +374,6 @@ fn section_json(st: &sketch_doc::DocumentState) -> Value {
         "pov": slab
             .and_then(|f| Pov::canonical_from_normal(f.frame.n).ok())
             .map(|p| [p.x, p.y, p.z]),
-    })
-}
-
-/// Soft-selection settings as JSON (ROADMAP §3.8).
-fn soft_json(st: &sketch_doc::DocumentState, s: &SoftSelection) -> Value {
-    let profile = serde_json::to_value(s.profile)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_lowercase));
-    // The falloff frame is the active plane's: its turn as angles and its axes.
-    let plane = &st.planes[&st.active_plane];
-    let f = plane.frame();
-    // The drawn radius rings: through the centre, or while a section is shown where the
-    // falloff cuts the active plane ([MATH-8.3]); each as its centre and radius in the
-    // ellipsoid's units (null where the plane misses it).
-    let shown = sketch_render::SectionMode::effective(&st.section.mode, st.section.isolate)
-        != sketch_render::SectionMode::Off;
-    let frame = s.frame_on(plane);
-    let ring = |r: f64| {
-        let points = if shown {
-            sketch_core::soft_ring_in_plane(&frame, s.radii, r, plane.origin, 4)
-        } else {
-            Some(sketch_core::soft_ring(&frame, s.radii, r, 4))
-        }?;
-        let centre = points[..4].iter().copied().sum::<DVec3>() / 4.0;
-        let a_u = if s.radii.x > 0.0 { s.radii.x } else { 1.0 };
-        Some(json!({"centre": centre.to_array(), "radius": (points[0] - centre).length() / a_u}))
-    };
-    json!({
-        "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
-        "profile": profile, "radii": s.radii.to_array(), "angles": plane.angles.to_array(),
-        "u": f.u.to_array(), "w": f.w.to_array(), "n": f.n.to_array(),
-        "rings": [ring(s.r_in), ring(s.r_out)],
-    })
-}
-
-/// A falloff profile by name.
-fn profile_param(name: &str) -> Result<sketch_core::Falloff, Value> {
-    use sketch_core::Falloff::*;
-    Ok(match name {
-        "smoothstep" => Smoothstep,
-        "cosine" => Cosine,
-        "gaussian" => Gaussian,
-        "linear" => Linear,
-        "constant" => Constant,
-        _ => {
-            return Err(invalid_params(
-                "profile must be smoothstep, cosine, gaussian, linear or constant",
-            ));
-        }
     })
 }
 
@@ -643,78 +591,6 @@ impl Host {
         v
     }
 
-    /// Soft-selection settings from RPC parameters, on top of the current ones. Radii are
-    /// millimetres, or texts with a unit or a percentage of the active plane's 100 %; the
-    /// centre is a point, a text such as `"0; 0; 3 m"`, or `"selection"` (the mean of the
-    /// selected vertices) — also the default the first time.
-    fn soft_input(&self, p: &Value) -> Result<SoftSelection, Value> {
-        let unit = self.st().unit;
-        let scale = self.document.active_plane().scale;
-        let first = self.st().soft.is_none();
-        let mut soft = self.st().soft.clone().unwrap_or_default();
-        let length = |key: &str| -> Result<Option<f64>, Value> {
-            match p.get(key) {
-                None | Some(Value::Null) => Ok(None),
-                Some(Value::String(t)) => parse_length_or_percent(t, unit, scale)
-                    .map(Some)
-                    .map_err(|_| invalid_params(&format!("{key}: e.g. 20 mm, 2 cm or 50 %"))),
-                Some(v) => v
-                    .as_f64()
-                    .map(Some)
-                    .ok_or_else(|| invalid_params(&format!("{key}: a length"))),
-            }
-        };
-        if let Some(r) = length("r_in")? {
-            soft.r_in = r;
-        }
-        if let Some(r) = length("r_out")? {
-            soft.r_out = r;
-        }
-        match p.get("centre") {
-            Some(Value::String(t)) if t == "selection" => {
-                soft.centre = self.selection_centre()?;
-            }
-            Some(v) => match construction_input(v, unit)? {
-                Input::Point(c) => soft.centre = c,
-                _ => return Err(invalid_params("centre: a point or \"selection\"")),
-            },
-            None if first => soft.centre = self.selection_centre().unwrap_or(DVec3::ZERO),
-            None => {}
-        }
-        if let Some(name) = p.get("profile").and_then(Value::as_str) {
-            soft.profile = profile_param(name)?;
-        }
-        if p.get("pov").is_some() {
-            // Like the section slab, the falloff takes its axes from the active plane.
-            return Err(invalid_params(
-                "the soft selection's frame is the active plane's: turn the plane instead",
-            ));
-        }
-        if p.get("radii").is_some() {
-            soft.radii = vec3(p, "radii")?;
-        }
-        if !soft.is_valid() {
-            return Err(self.message_error(
-                "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors",
-            ));
-        }
-        Ok(soft)
-    }
-
-    fn selection_centre(&self) -> Result<DVec3, Value> {
-        self.st()
-            .centre_of(
-                &self
-                    .document
-                    .selection
-                    .items()
-                    .iter()
-                    .copied()
-                    .collect::<Vec<_>>(),
-            )
-            .ok_or_else(|| self.message_error("Select something to centre the soft selection on"))
-    }
-
     /// The tool frame described by `tool_frame.set` parameters: `source` (default: the current
     /// one), `pov`, `origin`, `scale` (number or text), `pick` (a face, an edge, two or three
     /// points or vertices) and `locked`; values not given are kept.
@@ -727,7 +603,7 @@ impl Host {
             None if p.get("pick").is_some() => Some(FrameSource::Picked),
             None => None,
             Some(name) => Some(FrameSource::parse(name).ok_or_else(|| {
-                invalid_params("source must be plane, typed, picked, view or world")
+                invalid_params("source must be plane, selection, typed, picked, view or world")
             })?),
         };
         let mut frame = match source.unwrap_or(FrameSource::Typed) {
@@ -750,10 +626,24 @@ impl Host {
                 sketch_doc::construct::picked_tool_frame(st, current, &inputs)
                     .map_err(|e| self.domain(&e))?
             }
+            FrameSource::Selection => {
+                let items: Vec<ElementRef> =
+                    self.document.selection.items().iter().copied().collect();
+                current
+                    .at_selection(st, &items)
+                    .ok_or_else(|| self.message_error("Nothing selected"))?
+            }
             source => current.with_source(st, source),
         };
         if p.get("pov").is_some() {
             frame.pov = parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?;
+            frame.angles = None;
+        }
+        if p.get("angles").is_some() {
+            let angles = vec3(p, "angles")?;
+            frame = frame
+                .turned(angles)
+                .map_err(|e| self.domain(&DocError::Pov(e)))?;
         }
         if let Some(v) = p.get("origin").filter(|v| !v.is_null()) {
             frame.origin = match construction_input(v, unit)? {
@@ -780,7 +670,8 @@ impl Host {
         // A frame of the active plane with other values is a typed one.
         let plane = current.with_source(st, FrameSource::Plane);
         if frame.source == FrameSource::Plane
-            && (frame.origin, frame.pov, frame.scale) != (plane.origin, plane.pov, plane.scale)
+            && (frame.origin, frame.frame(), frame.scale)
+                != (plane.origin, plane.frame(), plane.scale)
         {
             frame.source = FrameSource::Typed;
         }
@@ -864,10 +755,17 @@ impl Host {
                 .and_then(Value::as_f64)
                 .ok_or_else(|| invalid_params(&format!("{key}: a number")))
         };
-        // `text`: what the Measurements box would hold for the tool.
+        // `text`: what the Measurements box would hold for the tool; `angle_unit` ("deg" or
+        // "rad", default degrees) is the unit of a bare angle.
         if let Some(text) = p.get("text").and_then(Value::as_str) {
             let tool = method.trim_start_matches("transform.");
-            return K::parse(tool, text, self.st().unit, frame).map_err(|m| self.message_error(m));
+            let angles = match p.get("angle_unit").and_then(Value::as_str) {
+                Some(u) => sketch_core::AngleUnit::from_symbol(u)
+                    .ok_or_else(|| invalid_params("angle_unit: \"deg\" or \"rad\""))?,
+                None => sketch_core::AngleUnit::Degree,
+            };
+            return K::parse(tool, text, self.st().unit, angles, frame)
+                .map_err(|m| self.message_error(m));
         }
         Ok(match method {
             "transform.move" => {
@@ -1264,7 +1162,13 @@ impl Host {
                 if let Some(locale) = p.get("locale").and_then(Value::as_str) {
                     self.locale = locale.into();
                 }
-                self.document = Document::new();
+                // `unit` (a symbol such as "cm"): the new document's unit, mm by default.
+                let unit = match p.get("unit").and_then(Value::as_str) {
+                    Some(u) => sketch_core::Unit::from_symbol(u)
+                        .ok_or_else(|| invalid_params("unit: a unit symbol, e.g. mm"))?,
+                    None => sketch_core::Unit::default(),
+                };
+                self.document = Document::in_unit(unit);
                 self.path = None;
                 self.autosave_key = file::autosave_key();
                 self.autosaved_at = 0;
@@ -1725,8 +1629,8 @@ impl Host {
                     Some(along) => {
                         let frame = self
                             .st()
-                            .soft_frame()
-                            .or_else(|| self.st().tool_frame().frame())
+                            .tool_frame()
+                            .frame()
                             .unwrap_or_else(|| self.document.active_plane().frame());
                         let dir = match along.as_str() {
                             Some("u") => frame.u,
@@ -2635,32 +2539,6 @@ impl Host {
                 Ok(json!(self.document.parametric))
             }
             "selection.get" => Ok(self.selection_json()),
-            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s))),
-            "selection.set_soft" => {
-                let soft = self.soft_input(p)?;
-                if Some(&soft) != self.st().soft.as_ref() {
-                    self.edit(Operation::SetSoftSelection { soft }, p)?;
-                }
-                Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s)))
-            }
-            "selection.clear_soft" => {
-                if self.st().soft.is_some() {
-                    self.edit(Operation::ClearSoftSelection, p)?;
-                }
-                Ok(Value::Null)
-            }
-            "selection.soft_weights" => {
-                let all = p.get("all").and_then(Value::as_bool).unwrap_or(false);
-                let items: Vec<ElementRef> = self.document.selection.items().iter().copied().collect();
-                let bodies = (!all && !items.is_empty()).then(|| self.st().bodies_of(&items));
-                Ok(json!(
-                    self.st()
-                        .soft_weights(bodies.as_ref())
-                        .into_iter()
-                        .map(|(e, w)| json!({"element": e, "weight": w}))
-                        .collect::<Vec<_>>()
-                ))
-            }
             "selection.pick" => {
                 let method = if p.get("elements").is_some() {
                     PickMethod::Elements {
@@ -2676,12 +2554,18 @@ impl Host {
                 let region: sketch_doc::Region = param(p, "region")?;
                 let vp = viewport_param(p);
                 self.view.sync(&self.document);
+                // With no filter a region takes the kinds All would: those selected, or objects.
+                let kinds = sketch_doc::pick::wide_kinds(
+                    self.st(),
+                    &self.document.selection.filter,
+                    self.document.selection.items(),
+                );
                 let elements = sketch_doc::pick::region_pick(
                     self.st(),
                     &self.view.camera,
                     [vp[0], vp[1]],
                     &region,
-                    &self.document.selection.filter,
+                    &sketch_doc::Filter::of(kinds),
                 );
                 let how = region.how().to_owned();
                 self.pick(PickMethod::Elements { elements, how }, p)
@@ -2716,20 +2600,21 @@ impl Host {
                 Ok(self.selection_json())
             }
             "selection.set_scope" => {
-                // In the section scope the slab is shown (Highlight when no mode shows it), so
-                // that what pointing can reach is visible.
+                // In the section scope the slab is isolated (shown alone, in Highlight when no
+                // mode shows it), so that what pointing can reach is all that is drawn. Going
+                // back to the free scope keeps the section as it is.
                 let text: String = param(p, "scope")?;
                 let scope = sketch_doc::Scope::parse(&text)
                     .ok_or_else(|| invalid_params("scope: free or in_section"))?;
-                if scope == sketch_doc::Scope::InSection
-                    && sketch_render::SectionMode::effective(
-                        &self.st().section.mode,
-                        self.st().section.isolate,
-                    ) == sketch_render::SectionMode::Off
-                {
+                if scope == sketch_doc::Scope::InSection {
                     let mut section = self.st().section.clone();
-                    section.mode = "highlight".into();
-                    self.edit(Operation::SetSection { section }, p)?;
+                    if section.mode == "off" {
+                        section.mode = "highlight".into();
+                    }
+                    section.isolate = true;
+                    if section != self.st().section {
+                        self.edit(Operation::SetSection { section }, p)?;
+                    }
                 }
                 self.document.selection.scope = scope;
                 Ok(self.selection_json())

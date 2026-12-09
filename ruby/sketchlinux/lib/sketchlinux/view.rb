@@ -118,10 +118,9 @@ module SketchLinux
     # Look of the view: `theme` :light or :dark, `horizon` true/false, `reduced_motion` true/false
     # (view changes jump instead of animating), `plane_grid` (the grid of the active plane) and
     # `gizmo` (the plane gizmo) true/false. Returns the current style with "background".
-    # `heat_map` shows or hides the soft selection's heat map and radius rings.
-    def style(theme: nil, horizon: nil, reduced_motion: nil, plane_grid: nil, gizmo: nil, heat_map: nil)
+    def style(theme: nil, horizon: nil, reduced_motion: nil, plane_grid: nil, gizmo: nil)
       params = { theme: theme&.to_s, horizon: horizon, reduced_motion: reduced_motion,
-                 plane_grid: plane_grid, gizmo: gizmo, heat_map: heat_map }.compact
+                 plane_grid: plane_grid, gizmo: gizmo }.compact
       @client.call("view.set_style", params)
     end
 
@@ -146,7 +145,7 @@ module SketchLinux
     end
 
     # Previews a move of the selection without applying it: `along` is :u, :w or :n of the
-    # soft selection's frame (the tool frame's without one) or a direction [x, y, z];
+    # tool frame or a direction [x, y, z];
     # `distance` is mm or a text such as "5 mm" or "10 %". Returns {#see_through}.
     def preview_move(along:, distance: 1.0)
       along = along.to_s if along.is_a?(Symbol)
@@ -158,7 +157,7 @@ module SketchLinux
 
     # What the see-through pass draws on top of the outer surfaces (ROADMAP §3.15): Hash with
     # "selected" (selection inside the slab), "elsewhere" (selected outside it), "affected"
-    # (points a tool works on, with "weight" and "moved"), "ghosts" (earlier slab positions)
+    # (points a previewed move takes along, with "weight" 1 and "moved"), "ghosts" (earlier slab positions)
     # and "preview" (the previewed move or nil). Marks have "element", "point" and "inside".
     def see_through = @client.call("view.see_through")
 

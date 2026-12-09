@@ -482,7 +482,7 @@ module SketchLinux
   # A locked frame keeps its values and scale when the tool changes; an unlocked one returns to
   # the active plane.
   class ToolFrame
-    SOURCES = %i[plane typed picked view world].freeze
+    SOURCES = %i[plane selection typed picked view world].freeze
 
     def initialize(client)
       @client = client
@@ -492,22 +492,30 @@ module SketchLinux
     def origin = state["origin"]
     def pov = state["pov"]
     def scale = state["scale"]
+    # The frame's turn about the world X, Y and Z axes in degrees, as a plane's.
+    def angles = state["angles"]
     def source = state["source"].to_sym
     def locked? = state["locked"]
     def u = state["u"]
     def w = state["w"]
     def normal = state["n"]
 
-    # Sets the frame: a source and optionally `pov`, `origin` (point or text), `scale` (mm or
-    # text such as "1 m") and `locked`. `pick:` takes a face, an edge, two or three points or
-    # vertices (references, see {Ref}, or points); two points also set the scale to their
-    # distance. The picked direction becomes the canonical POV.
+    # Sets the frame: a source and optionally `angles` (degrees about the world X, Y and Z
+    # axes, as a plane's), `pov`, `origin` (point or text), `scale` (mm or text such as "1 m")
+    # and `locked`. `pick:` takes a face, an edge, two or three points or vertices (references,
+    # see {Ref}, or points); two points also set the scale to their distance. The picked
+    # direction becomes the canonical POV. The source :selection puts the origin at the centre
+    # of the selection, with the active plane's turn.
     # @return [Hash] the new frame
-    def set(source: nil, pov: nil, origin: nil, scale: nil, pick: nil, locked: nil)
+    def set(source: nil, angles: nil, pov: nil, origin: nil, scale: nil, pick: nil, locked: nil)
       source = :picked if pick && source.nil?
       @client.call("tool_frame.set",
-                   { source: source&.to_s, pov: pov, origin: origin, scale: scale,
+                   { source: source&.to_s, angles: angles, pov: pov, origin: origin, scale: scale,
                      pick: pick && Array(pick), locked: locked }.compact)
+    end
+
+    def angles=(angles)
+      set(source: :typed, angles: angles)
     end
 
     def pick(*elements) = set(pick: elements)
@@ -581,7 +589,10 @@ module SketchLinux
 
     # Runs `tool` (:move, :rotate, :scale, :mirror, :array) with what the Measurements box
     # would hold, e.g. typed(:move, "0; 0; 50 mm"), typed(:rotate, "u 45"), typed(:array, "6; 360°").
-    def typed(tool, text, **options) = call("transform.#{tool}", { text: text }, options)
+    # A bare angle is in degrees, or in radians with `angle_unit: "rad"`.
+    def typed(tool, text, angle_unit: nil, **options)
+      call("transform.#{tool}", { text: text, angle_unit: angle_unit }.compact, options)
+    end
 
     # Where the transform gizmo of the Modify tab sits: Hash with "origin" (the centre of the
     # selection), the axes "u", "w", "n" and the arrows' "size" (mm).

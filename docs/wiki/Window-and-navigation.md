@@ -67,6 +67,7 @@ command of the window is in the palette, together with its shortcut.
 | Show the whole model | | Home, or **View → Zoom extents** |
 | Front, Right, Top, isometric view | Navigation cube | 1, 3, 7, 0 |
 | Perspective or parallel projection | **View → Parallel** | 5 |
+| Right-click (touchpad, touch screen) | Hold the left button still for a second | |
 
 - **Orbit about the point under the pointer.** When you start to orbit over the model, the
   point you grabbed stays where it is on the screen. Over empty space, the view orbits about
@@ -106,11 +107,12 @@ version 0.4). The default is the **Floor plan**. The presets are **Floor plan**,
 Type the position of the plane's origin as three lengths in the X, Y and Z fields of the tab,
 for example `0 mm`, `0 mm` and `1 cm` (`50 %` in a field is half the scale of 100 %), or as
 three percentages of the scale of 100 % in the Measurements box, for example `0; 0; 100` (100 mm
-up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the X °, Y ° and
-Z ° fields, for example `90; 0; 0` (standing up, facing −Y). Press Enter, or click **Apply**
-or **Turn**. The tab shows how much the plane is tilted.
+up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the angle fields,
+for example `90; 0; 0` (standing up, facing −Y), in degrees or radians as chosen next to
+them. Press Enter, or click **Apply** or **Turn**. Width and height take fractions too:
+`1/2 m; 3/4 m` or `½ m`.
 
-More about planes, named planes and the scale of 100 %: [[Sketch planes]].
+More about planes and named planes: [[Sketch planes]].
 
 ## Section views
 
@@ -122,14 +124,15 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **Highlight** | The slab is highlighted, the rest is dimmed |
 | **X-ray** | The model is see-through; the slab stays solid |
 | **Cut** | Everything above the slab is removed |
-| **Slab** | Only the slab is shown |
 
+**Isolate** next to the depth shows only the slab, whatever the mode.
 **Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
 it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
-tab or type it in the Measurements box, for example `4 mm`; move or turn the plane on the
+tab or type it in the Measurements box, for example `4 mm`; a new document's slab is one of
+its unit deep (1 mm, 1 cm, 1 in …); move or turn the plane on the
 **Plane** tab to move the slab.
 Parts that a section hides cannot be selected, and a click reaches what lies behind them:
-in **Cut** or **Slab** mode you can pick the inside of the model.
+in **Cut** mode or with **Isolate** on you can pick the inside of the model.
 
 Where a closed model is cut, the cut face is filled with blue and hatched with diagonal
 lines, so you can tell it apart without relying on colour. A model that is not closed (for
@@ -151,7 +154,7 @@ On top of the model SketchLinux draws what you are working on, even where the ou
 hides it. Hidden parts are drawn fainter and **dashed**, so you can tell them from the parts
 you see directly:
 
-- the **selection**, and the soft selection's heat map (see [[Selection]]);
+- the **selection** (see [[Selection]]);
 - the preview of a move: each point's path to where it would go;
 - **selected elsewhere**: once you work with the slab, selected points outside it are marked
   with a blue **diamond** instead of a square, so the points you picked at earlier slab
@@ -164,13 +167,15 @@ you see directly:
 
 A **section plane** keeps a cut through the model so you can come back to it. On the
 **Section** tab, **Add section plane** places one on the active plane, the one chosen on the
-**Plane** tab, and switches it on; the slab lies on the same plane. While a section plane is
-on and the section mode is **Off**, everything in front of the plane is hidden and the cut is filled with the blue hatched section
-fill, as in the **Cut** mode.
+**Plane** tab, and switches it on; it keeps the section slab, centred on the plane and
+reaching half the section depth to either side. While a section plane is on and the section
+mode is **Off**, only what lies in its slab is shown, on both sides of the plane, and both
+cuts are filled with the blue hatched section fill.
 
 **Slice into planes** cuts the whole model into section planes in one step, like the slices of
-a scan: parallel to the active plane, one section **Depth** apart and in step with the plane,
-from one end of the model to the other (at most 1000). None of them is switched on; switch the
+a scan: parallel to the active plane, one section **Depth** apart and in step with the plane;
+their slabs follow on from each other and cover the model from one end to the other, also
+where it ends between two planes (at most 1000). None of them is switched on; switch the
 one you want in the outliner. One Ctrl+Z removes the whole series.
 
 Every section plane remembers where it was made: its origin, the turn (angles) and size of the
@@ -192,8 +197,11 @@ Open ☰ → **Preferences** (Ctrl+,).
 
 - **General**: the default unit, the orbit style (free trackball or turntable), orbiting about
   the point under the pointer, and whether to show the welcome tour on the next start.
-- **Appearance**: the colour scheme. By default SketchLinux follows the light or dark style of
-  your desktop.
+- **Appearance**: the colour scheme (by default SketchLinux follows the light or dark style of
+  your desktop), the horizon, silhouettes, the floor grid with the axes, and the floor grid's
+  **spacing** and **size** (its whole width) in the document unit. Type a length such as
+  `50 mm` or `1/2 m` and press Enter; leave a field empty to let the grid follow the unit and
+  the model. The command palette opens this page with **Appearance**.
 - **Diagnostics**: the graphics card, the driver and how frames reach the screen. Use **Copy
   to clipboard** and paste the result into a bug report.
 

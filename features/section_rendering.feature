@@ -32,13 +32,13 @@ Feature: Section display modes highlight operations inside the object
 
   Scenario: The active operation is highlighted inside the object
     Given the section display mode is "x-ray"
-    And a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
+    And the points of the cylinder at height 50 mm are selected
     When I start moving the selection along the frame's N axis
-    Then the affected vertices should be drawn in the see-through highlight pass
-    And their highlight should show their soft-selection weights
+    Then the selected points should be drawn in the see-through highlight pass
+    And each should be shown 5 mm further along the frame's N axis
 
   Scenario: Ending the move preview leaves the model as it was
-    Given a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
+    Given the points of the cylinder at height 50 mm are selected
     And I start moving the selection along the frame's N axis
     When I end the move preview
     Then no move should be previewed
@@ -62,9 +62,9 @@ Feature: Section display modes highlight operations inside the object
     Then the slab at height 50 mm should be shown as a ghost
 
   @render
-  Scenario: The see-through pass draws the moved soft selection
+  Scenario: The see-through pass draws the moved selection
     Given the section display mode is "x-ray"
-    And a soft selection inside the slab with inner radius 5 mm and outer radius 15 mm
+    And the points of the cylinder at height 50 mm are selected
     When I start moving the selection along the frame's N axis
     Then the viewport should match the reference image "cylinder-see-through-move.png"
 

@@ -175,9 +175,6 @@ msgstr "Ukryj wszystko nad warstwą"
 msgid "Highlight the slab inside the object, dim the rest"
 msgstr "Podświetl warstwę wewnątrz obiektu, przyciemnij resztę"
 
-msgid "Horizontal (floor plan)"
-msgstr "Pozioma (plan podłogi)"
-
 msgid "Measurements"
 msgstr "Wymiary"
 
@@ -226,9 +223,6 @@ msgstr "Pokaż cały obiekt"
 msgid "Slab depth, e.g. 16 mm or 5/8\""
 msgstr "Głębokość warstwy, np. 16 mm albo 5/8\""
 
-msgid "Tilt"
-msgstr "Nachylenie"
-
 msgid "Units"
 msgstr "Jednostki"
 
@@ -267,12 +261,6 @@ msgstr "milimetry"
 
 msgid "mouse wheel"
 msgstr "kółko myszy"
-
-msgid "rising towards"
-msgstr "wznosi się w stronę"
-
-msgid "vertical"
-msgstr "pionowo"
 
 # Milestone M1: window, inspector, dialogs, navigation cube and selection.
 
@@ -383,9 +371,6 @@ msgstr "Odległość"
 
 msgid "Orientation (quaternion)"
 msgstr "Orientacja (kwaternion)"
-
-msgid "Vector"
-msgstr "Wektor"
 
 msgid "Vertex"
 msgstr "Wierzchołek"
@@ -949,24 +934,6 @@ msgstr "Zaznacz wszystko, co nie jest zaznaczone (Ctrl+I)"
 msgid "Invert the selection"
 msgstr "Odwróć zaznaczenie"
 
-msgid "Add one ring of neighbours (Ctrl+])"
-msgstr "Dodaj jeden pierścień sąsiadów (Ctrl+])"
-
-msgid "Grow the selection"
-msgstr "Powiększ zaznaczenie"
-
-msgid "Remove the outer ring (Ctrl+[)"
-msgstr "Usuń zewnętrzny pierścień (Ctrl+[)"
-
-msgid "Shrink the selection"
-msgstr "Zmniejsz zaznaczenie"
-
-msgid "Add everything connected"
-msgstr "Dodaj wszystko, co połączone"
-
-msgid "Select everything connected"
-msgstr "Zaznacz wszystko, co połączone"
-
 msgid "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)"
 msgstr "Zaznacz zapytaniem, np. face.area < 1 mm² (Ctrl+F)"
 
@@ -1144,18 +1111,6 @@ msgstr "Zmiana domyślnej skali"
 msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
 msgstr "Skala 100 % musi być dodatnią długością, np. 100 mm"
 
-msgid "Scale of 100 %"
-msgstr "Skala 100 %"
-
-msgid "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
-msgstr "Skala 100 %: długość, którą oznacza 100 % (dowolna jednostka, np. 2 m)"
-
-msgid "Metre presets of the scale of 100 %"
-msgstr "Gotowe skale 100 % w metrach"
-
-msgid "Vector length |V|"
-msgstr "Długość wektora |V|"
-
 msgid "The three points lie on one line"
 msgstr "Trzy punkty leżą na jednej prostej"
 
@@ -1300,12 +1255,6 @@ msgstr "Warstwa naprzód"
 msgid "Follow view"
 msgstr "Za widokiem"
 
-msgid "Select in slab"
-msgstr "Zaznacz w warstwie"
-
-msgid "Add everything inside the slab to the selection, with the filter"
-msgstr "Dodaj do zaznaczenia wszystko wewnątrz warstwy, z filtrem"
-
 msgid "Slab follows the view"
 msgstr "Warstwa za widokiem"
 
@@ -1330,74 +1279,8 @@ msgstr "Głębokość warstwy nie może być ujemna"
 msgid "Change soft selection"
 msgstr "Zmień miękkie zaznaczenie"
 
-msgid "Soft selection needs 0 ≤ inner radius ≤ outer radius and positive axis factors"
-msgstr "Miękkie zaznaczenie wymaga 0 ≤ promień wewnętrzny ≤ promień zewnętrzny i dodatnich współczynników osi"
-
-msgid "Select something to centre the soft selection on"
-msgstr "Zaznacz coś, aby wyśrodkować na tym miękkie zaznaczenie"
-
-msgid "Smoothstep"
-msgstr "Gładki krok"
-
-msgid "Cosine"
-msgstr "Cosinus"
-
-msgid "Gaussian"
-msgstr "Gaussa"
-
-msgid "Linear"
-msgstr "Liniowy"
-
-msgid "Constant"
-msgstr "Stały"
-
-msgid "No effect"
-msgstr "Brak wpływu"
-
-msgid "Full strength"
-msgstr "Pełna siła"
-
-msgid "Heat map legend"
-msgstr "Legenda mapy cieplnej"
-
-msgid "Soft"
-msgstr "Miękkie"
-
-msgid "Turn the soft selection on or off: moves fade with the distance from the centre; the heat map shows the weights and the radius rings can be dragged"
-msgstr "Włącz lub wyłącz miękkie zaznaczenie: przesunięcia słabną wraz z odległością od środka; mapa cieplna pokazuje wagi, a pierścienie promieni można przeciągać"
-
-msgid "Inner radius: full strength inside, e.g. 10 mm or 5 % (Enter)"
-msgstr "Promień wewnętrzny: pełna siła w środku, np. 10 mm lub 5 % (Enter)"
-
-msgid "Outer radius: no effect beyond, e.g. 3 cm or 25 % (Enter)"
-msgstr "Promień zewnętrzny: brak wpływu dalej, np. 3 cm lub 25 % (Enter)"
-
-msgid "Inner radius"
-msgstr "Promień wewnętrzny"
-
-msgid "Outer radius"
-msgstr "Promień zewnętrzny"
-
-msgid "How the strength fades between the radii"
-msgstr "Jak siła zanika między promieniami"
-
-msgid "Falloff profile"
-msgstr "Profil zaniku"
-
-msgid "Centre"
-msgstr "Środek"
-
-msgid "Centre the soft selection on the selection"
-msgstr "Wyśrodkuj miękkie zaznaczenie na zaznaczeniu"
-
 msgid "Inner"
 msgstr "Wewn."
-
-msgid "Outer"
-msgstr "Zewn."
-
-msgid "Soft selection"
-msgstr "Miękkie zaznaczenie"
 
 # Milestone M3.8: section planes.
 
@@ -1469,14 +1352,11 @@ msgstr "Kopia"
 msgid "Copy the selection in a row or a circle: type count; spacing or count; angle°"
 msgstr "Kopiuj zaznaczenie w rzędzie lub po okręgu: wpisz liczbę; odstęp albo liczbę; kąt°"
 
-msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
-msgstr "Wpisz przesunięcie jako u; w; n, np. 0; 0; 50 mm, albo V dla wektora układu"
-
 msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 msgstr "Wpisz współczynnik skali, np. 2, albo trzy współczynniki u; w; n, np. 2; 1; 1"
 
-msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
-msgstr "Wpisz kąt w stopniach, np. 90, albo oś i kąt, np. u 45"
+msgid "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45"
+msgstr "Wpisz kąt, np. 90° albo 1,57 rad, albo oś i kąt, np. u 45"
 
 msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
 msgstr "Wpisz szyk jako liczbę; odstęp, np. 5; 20 mm, albo liczbę; kąt, np. 6; 360°"
@@ -1490,9 +1370,6 @@ msgstr "Układ"
 msgid "Keep the original and transform a copy with new ids"
 msgstr "Zachowaj oryginał i przekształć kopię z nowymi identyfikatorami"
 
-msgid "Keep the tool frame and its scale when you switch tools"
-msgstr "Zachowaj układ narzędzia i jego skalę przy zmianie narzędzia"
-
 msgid "Linear array"
 msgstr "Szyk liniowy"
 
@@ -1502,17 +1379,11 @@ msgstr "Zablokuj"
 msgid "Mirror"
 msgstr "Odbij"
 
-msgid "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
-msgstr "Odbij zaznaczenie względem płaszczyzny U–W układu: naciśnij Enter w polu Wymiary"
-
 msgid "Modify"
 msgstr "Modyfikuj"
 
 msgid "_Modify"
 msgstr "_Modyfikuj"
-
-msgid "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
-msgstr "Przesuń zaznaczenie wzdłuż U, W lub N albo o wektor układu: wpisz u; w; n lub V"
 
 msgid "Only whole objects can be copied"
 msgstr "Kopiować można tylko całe obiekty"
@@ -1528,9 +1399,6 @@ msgstr "Obróć zaznaczenie wokół N przez początek układu: wpisz kąt albo u
 
 msgid "Scale"
 msgstr "Skaluj"
-
-msgid "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
-msgstr "Skala 100 % układu narzędzia, np. 1 m (Enter)"
 
 msgid "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
 msgstr "Skaluj zaznaczenie względem początku układu: wpisz współczynnik albo współczynniki u; w; n"
@@ -1553,32 +1421,14 @@ msgstr "Widok nie ma kierunku"
 msgid "Tool frame"
 msgstr "Układ narzędzia"
 
-msgid "Tool frame origin"
-msgstr "Początek układu narzędzia"
-
-msgid "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
-msgstr "Początek układu narzędzia: x; y; z, np. 0; 0; 50 mm (Enter)"
-
-msgid "Tool frame scale of 100 %"
-msgstr "Skala 100 % układu narzędzia"
-
 msgid "Tool frame source"
 msgstr "Źródło układu narzędzia"
-
-msgid "Tool frame vector"
-msgstr "Wektor układu narzędzia"
-
-msgid "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
-msgstr "Wektor układu narzędzia: x; y; z w %, np. 0; 0; 100 (Enter)"
 
 msgid "Tools"
 msgstr "Narzędzia"
 
 msgid "Typed"
 msgstr "Wpisany"
-
-msgid "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
-msgstr "Skąd pochodzi układ narzędzia: aktywna płaszczyzna, wpisany wektor, zaznaczona ściana, krawędź lub wierzchołki, widok albo świat"
 
 msgid "World"
 msgstr "Świat"
@@ -2271,3 +2121,63 @@ msgstr "Nic z zaznaczenia nie sięga do przekroju"
 
 msgid "{} slice"
 msgstr "{} – wycinek"
+
+msgid "degrees"
+msgstr "stopnie"
+
+msgid "radians"
+msgstr "radiany"
+
+msgid "Unit of the angles you type and see"
+msgstr "Jednostka wpisywanych i wyświetlanych kątów"
+
+msgid "Angle unit"
+msgstr "Jednostka kąta"
+
+msgid "Enter three angles, e.g. 0; 45; 0"
+msgstr "Wpisz trzy kąty, np. 0; 45; 0"
+
+msgid "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"
+msgstr "Skąd pochodzi układ narzędzia: aktywna płaszczyzna, środek zaznaczenia, wpisane wartości, zaznaczona ściana, krawędź lub wierzchołki, widok albo świat"
+
+msgid "Position of the tool frame's origin in the active unit, along"
+msgstr "Położenie początku układu narzędzia w aktywnej jednostce, wzdłuż"
+
+msgid "Tool frame position"
+msgstr "Położenie układu narzędzia"
+
+msgid "Angle of the tool frame about its origin, turning about the world axis"
+msgstr "Kąt układu narzędzia wokół jego początku, obrót wokół osi świata"
+
+msgid "Tool frame angle"
+msgstr "Kąt układu narzędzia"
+
+msgid "Type u; w; n to move the tool frame"
+msgstr "Wpisz u; w; n, aby przesunąć układ narzędzia"
+
+msgid "Move the selection along U, W or N: type u; w; n"
+msgstr "Przesuń zaznaczenie wzdłuż U, W lub N: wpisz u; w; n"
+
+msgid "Mirror the selection across the tool frame's U–W plane"
+msgstr "Odbij zaznaczenie względem płaszczyzny U–W układu narzędzia"
+
+msgid "count; spacing for a row along U, or count; angle° for a circle about N (Enter)"
+msgstr "liczba; odstęp dla rzędu wzdłuż U albo liczba; kąt° dla okręgu wokół N (Enter)"
+
+msgid "Array count and step"
+msgstr "Liczba i krok szyku"
+
+msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm"
+msgstr "Wpisz przesunięcie jako u; w; n, np. 0; 0; 50 mm"
+
+msgid "Keep the tool frame when you switch tools"
+msgstr "Zachowaj układ narzędzia przy zmianie narzędzia"
+
+msgid "Floor grid spacing"
+msgstr "Odstęp siatki podłogi"
+
+msgid "Floor grid size"
+msgstr "Rozmiar siatki podłogi"
+
+msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
+msgstr "Długość, np. 10 mm lub 1/2 m, zatwierdzana klawiszem Enter; puste pole dopasowuje siatkę do modelu i jednostki"

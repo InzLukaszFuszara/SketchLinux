@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::document::{Document, Timeline};
 use crate::model::DocumentState;
+use crate::ops::Operation;
 use crate::polymesh::PolyMesh;
 
 /// The format version written by this build.
@@ -291,11 +292,32 @@ fn v3_to_v4(file: &mut DocumentFile) -> Result<(), FileError> {
 }
 
 /// Version 5 lets a transform in the timeline cut the section slab out first (`cut`, ROADMAP
-/// §3.15 *Transforms in the section*). Older files hold no such transform and need no change;
-/// the version is raised so that older builds refuse files with cuts instead of moving whole
-/// bodies where only their slices were moved.
+/// §3.15 *Transforms in the section*); the version is raised so that older builds refuse files
+/// with cuts instead of moving whole bodies where only their slices were moved. It also has no
+/// soft selection: the soft-selection settings of the document are ignored when it is read, and
+/// the features that changed them are dropped from the timeline after the migrations
+/// ([`drop_soft_selection`]).
 fn v4_to_v5(_file: &mut DocumentFile) -> Result<(), FileError> {
     Ok(())
+}
+
+/// Drops the soft-selection features from the timeline, keeping the roll-back marker after the
+/// same features as before. Run for every file: builds made while version 5 was being written
+/// could still record them.
+fn drop_soft_selection(file: &mut DocumentFile) {
+    let t = &mut file.timeline;
+    let soft = |op: &Operation| {
+        matches!(
+            op,
+            Operation::SetSoftSelection { .. } | Operation::ClearSoftSelection
+        )
+    };
+    let before = t.features[..t.marker.min(t.features.len())]
+        .iter()
+        .filter(|f| soft(&f.op))
+        .count();
+    t.marker = t.marker.saturating_sub(before);
+    t.features.retain(|f| !soft(&f.op));
 }
 
 /// Fails if a scale is still unset after the migrations (a damaged version 1 file).
@@ -355,6 +377,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, FileError> {
     for step in &MIGRATIONS[manifest.format_version as usize..] {
         step(&mut file)?;
     }
+    drop_soft_selection(&mut file);
     check_scales(&file)?;
     // A version 4 file whose section plane lacks its turn or depth is damaged.
     if file

@@ -234,14 +234,9 @@ pub fn parse_number(text: &str) -> Option<f64> {
     t.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// Parses an angle in degrees, with an optional `°` or `deg`.
+/// Parses an angle in degrees, with an optional `°` or `deg` (or `rad` for radians).
 pub fn parse_angle(text: &str) -> Option<f64> {
-    let t = text.trim();
-    let t = t
-        .strip_suffix('°')
-        .or_else(|| t.strip_suffix("deg"))
-        .unwrap_or(t);
-    parse_number(t)
+    crate::units::parse_angle_in(text, crate::units::AngleUnit::Degree)
 }
 
 /// Splits an optional leading axis name off an entry: `u 45` → (`U`, `45`).

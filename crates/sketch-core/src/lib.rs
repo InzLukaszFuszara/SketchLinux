@@ -33,7 +33,7 @@ pub use pov::{
 };
 pub use slab::{Slab, SlabMode};
 pub use toolframe::{Axis, FrameEntry, TransformError};
-pub use units::{Unit, UnitError};
+pub use units::{AngleUnit, Unit, UnitError};
 
 /// Lengths below this value (in model units, millimetres) are treated as zero.
 pub const EPSILON: f64 = 1e-12;

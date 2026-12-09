@@ -614,8 +614,10 @@ Rules:
 - **Section plane series** — *Slice into planes* adds section planes through the whole model in
   one step, parallel to the active plane, one slab depth `D` apart and in step with it: with the
   model spanning `lo … hi` along the plane's normal `N` from its origin `o`,
-  `t_k = k·D` for every whole `k` with `lo ≤ k·D ≤ hi`, the planes through `o + t_k·N`
-  `[MATH-15.3]` (at most 1000). Every section plane records the full turn and size of the
+  `t_k = k·D` for every whole `k` whose slab `k·D − D/2 … k·D + D/2` overlaps the span,
+  `⌊lo/D − ½⌋ + 1 ≤ k ≤ ⌈hi/D + ½⌉ − 1` (a flat model on the border of two slabs gets the
+  one above), the planes through `o + t_k·N` `[MATH-15.3]` (at most 1000), so their slabs
+  cover the whole model. Every section plane records the full turn and size of the
   plane it was made on and the slab depth (format version 4).
 - **Transforms in the section** — in the section scope, Move, Rotate, Scale and Mirror first cut
   the slab out of the bodies that hold the selection and change only that slice. Each body is
@@ -1225,11 +1227,14 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       screen-reader announcement of the section mode and the slab; colour-blind-safe section
       fill (Okabe–Ito blue next to the orange highlight) with hatching and outlines;
       frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
-- [x] **Section planes** (cut view, section fill, outline export as polylines and SVG; switched
-      on and off in the outliner; export as curves on the plane follows with curves in M4)
+- [x] **Section planes** (slab view: a plane switched on shows only its section slab, both
+      sides of it `[MATH-4.1]`, with the section fill; outline export as polylines and SVG;
+      switched on and off in the outliner; export as curves on the plane follows with curves
+      in M4); a new document's slab is one of its unit deep
 - [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
-      the POV frame with ellipsoid radii, heat map, on-canvas radius rings (the soft selection
-      carries its own POV until the tool frame arrives)
+      the POV frame with ellipsoid radii (the math stays in `sketch-core`; the soft selection
+      with its heat map and radius rings was taken out of the window and the scripting API in
+      0.3.4, until a tool deforms the model with it)
 - [x] **Tool frame** (§3.13): shared widget, sources (plane, typed, picked geometry, view, world),
       canonical POV `[MATH-13.1]`, gizmo, frame lock, `u; w; n` and `pov` input in the Measurements box
 - [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)

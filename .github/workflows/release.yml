@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 0.3.2"
+        description: "Version to release, e.g. 0.3.4"
         required: true
-        default: "0.3.2"
+        default: "0.3.4"
       prerelease:
         description: "Mark as pre-release"
         type: boolean

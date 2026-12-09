@@ -101,3 +101,35 @@ end
 When("I set the tool frame scale to {string}") do |text|
   doc.tool_frame.scale = text
 end
+
+Given("a box {string} of {int} mm at \\({float}, {float}, {float})") do |name, size, x, y, z|
+  @boxes ||= {}
+  @boxes[name] = doc.add_box(size: [size, size, size], min: [x, y, z], name: name)
+end
+
+When("I select the box {string}") do |name|
+  doc.selection.pick([@boxes.fetch(name).ref], operator: :replace)
+end
+
+When("I take the selection as the tool frame source") do
+  doc.tool_frame.set(source: :selection)
+end
+
+Then("taking the selection as the tool frame source should fail with {string}") do |message|
+  expect { doc.tool_frame.set(source: :selection) }
+    .to raise_error(SketchLinux::ApiError) { expect(_1.message_id).to eq(message) }
+end
+
+When("I turn the tool frame to {float}°, {float}° and {float}°") do |x, y, z|
+  doc.tool_frame.angles = [x, y, z]
+end
+
+Then("the tool frame angles should be {float}°, {float}° and {float}°") do |x, y, z|
+  doc.tool_frame.angles.zip([x, y, z]).each { |a, b| expect(a).to be_within(1e-9).of(b) }
+end
+
+Then("the tool frame normal should lie in the floor plan") do
+  normal = doc.tool_frame.normal
+  expect(normal[2]).to be_within(1e-9).of(0)
+  expect(Math.sqrt(normal.sum { _1 * _1 })).to be_within(1e-9).of(1)
+end

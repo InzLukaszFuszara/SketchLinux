@@ -124,63 +124,11 @@ module SketchLinux
 
     def state = @client.call("selection.get")
 
-    # @return [SoftFalloff] the soft-selection falloff of the document
-    def soft = SoftFalloff.new(@client)
-
     private
 
     def method_pick(method, operator) = call("selection.pick", { method: method, operator: operator&.to_s })
 
     def call(method, params = nil) = @client.call(method, params&.compact)
-  end
-
-  # Soft-selection falloff (ROADMAP §3.8): full strength within the inner radius of the centre,
-  # fading to nothing at the outer radius, with optional ellipsoid factors along the U, W and N
-  # axes of the active plane (turn the plane to turn the falloff). Changing it is one undoable
-  # step on the timeline.
-  class SoftFalloff
-    PROFILES = %i[smoothstep cosine gaussian linear constant].freeze
-
-    def initialize(client)
-      @client = client
-    end
-
-    # Changes the given settings and keeps the others. Radii are millimetres or texts such as
-    # "2 cm" or "50 %" (of the active plane's 100 %); the centre is a point, a text such as
-    # "0; 0; 3 m", or :selection (the mean of the selected vertices).
-    # @return [Hash] the new settings
-    def set(center: nil, r_in: nil, r_out: nil, profile: nil, radii: nil)
-      centre = center == :selection ? "selection" : center
-      @client.call("selection.set_soft",
-                   { centre: centre, r_in: r_in, r_out: r_out, profile: profile&.to_s, radii: radii }.compact)
-    end
-
-    # Turns the soft selection off (one undoable step): moves are rigid again. Setting any
-    # value turns it on again.
-    def clear = @client.call("selection.clear_soft")
-
-    # @return [Hash, nil] "centre", "r_in", "r_out", "profile", "radii", and the active plane's
-    #   "angles" and axes "u", "w", "n" the falloff is measured along (nil until set)
-    def state = @client.call("selection.soft")
-    def set? = !state.nil?
-    def center = state&.fetch("centre")
-    def r_in = state&.fetch("r_in")
-    def r_out = state&.fetch("r_out")
-    def profile = state&.fetch("profile")&.to_sym
-    def axes = state&.values_at("u", "w", "n")
-    def radii = state&.fetch("radii")
-
-    # @return [Array<Hash, nil>, nil] the drawn inner and outer rings, each "centre" and
-    #   "radius" (in the first axis' units): through the centre, or while a section is shown
-    #   where the falloff cuts the active plane (nil where the plane misses it)
-    def rings = state&.fetch("rings")
-
-    # Weights of the vertices of the bodies holding the selection (every body when nothing is
-    # selected, or with all: true), zero weights included.
-    # @return [Hash{Hash => Float}] vertex reference → weight
-    def weights(all: false)
-      @client.call("selection.soft_weights", { all: all }).to_h { [_1["element"], _1["weight"]] }
-    end
   end
 
   # A named selection set: static ids or a live recipe (ROADMAP §3.4).

@@ -174,3 +174,73 @@ Then("exactly the points outside the slab should be selected") do
   inside = points_in_slab
   expect(doc.selection.items).to match_array(cylinder_points.keys - inside)
 end
+
+# What the view shows limits the free scope (ROADMAP §3.4, §3.15).
+Then("the slab should be isolated") do
+  expect(doc.view.slab.isolate?).to be(true)
+end
+
+When("I show the whole model") do
+  doc.view.section_mode = "off"
+  doc.view.slab.isolate = false
+  doc.section_planes.each { _1.active = false } if doc.section_planes.any?(&:active?)
+end
+
+def points_between(lo, hi)
+  cylinder_points.select { |_, p| p[2].between?(lo - 1e-9, hi + 1e-9) }.keys
+end
+
+Then("exactly the points in the slab should be selected") do
+  expect(points_in_slab).not_to be_empty
+  expect(doc.selection.items).to match_array(points_in_slab)
+end
+
+Then("exactly the points up to height {float} mm should be selected") do |h|
+  expect(doc.selection.items).to match_array(points_between(-Float::INFINITY, h))
+end
+
+Then("exactly the points above height {float} mm should be selected") do |h|
+  expected = cylinder_points.keys - points_between(-Float::INFINITY, h)
+  expect(expected).not_to be_empty
+  expect(doc.selection.items).to match_array(expected)
+end
+
+Then("no point should be selected") do
+  expect(doc.selection.items).to be_empty
+end
+
+When("I add all points the scope reaches") do
+  doc.selection.filter = [:vertex]
+  doc.selection.all(operator: :add)
+end
+
+Then("the selected points should lie at heights from {float} mm to {float} mm and from {float} mm to {float} mm") do |a, b, c, d|
+  expected = points_between(a, b) + points_between(c, d)
+  expect(points_between(a, b)).not_to be_empty
+  expect(points_between(c, d)).not_to be_empty
+  expect(doc.selection.items).to match_array(expected)
+end
+
+Given("a box tagged {string} that is hidden") do |name|
+  @hidden_box = doc.add_box(min: [100, 0, 0], size: [10, 10, 10], name: "Hidden box")
+  tag = doc.create_tag(name)
+  @hidden_box.tags = [tag]
+  tag.visible = false
+end
+
+Then("only points of the cylinder should be selected") do
+  expect(doc.selection.items).to match_array(cylinder_points.keys)
+end
+
+Given("nothing is selected and no kind is filtered") do
+  doc.selection.filter = []
+  doc.selection.clear
+end
+
+When("I drag a box over the whole view") do
+  doc.selection.region(rect: [[0, 0], [800, 600]])
+end
+
+Then("the selection should be the cylinder object") do
+  expect(doc.selection.items).to eq([SketchLinux::Ref.object(101)])
+end

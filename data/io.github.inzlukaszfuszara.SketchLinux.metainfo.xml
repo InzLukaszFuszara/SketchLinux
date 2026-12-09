@@ -31,6 +31,21 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.3.4" date="2026-12-09" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.4</url>
+      <description>
+        <p>Transforms in the section and simpler tabs (milestone M3):</p>
+        <ul>
+          <li>In the section scope, tools cut the slice out and change only it</li>
+          <li>The selection reaches only what the 3D view shows</li>
+          <li>The tool frame is set by position and angles, also at the selection</li>
+          <li>Mirror and Array work at the press of a button</li>
+          <li>Angles in degrees or radians; lengths with fractions</li>
+          <li>The size of the floor grid can be set in the preferences</li>
+          <li>The soft selection is gone</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-09" type="development">
       <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.2</url>
       <description>
@@ -39,7 +54,6 @@
           <li>The transform gizmo moves, turns and scales the selection, with typed values</li>
           <li>A Delete tool removes selected vertices, edges, faces and objects</li>
           <li>Groups fold in the outliner</li>
-          <li>In the section scope, tools cut the slice out and change only it</li>
           <li>The model can be sliced into section planes in one step</li>
           <li>Section planes record the plane they were made on</li>
           <li>Transforms of large selections are fast</li>

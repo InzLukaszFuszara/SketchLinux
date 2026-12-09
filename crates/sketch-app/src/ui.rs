@@ -12,8 +12,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, gio};
-use sketch_core::units::{format_length, format_number, parse_length, parse_length_or_percent};
-use sketch_core::{CubeView, METRE_PRESETS, OrbitMode, PovEntry, StandardView, Unit};
+use sketch_core::units::{format_length, parse_length_or_percent};
+use sketch_core::{CubeView, OrbitMode, PovEntry, StandardView, Unit};
 use sketch_render::{SectionMode, Theme};
 
 use crate::APP_ID;
@@ -31,7 +31,6 @@ use sketch_doc::{Kind, Operator, PickMethod};
 
 mod modify;
 mod ribbon;
-mod soft;
 
 /// Translates a plural pair for a count.
 type Plural = dyn Fn(&str, &str, u64) -> String;
@@ -42,7 +41,7 @@ const CSS: &str = "
 .ribbon-arrow { min-width: 24px; padding: 0 2px; border-radius: 0; background: alpha(@window_bg_color, 0.92); }
 .ribbon-arrow:hover { background: mix(@window_bg_color, @window_fg_color, 0.08); }
 .ribbon-button { padding: 2px 8px; min-width: 52px; }
-.ribbon-icon { font-size: 20px; }
+.ribbon-icon { font-size: 20px; line-height: 24px; min-height: 24px; }
 .ribbon-group-title { font-size: 0.8em; opacity: 0.65; }
 .ribbon-field { min-width: 64px; }
 .welcome-symbol { font-size: 72px; opacity: 0.8; }
@@ -123,16 +122,21 @@ fn ribbon_toggle(icon: &str, caption: &str, tooltip: &str) -> gtk::ToggleButton 
     button
 }
 
-/// A ribbon group: controls in a row with a title underneath.
+/// A ribbon group: controls in a row with a title underneath. The rows of all groups end on
+/// the line above the titles and the ribbon buttons stand on it, so that their captions make
+/// one line across the window whatever else a group holds.
 fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
     let row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(2)
         .vexpand(true)
-        .valign(gtk::Align::Center)
+        .valign(gtk::Align::End)
         .halign(gtk::Align::Center)
         .build();
     for w in widgets {
+        if w.has_css_class("ribbon-button") {
+            w.set_valign(gtk::Align::End);
+        }
         row.append(*w);
     }
     let g = gtk::Box::builder()
@@ -166,6 +170,30 @@ fn page(tr: &dyn Fn(&str) -> String, groups: &[gtk::Box]) -> gtk::Overlay {
         p.append(g);
     }
     ribbon::scrolling(&p, tr)
+}
+
+/// A drop-down of the angle units (degrees, radians) for the Plane and Modify tabs.
+fn angle_unit_drop(t: &dyn Fn(&str) -> String, unit: sketch_core::AngleUnit) -> gtk::DropDown {
+    let names: Vec<String> = sketch_core::AngleUnit::ALL
+        .iter()
+        .map(|u| match u {
+            sketch_core::AngleUnit::Degree => format!("° — {}", t("degrees")),
+            sketch_core::AngleUnit::Radian => format!("rad — {}", t("radians")),
+        })
+        .collect();
+    let d = gtk::DropDown::builder()
+        .model(&strings(&names))
+        .tooltip_text(t("Unit of the angles you type and see"))
+        .valign(gtk::Align::Center)
+        .selected(
+            sketch_core::AngleUnit::ALL
+                .iter()
+                .position(|u| *u == unit)
+                .unwrap_or(0) as u32,
+        )
+        .build();
+    crate::a11y::name(&d, &t("Angle unit"));
+    d
 }
 
 fn labelled_entry(label: &str, entry: &gtk::Entry) -> gtk::Widget {
@@ -242,6 +270,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 st.horizon = s.horizon;
                 st.silhouettes = s.silhouettes;
                 st.grid = s.grid;
+                st.grid_spacing = s.grid_spacing;
+                st.grid_size = s.grid_size;
                 st.orbit_about_cursor = s.orbit_about_cursor;
                 st.theme = if sm.is_dark() {
                     Theme::Dark
@@ -428,10 +458,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .map(|axis| {
             axis_field(
                 format!(
-                    "{} {axis} [°] (Enter)",
+                    "{} {axis} (Enter)",
                     t("Angle of the plane about its origin, turning about the world axis")
                 ),
-                format!("{} {axis} °", t("Angle")),
+                format!("{} {axis}", t("Angle")),
             )
         })
         .collect();
@@ -443,7 +473,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             t("Turn the plane by the typed angles: about X, then Y, then Z")
         ),
     );
-    let tilt_label = gtk::Label::builder().xalign(0.0).width_chars(28).build();
     let presets: Vec<(glam::DVec3, &str, &str, String)> = vec![
         (glam::DVec3::ZERO, "▭", "floor", t("Floor plan")),
         (glam::DVec3::new(90.0, 0.0, 0.0), "▯", "front", t("Front")),
@@ -470,40 +499,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .collect();
     let mut angle_widgets: Vec<gtk::Widget> = angle_fields
         .iter()
-        .zip(["X °", "Y °", "Z °"])
+        .zip(["X", "Y", "Z"])
         .map(|(e, l)| labelled_entry(l, e))
         .collect();
     angle_widgets.push(apply_angles.clone().upcast());
-    // Scale of 100 % (ROADMAP §3.1): a length in any unit, with metre presets.
-    let scale_entry = gtk::Entry::builder()
-        .width_chars(9)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t(
-            "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)",
-        ))
-        .build();
-    scale_entry.update_property(&[gtk::accessible::Property::Label(&t("Scale of 100 %"))]);
-    let scale_menu = gio::Menu::new();
-    for (i, &mm) in METRE_PRESETS.iter().enumerate() {
-        scale_menu.append(
-            Some(&format_length(mm, Unit::Metre, 1, comma)),
-            Some(&format!("win.scale-preset-{i}")),
-        );
-    }
-    let scale_presets = gtk::MenuButton::builder()
-        .icon_name("pan-down-symbolic")
-        .menu_model(&scale_menu)
-        .tooltip_text(t("Metre presets of the scale of 100 %"))
-        .valign(gtk::Align::End)
-        .build();
-    scale_presets.update_property(&[gtk::accessible::Property::Label(&t(
-        "Metre presets of the scale of 100 %",
-    ))]);
-    let scale_box = gtk::Box::builder().spacing(2).build();
-    scale_box.append(&labelled_entry("100 % =", &scale_entry));
-    scale_box.append(&scale_presets);
+    viewport.state.borrow_mut().angle_unit = settings.borrow().angle_unit;
+    let plane_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
+    angle_widgets.push(plane_angle_unit.clone().upcast());
     let mut vector_widgets: Vec<&gtk::Widget> = fields_box.iter().collect();
-    vector_widgets.push(scale_box.upcast_ref());
     vector_widgets.push(apply_pov.upcast_ref());
     // Origin, view and named planes (ROADMAP §7 M3.3).
     let origin_entry = gtk::Entry::builder()
@@ -621,14 +624,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .map(|b| b.upcast_ref::<gtk::Widget>())
                     .collect::<Vec<_>>(),
             ),
-            group(&t("Tilt"), &[tilt_label.upcast_ref()]),
         ],
     );
 
     // ---------------------------------------------------------------- Section tab
-    let mode_icons = ["○", "◐", "◌", "◒", "▤"];
+    let mode_icons = ["○", "◐", "◌", "◒"];
     let mut mode_buttons: Vec<gtk::ToggleButton> = Vec::new();
-    for (mode, icon) in SectionMode::ALL.iter().zip(mode_icons) {
+    for (mode, icon) in SECTION_MODES.iter().zip(mode_icons) {
         let b = ribbon_toggle(
             icon,
             &t(mode.name()),
@@ -673,15 +675,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &t("Turn the active plane and its slab to face the camera"),
     );
     follow_view.set_action_name(Some("win.slab-follow-view"));
-    let select_slab = ribbon_button(
-        "⬚",
-        &t("Select in slab"),
-        &format!(
-            "{} (Shift+S)",
-            t("Add everything inside the slab to the selection, with the filter")
-        ),
-    );
-    select_slab.set_action_name(Some("win.select-in-slab"));
     let add_section_plane = ribbon_button(
         "⊘",
         &t("Add section plane"),
@@ -717,7 +710,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     follow_view.upcast_ref(),
                 ],
             ),
-            group(&t("Pick"), &[select_slab.upcast_ref()]),
             group(
                 &t("Section planes"),
                 &[add_section_plane.upcast_ref(), section_series.upcast_ref()],
@@ -835,34 +827,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             "select-invert",
         ),
         (
-            "⊞",
-            "Grow",
-            "Add one ring of neighbours (Ctrl+])",
-            "select-grow",
-        ),
-        (
-            "⊟",
-            "Shrink",
-            "Remove the outer ring (Ctrl+[)",
-            "select-shrink",
-        ),
-        (
-            "⛓",
-            "Connected",
-            "Add everything connected",
-            "select-connected",
-        ),
-        (
             "?",
             "Query",
             "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)",
             "select-query",
-        ),
-        (
-            "✕",
-            "Delete",
-            "Delete the selected vertices, edges, faces and objects (Delete)",
-            "delete",
         ),
     ] {
         let b = ribbon_button(icon, &t(label), &t(tip));
@@ -898,13 +866,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
         });
     }
-    let soft_group = {
-        let toasts = toasts.clone();
-        let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
-        });
-        soft::soft_group(&viewport, &tt, comma, error)
-    };
     let select_page = page(
         &t,
         &[
@@ -928,22 +889,28 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .collect::<Vec<_>>(),
             ),
             group(&t("Region"), &[box_toggle.upcast_ref()]),
-            soft_group,
         ],
     );
 
     // ---------------------------------------------------------------- Modify tab
-    let (frame_group, frame_label, tools_group, copy_toggle) = {
+    let modify_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
+    let (frame_groups, frame_label, tools_group, copy_toggle) = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
             toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
         });
-        let (frame, label) = modify::frame_group(&viewport, &tt, comma, error.clone());
+        let (frames, label) =
+            modify::frame_groups(&viewport, &tt, comma, &modify_angle_unit, error.clone());
         let (tools, copy) = modify::tools_group(&viewport, &tt, error);
-        (frame, label, tools, copy)
+        (frames, label, tools, copy)
     };
     frame_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    let modify_page = page(&t, &[tools_group, frame_group]);
+    let modify_page = page(
+        &t,
+        &std::iter::once(tools_group)
+            .chain(frame_groups)
+            .collect::<Vec<_>>(),
+    );
 
     // ---------------------------------------------------------------- ribbon
     let stack = gtk::Stack::builder()
@@ -1244,12 +1211,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     // ---------------------------------------------------------------- synchronisation
     let sync = {
         let vp = viewport.clone();
-        let scale_entry = scale_entry.clone();
         let size_entry = size_entry.clone();
         let angle_fields = angle_fields.clone();
-        let (fields, tilt_label, plane_label, unit_label, section_label) = (
+        let (fields, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
-            tilt_label.clone(),
             plane_label.clone(),
             unit_label.clone(),
             section_label.clone(),
@@ -1269,7 +1234,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let st = vp.state.borrow();
             // Controls follow the document (undo, open, timeline edits) without re-applying.
             syncing.set(true);
-            if let Some(i) = SectionMode::ALL.iter().position(|m| *m == st.mode)
+            if let Some(i) = SECTION_MODES.iter().position(|m| *m == shown_mode(&st))
                 && !mode_buttons[i].is_active()
             {
                 mode_buttons[i].set_active(true);
@@ -1324,12 +1289,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let a = plane.angles;
             for (e, v) in angle_fields.iter().zip([a.x, a.y, a.z]) {
                 if !e.has_focus() {
-                    e.set_text(&format_number(v, 3, comma));
+                    e.set_text(&sketch_core::units::format_angle(
+                        v,
+                        st.angle_unit,
+                        3,
+                        comma,
+                    ));
                 }
                 e.remove_css_class("error");
             }
-            scale_entry.set_text(&format_length(st.plane_scale, st.unit, 3, comma));
-            scale_entry.remove_css_class("error");
             if !size_entry.has_focus() {
                 size_entry.set_text(&plane.size.map_or(String::new(), |s| {
                     format!(
@@ -1341,25 +1309,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
             size_entry.remove_css_class("error");
             let len = |v: f64| format_length(v, st.unit, 2, comma);
-            let tilt_text = match plane.pov().tilt().ok() {
-                Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
-                Some(tl) => {
-                    let dir = tl
-                        .rising_towards
-                        .map(|d| direction_name(d.x, d.y))
-                        .unwrap_or_else(|| tt("vertical"));
-                    format!(
-                        "{} {}°, {} {dir}",
-                        tt("Tilt"),
-                        format_number(tl.angle_deg, 1, comma),
-                        tt("rising towards")
-                    )
-                }
-                None => String::new(),
-            };
-            tilt_label.set_label(&tilt_text);
             let name = tt(&st.doc.active_plane().name);
-            let deg = |v: f64| format!("{}°", format_number(v, 2, comma));
+            let deg = |v: f64| sketch_core::units::format_angle(v, st.angle_unit, 2, comma);
             plane_label.set_label(&format!(
                 "{}: {name} ({}; {}; {} · {}; {}; {})",
                 tt("Plane"),
@@ -1375,7 +1326,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
             let section = &st.doc.state().section;
             syncing.set(true);
-            isolate_toggle.set_active(section.isolate);
+            // A document stored in the Slab mode isolates (the tab offers Isolate for it).
+            isolate_toggle.set_active(section.isolate || section.mode == "slab");
             syncing.set(false);
         })
     };
@@ -1489,13 +1441,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 .map(|e| e.text().to_string())
                 .collect::<Vec<_>>()
                 .join(";");
-            let r = match sketch_core::parse_angles(&text) {
+            let angle_unit = vp.state.borrow().angle_unit;
+            let r = match sketch_core::units::parse_angles_in(&text, angle_unit) {
                 Some(a) => vp
                     .state
                     .borrow_mut()
-                    .set_plane_angles(a)
+                    .set_plane_angles(glam::DVec3::from(a))
                     .map_err(|e| e.message_id().to_owned()),
-                None => Err("Enter three angles in degrees, e.g. 0; 45; 0".to_owned()),
+                None => Err("Enter three angles, e.g. 0; 45; 0".to_owned()),
             };
             match r {
                 Ok(()) => {
@@ -1703,43 +1656,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         });
     }
 
-    // Scale of 100 %: "2 m", "3' 6\"", "100 % = 2 m" or "scale 2 m".
-    {
-        let (vp, sync, show_error, tt) = (
-            viewport.clone(),
-            sync.clone(),
-            show_error.clone(),
-            tt.clone(),
-        );
-        scale_entry.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            let text = e.text().to_string();
-            let scale = if text.contains('%') || text.trim().chars().any(char::is_alphabetic) {
-                PovEntry::parse(&text, unit)
-                    .ok()
-                    .and_then(|entry| entry.scale)
-            } else {
-                None
-            }
-            .or_else(|| parse_length(&text, unit).ok());
-            let result = match scale {
-                Some(mm) => vp.state.borrow_mut().set_plane_scale(mm),
-                None => Err(sketch_doc::DocError::Pov(sketch_core::PovError::Scale)),
-            };
-            match result {
-                Ok(()) => {
-                    sync();
-                    vp.refresh();
-                    vp.notify_document();
-                }
-                Err(err) => {
-                    e.add_css_class("error");
-                    show_error(tt(err.message_id()));
-                }
-            }
-        });
-    }
-
     // Slab depth with units.
     {
         let entry = depth_entry.clone();
@@ -1785,17 +1701,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let tool = vp.state.borrow().tool.clone();
             let for_frame = matches!(
                 sketch_core::FrameEntry::parse(&text, vp.state.borrow().unit, 1.0),
-                Ok(sketch_core::FrameEntry::Pov(_)
-                    | sketch_core::FrameEntry::Scale(_)
-                    | sketch_core::FrameEntry::Origin(_))
+                Ok(sketch_core::FrameEntry::Origin(_))
             );
             if on_modify && tool != "select" && !for_frame {
                 // A transform tool: the value is its amount in the tool frame (ROADMAP §3.13).
-                let (unit, frame) = {
+                let (unit, angles, frame) = {
                     let st = vp.state.borrow();
-                    (st.unit, st.doc.state().tool_frame())
+                    (st.unit, st.angle_unit, st.doc.state().tool_frame())
                 };
-                let r = sketch_doc::TransformKind::parse(&tool, &text, unit, &frame)
+                let r = sketch_doc::TransformKind::parse(&tool, &text, unit, angles, &frame)
                     .map_err(str::to_owned)
                     .and_then(|kind| {
                         vp.state
@@ -1812,14 +1726,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 return;
             }
             if on_modify {
-                // The tool frame: "u; w; n" moves its origin in frame coordinates, "pov 0 0
-                // 100" overrides its vector, "100 % = 2 m" sets its scale (ROADMAP §3.13).
+                // The tool frame: "u; w; n" moves its origin in frame coordinates, "origin x y
+                // z" puts it at a point (ROADMAP §3.13). Its angles are typed on the ribbon.
                 let (unit, frame) = {
                     let st = vp.state.borrow();
                     (st.unit, st.doc.state().tool_frame())
                 };
                 let entry = match sketch_core::FrameEntry::parse(&text, unit, frame.scale) {
-                    Ok(entry) => entry,
+                    Ok(
+                        entry @ (sketch_core::FrameEntry::Coords(_)
+                        | sketch_core::FrameEntry::Origin(_)),
+                    ) => entry,
+                    Ok(_) => return show_error(tt("Type u; w; n to move the tool frame")),
                     Err(err) => return show_error(tt(&err.to_string())),
                 };
                 let r = vp.state.borrow_mut().edit_tool_frame(
@@ -1829,12 +1747,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                                 f.origin = fr.to_world(local);
                             }
                         }
-                        sketch_core::FrameEntry::Pov(pov) => {
-                            f.pov = pov;
-                            f.source = sketch_doc::FrameSource::Typed;
-                        }
-                        sketch_core::FrameEntry::Scale(mm) => f.scale = mm,
                         sketch_core::FrameEntry::Origin(o) => f.origin = o,
+                        _ => {}
                     },
                     false,
                 );
@@ -1882,10 +1796,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         isolate_toggle.connect_toggled(move |b| {
             if !syncing.get() {
                 let on = b.is_active();
-                let _ = vp
-                    .state
-                    .borrow_mut()
-                    .edit_section(|s| s.isolate = on, false);
+                let _ = vp.state.borrow_mut().edit_section(
+                    |s| {
+                        s.isolate = on;
+                        if !on && s.mode == "slab" {
+                            s.mode = "cut".into();
+                        }
+                    },
+                    false,
+                );
                 sync();
                 vp.refresh();
                 vp.notify_document();
@@ -1900,7 +1819,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 let _ = vp
                     .state
                     .borrow_mut()
-                    .set_section(Some(SectionMode::ALL[i]), None, false);
+                    .set_section(Some(SECTION_MODES[i]), None, false);
                 sync();
                 vp.refresh();
                 vp.notify_document();
@@ -1924,6 +1843,40 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             // The choice is also the default for new documents.
             settings.borrow_mut().unit = unit;
             settings.borrow().save();
+            sync();
+            vp.refresh();
+            vp.notify_document();
+        });
+    }
+    // The angle unit, chosen on the Plane or the Modify tab (both show the same choice).
+    for drop in [&plane_angle_unit, &modify_angle_unit] {
+        let (vp, settings, sync, syncing) = (
+            viewport.clone(),
+            settings.clone(),
+            sync.clone(),
+            syncing.clone(),
+        );
+        let others = [plane_angle_unit.clone(), modify_angle_unit.clone()];
+        drop.connect_selected_notify(move |d| {
+            if syncing.get() {
+                return;
+            }
+            let Some(unit) = sketch_core::AngleUnit::ALL
+                .get(d.selected() as usize)
+                .copied()
+            else {
+                return;
+            };
+            vp.state.borrow_mut().angle_unit = unit;
+            settings.borrow_mut().angle_unit = unit;
+            settings.borrow().save();
+            syncing.set(true);
+            for o in &others {
+                if o.selected() != d.selected() {
+                    o.set_selected(d.selected());
+                }
+            }
+            syncing.set(false);
             sync();
             vp.refresh();
             vp.notify_document();
@@ -2478,28 +2431,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             move || f(),
         );
     }
-    for (i, &mm) in METRE_PRESETS.iter().enumerate() {
-        let (vp, sync) = (viewport.clone(), sync.clone());
-        commands.add(
-            w,
-            &format!("scale-preset-{i}"),
-            format!(
-                "{} = {}",
-                t("Scale of 100 %"),
-                format_length(mm, Unit::Metre, 1, comma)
-            ),
-            section("Plane"),
-            None,
-            None,
-            move || {
-                let _ = vp.state.borrow_mut().set_plane_scale(mm);
-                sync();
-                vp.refresh();
-                vp.notify_document();
-            },
-        );
-    }
-    for (i, mode) in SectionMode::ALL.iter().enumerate() {
+    for (i, mode) in SECTION_MODES.iter().enumerate() {
         let b = mode_buttons[i].clone();
         commands.add(
             w,
@@ -2521,11 +2453,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             Some("<primary>m"),
             None,
             move || {
-                let next = vp.state.borrow().mode.next();
-                let i = SectionMode::ALL
+                let shown = shown_mode(&vp.state.borrow());
+                let i = SECTION_MODES
                     .iter()
-                    .position(|m| *m == next)
-                    .unwrap_or(0);
+                    .position(|m| *m == shown)
+                    .map_or(0, |i| (i + 1) % SECTION_MODES.len());
                 buttons[i].set_active(true);
             },
         );
@@ -2628,24 +2560,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 vp.refresh();
                 vp.notify_document();
                 vp.announce_slab();
-            },
-        );
-    }
-    {
-        let (vp, show_error, tt) = (viewport.clone(), show_error.clone(), tt.clone());
-        commands.add(
-            w,
-            "select-in-slab",
-            t("Select in slab"),
-            section("Selection"),
-            Some("<shift>s"),
-            None,
-            move || {
-                if let Err(e) = vp.state.borrow_mut().select_in_slab(None) {
-                    return show_error(tt(e.message_id()));
-                }
-                vp.refresh();
-                vp.notify_document();
             },
         );
     }
@@ -2828,6 +2742,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         None,
         move || p(Some("diagnostics")),
     );
+    // The Appearance page: style, horizon, silhouettes and the floor grid.
+    let p = open_prefs.clone();
+    commands.add(
+        w,
+        "appearance",
+        t("Appearance"),
+        section("Window"),
+        None,
+        None,
+        move || p(Some("appearance")),
+    );
     {
         let (win, tt) = (window.clone(), tt.clone());
         commands.add(
@@ -2907,7 +2832,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         load_sample(&name);
     }
     if let Some(mode) = env("SKETCHLINUX_SECTION_MODE")
-        && let Some(i) = SectionMode::ALL
+        && let Some(i) = SECTION_MODES
             .iter()
             .position(|m| m.name().eq_ignore_ascii_case(&mode))
     {
@@ -2956,7 +2881,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     if let Some(tools) = env("SKETCHLINUX_TOOL") {
         // Presses tool buttons of the Modify tab in order, as clicks do: `move,rotate,select`
-        // (`select` presses the active tool again to release it).
+        // (`select` presses the active tool again to release it; `mirror` mirrors the selection,
+        // `array` opens its entry).
         for tool in tools.split(',').map(str::trim) {
             let mut found = Vec::new();
             let class = if tool == "select" {
@@ -2965,13 +2891,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 format!("tool-{tool}")
             };
             find_with_class(window.upcast_ref(), &class, &mut found);
-            match found
-                .first()
-                .and_then(|w| w.downcast_ref::<gtk::ToggleButton>())
-            {
-                Some(b) if tool == "select" => b.set_active(false),
-                Some(b) => b.set_active(true),
-                None => eprintln!("sketchlinux: no tool button {tool:?}"),
+            let Some(w) = found.first() else {
+                eprintln!("sketchlinux: no tool button {tool:?}");
+                continue;
+            };
+            if let Some(b) = w.downcast_ref::<gtk::ToggleButton>() {
+                b.set_active(tool != "select");
+            } else if let Some(b) = w.downcast_ref::<gtk::Button>() {
+                // Mirror acts at once on the selection; Array opens its count and step.
+                b.emit_clicked();
             }
         }
     }
@@ -3027,6 +2955,24 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
 }
 
+/// The section modes offered on the Section tab: *Slab* is the same as *Isolate*, which the
+/// tab offers instead.
+const SECTION_MODES: [SectionMode; 4] = [
+    SectionMode::Off,
+    SectionMode::Highlight,
+    SectionMode::XRay,
+    SectionMode::Cut,
+];
+
+/// The mode button that shows the stored section mode: a document stored in *Slab* (or with
+/// *Isolate* on) shows *Cut*, with *Isolate* on.
+fn shown_mode(st: &crate::viewport::ViewState) -> SectionMode {
+    match SectionMode::parse(&st.doc.state().section.mode).unwrap_or(SectionMode::Off) {
+        SectionMode::Slab => SectionMode::Cut,
+        m => m,
+    }
+}
+
 fn section_tooltip(m: SectionMode) -> &'static str {
     match m {
         SectionMode::Off => "Normal display; the slab is not shown",
@@ -3034,23 +2980,6 @@ fn section_tooltip(m: SectionMode) -> &'static str {
         SectionMode::XRay => "See through the object; the slab stays opaque",
         SectionMode::Cut => "Hide everything above the slab",
         SectionMode::Slab => "Show only the slab",
-    }
-}
-
-fn direction_name(x: f64, y: f64) -> String {
-    let axis = |v: f64, pos: &str, neg: &str| {
-        if v >= 0.0 {
-            pos.to_string()
-        } else {
-            neg.to_string()
-        }
-    };
-    if x.abs() > 0.92 {
-        axis(x, "+X", "−X")
-    } else if y.abs() > 0.92 {
-        axis(y, "+Y", "−Y")
-    } else {
-        format!("{}{}", axis(x, "+X", "−X"), axis(y, "+Y", "−Y"))
     }
 }
 
@@ -3241,24 +3170,6 @@ fn add_document_actions(
             Some("<primary>i"),
             "Invert the selection",
         ),
-        (
-            "select-grow",
-            PickMethod::Grow,
-            Some("<primary>bracketright"),
-            "Grow the selection",
-        ),
-        (
-            "select-shrink",
-            PickMethod::Shrink,
-            Some("<primary>bracketleft"),
-            "Shrink the selection",
-        ),
-        (
-            "select-connected",
-            PickMethod::Connected,
-            None,
-            "Select everything connected",
-        ),
     ] {
         let vp = viewport.clone();
         commands.add(
@@ -3432,9 +3343,5 @@ fn query_dialog(
 
 /// A new empty document in `unit`, without a step to undo.
 fn blank_document(unit: Unit) -> sketch_doc::Document {
-    let base = sketch_doc::DocumentState {
-        unit,
-        ..Default::default()
-    };
-    sketch_doc::Document::from_parts(base, Default::default())
+    sketch_doc::Document::in_unit(unit)
 }

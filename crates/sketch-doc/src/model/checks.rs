@@ -256,66 +256,6 @@ fn bodies_and_centre_of_elements() {
 }
 
 #[test]
-fn soft_selection_validity_and_weight() {
-    let ok = SoftSelection {
-        r_in: 1.0,
-        r_out: 3.0,
-        profile: Falloff::Linear,
-        ..SoftSelection::default()
-    };
-    assert!(ok.is_valid());
-    let floor = Plane::floor_plan();
-    let frame = ok.frame_on(&floor);
-    assert_eq!(ok.weight_in(&frame, DVec3::new(2.0, 0.0, 0.0)), 0.5);
-    assert_eq!(ok.weight_in(&frame, DVec3::new(0.0, 0.0, 1.0)), 1.0);
-    let squashed = SoftSelection {
-        radii: DVec3::new(1.0, 1.0, 0.5),
-        ..ok.clone()
-    };
-    // Along N the distance doubles: 1 mm counts as 2.
-    assert_eq!(squashed.weight_in(&frame, DVec3::new(0.0, 0.0, 1.0)), 0.5);
-    let bad = SoftSelection {
-        radii: DVec3::new(1.0, 0.0, 1.0),
-        ..ok.clone()
-    };
-    assert!(!bad.is_valid());
-    let d = SoftSelection::default();
-    assert_eq!((d.r_in, d.r_out, d.radii), (0.0, 100.0, DVec3::ONE));
-    assert!(d.is_valid());
-    // Serde fills the radii with ones when a file has none.
-    let json = r#"{"centre":[0,0,0],"r_in":1,"r_out":2}"#;
-    let back: SoftSelection = serde_json::from_str(json).unwrap();
-    assert_eq!(back.radii, DVec3::ONE);
-    assert_eq!(back.profile, Falloff::Smoothstep);
-}
-
-#[test]
-fn the_soft_selection_takes_its_axes_from_the_active_plane() {
-    let mut st = with_box();
-    assert_eq!(st.soft_frame(), None);
-    st.soft = Some(SoftSelection {
-        centre: DVec3::new(1.0, 2.0, 3.0),
-        r_in: 1.0,
-        r_out: 3.0,
-        profile: Falloff::Linear,
-        radii: DVec3::new(1.0, 1.0, 0.5),
-    });
-    let plane = st.planes.get_mut(&st.active_plane).unwrap();
-    plane.origin = DVec3::new(50.0, 0.0, 0.0);
-    plane.angles = DVec3::new(90.0, 0.0, 0.0);
-    let axes = plane.frame();
-    let frame = st.soft_frame().unwrap();
-    // The centre stays where it is; only the axes come from the plane.
-    assert_eq!(frame.origin, DVec3::new(1.0, 2.0, 3.0));
-    assert_eq!((frame.u, frame.w, frame.n), (axes.u, axes.w, axes.n));
-    // The squashed axis is the plane's normal: 1 mm along it counts as 2.
-    let soft = st.soft.as_ref().unwrap();
-    let w = soft.weight_in(&frame, frame.origin + axes.n);
-    assert!((w - 0.5).abs() < 1e-12);
-    assert!((soft.weight_in(&frame, frame.origin + 2.0 * axes.w) - 0.5).abs() < 1e-12);
-}
-
-#[test]
 fn plane_sizes_are_read_in_any_unit_or_percent() {
     let mm = |w: f64, h: f64| Ok(Some(DVec2::new(w, h)));
     let read = |t: &str| Plane::parse_size(t, Unit::Millimetre, 200.0);
@@ -330,4 +270,91 @@ fn plane_sizes_are_read_in_any_unit_or_percent() {
     assert_eq!(read(" Auto "), Ok(None));
     assert!(read("big").is_err());
     assert!(read("1; 2; 3").is_err());
+}
+
+#[test]
+fn the_view_shows_what_the_cut_or_the_isolated_slab_leaves() {
+    let mut st = with_box();
+    st.planes.get_mut(&FLOOR_PLAN).unwrap().origin = DVec3::new(0.0, 0.0, 0.5);
+    st.section.depth = 0.2;
+    let mesh = st.mesh(BOX).unwrap().clone();
+    let vertex_at = |z: f64| {
+        let v = mesh.vertices.iter().find(|v| v.pos.z == z).unwrap();
+        ElementRef::Vertex { body: BOX, v: v.id }
+    };
+    let (low, high, body) = (vertex_at(0.0), vertex_at(1.0), ElementRef::Object(BOX));
+    assert_eq!(st.shown(), Shown::Everything);
+    assert!(st.shows(&st.shown(), &high));
+    // Highlight and X-ray only dim or show through: everything is still drawn.
+    st.section.mode = "x-ray".into();
+    assert_eq!(st.shown(), Shown::Everything);
+    // Cut hides what lies above the slab's top.
+    st.section.mode = "cut".into();
+    let shown = st.shown();
+    assert!(matches!(shown, Shown::Below(_)));
+    assert!(st.shows(&shown, &low) && !st.shows(&shown, &high) && st.shows(&shown, &body));
+    // An isolated slab shows only what reaches into it: the box spans it, its corners do not.
+    st.section.isolate = true;
+    let shown = st.shown();
+    assert!(matches!(shown, Shown::Inside(_)));
+    assert!(!st.shows(&shown, &low) && !st.shows(&shown, &high) && st.shows(&shown, &body));
+    // With no section mode, an active section plane shows its slab.
+    st.section = Section {
+        depth: 0.2,
+        ..Section::default()
+    };
+    let id = Id(300);
+    st.section_planes.insert(
+        id,
+        SectionPlane {
+            name: "Low".into(),
+            origin: DVec3::ZERO,
+            pov: sketch_core::Pov::new(0.0, 0.0, 0.0),
+            scale: 100.0,
+            angles: DVec3::ZERO,
+            size: None,
+            depth: 0.2,
+        },
+    );
+    st.active_section_plane = Some(id);
+    let shown = st.shown();
+    assert!(st.shows(&shown, &low) && !st.shows(&shown, &high));
+    // A hidden tag hides its objects whatever the section.
+    st.active_section_plane = None;
+    let tag = Id(400);
+    st.tags.insert(
+        tag,
+        Tag {
+            name: "Hidden".into(),
+            visible: false,
+            locked: false,
+        },
+    );
+    st.objects.get_mut(&BOX).unwrap().tags.insert(tag);
+    assert!(!st.shows(&Shown::Everything, &low));
+}
+
+#[test]
+fn the_tool_frame_turns_by_angles_and_sits_at_the_selection() {
+    let mut st = with_box();
+    st.planes.get_mut(&FLOOR_PLAN).unwrap().angles = DVec3::new(0.0, 0.0, 30.0);
+    let start = st.tool_frame();
+    // The frame that follows the plane keeps the plane's turn.
+    assert_eq!(start.angles(), Some(DVec3::new(0.0, 0.0, 30.0)));
+    // Typed angles turn the frame as a plane's: 90° about Y lays N in the floor plan.
+    let turned = start.turned(DVec3::new(0.0, 90.0, 0.0)).unwrap();
+    assert_eq!(turned.angles, Some(DVec3::new(0.0, 90.0, 0.0)));
+    let a = turned.angles().unwrap();
+    assert!((a - DVec3::new(0.0, 90.0, 0.0)).length() < 1e-9, "{a}");
+    let n = turned.frame().unwrap().n;
+    assert!(n.z.abs() < 1e-9 && (n.length() - 1.0).abs() < 1e-9, "{n}");
+    assert!(start.turned(DVec3::new(f64::NAN, 0.0, 0.0)).is_err());
+    // The selection source puts the origin at the centre of what is selected.
+    let at = turned
+        .at_selection(&st, &[ElementRef::Object(BOX)])
+        .unwrap();
+    assert_eq!(at.source, FrameSource::Selection);
+    assert!((at.origin - DVec3::splat(0.5)).length() < 1e-9);
+    assert_eq!(at.angles, Some(DVec3::new(0.0, 0.0, 30.0)));
+    assert!(turned.at_selection(&st, &[]).is_none());
 }

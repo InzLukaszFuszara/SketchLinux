@@ -51,14 +51,15 @@ fn mesh_elements(body: Id, m: &PolyMesh, kind: Kind) -> Vec<ElementRef> {
     }
 }
 
-/// Everything the filter allows. With an empty filter: the kinds already selected, or the
-/// top-level objects when nothing is selected.
-pub fn all(
+/// The kinds a pick that covers many elements (All, a box) takes: those the filter allows;
+/// with an empty filter the kinds already selected, or the top-level objects when nothing is
+/// selected.
+pub fn wide_kinds(
     st: &DocumentState,
     filter: &Filter,
     current: &BTreeSet<ElementRef>,
-) -> BTreeSet<ElementRef> {
-    let kinds: BTreeSet<Kind> = if !filter.0.is_empty() {
+) -> BTreeSet<Kind> {
+    if !filter.0.is_empty() {
         filter.0.clone()
     } else if !current.is_empty() {
         current.iter().filter_map(|e| st.kind_of(e)).collect()
@@ -66,7 +67,16 @@ pub fn all(
         [Kind::Body, Kind::Group, Kind::Instance]
             .into_iter()
             .collect()
-    };
+    }
+}
+
+/// Everything the filter allows, of the kinds of [`wide_kinds`].
+pub fn all(
+    st: &DocumentState,
+    filter: &Filter,
+    current: &BTreeSet<ElementRef>,
+) -> BTreeSet<ElementRef> {
+    let kinds = wide_kinds(st, filter, current);
     let mut out = BTreeSet::new();
     for kind in kinds {
         match kind {

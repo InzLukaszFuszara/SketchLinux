@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use gtk::glib;
-use sketch_core::{OrbitMode, Unit};
+use sketch_core::{AngleUnit, OrbitMode, Unit};
 
 /// Colour scheme preference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -45,12 +45,18 @@ impl StylePreference {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub unit: Unit,
+    /// The unit angles are typed and shown in on the Plane and Modify tabs.
+    pub angle_unit: AngleUnit,
     pub orbit_mode: OrbitMode,
     pub orbit_about_cursor: bool,
     pub style: StylePreference,
     pub horizon: bool,
     pub silhouettes: bool,
     pub grid: bool,
+    /// Spacing of the floor grid in mm; `None` follows the unit.
+    pub grid_spacing: Option<f64>,
+    /// Whole width of the floor grid in mm; `None` sizes it to the model.
+    pub grid_size: Option<f64>,
     pub welcome_shown: bool,
     /// The user's component library folders added in the Library panel.
     pub library_folders: Vec<PathBuf>,
@@ -60,12 +66,15 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             unit: Unit::Millimetre,
+            angle_unit: AngleUnit::Degree,
             orbit_mode: OrbitMode::Trackball,
             orbit_about_cursor: true,
             style: StylePreference::System,
             horizon: true,
             silhouettes: true,
             grid: true,
+            grid_spacing: None,
+            grid_size: None,
             welcome_shown: false,
             library_folders: Vec::new(),
         }
@@ -98,6 +107,9 @@ impl Settings {
         if let Some(u) = string("unit").and_then(|u| Unit::from_symbol(&u)) {
             s.unit = u;
         }
+        if let Some(u) = string("angle-unit").and_then(|u| AngleUnit::from_symbol(&u)) {
+            s.angle_unit = u;
+        }
         s.orbit_mode = match string("orbit-mode").as_deref() {
             Some("turntable") => OrbitMode::Turntable,
             _ => OrbitMode::Trackball,
@@ -110,6 +122,13 @@ impl Settings {
         s.horizon = boolean("horizon", s.horizon);
         s.silhouettes = boolean("silhouettes", s.silhouettes);
         s.grid = boolean("grid", s.grid);
+        let length = |k: &str| {
+            file.double(GROUP, k)
+                .ok()
+                .filter(|v| v.is_finite() && *v > 0.0)
+        };
+        s.grid_spacing = length("grid-spacing");
+        s.grid_size = length("grid-size");
         s.welcome_shown = boolean("welcome-shown", s.welcome_shown);
         if let Ok(list) = file.string_list(GROUP, "library-folders") {
             s.library_folders = list.iter().map(|f| PathBuf::from(f.as_str())).collect();
@@ -128,6 +147,14 @@ impl Settings {
         file.set_string(GROUP, "unit", self.unit.symbol());
         file.set_string(
             GROUP,
+            "angle-unit",
+            match self.angle_unit {
+                AngleUnit::Degree => "deg",
+                AngleUnit::Radian => "rad",
+            },
+        );
+        file.set_string(
+            GROUP,
             "orbit-mode",
             match self.orbit_mode {
                 OrbitMode::Trackball => "trackball",
@@ -139,6 +166,14 @@ impl Settings {
         file.set_boolean(GROUP, "horizon", self.horizon);
         file.set_boolean(GROUP, "silhouettes", self.silhouettes);
         file.set_boolean(GROUP, "grid", self.grid);
+        for (key, value) in [
+            ("grid-spacing", self.grid_spacing),
+            ("grid-size", self.grid_size),
+        ] {
+            if let Some(v) = value {
+                file.set_double(GROUP, key, v);
+            }
+        }
         file.set_boolean(GROUP, "welcome-shown", self.welcome_shown);
         // A string list in the key-file syntax: `;` after each entry, `\` and `;` escaped.
         let folders: String = self
@@ -174,12 +209,15 @@ mod tests {
         let file = temp_file("round-trip");
         let s = Settings {
             unit: Unit::Centimetre,
+            angle_unit: AngleUnit::Radian,
             orbit_mode: OrbitMode::Turntable,
             orbit_about_cursor: false,
             style: StylePreference::Dark,
             horizon: false,
             silhouettes: false,
             grid: false,
+            grid_spacing: Some(25.0),
+            grid_size: Some(2000.0),
             welcome_shown: true,
             library_folders: vec![
                 PathBuf::from("/home/u/Parts"),

@@ -381,10 +381,13 @@ module Oracle
     end
 
     # [MATH-15.3] offsets t_k = k·D of a series of section planes through a model spanning
-    # lo ..= hi along the normal, in step with the plane at 0 (exact: whole k with lo ≤ kD ≤ hi)
+    # lo ..= hi along the normal, in step with the plane at 0: every whole k whose slab
+    # kD − D/2 … kD + D/2 overlaps the span (exact), the slab above for a flat model on a border
     def series_offsets(lo, hi, depth)
       lo, hi, depth = [lo, hi, depth].map(&:to_r)
-      ((lo / depth).ceil..(hi / depth).floor).map { |k| k * depth }
+      first = (lo / depth - Rational(1, 2)).floor + 1
+      last = [(hi / depth + Rational(1, 2)).ceil - 1, first].max
+      (first..last).map { |k| k * depth }
     end
 
     # [MATH-15.4] where the edge a→b crosses the level ℓ of a linear function with f(a) = fa,

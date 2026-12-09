@@ -18,7 +18,7 @@ use crate::construct::Construction;
 
 use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
-    SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
+    SectionPlane, SelectionSet, Tag, ToolFrame,
 };
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -349,13 +349,15 @@ impl TransformKind {
     ///
     /// * move: `u; w; n` (`0; 0; 50 mm`, `50 %; 0; 0`), one length along `N`, or `V` for the
     ///   frame's POV vector `[MATH-1.3]`;
-    /// * rotate: an angle about `N`, or about an axis: `u 45`, `w -90°`;
+    /// * rotate: an angle about `N`, or about an axis: `u 45`, `w -90°` (`angles` is the unit of
+    ///   a bare number);
     /// * scale: one factor, or three for `U; W; N`;
     /// * array: `count; spacing` along `U` (or `w 5; 20 mm`), `count; angle°` about `N`.
     pub fn parse(
         tool: &str,
         text: &str,
         unit: Unit,
+        angles: sketch_core::AngleUnit,
         frame: &ToolFrame,
     ) -> Result<Self, &'static str> {
         let length =
@@ -363,8 +365,7 @@ impl TransformKind {
         let parts: Vec<&str> = text.split(';').map(str::trim).collect();
         match tool {
             "move" => {
-                const MSG: &str =
-                    "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector";
+                const MSG: &str = "Enter a move as u; w; n, e.g. 0; 0; 50 mm";
                 let t = text.trim();
                 if t.eq_ignore_ascii_case("v") || t.eq_ignore_ascii_case("pov") {
                     let f = frame.frame().ok_or(MSG)?;
@@ -386,12 +387,14 @@ impl TransformKind {
             }
             "rotate" => {
                 let (axis, rest) = tf::split_axis(text);
-                tf::parse_angle(rest)
+                sketch_core::units::parse_angle_in(rest, angles)
                     .map(|degrees| TransformKind::Rotate {
                         axis: axis.unwrap_or(Axis::N),
                         degrees,
                     })
-                    .ok_or("Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45")
+                    .ok_or(
+                        "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45",
+                    )
             }
             "scale" => match parts
                 .iter()
@@ -414,8 +417,8 @@ impl TransformKind {
                     return Err(MSG);
                 };
                 let count = count.parse::<usize>().map_err(|_| MSG)?;
-                if amount.ends_with('°') || amount.ends_with("deg") {
-                    let angle = tf::parse_angle(amount).ok_or(MSG)?;
+                if amount.ends_with('°') || amount.ends_with("deg") || amount.ends_with("rad") {
+                    let angle = sketch_core::units::parse_angle_in(amount, angles).ok_or(MSG)?;
                     return Ok(TransformKind::CircularArray { count, angle });
                 }
                 let spacing = length(amount).ok_or(MSG)?;
@@ -508,6 +511,23 @@ pub struct LibraryBody {
     pub mesh: Arc<PolyMesh>,
     /// Placement in the definition.
     pub transform: DAffine3,
+}
+
+/// Data of a feature this version no longer has: whatever an older file holds there is read
+/// and ignored, and nothing is written for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Dropped;
+
+impl Serialize for Dropped {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_unit()
+    }
+}
+
+impl<'de> Deserialize<'de> for Dropped {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        serde::de::IgnoredAny::deserialize(d).map(|_| Dropped)
+    }
 }
 
 /// One edit of the document.
@@ -809,12 +829,15 @@ pub enum Operation {
         /// The section plane.
         plane: Id,
     },
-    /// Changes the soft-selection falloff.
+    /// Changed the soft-selection falloff, which version 0.3.4 removed: read from older files
+    /// only, dropped from the timeline when the file is read, and a no-op if applied.
+    #[doc(hidden)]
     SetSoftSelection {
-        /// The new settings.
-        soft: SoftSelection,
+        /// The settings, ignored.
+        soft: Dropped,
     },
-    /// Turns the soft selection off: moves are rigid again.
+    /// Turned the soft selection off; like [`Operation::SetSoftSelection`], read and dropped.
+    #[doc(hidden)]
     ClearSoftSelection,
     /// Sets an object's physics tags for MuJoCo; `None` (or empty tags) removes them.
     SetMjcf {
@@ -952,9 +975,6 @@ impl Operation {
                 Some(self.clone())
             }
             (Operation::SetSection { .. }, Operation::SetSection { .. }) => Some(self.clone()),
-            (Operation::SetSoftSelection { .. }, Operation::SetSoftSelection { .. }) => {
-                Some(self.clone())
-            }
             (Operation::SetToolFrame { .. }, Operation::SetToolFrame { .. }) => Some(self.clone()),
             (Operation::SetMjcf { object: o0, .. }, Operation::SetMjcf { object: o1, .. })
                 if o0 == o1 =>
@@ -1635,17 +1655,7 @@ impl Operation {
                 }
                 st.section = section.clone();
             }
-            Operation::SetSoftSelection { soft } => {
-                if !soft.is_valid() {
-                    return Err(DocError::WrongKind);
-                }
-                st.soft = Some(soft.clone());
-            }
-            Operation::ClearSoftSelection => {
-                if st.soft.take().is_none() {
-                    return Err(DocError::NoSuchElement);
-                }
-            }
+            Operation::SetSoftSelection { .. } | Operation::ClearSoftSelection => {}
             Operation::Transform {
                 elements,
                 frame,

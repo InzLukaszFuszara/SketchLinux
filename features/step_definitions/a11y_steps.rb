@@ -54,6 +54,11 @@ When("the main window opens with the action {string}") do |action|
   open_window(env: { "SKETCHLINUX_ACTION" => action })
 end
 
+When("the main window opens with the action {string} in {string}") do |action, locale|
+  open_window(locale: locale, env: { "SKETCHLINUX_ACTION" => action })
+  SketchLinux.reset!(locale: locale)
+end
+
 When("the main window opens the reference file {string} in {string}") do |name, locale|
   open_window(locale: locale, env: { "SKETCHLINUX_SAMPLE" => "" },
               args: [File.expand_path("../reference/files/#{name}", __dir__)])
@@ -63,6 +68,21 @@ When("the main window opens the reference file {string} on the {string} panel wi
   open_window(env: { "SKETCHLINUX_SAMPLE" => "", "SKETCHLINUX_PANEL" => panel,
                      "SKETCHLINUX_ACTION" => "win.parametric,win.select-all" },
               args: [File.expand_path("../reference/files/#{name}", __dir__)])
+end
+
+Then("the captions of the ribbon buttons should make one line") do
+  captions = @report["ribbon_captions"]
+  expect(captions.size).to be > 2
+  lines = captions.group_by { _1["bottom"].round }
+  expect(lines.size).to eq(1), "captions on several lines: " \
+                               "#{lines.transform_values { |c| c.map { _1["text"] } }.inspect}"
+end
+
+Then("the timeline should show the newest feature first") do
+  pattern = /\A#{Regexp.escape(SketchLinux.t("Feature"))} (\d+):/
+  numbers = @report["controls"].filter_map { _1["tooltip"].to_s[pattern, 1]&.to_i }
+  expect(numbers.size).to be > 1
+  expect(numbers).to eq(numbers.sort.reverse)
 end
 
 When("the main window opens without a document") do
@@ -169,7 +189,15 @@ Then("the ribbon should offer the arrow {string} but not {string}") do |shown, h
   expect(tips).not_to include(a_string_starting_with(SketchLinux.t(hidden)))
 end
 
-# A description such as "Frame: Active plane (0 %; …)" is compared after translating the words
+Then("the tool frame should have position and angle fields for X, Y and Z") do
+  labels = @report["controls"].map { _1["label"] }
+  ["Tool frame position", "Tool frame angle"].product(%w[X Y Z]).each do |name, axis|
+    label = "#{SketchLinux.t(name)} #{axis}"
+    expect(labels).to include(label), "no control labelled #{label.inspect}"
+  end
+end
+
+# A description such as "Frame: Active plane (0 mm; …)" is compared after translating the words
 # before the parenthesis (the message ids) and the decimal marks of the window's language.
 Then("the tool frame source should be described as {string}") do |text|
   control = @report["controls"].find { _1["label"] == SketchLinux.t("Tool frame source") }
@@ -226,4 +254,36 @@ Then("the window should list section planes from {string} on") do |first|
   names = @report["planes"]["section_planes"].map { _1["name"] }
   expect(names.size).to be > 1
   expect(names.first).to eq(first.sub(/\ASection plane/, SketchLinux.t("Section plane")))
+end
+
+Then("there should be no control labelled {string}") do |name|
+  labels = @report["controls"].map { _1["label"] }
+  expect(labels).not_to include(SketchLinux.t(name))
+end
+
+Then("there should be no control named {string}") do |name|
+  texts = @report["controls"].map { _1["text"] }
+  expect(texts).not_to include(SketchLinux.t(name))
+end
+
+When("the main window opens on the {string} tab in {string} with the plane {string} after {string} was chosen as the angle unit") do |tab, locale, plane, unit|
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_PLANE" => plane },
+              settings: { "angle-unit" => unit })
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("the angle fields of the plane should show {string}, {string} and {string}") do |*texts|
+  fields = %w[X Y Z].map do |axis|
+    label = "#{SketchLinux.t("Angle")} #{axis}"
+    control = @report["controls"].find { _1["label"] == label }
+    expect(control).not_to be_nil, "no control labelled #{label.inspect}"
+    control["value"]
+  end
+  expect(fields).to eq(texts)
+end
+
+Then("the angle unit should be {string}") do |symbol|
+  controls = @report["controls"].select { _1["label"] == SketchLinux.t("Angle unit") }
+  expect(controls).not_to be_empty
+  controls.each { expect(_1["value"]).to start_with("#{symbol} ") }
 end

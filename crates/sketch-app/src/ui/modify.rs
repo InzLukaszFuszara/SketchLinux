@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The tool frame widget of the Modify tab (ROADMAP §3.13, §7 M3.10): one frame for every
-//! modelling tool, with its source, the three percentages, the scale of 100 %, the origin and
-//! the lock. The frame is also shown in the status bar and drawn as a gizmo on the Modify tab.
+//! modelling tool, with its source, its origin in the active unit, its angles in the chosen
+//! angle unit (as a plane's) and the lock. The frame is also shown in the status bar and drawn
+//! as a gizmo on the Modify tab.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use sketch_core::units::{format_length, format_number, parse_length};
-use sketch_core::{Pov, PovParseError};
-use sketch_doc::{ElementRef, FrameSource, Input, ToolFrame};
+use glam::DVec3;
+use sketch_core::units::{format_angle, format_length, parse_angles_in};
+use sketch_core::{AngleUnit, PovParseError};
+use sketch_doc::{DocError, ElementRef, FrameSource, Input, ToolFrame};
 
 use super::{group, labelled_entry, ribbon_button, ribbon_toggle, strings};
 use crate::viewport::Viewport;
@@ -49,6 +51,14 @@ fn from_source(vp: &Viewport, source: FrameSource) -> Result<ToolFrame, &'static
                 .facing(source, st.camera.eye() - st.camera.pivot)
                 .map_err(|_| "The view has no direction")
         }
+        FrameSource::Selection => {
+            let st = vp.state.borrow();
+            let items: Vec<ElementRef> = st.doc.selection.items().iter().copied().collect();
+            let s = st.doc.state();
+            s.tool_frame()
+                .at_selection(s, &items)
+                .ok_or("Nothing selected")
+        }
         _ => {
             let st = vp.state.borrow();
             let s = st.doc.state();
@@ -57,17 +67,28 @@ fn from_source(vp: &Viewport, source: FrameSource) -> Result<ToolFrame, &'static
     }
 }
 
-/// A one-line description of the frame for the status bar and screen readers.
-pub(super) fn frame_text(f: &ToolFrame, tt: &Tr, comma: bool, unit: sketch_core::Unit) -> String {
-    let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
+/// A one-line description of the frame for the status bar and screen readers: its source,
+/// origin and angles, as the plane's.
+pub(super) fn frame_text(
+    f: &ToolFrame,
+    tt: &Tr,
+    comma: bool,
+    unit: sketch_core::Unit,
+    angles: AngleUnit,
+) -> String {
+    let len = |v: f64| format_length(v, unit, 2, comma);
+    let a = f.angles().unwrap_or_default();
+    let ang = |v: f64| format_angle(v, angles, 2, comma);
     let mut text = format!(
-        "{}: {} ({}; {}; {}; 100 % = {})",
+        "{}: {} ({}; {}; {} · {}; {}; {})",
         tt("Frame"),
         tt(f.source.label()),
-        pct(f.pov.x),
-        pct(f.pov.y),
-        pct(f.pov.z),
-        format_length(f.scale, unit, 2, comma)
+        len(f.origin.x),
+        len(f.origin.y),
+        len(f.origin.z),
+        ang(a.x),
+        ang(a.y),
+        ang(a.z)
     );
     if f.locked {
         text = format!("{text} · {}", tt("locked"));
@@ -75,13 +96,38 @@ pub(super) fn frame_text(f: &ToolFrame, tt: &Tr, comma: bool, unit: sketch_core:
     text
 }
 
-/// Builds the Tool frame group and the status bar label, kept in step with the document.
-pub(super) fn frame_group(
+/// A ribbon field for one axis.
+fn axis_entry(tooltip: &str, name: &str) -> gtk::Entry {
+    let e = gtk::Entry::builder()
+        .width_chars(8)
+        .input_purpose(gtk::InputPurpose::Number)
+        .css_classes(["ribbon-field"])
+        .tooltip_text(tooltip)
+        .build();
+    crate::a11y::name(&e, name);
+    e
+}
+
+/// Marks fields as wrong or right.
+fn mark(fields: &[gtk::Entry], ok: bool) {
+    for e in fields {
+        e.set_css_classes(if ok {
+            &["ribbon-field"]
+        } else {
+            &["ribbon-field", "error"]
+        });
+    }
+}
+
+/// Builds the Tool frame groups (source and lock; position; angles with the angle unit) and
+/// the status bar label, kept in step with the document.
+pub(super) fn frame_groups(
     viewport: &Viewport,
     tt: &Tr,
     comma: bool,
+    angle_unit: &gtk::DropDown,
     show_error: Rc<dyn Fn(String)>,
-) -> (gtk::Box, gtk::Label) {
+) -> (Vec<gtk::Box>, gtk::Label) {
     let t = |id: &str| tt(id);
     let syncing = Rc::new(Cell::new(false));
     let source = gtk::DropDown::builder()
@@ -92,33 +138,40 @@ pub(super) fn frame_group(
                 .collect::<Vec<_>>(),
         ))
         .tooltip_text(t(
-            "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world",
+            "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world",
         ))
         .valign(gtk::Align::Center)
         .build();
     crate::a11y::name(&source, &t("Tool frame source"));
-    let vector = gtk::Entry::builder()
-        .width_chars(13)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t("Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"))
-        .build();
-    crate::a11y::name(&vector, &t("Tool frame vector"));
-    let scale = gtk::Entry::builder()
-        .width_chars(8)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t("Scale of 100 % of the tool frame, e.g. 1 m (Enter)"))
-        .build();
-    crate::a11y::name(&scale, &t("Tool frame scale of 100 %"));
-    let origin = gtk::Entry::builder()
-        .width_chars(14)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t("Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"))
-        .build();
-    crate::a11y::name(&origin, &t("Tool frame origin"));
+    let axes = ["X", "Y", "Z"];
+    let position: Vec<gtk::Entry> = axes
+        .iter()
+        .map(|axis| {
+            axis_entry(
+                &format!(
+                    "{} {axis} (Enter)",
+                    t("Position of the tool frame's origin in the active unit, along")
+                ),
+                &format!("{} {axis}", t("Tool frame position")),
+            )
+        })
+        .collect();
+    let angles: Vec<gtk::Entry> = axes
+        .iter()
+        .map(|axis| {
+            axis_entry(
+                &format!(
+                    "{} {axis} (Enter)",
+                    t("Angle of the tool frame about its origin, turning about the world axis")
+                ),
+                &format!("{} {axis}", t("Tool frame angle")),
+            )
+        })
+        .collect();
     let lock = ribbon_toggle(
         "🔒",
         &t("Lock"),
-        &t("Keep the tool frame and its scale when you switch tools"),
+        &t("Keep the tool frame when you switch tools"),
     );
     let status = gtk::Label::builder().xalign(0.0).build();
 
@@ -151,71 +204,68 @@ pub(super) fn frame_group(
         });
     }
     {
-        let (vp, apply) = (viewport.clone(), apply.clone());
-        vector.connect_activate(move |e| {
-            let r = Pov::parse(&e.text())
-                .map_err(|err| err.to_string())
-                .and_then(|pov| {
-                    vp.state
-                        .borrow_mut()
-                        .edit_tool_frame(
-                            |f| {
-                                f.pov = pov;
-                                f.source = FrameSource::Typed;
-                            },
-                            false,
-                        )
-                        .map_err(|e| e.message_id().to_owned())
-                });
-            e.set_css_classes(if r.is_ok() {
-                &["ribbon-field"]
-            } else {
-                &["ribbon-field", "error"]
-            });
-            apply(r);
-        });
+        let apply_position = {
+            let (vp, apply, fields) = (viewport.clone(), apply.clone(), position.clone());
+            Rc::new(move || {
+                let unit = vp.state.borrow().unit;
+                let text = fields
+                    .iter()
+                    .map(|e| e.text().to_string())
+                    .collect::<Vec<_>>()
+                    .join(";");
+                let r = sketch_core::pov::parse_point(&text, unit)
+                    .ok_or_else(|| PovParseError::Origin.to_string())
+                    .and_then(|o| {
+                        vp.state
+                            .borrow_mut()
+                            .edit_tool_frame(|f| f.origin = o, false)
+                            .map_err(|e| e.message_id().to_owned())
+                    });
+                mark(&fields, r.is_ok());
+                apply(r);
+            })
+        };
+        for e in &position {
+            let f = apply_position.clone();
+            e.connect_activate(move |_| f());
+        }
     }
     {
-        let (vp, apply) = (viewport.clone(), apply.clone());
-        scale.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            let r = parse_length(&e.text(), unit)
-                .ok()
-                .and_then(|mm| sketch_core::check_scale(mm).ok())
-                .ok_or_else(|| PovParseError::Scale.to_string())
-                .and_then(|mm| {
-                    vp.state
-                        .borrow_mut()
-                        .edit_tool_frame(|f| f.scale = mm, false)
-                        .map_err(|e| e.message_id().to_owned())
-                });
-            e.set_css_classes(if r.is_ok() {
-                &["ribbon-field"]
-            } else {
-                &["ribbon-field", "error"]
-            });
-            apply(r);
-        });
-    }
-    {
-        let (vp, apply) = (viewport.clone(), apply.clone());
-        origin.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            let r = sketch_core::pov::parse_point(&e.text(), unit)
-                .ok_or_else(|| PovParseError::Origin.to_string())
-                .and_then(|o| {
-                    vp.state
-                        .borrow_mut()
-                        .edit_tool_frame(|f| f.origin = o, false)
-                        .map_err(|e| e.message_id().to_owned())
-                });
-            e.set_css_classes(if r.is_ok() {
-                &["ribbon-field"]
-            } else {
-                &["ribbon-field", "error"]
-            });
-            apply(r);
-        });
+        let apply_angles = {
+            let (vp, apply, fields) = (viewport.clone(), apply.clone(), angles.clone());
+            Rc::new(move || {
+                let unit = vp.state.borrow().angle_unit;
+                let text = fields
+                    .iter()
+                    .map(|e| e.text().to_string())
+                    .collect::<Vec<_>>()
+                    .join(";");
+                let r = parse_angles_in(&text, unit)
+                    .ok_or_else(|| "Enter three angles, e.g. 0; 45; 0".to_owned())
+                    .and_then(|a| {
+                        let current = vp.state.borrow().doc.state().tool_frame();
+                        current
+                            .turned(DVec3::from(a))
+                            .map_err(|e| DocError::Pov(e).message_id().to_owned())
+                    })
+                    .and_then(|turned| {
+                        let frame = ToolFrame {
+                            source: FrameSource::Typed,
+                            ..turned
+                        };
+                        vp.state
+                            .borrow_mut()
+                            .store_tool_frame(frame, false)
+                            .map_err(|e| e.message_id().to_owned())
+                    });
+                mark(&fields, r.is_ok());
+                apply(r);
+            })
+        };
+        for e in &angles {
+            let f = apply_angles.clone();
+            e.connect_activate(move |_| f());
+        }
     }
     {
         let (vp, syncing, apply) = (viewport.clone(), syncing.clone(), apply.clone());
@@ -232,14 +282,13 @@ pub(super) fn frame_group(
             apply(r);
         });
     }
-    // Fields follow the document (undo, open, gizmo drags, scripts).
+    // Fields follow the document (undo, open, gizmo drags, scripts) and the units.
     let refresh = {
         let (vp, tt) = (viewport.clone(), tt.clone());
-        let (source, vector, scale, origin, lock, status, syncing) = (
+        let (source, position, angles, lock, status, syncing) = (
             source.clone(),
-            vector.clone(),
-            scale.clone(),
-            origin.clone(),
+            position.clone(),
+            angles.clone(),
             lock.clone(),
             status.clone(),
             syncing.clone(),
@@ -247,7 +296,7 @@ pub(super) fn frame_group(
         move || {
             let st = vp.state.borrow();
             let f = st.doc.state().tool_frame();
-            let unit = st.unit;
+            let (unit, angle_unit) = (st.unit, st.angle_unit);
             syncing.set(true);
             let i = FrameSource::ALL
                 .iter()
@@ -260,29 +309,20 @@ pub(super) fn frame_group(
                 lock.set_active(f.locked);
             }
             syncing.set(false);
-            if !vector.has_focus() {
-                vector.set_text(&format!(
-                    "{}; {}; {}",
-                    format_number(f.pov.x, 2, comma),
-                    format_number(f.pov.y, 2, comma),
-                    format_number(f.pov.z, 2, comma)
-                ));
-                vector.set_css_classes(&["ribbon-field"]);
+            for (e, v) in position.iter().zip(f.origin.to_array()) {
+                if !e.has_focus() {
+                    e.set_text(&format_length(v, unit, 2, comma));
+                    e.set_css_classes(&["ribbon-field"]);
+                }
             }
-            if !scale.has_focus() {
-                scale.set_text(&format_length(f.scale, unit, 3, comma));
-                scale.set_css_classes(&["ribbon-field"]);
+            let a = f.angles().unwrap_or_default();
+            for (e, v) in angles.iter().zip(a.to_array()) {
+                if !e.has_focus() {
+                    e.set_text(&format_angle(v, angle_unit, 2, comma));
+                    e.set_css_classes(&["ribbon-field"]);
+                }
             }
-            if !origin.has_focus() {
-                origin.set_text(&format!(
-                    "{}; {}; {}",
-                    format_length(f.origin.x, unit, 2, comma),
-                    format_length(f.origin.y, unit, 2, comma),
-                    format_length(f.origin.z, unit, 2, comma)
-                ));
-                origin.set_css_classes(&["ribbon-field"]);
-            }
-            let text = frame_text(&f, &tt, comma, unit);
+            let text = frame_text(&f, &tt, comma, unit, angle_unit);
             status.set_label(&text);
             crate::a11y::describe(&source, &text);
         }
@@ -306,39 +346,45 @@ pub(super) fn frame_group(
         b.append(&source);
         b
     };
-    let vector_w = labelled_entry(&t("Vector"), &vector);
-    let scale_w = labelled_entry(&t("100 % ="), &scale);
-    let origin_w = labelled_entry(&t("Origin"), &origin);
+    let labelled = |fields: &[gtk::Entry]| -> Vec<gtk::Widget> {
+        fields
+            .iter()
+            .zip(axes)
+            .map(|(e, l)| labelled_entry(l, e))
+            .collect()
+    };
+    let position_w = labelled(&position);
+    let mut angles_w = labelled(&angles);
+    angles_w.push(angle_unit.clone().upcast());
     (
-        group(
-            &t("Tool frame"),
-            &[
-                source_w.upcast_ref(),
-                &vector_w,
-                &scale_w,
-                &origin_w,
-                lock.upcast_ref(),
-            ],
-        ),
+        vec![
+            group(
+                &t("Tool frame"),
+                &[source_w.upcast_ref(), lock.upcast_ref()],
+            ),
+            group(&t("Position"), &position_w.iter().collect::<Vec<_>>()),
+            group(&t("Angles"), &angles_w.iter().collect::<Vec<_>>()),
+        ],
         status,
     )
 }
 
-/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move, Rotate, Scale, Mirror and
-/// Array in the tool frame, with values typed in the Measurements box, and the Copy toggle.
-/// Choosing another tool returns an unlocked tool frame to the active plane.
+/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move, Rotate and Scale in the tool
+/// frame, with values typed in the Measurements box or dragged on the gizmo; Mirror, which acts
+/// at once; Array, which asks for its count and step; and the Copy toggle. They act on what the
+/// Select tab selected. Choosing another tool returns an unlocked tool frame to the active plane.
 pub(super) fn tools_group(
     viewport: &Viewport,
     tt: &Tr,
     show_error: Rc<dyn Fn(String)>,
 ) -> (gtk::Box, gtk::ToggleButton) {
     let t = |id: &str| tt(id);
-    let tools: [(&str, &str, &str, &str); 5] = [
+    let tools: [(&str, &str, &str, &str); 3] = [
         (
             "move",
             "↔",
             "Move",
-            "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V",
+            "Move the selection along U, W or N: type u; w; n",
         ),
         (
             "rotate",
@@ -351,18 +397,6 @@ pub(super) fn tools_group(
             "⤢",
             "Scale",
             "Scale the selection about the frame's origin: type a factor, or u; w; n factors",
-        ),
-        (
-            "mirror",
-            "⇋",
-            "Mirror",
-            "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box",
-        ),
-        (
-            "array",
-            "⋯",
-            "Array",
-            "Copy the selection in a row or a circle: type count; spacing or count; angle°",
         ),
     ];
     let mut buttons: Vec<gtk::ToggleButton> = Vec::new();
@@ -400,6 +434,85 @@ pub(super) fn tools_group(
         &t("Copy"),
         &t("Keep the original and transform a copy with new ids"),
     );
+    // Runs one transform on the selection, as the Measurements box does.
+    let run = {
+        let (vp, show_error, tt, copy) = (
+            viewport.clone(),
+            show_error.clone(),
+            tt.clone(),
+            copy.clone(),
+        );
+        Rc::new(move |tool: &str, text: &str| -> bool {
+            let (unit, angles, frame) = {
+                let st = vp.state.borrow();
+                (st.unit, st.angle_unit, st.doc.state().tool_frame())
+            };
+            let r = sketch_doc::TransformKind::parse(tool, text, unit, angles, &frame)
+                .map_err(str::to_owned)
+                .and_then(|kind| vp.state.borrow_mut().transform(kind, copy.is_active()));
+            match r {
+                Ok(()) => {
+                    vp.refresh();
+                    vp.notify_document();
+                    true
+                }
+                Err(e) => {
+                    show_error(tt(&e));
+                    false
+                }
+            }
+        })
+    };
+    let mirror = ribbon_button(
+        "⇋",
+        &t("Mirror"),
+        &t("Mirror the selection across the tool frame's U–W plane"),
+    );
+    mirror.add_css_class("tool-mirror");
+    {
+        let run = run.clone();
+        mirror.connect_clicked(move |_| {
+            run("mirror", "");
+        });
+    }
+    // Array: a count and a spacing (a row along U) or an angle (a circle about N).
+    let array_entry = gtk::Entry::builder()
+        .width_chars(14)
+        .placeholder_text("5; 100 mm")
+        .tooltip_text(t(
+            "count; spacing for a row along U, or count; angle° for a circle about N (Enter)",
+        ))
+        .build();
+    crate::a11y::name(&array_entry, &t("Array count and step"));
+    // A plain ribbon button, so that its caption lines up with the others; it opens the
+    // entry below itself.
+    let array = ribbon_button(
+        "⋯",
+        &t("Array"),
+        &t("Copy the selection in a row or a circle: type count; spacing or count; angle°"),
+    );
+    array.add_css_class("tool-array");
+    crate::a11y::name(&array, &t("Array"));
+    let popover = gtk::Popover::builder().child(&array_entry).build();
+    popover.set_parent(&array);
+    {
+        let popover = popover.clone();
+        array.connect_clicked(move |_| popover.popup());
+    }
+    {
+        // A popover set on a widget by hand is unparented with it.
+        let popover = popover.clone();
+        array.connect_destroy(move |_| popover.unparent());
+    }
+    {
+        let (run, popover) = (run.clone(), popover.clone());
+        array_entry.connect_activate(move |e| {
+            if run("array", &e.text()) {
+                e.set_text("");
+                popover.popdown();
+            }
+        });
+    }
     {
         // The gizmo copies too while the toggle is on.
         let vp = viewport.clone();
@@ -415,7 +528,12 @@ pub(super) fn tools_group(
     let widgets: Vec<&gtk::Widget> = buttons
         .iter()
         .map(|b| b.upcast_ref())
-        .chain([copy.upcast_ref(), delete.upcast_ref()])
+        .chain([
+            mirror.upcast_ref(),
+            array.upcast_ref(),
+            copy.upcast_ref(),
+            delete.upcast_ref(),
+        ])
         .collect();
     (group(&t("Tools"), &widgets), copy)
 }

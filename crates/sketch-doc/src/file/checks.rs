@@ -381,3 +381,68 @@ fn version_5_transforms_cut_the_slice_again_when_the_file_is_opened() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn soft_selection_features_are_dropped_when_a_file_is_read() {
+    let v4 = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../features/reference/files/v4-soft.skl"
+    );
+    let doc = open(Path::new(v4)).unwrap();
+    let names: Vec<String> = doc
+        .timeline()
+        .features
+        .iter()
+        .map(|f| f.op.name())
+        .collect();
+    assert_eq!(names, ["add_body", "set_plane_origin"]);
+    assert_eq!(doc.timeline().marker, 2);
+    assert_eq!(doc.active_plane().origin, DVec3::new(0.0, 0.0, 200.0));
+    // Saved again, nothing of the soft selection is written.
+    let dir = scratch("v4-soft");
+    let path = dir.join("again.skl");
+    save(&doc, &path, None).unwrap();
+    let again = open(&path).unwrap();
+    assert_eq!(again.timeline(), doc.timeline());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_marker_stays_after_the_same_features_when_soft_ones_are_dropped() {
+    let mut doc = crate::Document::new();
+    let feature = |id: u64, op: Operation| crate::document::Feature {
+        id: crate::Id(id),
+        op,
+        suppressed: false,
+        error: None,
+    };
+    let mut file = DocumentFile {
+        base: doc.state().clone(),
+        timeline: Timeline {
+            features: vec![
+                feature(1, Operation::ClearSoftSelection),
+                feature(
+                    2,
+                    Operation::SetUnits {
+                        unit: sketch_core::Unit::Centimetre,
+                    },
+                ),
+                feature(3, Operation::ClearSoftSelection),
+                feature(
+                    4,
+                    Operation::SetUnits {
+                        unit: sketch_core::Unit::Metre,
+                    },
+                ),
+            ],
+            marker: 3,
+        },
+        parametric: false,
+        issued_ids: 0,
+    };
+    drop_soft_selection(&mut file);
+    let ids: Vec<u64> = file.timeline.features.iter().map(|f| f.id.0).collect();
+    assert_eq!((ids, file.timeline.marker), (vec![2, 4], 1));
+    doc = crate::Document::from_parts(file.base, file.timeline);
+    assert_eq!(doc.state().unit, sketch_core::Unit::Centimetre);
+}

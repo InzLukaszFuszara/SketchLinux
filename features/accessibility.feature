@@ -21,12 +21,15 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "<tab>" tab
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
+    And the captions of the ribbon buttons should make one line
 
     Examples:
       | tab     |
+      | view    |
       | plane   |
       | section |
       | select  |
+      | modify  |
 
   Scenario Outline: Dialogs have accessible controls
     When the main window opens with the action "<action>"
@@ -38,7 +41,17 @@ Feature: Every control can be used with a screen reader and the keyboard
       | win.command-palette |
       | win.preferences     |
       | win.diagnostics     |
+      | win.appearance      |
       | win.welcome         |
+
+  Scenario Outline: The size of the floor grid is set in the preferences
+    When the main window opens with the action "win.appearance" in "<locale>"
+    Then there should be controls named "Grid and axes", "Floor grid spacing" and "Floor grid size"
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
 
   Scenario: A narrow window keeps every control named
     When the main window opens in "en" at 560 × 800 px
@@ -65,6 +78,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     And every control should be reachable with the keyboard
     And there should be a control named "<control>"
     And there should be a control named "Add body"
+    And the timeline should show the newest feature first
 
     Examples:
       | panel    | control       |
@@ -113,25 +127,45 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "plane" tab after "cm" was chosen as the unit
     Then the position fields of the plane should show "0 cm", "0 cm" and "0 cm"
 
+  @M3
+  Scenario: The Plane tab has no scale of 100 % and no tilt readout
+    When the main window opens on the "plane" tab
+    Then there should be no control labelled "Scale of 100 %"
+    And there should be no control named "Tilt"
+
+  @M3
+  Scenario Outline: The angles of the plane are shown in the angle unit chosen last time
+    When the main window opens on the "plane" tab in "<locale>" with the plane "angles 90; 0; 0" after "<unit>" was chosen as the angle unit
+    Then the angle fields of the plane should show "<x>", "<y>" and "<z>"
+    And the angle unit should be "<symbol>"
+
+    Examples:
+      | locale | unit | x          | y   | z   | symbol |
+      | en     | deg  | 90°        | 0°  | 0°  | °      |
+      | pl     | rad  | 1,5708 rad | 0 rad | 0 rad | rad |
+
   Scenario Outline: The section mode and the slab are announced
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls named "Slice forward", "Follow view" and "Select in slab"
+    And there should be controls named "Slice forward", "Follow view" and "Isolate"
+    And there should be no control named "Select in slab"
+    And there should be no control named "Slab"
     And the 3D view should announce the section mode "<mode>" and the slab keys
 
     Examples:
       | locale | mode  |
-      | en     | Slab  |
+      | en     | Cut   |
       | pl     | X-ray |
 
   @M3
-  Scenario Outline: The soft selection radii can be typed with a screen reader
+  Scenario Outline: The Select tab is reachable with a screen reader and has no soft selection
     When the main window opens on the "select" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls labelled "Inner radius", "Outer radius" and "Falloff profile"
-    And there should be controls named "Soft", "Centre" and "Box select"
+    And there should be controls named "Box select"
+    And there should be no control labelled "Outer radius"
+    And there should be no control named "Soft selection"
 
     Examples:
       | locale |
@@ -143,11 +177,14 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "modify" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls labelled "Tool frame source", "Tool frame vector", "Tool frame scale of 100 %" and "Tool frame origin"
+    And there should be controls labelled "Tool frame source", "Angle unit" and "Array"
+    And the tool frame should have position and angle fields for X, Y and Z
+    And there should be no control labelled "Tool frame vector"
+    And there should be no control labelled "Tool frame scale of 100 %"
     And there should be controls named "Lock"
     And there should be controls named "Move", "Rotate" and "Scale"
     And there should be controls named "Mirror", "Array" and "Copy"
-    And the tool frame source should be described as "Frame: Active plane (0 %; 0 %; 0 %; 100 % = 100 mm)"
+    And the tool frame source should be described as "Frame: Active plane (0 mm; 0 mm; 0 mm · 0°; 0°; 0°)"
 
     Examples:
       | locale |
@@ -164,7 +201,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     Examples:
       | buttons                       | tool   |
       | move                          | move   |
-      | rotate, scale, mirror, array  | array  |
+      | rotate, scale, array          | scale  |
       | move, select                  | select |
 
   @M3

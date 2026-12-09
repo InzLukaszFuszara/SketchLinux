@@ -3,8 +3,8 @@
 
 //! What the see-through pass draws on top of the outer surfaces (ROADMAP §3.15 *Rules*):
 //! the selection inside the slab, elements selected at earlier slab positions ("selected
-//! elsewhere"), the soft-selection weights, the preview of a move, and ghosts of earlier slab
-//! positions from the selection history.
+//! elsewhere"), the points a previewed move takes along, and ghosts of earlier slab positions
+//! from the selection history.
 
 use std::collections::BTreeSet;
 
@@ -26,7 +26,7 @@ pub struct Mark {
     pub inside: bool,
 }
 
-/// A weighted point of the soft selection, with its place after the previewed move.
+/// A point a previewed move takes along, with its place after the move.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct WeightedMark {
     /// The vertex.
@@ -49,9 +49,8 @@ pub struct SeeThrough {
     pub selected: Vec<Mark>,
     /// Selected elements outside the current slab ("selected elsewhere").
     pub elsewhere: Vec<Mark>,
-    /// Points a tool works on, with their weights: the soft selection's weighted points, or
-    /// the selected vertices (and the vertices of selected bodies) at weight 1 while a transform
-    /// is previewed without one.
+    /// Points a previewed transform works on: the selected vertices (and the vertices of the
+    /// selected edges, faces and bodies), at weight 1.
     pub affected: Vec<WeightedMark>,
     /// Slabs of earlier slab picks in the history that differ from the current slab.
     pub ghosts: Vec<Slab>,
@@ -116,22 +115,7 @@ pub fn see_through(
         }
     }
     let t = preview.unwrap_or(DAffine3::IDENTITY);
-    if st.soft.is_some() {
-        let items: Vec<ElementRef> = selection.items().iter().copied().collect();
-        let bodies = (!items.is_empty()).then(|| st.bodies_of(&items));
-        out.affected = st
-            .soft_points(bodies.as_ref())
-            .into_iter()
-            .filter(|(_, _, w)| *w > 0.0)
-            .map(|(element, point, weight)| WeightedMark {
-                element,
-                point,
-                weight,
-                inside: inside(point),
-                moved: point + (t.transform_point3(point) - point) * weight,
-            })
-            .collect();
-    } else if preview.is_some() {
+    if preview.is_some() {
         let mut seen = BTreeSet::new();
         for e in selection.items() {
             let verts: Vec<ElementRef> = match *e {

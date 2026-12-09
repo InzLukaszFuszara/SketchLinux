@@ -103,6 +103,16 @@ impl Document {
         Self::from_parts(DocumentState::default(), Timeline::default())
     }
 
+    /// An empty document in `unit`, its section slab one of the unit deep.
+    pub fn in_unit(unit: sketch_core::Unit) -> Self {
+        let base = DocumentState {
+            unit,
+            section: crate::model::Section::in_unit(unit),
+            ..DocumentState::default()
+        };
+        Self::from_parts(base, Timeline::default())
+    }
+
     /// A document from a base state and a timeline (as loaded from a file); the timeline is
     /// replayed up to its marker.
     pub fn from_parts(base: DocumentState, timeline: Timeline) -> Self {

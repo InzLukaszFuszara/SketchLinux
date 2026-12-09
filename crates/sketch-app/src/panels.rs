@@ -90,6 +90,9 @@ pub struct Outliner {
     updating: Rc<std::cell::Cell<bool>>,
     /// Groups whose contents are shown (the arrow left of their row points down).
     expanded: Rc<RefCell<BTreeSet<Id>>>,
+    /// What the rows show, so that they are rebuilt only when it changes: rebuilding them
+    /// while one is clicked lost the click and made the chosen row flicker.
+    shown: Rc<RefCell<String>>,
 }
 
 /// One row of the outliner: indent, element, title, subtitle, and for a group whether it is
@@ -147,6 +150,7 @@ impl Outliner {
             changed,
             updating: Rc::default(),
             expanded: Rc::default(),
+            shown: Rc::default(),
         };
         o.connect();
         o
@@ -161,6 +165,17 @@ impl Outliner {
             if this.updating.get() {
                 return;
             }
+            // A section plane's row switches the plane on or off (on activation) and is no
+            // element: choosing it keeps the selection as it is.
+            let sections = this.section_rows.borrow();
+            if list
+                .selected_rows()
+                .iter()
+                .any(|r| sections.iter().any(|(s, _)| s == r))
+            {
+                return;
+            }
+            drop(sections);
             // One click on a plane makes it the active plane; on a selection set, selects
             // what the set holds — so the rows can be clicked from one to the next.
             let single = match list.selected_rows().as_slice() {
@@ -599,7 +614,24 @@ impl Outliner {
         let selected = st.doc.selection.items().clone();
         drop(st);
 
+        let shown = format!("{query}\n{items:?}\n{sections:?}");
         self.updating.set(true);
+        if *self.shown.borrow() == shown {
+            // Same rows: only the selection follows the document.
+            for (row, e) in self.rows.borrow().iter() {
+                let want = selected.contains(e);
+                if row.is_selected() != want {
+                    if want {
+                        self.list.select_row(Some(row));
+                    } else {
+                        self.list.unselect_row(row);
+                    }
+                }
+            }
+            self.updating.set(false);
+            return;
+        }
+        *self.shown.borrow_mut() = shown;
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
@@ -842,7 +874,8 @@ impl HistoryPanel {
     }
 }
 
-/// The timeline strip along the bottom (parametric mode): one button per feature.
+/// The timeline strip along the bottom (parametric mode): one button per feature, the newest
+/// on the left.
 #[derive(Clone)]
 pub struct TimelineStrip {
     pub widget: gtk::Box,
@@ -920,7 +953,8 @@ impl TimelineStrip {
                     .build(),
             );
         }
-        for (i, f) in features.iter().enumerate() {
+        // The newest feature comes first, on the left, where the strip starts.
+        for (i, f) in features.iter().enumerate().rev() {
             let label = t(f.op.label());
             let mut state = Vec::new();
             if i >= marker {

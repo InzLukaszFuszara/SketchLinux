@@ -1,14 +1,14 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 5**, which SketchLinux 0.3.2
-writes (version 4 was written by its development builds, version 3 by SketchLinux 0.3.1, version 2 by development builds of 0.3.1, version 1 by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 5**, which SketchLinux 0.3.4
+writes (version 4 was written by SketchLinux 0.3.2, version 3 by SketchLinux 0.3.1, version 2 by development builds of 0.3.1, version 1 by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 5, generator: "SketchLinux 0.3.2")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 5, generator: "SketchLinux 0.3.4")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |
@@ -32,8 +32,6 @@ DocumentFile(
         next_id: 100,
         section: Section(mode: "off", depth: 16.0),   // the slab lies on the active plane
         pov_scale: 100.0,       // default scale of 100 % (mm) for new planes and tool frames
-        soft: Some(SoftSelection(centre: (20.0, 0.0, 50.0), r_in: 10.0, r_out: 30.0,
-            profile: Smoothstep, radii: (1.0, 1.0, 1.0))),   // along the active plane
         section_planes: {       // saved cuts; left out when there are none
             Id(120): SectionPlane(name: "Middle", origin: (0.0, 0.0, 50.0),
                 pov: (0.0, 0.0, 0.0), scale: 100.0, angles: (0.0, 0.0, 0.0),
@@ -72,8 +70,7 @@ DocumentFile(
 - **Section** (version 3): `section` keeps the display `mode`, the slab's `depth` and
   `isolate`. The slab is always centred on the active plane, so the reference plane a section
   had of its own in older versions (`height`, `origin`, `pov`, `placement`) is no longer
-  stored, and is ignored when an older file is read. Likewise the soft selection (`soft`) no
-  longer stores a `pov`: its falloff takes the axes of the active plane.
+  stored, and is ignored when an older file is read.
 - **Plane size** (version 3): a plane may store `size: Some(DVec2(width, height))`, its
   width along U and height along W in millimetres, both positive and finite; the plane is
   drawn as a rectangle of that size centred on its origin. A plane without `size` (the field
@@ -91,15 +88,20 @@ DocumentFile(
   `construction: Some(offset(base: face(body: Id(101), f: 1), distance: percent(50.0)))`, and,
   when they cannot follow their inputs, `broken` with the reason. Both are left out for
   ordinary planes, so older version 1 files read unchanged.
-- **Soft selection** (version 1, optional): left out until it is first set, so older files read
-  unchanged. `0 ≤ r_in ≤ r_out`, the `radii` are positive; `profile` and `radii` may be left
-  out (Smoothstep, `(1, 1, 1)`).
+- **Soft selection** (versions 1 to 4): older files may hold the document's soft-selection
+  settings (`soft`) and the `set_soft_selection` and `clear_soft_selection` features that
+  changed them. Version 5 has no soft selection: the settings are ignored when such a file is
+  read, the features are dropped from the timeline (the roll-back marker stays after the same
+  features), and nothing of them is written again.
 - **Section planes** (version 1, optional): `section_planes` and `active_section_plane` are
   left out while there are none, so older files read unchanged. They are usually added by
   `add_section_plane` features on the timeline, which check the vector and the scale.
 - **Tool frame** (version 1, optional): `tool_frame` (`source`, `origin`, `pov`, `scale`,
   `locked`) is left out while the frame follows the active plane, so older files read
-  unchanged. It is changed by `set_tool_frame` operations on the timeline.
+  unchanged. It is changed by `set_tool_frame` operations on the timeline. Version 5 adds the
+  source `selection` (the centre of the selection) and the optional `angles` (degrees about
+  the world X, Y and Z axes, as a plane's), left out when the frame has none, so a frame
+  without them reads as before.
 - **Transforms** (version 1): `transform(elements: […], frame: (…), kind: move(by: …) |
   rotate(axis: n, degrees: …) | scale(factors: …) | mirror | linear_array(axis: u, count: …,
   spacing: …) | circular_array(count: …, angle: …), copy: …, ids: […], via: […])` is a timeline feature;
@@ -171,12 +173,12 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   | 1 → 2 | Turns planes by angles: each plane of the base state gets the angles of the frame its `pov` gave (ROADMAP `[MATH-2.2]`), so it lies exactly where it did. |
   | 2 → 3 | Adds the plane size: every plane is sized to the model (`size` left out), so it is drawn as before. The section's own reference plane and the soft selection's `pov` are dropped: both follow the active plane. |
   | 3 → 4 | Section planes record their plane: each section plane of the base state gets the angles of the frame its `pov` gives (`[MATH-2.2]`), no size and the file's section depth. Section planes added by the timeline get the same when it is replayed. |
-  | 4 → 5 | Nothing changes: older files hold no transform with a `cut`. The version is raised so that older builds refuse files whose transforms cut the section slab out, instead of moving whole bodies. |
+  | 4 → 5 | Older files hold no transform with a `cut`. The version is raised so that older builds refuse files whose transforms cut the section slab out, instead of moving whole bodies. The soft selection is dropped: its settings are ignored and its features leave the timeline (for every file read, also one a development build of version 5 wrote). |
 
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
 - `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
-  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, `v5-lift.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, `v4-soft.skl`, `v5-lift.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
   existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.

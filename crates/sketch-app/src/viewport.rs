@@ -21,13 +21,16 @@ use sketch_core::construction::{
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, FrameSource, Operation, Operator, PickMethod,
-    Section, SelectionError, SoftSelection, ToolFrame, TransformKind,
+    Section, ToolFrame, TransformKind,
 };
 use sketch_render::{
-    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, SoftOverlay, Theme,
-    Transfer, grid_extent,
+    Element, ElementKind, FrameOutput, OffscreenRenderer, Scene, SectionMode, Theme, Transfer,
+    floor_extent,
 };
 
+/// How long the left button is held still to act as a right click (GTK's long press takes
+/// 0.5 s at a delay factor of 1).
+const LONG_PRESS_SECONDS: f64 = 1.0;
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
 const DRAG_THRESHOLD: f64 = 3.0;
 /// Pick radius for hover and clicks (pixels).
@@ -125,17 +128,13 @@ pub struct ViewState {
     pub gizmo_hover: Option<GizmoHandle>,
     /// Transforms keep the original and change a copy (the Copy toggle of the Modify tab).
     pub copy: bool,
-    /// Weighted points of the soft selection (world position, weight).
-    pub soft_points: Vec<(DVec3, f64)>,
-    /// Draw the soft selection's heat map and radius rings.
-    pub heat_map: bool,
     /// "Selected elsewhere" points and ghosts of earlier slab positions (ROADMAP §3.15).
     pub see_through: sketch_doc::overlay::SeeThrough,
     elsewhere: Vec<DVec3>,
-    /// The radius ring being dragged: 0 inner, 1 outer.
-    ring_drag: Option<usize>,
     /// Display and input unit.
     pub unit: Unit,
+    /// The unit angles are typed and shown in (stored in degrees).
+    pub angle_unit: sketch_core::AngleUnit,
     /// UI language (for accessible descriptions).
     pub locale: String,
     /// The 3D view's accessible description (the plane and its gizmo).
@@ -144,6 +143,10 @@ pub struct ViewState {
     pub horizon: bool,
     pub silhouettes: bool,
     pub grid: bool,
+    /// Spacing of the floor grid in mm; `None` follows the unit (10 mm, or 1 in).
+    pub grid_spacing: Option<f64>,
+    /// Whole width of the floor grid in mm; `None` sizes it to the model.
+    pub grid_size: Option<f64>,
     pub orbit_about_cursor: bool,
     /// Left drag draws a rubber band (B) instead of orbiting.
     pub box_select: bool,
@@ -165,12 +168,19 @@ pub struct ViewState {
 }
 
 impl ViewState {
+    /// The spacing of the floor grid in mm: the preference, or one step of the unit.
+    pub fn floor_spacing(&self) -> f64 {
+        self.grid_spacing
+            .filter(|s| *s > 0.0)
+            .unwrap_or_else(|| self.unit.grid_spacing_mm())
+    }
+
     fn slab(&self) -> Option<Slab> {
         self.doc.state().section_slab()
     }
 
-    /// The cut drawn: the section slab and mode, or the active section plane in Cut mode while
-    /// no section mode is on (ROADMAP §7 M3.8).
+    /// The cut drawn: the section slab and mode, or, while no section mode is on, the active
+    /// section plane's slab with only its contents (ROADMAP §7 M3.8).
     fn cut(&self) -> (Option<Slab>, SectionMode) {
         let st = self.doc.state();
         match (
@@ -178,7 +188,10 @@ impl ViewState {
             st.active_section_plane
                 .and_then(|id| st.section_planes.get(&id)),
         ) {
-            (SectionMode::Off, Some(plane)) => (plane.slab(), SectionMode::Cut),
+            (SectionMode::Off, Some(plane)) => match plane.view() {
+                Some((slab, true)) => (Some(slab), SectionMode::Slab),
+                view => (view.map(|v| v.0), SectionMode::Cut),
+            },
             (mode, _) => (self.slab(), mode),
         }
     }
@@ -236,16 +249,6 @@ impl ViewState {
         self.unit = st.unit;
         self.mode = SectionMode::effective(&st.section.mode, st.section.isolate);
         self.slab_depth = st.section.depth;
-        self.soft_points = if st.soft.is_some() {
-            let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
-            let bodies = (!items.is_empty()).then(|| st.bodies_of(&items));
-            st.soft_points(bodies.as_ref())
-                .into_iter()
-                .map(|(_, p, w)| (p, w))
-                .collect()
-        } else {
-            Vec::new()
-        };
         let (tri, ver, edg) = self.doc_scene.highlight(self.doc.selection.items());
         let el = |kind, index| Element { kind, index };
         self.selected = tri
@@ -473,8 +476,8 @@ impl ViewState {
         let mut frame = current;
         f(&mut frame);
         if frame.source == FrameSource::Plane
-            && (frame.origin, frame.pov, frame.scale)
-                != (current.origin, current.pov, current.scale)
+            && (frame.origin, frame.frame(), frame.scale)
+                != (current.origin, current.frame(), current.scale)
         {
             frame.source = FrameSource::Typed;
         }
@@ -732,126 +735,17 @@ impl ViewState {
         .map(|_| ())
     }
 
-    /// Changes the soft selection (a recorded step; `merge` joins a drag into one step).
-    pub fn edit_soft(
-        &mut self,
-        f: impl FnOnce(&mut SoftSelection),
-        merge: bool,
-    ) -> Result<(), DocError> {
-        let first = self.doc.state().soft.is_none();
-        let mut soft = self.doc.state().soft.clone().unwrap_or_default();
-        if first && let Some(c) = self.selection_centre() {
-            soft.centre = c;
-        }
-        f(&mut soft);
-        if Some(&soft) == self.doc.state().soft.as_ref() {
-            return Ok(());
-        }
-        let op = Operation::SetSoftSelection { soft };
-        if merge {
-            self.edit_merging(op)
-        } else {
-            self.edit(op)
-        }
-        .map(|_| ())
-    }
-
-    /// Mean world position of the selected vertices.
-    pub fn selection_centre(&self) -> Option<DVec3> {
-        let items: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
-        self.doc.state().centre_of(&items)
-    }
-
-    /// The section plane the soft selection's rings lie on while a section is shown: the
-    /// active plane's origin (`None` without a section).
-    fn soft_section_point(&self) -> Option<DVec3> {
-        (self.mode != SectionMode::Off).then(|| self.doc.active_plane().origin)
-    }
-
-    /// The radius rings of the soft selection (0 inner, 1 outer) in world coordinates: through
-    /// its centre, or while a section is shown where its falloff cuts the active plane
-    /// (`[MATH-8.3]`; a ring the plane misses is left out).
-    fn soft_rings(&self) -> Vec<(usize, Vec<DVec3>)> {
-        let st = self.doc.state();
-        let (Some(soft), Some(frame)) =
-            (st.soft.as_ref().filter(|_| self.heat_map), st.soft_frame())
-        else {
-            return Vec::new();
-        };
-        let section = self.soft_section_point();
-        [soft.r_in, soft.r_out]
-            .iter()
-            .enumerate()
-            .filter_map(|(k, r)| {
-                let ring = match section {
-                    Some(p) => sketch_core::soft_ring_in_plane(&frame, soft.radii, *r, p, 96)?,
-                    None => sketch_core::soft_ring(&frame, soft.radii, *r, 96),
-                };
-                Some((k, ring))
-            })
-            .collect()
-    }
-
-    /// The radius ring under a logical pointer position (0 inner, 1 outer).
-    fn ring_at(&self, x: f64, y: f64) -> Option<usize> {
-        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
-        let shapes: Vec<(GizmoHandle, Vec<DVec3>)> = self
-            .soft_rings()
-            .into_iter()
-            .map(|(k, ring)| {
-                (
-                    if k == 0 {
-                        GizmoHandle::U
-                    } else {
-                        GizmoHandle::W
-                    },
-                    ring,
-                )
-            })
-            .collect();
-        gizmo_handle_at(
-            &shapes,
-            |p| self.camera.project(p, w, h),
-            x,
-            y,
-            f64::from(PICK_RADIUS),
-        )
-        .map(|tag| usize::from(tag == GizmoHandle::W))
-    }
-
-    /// Drags a radius ring to the pointer: the inner radius stays within the outer one.
-    fn drag_ring(&mut self, ring: usize, x: f64, y: f64) -> Result<(), DocError> {
-        let Some(soft) = self.doc.state().soft.clone() else {
-            return Ok(());
-        };
-        let (Some(frame), ray) = (self.doc.state().soft_frame(), self.ray_at(x, y)) else {
-            return Ok(());
-        };
-        let r = match self.soft_section_point() {
-            Some(p) => {
-                sketch_core::ring_radius_in_plane(&frame, soft.radii, p, ray.origin, ray.dir)
-            }
-            None => sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir),
-        };
-        let Some(r) = r else {
-            return Ok(());
-        };
-        self.edit_soft(
-            |s| {
-                if ring == 0 {
-                    s.r_in = r.min(s.r_out);
-                } else {
-                    s.r_out = r.max(s.r_in);
-                }
-            },
-            true,
-        )
-    }
-
-    /// Chooses where clicks and region picks reach; the section scope shows the slab.
+    /// Chooses where clicks and region picks reach. The section scope isolates the slab, so
+    /// that only what can be picked is drawn; the free scope keeps the section as it is.
     pub fn set_scope(&mut self, scope: sketch_doc::Scope) -> Result<(), DocError> {
         if scope == sketch_doc::Scope::InSection {
-            self.edit_section(show_slab, false)?;
+            self.edit_section(
+                |s| {
+                    show_slab(s);
+                    s.isolate = true;
+                },
+                false,
+            )?;
         }
         self.doc.selection.scope = scope;
         self.sync();
@@ -879,30 +773,6 @@ impl ViewState {
             .angles();
         self.edit(Operation::SetPlaneAngles { plane, angles })
             .map(|_| ())
-    }
-
-    /// Picks every element inside the slab with the selection filter; without an operator the
-    /// slab adds to the selection.
-    pub fn select_in_slab(&mut self, operator: Option<Operator>) -> Result<(), SelectionError> {
-        let Some(slab) = sketch_doc::pick::SlabPick::of_section(self.doc.state()) else {
-            return Err(SelectionError::BadSeed);
-        };
-        // The slab is shown, so the picked elements and the ones left outside can be told apart.
-        if self.mode == SectionMode::Off {
-            let _ = self.edit_section(show_slab, false);
-        }
-        let st = self.doc.state().clone();
-        self.doc.selection.pick(
-            &st,
-            PickMethod::Slab {
-                slab,
-                crossing: false,
-            },
-            operator,
-        )?;
-        self.doc.selection_changed();
-        self.sync();
-        Ok(())
     }
 
     /// Activates a plane (a recorded step).
@@ -1192,7 +1062,8 @@ impl ViewState {
         let mut scene = Scene::new(&self.doc_scene.mesh, &self.camera);
         (scene.slab, scene.mode) = self.cut();
         scene.grid = self.grid;
-        scene.grid_spacing = self.unit.grid_spacing_mm();
+        scene.grid_spacing = self.floor_spacing();
+        scene.grid_size = self.grid_size.unwrap_or(0.0);
         scene.plane = Some(self.doc.active_plane().frame());
         scene.plane_grid = self.plane_grid;
         scene.plane_size = self.doc.active_plane().size;
@@ -1212,21 +1083,6 @@ impl ViewState {
             moves: &[],
             ghosts: &self.see_through.ghosts,
         };
-        scene.soft = self
-            .doc
-            .state()
-            .soft
-            .as_ref()
-            .filter(|_| self.heat_map)
-            .and_then(|s| {
-                Some(SoftOverlay {
-                    points: &self.soft_points,
-                    frame: self.doc.state().soft_frame()?,
-                    radii: [s.r_in, s.r_out],
-                    axes: s.radii,
-                    section: self.soft_section_point(),
-                })
-            });
         scene
     }
 
@@ -1308,18 +1164,18 @@ impl Viewport {
             transform_drag: None,
             gizmo_hover: None,
             copy: false,
-            soft_points: Vec::new(),
-            heat_map: true,
             see_through: sketch_doc::overlay::SeeThrough::default(),
             elsewhere: Vec::new(),
-            ring_drag: None,
             unit: Unit::Millimetre,
+            angle_unit: sketch_core::AngleUnit::Degree,
             locale: "en".into(),
             description: String::new(),
             theme: Theme::Light,
             horizon: true,
             silhouettes: true,
             grid: true,
+            grid_spacing: None,
+            grid_size: None,
             orbit_about_cursor: true,
             box_select: false,
             band: None,
@@ -1624,9 +1480,11 @@ impl Viewport {
                 }
                 let (x, y) = st.pointer;
                 // Nothing outside an open group or component can be picked, so it is not
-                // pre-highlighted either.
-                let hovered = st
-                    .pick(x, y)
+                // pre-highlighted either; nor is anything on the Modify tab, where clicks
+                // do not select.
+                let hovered = (!st.frame_gizmo)
+                    .then(|| st.pick(x, y))
+                    .flatten()
                     .filter(|p| st.object_of(p).is_some())
                     .map(|p| st.hover_element(&p, x, y));
                 let changed = hovered != st.hovered;
@@ -1640,7 +1498,17 @@ impl Viewport {
     }
 
     /// Asks for the value of a gizmo handle in a popover at the pointer: a length along an
-    /// arrow (a factor with the Scale tool), an angle in degrees about a ring.
+    /// arrow (a factor with the Scale tool), an angle about a ring.
+    /// What a right click at `(x, y)` does: on a gizmo handle, asks for its value. Returns
+    /// whether it did anything.
+    fn secondary_click(&self, x: f64, y: f64) -> bool {
+        let handle = self.state.borrow().gizmo_handle_at(x, y);
+        if let Some(handle) = handle {
+            self.ask_gizmo_value(handle, x, y);
+        }
+        handle.is_some()
+    }
+
     fn ask_gizmo_value(&self, handle: GizmoHandle, x: f64, y: f64) {
         let (prompt, kind, unit, scale) = {
             let st = self.state.borrow();
@@ -1668,7 +1536,7 @@ impl Viewport {
                 t(handle.label())
             };
             let hint = match kind {
-                GizmoValue::Angle => "°".to_owned(),
+                GizmoValue::Angle => st.angle_unit.symbol().to_owned(),
                 GizmoValue::Factor => "×".to_owned(),
                 GizmoValue::Length => st.unit.symbol().to_owned(),
             };
@@ -1677,7 +1545,12 @@ impl Viewport {
             } else {
                 st.plane_scale
             };
-            (format!("{prompt} ({hint})"), kind, st.unit, scale)
+            (
+                format!("{prompt} ({hint})"),
+                kind,
+                (st.unit, st.angle_unit),
+                scale,
+            )
         };
         let label = gtk::Label::builder().label(&prompt).xalign(0.0).build();
         let entry = gtk::Entry::builder().width_chars(14).build();
@@ -1701,7 +1574,7 @@ impl Viewport {
         });
         let (this, pop) = (self.clone(), popover.clone());
         entry.connect_activate(move |e| {
-            let value = parse_gizmo_value(&e.text(), kind, unit, scale);
+            let value = parse_gizmo_value(&e.text(), kind, unit.0, unit.1, scale);
             let r = match value {
                 Some(v) => this.state.borrow_mut().gizmo_value(handle, v).is_ok(),
                 None => false,
@@ -1739,6 +1612,11 @@ impl Viewport {
             self.refresh();
             self.notify_document();
             self.announce_plane();
+            return;
+        }
+        if self.state.borrow().frame_gizmo {
+            // On the Modify tab the tools work on what the Select tab selected: clicks in the
+            // view do not change the selection.
             return;
         }
         if operator_of(modifiers).is_none() && self.state.borrow_mut().click_is_outside(x, y) {
@@ -1781,12 +1659,18 @@ impl Viewport {
                 from: [a.0, a.1],
                 to: [b.0, b.1],
             };
+            // A box with no filter takes the kinds All would: those selected, or objects.
+            let kinds = sketch_doc::pick::wide_kinds(
+                st.doc.state(),
+                &st.doc.selection.filter,
+                st.doc.selection.items(),
+            );
             let elements = sketch_doc::pick::region_pick(
                 st.doc.state(),
                 &st.camera,
                 [w, h],
                 &region,
-                &st.doc.selection.filter,
+                &sketch_doc::Filter::of(kinds),
             );
             let how = region.how().to_owned();
             st.select(
@@ -1856,11 +1740,9 @@ impl Viewport {
                     let frame = st.gizmo_frame();
                     st.gizmo_drag = Some((handle, frame, ray));
                 }
-            } else if g.current_button() == 1 {
-                st.ring_drag = st.ring_at(x, y);
             }
             let start = st.camera.begin_drag(x, y, w, h);
-            let band = st.box_select && g.current_button() == 1;
+            let band = st.box_select && !st.frame_gizmo && g.current_button() == 1;
             st.drag = Some(DragState {
                 start,
                 x0: x,
@@ -1878,21 +1760,6 @@ impl Viewport {
                 let mut st = this.state.borrow_mut();
                 let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
                 let Some(mut d) = st.drag else { return };
-                if let Some(ring) = st.ring_drag {
-                    // Radius rings: the dragged radius follows the pointer on the ring's plane;
-                    // the whole drag merges into one undo step.
-                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
-                    st.drag = Some(d);
-                    if d.moving
-                        && let Err(e) = st.drag_ring(ring, d.x0 + dx, d.y0 + dy)
-                    {
-                        eprintln!("soft ring: {}", e.message_id());
-                    }
-                    drop(st);
-                    this.refresh();
-                    this.notify_document();
-                    return;
-                }
                 if let Some(t) = st
                     .transform_drag
                     .as_ref()
@@ -2010,15 +1877,10 @@ impl Viewport {
         drag.connect_drag_end(move |g, dx, dy| {
             let ended = this.state.borrow_mut().drag.take();
             let gizmo = this.state.borrow_mut().gizmo_drag.take();
-            let ring = this.state.borrow_mut().ring_drag.take();
             if this.state.borrow().transform_drag.is_some() {
                 this.state.borrow_mut().finish_transform();
                 this.refresh();
                 this.notify_document();
-                return;
-            }
-            if ring.is_some() && ended.is_some_and(|d| d.moving) {
-                this.state.borrow_mut().doc.end_merge();
                 return;
             }
             if gizmo.is_some() {
@@ -2042,13 +1904,30 @@ impl Viewport {
         let typed = gtk::GestureClick::builder().button(3).build();
         let this = self.clone();
         typed.connect_pressed(move |g, _, x, y| {
-            let handle = this.state.borrow().gizmo_handle_at(x, y);
-            if let Some(handle) = handle {
+            if this.secondary_click(x, y) {
                 g.set_state(gtk::EventSequenceState::Claimed);
-                this.ask_gizmo_value(handle, x, y);
             }
         });
         self.widget.add_controller(typed);
+
+        // Holding the left button still for a second anywhere in the view acts as a right
+        // click (touchpads and touch screens): the press neither selects nor drags.
+        let hold = gtk::GestureLongPress::builder()
+            .button(1)
+            .delay_factor(LONG_PRESS_SECONDS / 0.5)
+            .build();
+        let this = self.clone();
+        hold.connect_pressed(move |_, x, y| {
+            {
+                let mut st = this.state.borrow_mut();
+                st.drag = None;
+                st.gizmo_drag = None;
+                st.transform_drag = None;
+            }
+            this.opened_by_click.set(true);
+            this.secondary_click(x, y);
+        });
+        self.widget.add_controller(hold);
 
         // Double-click: open the group or instance under the pointer (ROADMAP §7 M3.12).
         let double = gtk::GestureClick::builder().button(1).build();
@@ -2335,7 +2214,7 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
         return;
     }
     let (_, radius) = st.bounds();
-    let extent = grid_extent(radius, st.unit.grid_spacing_mm());
+    let extent = floor_extent(radius, st.floor_spacing(), st.grid_size.unwrap_or(0.0));
     let dark = st.theme == Theme::Dark;
     cr.select_font_face(
         "Sans",
@@ -2438,18 +2317,24 @@ fn picked_kind(kind: ElementKind) -> Option<sketch_doc::PickedKind> {
 enum GizmoValue {
     /// A length along an arrow (in the document's unit, or percent of the scale of 100 %).
     Length,
-    /// An angle in degrees about a ring.
+    /// An angle about a ring (in the chosen angle unit unless it carries its own).
     Angle,
     /// A scale factor along an arrow (`1.5`, or `150 %`).
     Factor,
 }
 
 /// Reads a value typed on a gizmo handle; `None` when it is not one.
-fn parse_gizmo_value(text: &str, kind: GizmoValue, unit: Unit, scale: f64) -> Option<f64> {
+fn parse_gizmo_value(
+    text: &str,
+    kind: GizmoValue,
+    unit: Unit,
+    angles: sketch_core::AngleUnit,
+    scale: f64,
+) -> Option<f64> {
     let number = |t: &str| t.trim().replace(',', ".").parse::<f64>().ok();
     let v = match kind {
         GizmoValue::Length => sketch_core::units::parse_length_or_percent(text, unit, scale).ok(),
-        GizmoValue::Angle => number(text.trim().trim_end_matches('°')),
+        GizmoValue::Angle => sketch_core::units::parse_angle_in(text, angles),
         GizmoValue::Factor => match text.trim().strip_suffix('%') {
             Some(p) => number(p).map(|p| p / 100.0),
             None => number(text),

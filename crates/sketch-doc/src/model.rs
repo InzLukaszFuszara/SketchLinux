@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
-use sketch_core::{Falloff, Frame, Pov, Slab, SlabMode, Unit, default_scale, soft_distance};
+use sketch_core::{Frame, Pov, Slab, SlabMode, Unit, default_scale};
 
 use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
@@ -379,8 +379,8 @@ pub struct DocumentState {
     pub unit: Unit,
     /// Next id handed out when an operation does not bring its own.
     pub next_id: u64,
-    /// Section display of the document (ROADMAP §3.15).
-    #[serde(default)]
+    /// Section display of the document (ROADMAP §3.15); files without one had a 16 mm slab.
+    #[serde(default = "Section::legacy")]
     pub section: Section,
     /// Scale of 100 % (mm) given to new planes and tool frames (ROADMAP §3.1).
     #[serde(default = "unset_scale")]
@@ -391,9 +391,6 @@ pub struct DocumentState {
     /// The section plane that cuts the view; `None` when none does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_section_plane: Option<Id>,
-    /// Soft-selection falloff of the document (ROADMAP §3.8); `None` until it is first set.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub soft: Option<SoftSelection>,
     /// The tool frame of the modelling tools (ROADMAP §3.13); `None` follows the active plane.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_frame: Option<ToolFrame>,
@@ -416,12 +413,15 @@ pub enum FrameSource {
     View,
     /// The world: zero POV at the world origin.
     World,
+    /// The selection: its centre, with the active plane's turn.
+    Selection,
 }
 
 impl FrameSource {
     /// Every source in UI order.
-    pub const ALL: [FrameSource; 5] = [
+    pub const ALL: [FrameSource; 6] = [
         FrameSource::Plane,
+        FrameSource::Selection,
         FrameSource::Typed,
         FrameSource::Picked,
         FrameSource::View,
@@ -436,6 +436,7 @@ impl FrameSource {
             FrameSource::Picked => "picked",
             FrameSource::View => "view",
             FrameSource::World => "world",
+            FrameSource::Selection => "selection",
         }
     }
 
@@ -447,6 +448,7 @@ impl FrameSource {
             FrameSource::Picked => "Picked geometry",
             FrameSource::View => "View",
             FrameSource::World => "World",
+            FrameSource::Selection => "Selection",
         }
     }
 
@@ -472,12 +474,56 @@ pub struct ToolFrame {
     /// Kept across tool switches.
     #[serde(default)]
     pub locked: bool,
+    /// The full turn: angles about the world X, Y and Z axes in degrees `[MATH-2.9]`, as a
+    /// plane's, when the frame was turned by angles or taken from a plane (format version 5).
+    /// It counts only while its normal is the one of `pov`: a frame given by a POV alone (or an
+    /// older file) has none and takes the canonical turn of its POV `[MATH-13.1]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angles: Option<DVec3>,
 }
 
 impl ToolFrame {
-    /// The frame `(o; U, W, N)`.
+    /// The frame `(o; U, W, N)`: turned by `angles` when they agree with `pov`, else the
+    /// canonical frame of `pov`.
     pub fn frame(&self) -> Option<Frame> {
-        Frame::new(self.origin, self.pov).ok()
+        let canonical = Frame::new(self.origin, self.pov).ok()?;
+        match self
+            .angles
+            .and_then(|a| Frame::from_angles(self.origin, a).ok())
+        {
+            Some(turned) if turned.n.dot(canonical.n) > 1.0 - 1e-9 => Some(turned),
+            _ => Some(canonical),
+        }
+    }
+
+    /// The angles of the frame about the world X, Y and Z axes in degrees `[MATH-2.9]`.
+    pub fn angles(&self) -> Option<DVec3> {
+        self.frame().map(|f| f.angles())
+    }
+
+    /// Turns the frame by angles about the world X, Y and Z axes (degrees) `[MATH-2.9]`.
+    pub fn turned(self, angles: DVec3) -> Result<ToolFrame, sketch_core::PovError> {
+        let frame = Frame::from_angles(self.origin, angles)?;
+        Ok(ToolFrame {
+            pov: Pov::canonical_from_normal(frame.n)?,
+            angles: Some(angles),
+            ..self
+        })
+    }
+
+    /// The frame at the centre of `items` with the active plane's turn and scale (source
+    /// *selection*); `None` when nothing selected has a position.
+    pub fn at_selection(self, st: &DocumentState, items: &[ElementRef]) -> Option<ToolFrame> {
+        let centre = st.centre_of(items)?;
+        let plane = &st.planes[&st.active_plane];
+        Some(ToolFrame {
+            source: FrameSource::Selection,
+            origin: centre,
+            pov: plane.pov(),
+            scale: plane.scale,
+            angles: Some(plane.angles),
+            ..self
+        })
     }
 
     /// The frame taken from `source`, keeping the other values of `self`: the active plane's
@@ -490,9 +536,11 @@ impl ToolFrame {
             FrameSource::Plane => {
                 let plane = &st.planes[&st.active_plane];
                 (f.origin, f.pov, f.scale) = (plane.origin, plane.pov(), plane.scale);
+                f.angles = Some(plane.angles);
             }
             FrameSource::World => {
                 (f.origin, f.pov, f.scale) = (DVec3::ZERO, Pov::FLOOR_PLAN, st.pov_scale);
+                f.angles = Some(DVec3::ZERO);
             }
             _ => {}
         }
@@ -509,6 +557,7 @@ impl ToolFrame {
         Ok(ToolFrame {
             source,
             pov: Pov::canonical_from_normal(towards)?,
+            angles: None,
             ..self
         })
     }
@@ -562,70 +611,32 @@ impl SectionPlane {
     pub fn slab(&self) -> Option<Slab> {
         Slab::new(self.origin, self.pov, 0.0, SlabMode::InFront).ok()
     }
-}
 
-/// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
-/// to nothing at `r_out`, measured with ellipsoid factors `radii` along the `U`, `W` and `N`
-/// axes of the active sketch plane — `[MATH-8.1]`, `[MATH-8.2]`. Like the section slab, the
-/// soft selection takes its frame from the plane: turning the plane turns the falloff.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SoftSelection {
-    /// Centre `c` (mm).
-    pub centre: DVec3,
-    /// Inner radius (mm): full strength inside.
-    pub r_in: f64,
-    /// Outer radius (mm): no effect beyond.
-    pub r_out: f64,
-    /// Profile `f(τ)`.
-    #[serde(default)]
-    pub profile: Falloff,
-    /// Ellipsoid factors along `U`, `W`, `N` (`(1, 1, 1)`: a sphere).
-    #[serde(default = "unit_radii")]
-    pub radii: DVec3,
-}
-
-fn unit_radii() -> DVec3 {
-    DVec3::ONE
-}
-
-impl Default for SoftSelection {
-    fn default() -> Self {
-        Self {
-            centre: DVec3::ZERO,
-            r_in: 0.0,
-            r_out: 100.0,
-            profile: Falloff::Smoothstep,
-            radii: DVec3::ONE,
+    /// What the plane shows while it is switched on: the section slab it was made with,
+    /// centred on it (both sides, `[MATH-4.1]`), with only its contents drawn — `true`; or,
+    /// without a depth, the cut of [`SectionPlane::slab`] — `false`.
+    pub fn view(&self) -> Option<(Slab, bool)> {
+        if self.depth > 0.0 && self.depth.is_finite() {
+            Slab::new(self.origin, self.pov, self.depth, SlabMode::Centred)
+                .ok()
+                .map(|s| (s, true))
+        } else {
+            self.slab().map(|s| (s, false))
         }
     }
 }
 
-impl SoftSelection {
-    /// Whether the settings can be used: finite centre, `0 ≤ r_in ≤ r_out`, positive finite
-    /// ellipsoid factors.
-    pub fn is_valid(&self) -> bool {
-        self.centre.is_finite()
-            && self.r_in.is_finite()
-            && self.r_out.is_finite()
-            && self.r_in >= 0.0
-            && self.r_out >= self.r_in
-            && self.radii.is_finite()
-            && self.radii.min_element() > 0.0
-    }
-
-    /// The falloff frame on `plane`: origin at the centre, the plane's axes.
-    pub fn frame_on(&self, plane: &Plane) -> Frame {
-        Frame {
-            origin: self.centre,
-            ..plane.frame()
-        }
-    }
-
-    /// Weight of a world point in `frame` — `[MATH-8.1]` of the distance `[MATH-8.2]`.
-    pub fn weight_in(&self, frame: &Frame, x: DVec3) -> f64 {
-        self.profile
-            .weight(soft_distance(frame, self.radii, x), self.r_in, self.r_out)
-    }
+/// The part of the model the view shows ([`DocumentState::shown`]): what picks that reach only
+/// the displayed model may pick.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Shown {
+    /// The whole model (no section, or a section that only dims or shows through).
+    Everything,
+    /// Only what reaches into the slab.
+    Inside(Slab),
+    /// What lies below the slab's top (on the side its normal points away from), the slab
+    /// included: the Cut mode.
+    Below(Slab),
 }
 
 /// Section display settings (ROADMAP §3.4, §3.15): mode name (`off`, `highlight`, `x-ray`,
@@ -636,7 +647,7 @@ impl SoftSelection {
 pub struct Section {
     /// Mode name.
     pub mode: String,
-    /// Slab depth (mm), centred on the active plane.
+    /// Slab depth (mm), centred on the active plane; a new document's is one of its unit.
     pub depth: f64,
     /// Show only what lies in the slab.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -647,13 +658,29 @@ impl Default for Section {
     fn default() -> Self {
         Self {
             mode: "off".into(),
-            depth: 16.0,
+            depth: 1.0,
             isolate: false,
         }
     }
 }
 
 impl Section {
+    /// A new document's section: one of its `unit` deep.
+    pub fn in_unit(unit: sketch_core::Unit) -> Self {
+        Self {
+            depth: unit.mm_per_unit(),
+            ..Self::default()
+        }
+    }
+
+    /// The section of files written before documents kept one: 16 mm deep.
+    pub fn legacy() -> Self {
+        Self {
+            depth: 16.0,
+            ..Self::default()
+        }
+    }
+
     /// The section slab on `plane`: its reference plane is the plane, and it reaches half its
     /// depth to either side — `[MATH-4.1]`.
     pub fn slab_on(&self, plane: &Plane) -> Slab {
@@ -678,7 +705,6 @@ impl Default for DocumentState {
             pov_scale: default_scale(Unit::default()),
             section_planes: BTreeMap::new(),
             active_section_plane: None,
-            soft: None,
             tool_frame: None,
             mjcf: None,
         }
@@ -696,6 +722,7 @@ impl DocumentState {
             pov: plane.pov(),
             scale: plane.scale,
             locked: false,
+            angles: Some(plane.angles),
         };
         match self.tool_frame {
             Some(f) if f.source != FrameSource::Plane || f.locked => f,
@@ -718,12 +745,6 @@ impl DocumentState {
     pub fn section_slab(&self) -> Option<Slab> {
         let plane = self.planes.get(&self.active_plane)?;
         Some(self.section.slab_on(plane))
-    }
-
-    /// The soft selection's falloff frame: its centre with the active plane's axes.
-    pub fn soft_frame(&self) -> Option<Frame> {
-        let plane = self.planes.get(&self.active_plane)?;
-        Some(self.soft.as_ref()?.frame_on(plane))
     }
 
     /// The mesh of a body.
@@ -992,56 +1013,79 @@ impl DocumentState {
         (n > 0).then(|| sum / n as f64)
     }
 
-    /// Soft-selection weights of the vertices of `bodies` (every placed body for `None`), in
-    /// body and storage order; zero weights included. Bodies inside component definitions are
-    /// placed by their instances and are left out. Empty without soft-selection settings.
-    pub fn soft_weights(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, f64)> {
-        self.soft_points(bodies)
-            .into_iter()
-            .map(|(e, _, w)| (e, w))
-            .collect()
-    }
-
-    /// Like [`Self::soft_weights`], with the world position of each vertex.
-    pub fn soft_points(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, DVec3, f64)> {
-        let (Some(soft), Some(frame)) = (&self.soft, self.soft_frame()) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for (id, o) in &self.objects {
-            let ObjectKind::Body(mesh) = &o.kind else {
-                continue;
-            };
-            let placed = self
-                .ancestors(*id)
-                .iter()
-                .all(|p| self.objects.contains_key(p));
-            if !placed || bodies.is_some_and(|b| !b.contains(id)) {
-                continue;
-            }
-            let t = self.world_transform(*id);
-            for v in &mesh.vertices {
-                let p = t.transform_point3(v.pos);
-                out.push((
-                    ElementRef::Vertex { body: *id, v: v.id },
-                    p,
-                    soft.weight_in(&frame, p),
-                ));
-            }
-        }
-        out
-    }
-
     /// Whether an element reaches into a slab: some part of it (for an object, of one of its
     /// bodies) lies inside — the *crossing* test of `[MATH-4.2]`, so a box that spans a thin
     /// slab reaches into it though none of its corners do.
     pub fn reaches_into(&self, slab: &Slab, e: &ElementRef) -> bool {
+        self.reaches(e, &|points| slab.reached_by(points))
+    }
+
+    /// The part of the model the view shows (ROADMAP §3.15): the slab alone while it is
+    /// isolated (or while a section plane shows its slab), what lies below the slab's top in
+    /// the Cut mode (or under a section plane that cuts in front of it), else everything.
+    pub fn shown(&self) -> Shown {
+        let mode = self.section.mode.as_str();
+        if mode != "off" {
+            let Some(slab) = self.section_slab() else {
+                return Shown::Everything;
+            };
+            return if self.section.isolate || mode == "slab" {
+                Shown::Inside(slab)
+            } else if mode == "cut" {
+                Shown::Below(slab)
+            } else {
+                Shown::Everything
+            };
+        }
+        match self
+            .active_section_plane
+            .and_then(|id| self.section_planes.get(&id))
+            .and_then(SectionPlane::view)
+        {
+            Some((slab, true)) => Shown::Inside(slab),
+            Some((slab, false)) => Shown::Below(slab),
+            None => Shown::Everything,
+        }
+    }
+
+    /// Whether some part of an element is drawn in `shown`; objects hidden by a tag are not.
+    pub fn shows(&self, shown: &Shown, e: &ElementRef) -> bool {
+        let object = match *e {
+            ElementRef::Vertex { body, .. }
+            | ElementRef::Edge { body, .. }
+            | ElementRef::Face { body, .. } => Some(body),
+            ElementRef::Object(id) => Some(id),
+            _ => None,
+        };
+        if object.is_some_and(|o| !self.is_visible(o)) {
+            return false;
+        }
+        match shown {
+            Shown::Everything => true,
+            Shown::Inside(slab) => self.reaches_into(slab, e),
+            Shown::Below(slab) => {
+                let top = slab.range().1 + 1e-9 * (1.0 + slab.depth);
+                self.reaches(e, &|points| {
+                    Iterator::any(&mut &mut *points, |p| slab.signed_distance(p) <= top)
+                })
+            }
+        }
+    }
+
+    /// Whether `test` holds for the world positions of an element's vertices (for an object,
+    /// of one of its bodies).
+    fn reaches(
+        &self,
+        e: &ElementRef,
+        test: &dyn Fn(&mut dyn Iterator<Item = DVec3>) -> bool,
+    ) -> bool {
         let inside = |body: Id, ids: &mut dyn Iterator<Item = u32>| {
             let (Some(mesh), t) = (self.mesh(body), self.world_transform(body)) else {
                 return false;
             };
-            slab.reached_by(
-                ids.filter_map(|id| mesh.position(id))
+            test(
+                &mut ids
+                    .filter_map(|id| mesh.position(id))
                     .map(|p| t.transform_point3(p)),
             )
         };
@@ -1063,7 +1107,7 @@ impl DocumentState {
                     let (Some(mesh), t) = (self.mesh(b), self.world_transform(b)) else {
                         return false;
                     };
-                    slab.reached_by(mesh.vertices.iter().map(|v| t.transform_point3(v.pos)))
+                    test(&mut mesh.vertices.iter().map(|v| t.transform_point3(v.pos)))
                 }),
             _ => false,
         }

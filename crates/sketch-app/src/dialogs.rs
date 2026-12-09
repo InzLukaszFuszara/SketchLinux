@@ -259,6 +259,57 @@ pub fn preferences(
         });
         view.add(&row);
     }
+    // The floor grid: its spacing and whole width in the document unit; empty is automatic.
+    let (unit, comma) = {
+        let st = viewport.state.borrow();
+        (st.unit, st.locale.starts_with("pl"))
+    };
+    for (title, value, set) in [
+        (
+            "Floor grid spacing",
+            settings.grid_spacing,
+            (|s: &mut Settings, v| s.grid_spacing = v) as fn(&mut Settings, Option<f64>),
+        ),
+        (
+            "Floor grid size",
+            settings.grid_size,
+            |s: &mut Settings, v| s.grid_size = v,
+        ),
+    ] {
+        let row = adw::EntryRow::builder()
+            .title(t(title))
+            .text(
+                value
+                    .map(|v| sketch_core::units::format_length(v, unit, 2, comma))
+                    .unwrap_or_default(),
+            )
+            .show_apply_button(true)
+            .input_purpose(gtk::InputPurpose::Number)
+            .tooltip_text(t(
+                "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit",
+            ))
+            .build();
+        let changed = changed.clone();
+        row.connect_apply(move |r| {
+            let text = r.text();
+            let value = if text.trim().is_empty() {
+                Some(None)
+            } else {
+                sketch_core::units::parse_length(&text, unit)
+                    .ok()
+                    .filter(|v| v.is_finite() && *v > 0.0)
+                    .map(Some)
+            };
+            match value {
+                Some(v) => {
+                    r.remove_css_class("error");
+                    changed(&|s| set(s, v));
+                }
+                None => r.add_css_class("error"),
+            }
+        });
+        view.add(&row);
+    }
     appearance.add(&view);
     dialog.add(&appearance);
 
