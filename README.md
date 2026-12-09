@@ -23,8 +23,8 @@ with Vulkan and scriptable in Ruby.
 > - M1: a GNOME window with a ribbon, a navigation cube with 26 views, GPU picking, light and
 >   dark themes, in English or Polish.
 >
-> Latest pre-release: **[0.3.0](https://github.com/InzLukaszFuszara/SketchLinux/releases)**
-> ([notes](docs/releases/0.3.0.md)); next: [0.3.1](docs/releases/0.3.1.md).
+> Latest pre-release: **[0.3.1](https://github.com/InzLukaszFuszara/SketchLinux/releases)**
+> ([notes](docs/releases/0.3.1.md)); next: [0.3.2](docs/releases/0.3.2.md).
 > The headless JSON-RPC mode drives everything from Ruby, and the BDD, Rust and mathematical
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
