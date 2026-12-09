@@ -1091,7 +1091,7 @@ fn frame_sources() {
     assert_eq!(FrameSource::parse("nope"), None);
     let labels: std::collections::BTreeSet<_> =
         FrameSource::ALL.iter().map(|s| s.label()).collect();
-    assert_eq!(labels.len(), 5);
+    assert_eq!(labels.len(), 6);
     assert_eq!(FrameSource::Picked.label(), "Picked geometry");
 }
 

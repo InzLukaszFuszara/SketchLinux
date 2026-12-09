@@ -492,6 +492,7 @@ pub(super) fn tools_group(
         &t("Copy the selection in a row or a circle: type count; spacing or count; angle°"),
     );
     array.add_css_class("tool-array");
+    crate::a11y::name(&array, &t("Array"));
     let popover = gtk::Popover::builder().child(&array_entry).build();
     popover.set_parent(&array);
     {
