@@ -26,8 +26,8 @@ Download a file from the [releases page](https://github.com/InzLukaszFuszara/Ske
 **AppImage** (runs without installing):
 
 ```bash
-chmod +x SketchLinux-0.3.2-x86_64.AppImage
-./SketchLinux-0.3.2-x86_64.AppImage
+chmod +x SketchLinux-0.3.4-x86_64.AppImage
+./SketchLinux-0.3.4-x86_64.AppImage
 ```
 
 **Windows** (from version 0.3): run `SketchLinux-<version>-x86_64-setup.exe`. It installs for

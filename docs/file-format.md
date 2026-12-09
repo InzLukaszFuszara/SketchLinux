@@ -1,14 +1,14 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 5**, which SketchLinux 0.3.2
-writes (version 4 was written by its development builds, version 3 by SketchLinux 0.3.1, version 2 by development builds of 0.3.1, version 1 by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 5**, which SketchLinux 0.3.4
+writes (version 4 was written by SketchLinux 0.3.2, version 3 by SketchLinux 0.3.1, version 2 by development builds of 0.3.1, version 1 by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 5, generator: "SketchLinux 0.3.2")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 5, generator: "SketchLinux 0.3.4")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |

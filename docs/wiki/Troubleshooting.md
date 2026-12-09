@@ -5,7 +5,7 @@
 SketchLinux needs a graphics driver with **Vulkan 1.2**. Check what it finds:
 
 ```bash
-sketchlinux --probe-vulkan        # or: ./SketchLinux-0.3.2-x86_64.AppImage --probe-vulkan
+sketchlinux --probe-vulkan        # or: ./SketchLinux-0.3.4-x86_64.AppImage --probe-vulkan
 ```
 
 - If no device is found, install the Vulkan driver of your distribution, for example the
@@ -19,7 +19,7 @@ Some systems cannot mount AppImages because FUSE 2 is missing. Either install it
 (`libfuse2` on Debian and Ubuntu, `fuse-libs` on Fedora) or run the AppImage without mounting:
 
 ```bash
-./SketchLinux-0.3.2-x86_64.AppImage --appimage-extract-and-run
+./SketchLinux-0.3.4-x86_64.AppImage --appimage-extract-and-run
 ```
 
 ## The program is in the wrong language
@@ -28,7 +28,7 @@ SketchLinux follows the language of your desktop. To choose English or Polish fo
 
 ```bash
 LANGUAGE=en sketchlinux
-LANGUAGE=pl ./SketchLinux-0.3.2-x86_64.AppImage
+LANGUAGE=pl ./SketchLinux-0.3.4-x86_64.AppImage
 ```
 
 On Windows, set the environment variable `LANGUAGE` to `en` or `pl`.

@@ -829,7 +829,7 @@ pub enum Operation {
         /// The section plane.
         plane: Id,
     },
-    /// Changed the soft-selection falloff, which version 0.3.2 removed: read from older files
+    /// Changed the soft-selection falloff, which version 0.3.4 removed: read from older files
     /// only, dropped from the timeline when the file is read, and a no-op if applied.
     #[doc(hidden)]
     SetSoftSelection {
