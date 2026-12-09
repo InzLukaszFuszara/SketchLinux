@@ -130,6 +130,7 @@ fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
         .spacing(2)
         .vexpand(true)
         .valign(gtk::Align::Center)
+        .halign(gtk::Align::Center)
         .build();
     for w in widgets {
         row.append(*w);
@@ -149,11 +150,13 @@ fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
     g
 }
 
-/// A ribbon page; scrolls sideways with arrows when the window is too narrow (ROADMAP §5.4).
+/// A ribbon page, centred in the window; scrolls sideways with arrows when the window is too
+/// narrow (ROADMAP §5.4).
 fn page(tr: &dyn Fn(&str) -> String, groups: &[gtk::Box]) -> gtk::Overlay {
     let p = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(8)
+        .halign(gtk::Align::Center)
         .css_classes(["ribbon"])
         .build();
     for (i, g) in groups.iter().enumerate() {
@@ -922,7 +925,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     let switcher = gtk::StackSwitcher::builder()
         .stack(&stack)
-        .halign(gtk::Align::Start)
+        .halign(gtk::Align::Center)
         .hexpand(true)
         .css_classes(["ribbon-tabs"])
         .build();
@@ -950,10 +953,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         ],
         &t,
     );
-    let tab_row = gtk::Box::builder().build();
-    tab_row.append(&tab_menu);
-    tab_row.append(&switcher);
-    tab_row.append(&collapse_button);
+    // The tabs are centred in the window, whatever sits at the ends of the row.
+    let tab_row = gtk::CenterBox::builder()
+        .start_widget(&tab_menu)
+        .center_widget(&switcher)
+        .end_widget(&collapse_button)
+        .build();
     let ribbon = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
