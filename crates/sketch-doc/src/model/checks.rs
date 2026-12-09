@@ -79,6 +79,29 @@ fn elements_exist_while_their_mesh_holds_them() {
 }
 
 #[test]
+fn the_existence_index_answers_like_exists() {
+    let st = with_box();
+    let mut index = st.existence();
+    let mut probes = vec![
+        ElementRef::Vertex { body: Id(9), v: 0 },
+        ElementRef::Plane(FLOOR_PLAN),
+        ElementRef::Tag(Id(1)),
+        ElementRef::Object(BOX),
+        ElementRef::Object(Id(9)),
+    ];
+    for k in 0..10 {
+        probes.push(ElementRef::Vertex { body: BOX, v: k });
+        probes.push(ElementRef::Face { body: BOX, f: k });
+        for j in 0..10 {
+            probes.push(ElementRef::edge(BOX, k, j));
+        }
+    }
+    for e in &probes {
+        assert_eq!(index.exists(e), st.exists(e), "{e:?}");
+    }
+}
+
+#[test]
 fn placements_and_tags_come_from_the_ancestors() {
     let mut st = with_box();
     let (outer, inner) = (Id(300), Id(301));

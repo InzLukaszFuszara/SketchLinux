@@ -762,6 +762,14 @@ impl DocumentState {
         }
     }
 
+    /// An index that answers [`DocumentState::exists`] for many elements at once.
+    pub fn existence(&self) -> Existence<'_> {
+        Existence {
+            st: self,
+            meshes: BTreeMap::new(),
+        }
+    }
+
     /// Children of a group or definition (or the top level for `None`), in id order.
     pub fn children(&self, parent: Option<Id>) -> Vec<Id> {
         self.objects
@@ -1057,3 +1065,44 @@ impl DocumentState {
 
 #[cfg(test)]
 mod checks;
+
+/// Answers [`DocumentState::exists`] for many elements: each mesh's vertex, edge and face ids
+/// are gathered once, on first use. Asking element by element would rebuild a mesh's edge set
+/// for every edge, so checking a selection of all edges took time quadratic in its size.
+pub struct Existence<'a> {
+    st: &'a DocumentState,
+    meshes: BTreeMap<Id, Option<MeshIds>>,
+}
+
+/// The ids of one mesh's elements.
+struct MeshIds {
+    vertices: BTreeSet<u32>,
+    edges: BTreeSet<EdgeKey>,
+    faces: BTreeSet<u32>,
+}
+
+impl Existence<'_> {
+    /// Whether the element exists, like [`DocumentState::exists`].
+    pub fn exists(&mut self, e: &ElementRef) -> bool {
+        let Some(body) = e.body() else {
+            return self.st.exists(e);
+        };
+        let st = self.st;
+        let ids = self.meshes.entry(body).or_insert_with(|| {
+            st.mesh(body).map(|m| MeshIds {
+                vertices: m.vertices.iter().map(|v| v.id).collect(),
+                edges: m.edges(),
+                faces: m.faces.iter().map(|f| f.id).collect(),
+            })
+        });
+        let Some(ids) = ids else {
+            return false;
+        };
+        match *e {
+            ElementRef::Vertex { v, .. } => ids.vertices.contains(&v),
+            ElementRef::Edge { a, b, .. } => ids.edges.contains(&(a, b)),
+            ElementRef::Face { f, .. } => ids.faces.contains(&f),
+            _ => self.st.exists(e),
+        }
+    }
+}

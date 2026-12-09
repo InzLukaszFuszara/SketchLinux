@@ -20,7 +20,7 @@ use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
     SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
 };
-use crate::polymesh::PolyMesh;
+use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
 
 /// Errors of document operations.
@@ -922,51 +922,78 @@ impl Operation {
                 // Objects there before: an element of one deleted earlier in this list (a
                 // group and its members, an object and its faces) goes with it.
                 let existed: BTreeSet<Id> = st.objects.keys().copied().collect();
+                // Planes and objects first, then mesh elements of the bodies that are left.
                 for e in elements {
-                    if let ElementRef::Plane(id) = *e {
-                        if id == FLOOR_PLAN {
-                            return Err(DocError::FloorPlan);
-                        }
-                        st.planes.remove(&id).ok_or(DocError::NoSuchElement)?;
-                        if st.active_plane == id {
-                            st.active_plane = FLOOR_PLAN;
-                        }
-                        lineage.removed.push(*e);
-                        continue;
-                    }
-                    let owner = match *e {
-                        ElementRef::Object(id) => Some(id),
-                        other => other.body(),
-                    };
-                    if owner.is_some_and(|o| existed.contains(&o) && !st.objects.contains_key(&o)) {
-                        continue;
-                    }
-                    check_editable(st, e)?;
                     match *e {
-                        ElementRef::Object(id) => lineage.extend(delete_object(st, id)),
-                        ElementRef::Face { body, f } => {
-                            faces.entry(body).or_default().insert(f);
+                        ElementRef::Plane(id) => {
+                            if id == FLOOR_PLAN {
+                                return Err(DocError::FloorPlan);
+                            }
+                            st.planes.remove(&id).ok_or(DocError::NoSuchElement)?;
+                            if st.active_plane == id {
+                                st.active_plane = FLOOR_PLAN;
+                            }
+                            lineage.removed.push(*e);
                         }
-                        ElementRef::Edge { body, a, b } => {
-                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                            faces.entry(body).or_default().extend(
-                                m.faces
-                                    .iter()
-                                    .filter(|f| f.verts.contains(&a) && f.verts.contains(&b))
-                                    .map(|f| f.id),
-                            );
+                        ElementRef::Object(id) => {
+                            if existed.contains(&id) && !st.objects.contains_key(&id) {
+                                continue;
+                            }
+                            check_editable(st, e)?;
+                            lineage.extend(delete_object(st, id));
                         }
-                        ElementRef::Vertex { body, v } => {
-                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                            faces.entry(body).or_default().extend(
-                                m.faces
-                                    .iter()
-                                    .filter(|f| f.verts.contains(&v))
-                                    .map(|f| f.id),
-                            );
-                        }
-                        _ => return Err(DocError::WrongKind),
+                        _ => {}
                     }
+                }
+                // Vertices and edges per body, matched against the faces in one pass: a face
+                // goes when it has a selected corner or both ends of a selected edge.
+                let mut corners: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                let mut sides: BTreeMap<Id, BTreeSet<EdgeKey>> = BTreeMap::new();
+                {
+                    let mut index = st.existence();
+                    for e in elements {
+                        let Some(body) = e.body() else {
+                            if !matches!(e, ElementRef::Plane(_) | ElementRef::Object(_)) {
+                                return Err(DocError::WrongKind);
+                            }
+                            continue;
+                        };
+                        if existed.contains(&body) && !st.objects.contains_key(&body) {
+                            continue;
+                        }
+                        check_editable_in(st, &mut index, e)?;
+                        match *e {
+                            ElementRef::Face { body, f } => {
+                                faces.entry(body).or_default().insert(f);
+                            }
+                            ElementRef::Edge { body, a, b } => {
+                                sides.entry(body).or_default().insert((a, b));
+                            }
+                            ElementRef::Vertex { body, v } => {
+                                corners.entry(body).or_default().insert(v);
+                            }
+                            _ => return Err(DocError::WrongKind),
+                        }
+                    }
+                }
+                for body in corners
+                    .keys()
+                    .chain(sides.keys())
+                    .copied()
+                    .collect::<BTreeSet<_>>()
+                {
+                    let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                    let (no_corners, no_sides) = (BTreeSet::new(), BTreeSet::new());
+                    let vs = corners.get(&body).unwrap_or(&no_corners);
+                    let es = sides.get(&body).unwrap_or(&no_sides);
+                    let hit = m.faces.iter().filter(|f| {
+                        let n = f.verts.len();
+                        f.verts.iter().any(|v| vs.contains(v))
+                            || (0..n)
+                                .any(|k| es.contains(&edge_key(f.verts[k], f.verts[(k + 1) % n])))
+                    });
+                    let ids: Vec<u32> = hit.map(|f| f.id).collect();
+                    faces.entry(body).or_default().extend(ids);
                 }
                 for (body, ids) in faces {
                     let Some(mesh) = st.mesh_mut(body) else {
@@ -998,28 +1025,42 @@ impl Operation {
                 via,
             } => {
                 let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
-                for e in elements {
-                    check_editable(st, e)?;
-                    match *e {
-                        ElementRef::Object(id) => {
-                            // A world delta in the parent's frame.
-                            let local = st.parent_transform_via(id, via).matrix3.inverse() * *delta;
-                            let o = st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?;
-                            o.transform.translation += local;
+                let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                let mut objects = Vec::new();
+                {
+                    let mut index = st.existence();
+                    for e in elements {
+                        check_editable_in(st, &mut index, e)?;
+                        match *e {
+                            ElementRef::Object(id) => objects.push(id),
+                            ElementRef::Vertex { body, v } => {
+                                verts.entry(body).or_default().insert(v);
+                            }
+                            ElementRef::Edge { body, a, b } => {
+                                verts.entry(body).or_default().extend([a, b]);
+                            }
+                            ElementRef::Face { body, f } => {
+                                faces.entry(body).or_default().insert(f);
+                            }
+                            _ => return Err(DocError::WrongKind),
                         }
-                        ElementRef::Vertex { body, v } => {
-                            verts.entry(body).or_default().insert(v);
-                        }
-                        ElementRef::Edge { body, a, b } => {
-                            verts.entry(body).or_default().extend([a, b]);
-                        }
-                        ElementRef::Face { body, f } => {
-                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                            let face = m.face(f).ok_or(DocError::NoSuchElement)?;
-                            verts.entry(body).or_default().extend(face.verts.iter());
-                        }
-                        _ => return Err(DocError::WrongKind),
                     }
+                }
+                for id in objects {
+                    // A world delta in the parent's frame.
+                    let local = st.parent_transform_via(id, via).matrix3.inverse() * *delta;
+                    let o = st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?;
+                    o.transform.translation += local;
+                }
+                for (body, ids) in faces {
+                    let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                    let corners: Vec<u32> = m
+                        .faces
+                        .iter()
+                        .filter(|f| ids.contains(&f.id))
+                        .flat_map(|f| f.verts.iter().copied())
+                        .collect();
+                    verts.entry(body).or_default().extend(corners);
                 }
                 for (body, ids) in verts {
                     let local = st.world_transform_via(body, via).matrix3.inverse() * *delta;
@@ -1602,6 +1643,15 @@ fn check_parent(st: &DocumentState, parent: Option<Id>) -> Result<(), DocError> 
 
 /// Elements of a locked body or object cannot change.
 fn check_editable(st: &DocumentState, e: &ElementRef) -> Result<(), DocError> {
+    check_editable_in(st, &mut st.existence(), e)
+}
+
+/// Like [`check_editable`], with an index shared over a list of elements.
+fn check_editable_in(
+    st: &DocumentState,
+    index: &mut crate::model::Existence<'_>,
+    e: &ElementRef,
+) -> Result<(), DocError> {
     let object = match e {
         ElementRef::Object(id) => *id,
         other => other.body().ok_or(DocError::WrongKind)?,
@@ -1612,7 +1662,7 @@ fn check_editable(st: &DocumentState, e: &ElementRef) -> Result<(), DocError> {
     if st.is_locked(object) {
         return Err(DocError::Locked);
     }
-    if !matches!(e, ElementRef::Object(_)) && !st.exists(e) {
+    if !matches!(e, ElementRef::Object(_)) && !index.exists(e) {
         return Err(DocError::NoSuchElement);
     }
     Ok(())
@@ -1638,23 +1688,40 @@ fn transform_in_place(
     via: &[Id],
 ) -> Result<(), DocError> {
     let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
-    for e in elements {
-        check_editable(st, e)?;
-        match *e {
-            ElementRef::Object(id) => transform_object(st, id, t, via),
-            ElementRef::Vertex { body, v } => {
-                verts.entry(body).or_default().insert(v);
+    let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+    let mut objects = Vec::new();
+    {
+        // One index for the whole list: checking element by element is quadratic.
+        let mut index = st.existence();
+        for e in elements {
+            check_editable_in(st, &mut index, e)?;
+            match *e {
+                ElementRef::Object(id) => objects.push(id),
+                ElementRef::Vertex { body, v } => {
+                    verts.entry(body).or_default().insert(v);
+                }
+                ElementRef::Edge { body, a, b } => {
+                    verts.entry(body).or_default().extend([a, b]);
+                }
+                ElementRef::Face { body, f } => {
+                    faces.entry(body).or_default().insert(f);
+                }
+                _ => return Err(DocError::WrongKind),
             }
-            ElementRef::Edge { body, a, b } => {
-                verts.entry(body).or_default().extend([a, b]);
-            }
-            ElementRef::Face { body, f } => {
-                let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                let face = m.face(f).ok_or(DocError::NoSuchElement)?;
-                verts.entry(body).or_default().extend(face.verts.iter());
-            }
-            _ => return Err(DocError::WrongKind),
         }
+    }
+    for id in objects {
+        transform_object(st, id, t, via);
+    }
+    // The corners of the faces, in one pass over each mesh.
+    for (body, ids) in faces {
+        let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+        let corners = m
+            .faces
+            .iter()
+            .filter(|f| ids.contains(&f.id))
+            .flat_map(|f| f.verts.iter().copied());
+        verts.entry(body).or_default().extend(corners);
     }
     for (body, ids) in verts {
         let world = st.world_transform_via(body, via);

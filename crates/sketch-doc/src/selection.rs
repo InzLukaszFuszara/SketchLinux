@@ -480,10 +480,11 @@ impl Selection {
 
     /// Drops elements that no longer exist (after model undo) and reports them.
     pub fn prune(&mut self, st: &DocumentState) -> Vec<ElementRef> {
+        let mut index = st.existence();
         let gone: Vec<ElementRef> = self
             .items
             .iter()
-            .filter(|e| !st.exists(e))
+            .filter(|e| !index.exists(e))
             .copied()
             .collect();
         for e in &gone {
