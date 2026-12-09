@@ -2265,3 +2265,9 @@ msgstr "Dodaj płaszczyzny przekroju przez cały model, równoległe do aktywnej
 
 msgid "That would be more than 1000 section planes: make the section deeper"
 msgstr "To byłoby ponad 1000 płaszczyzn przekroju: zwiększ głębokość przekroju"
+
+msgid "Nothing selected reaches into the section"
+msgstr "Nic z zaznaczenia nie sięga do przekroju"
+
+msgid "{} slice"
+msgstr "{} – wycinek"

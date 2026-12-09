@@ -146,3 +146,54 @@ RSpec.describe "[MATH-15.3] a series of section planes through the model" do
     expect(SketchLinux::Native::Section.series_offsets(0.0, 1e6, 1.0)).to be_nil
   end
 end
+
+RSpec.describe "[MATH-15.4] where an edge crosses a cutting plane" do
+  it "lies on the level, on the edge, the same from either end" do
+    property_of { [Array.new(3) { range(-50, 50) }, Array.new(3) { range(-50, 50) }] + Array.new(3) { range(-20, 20) } }
+      .check(500) do |a, b, fa, fb, level|
+      x = Oracle::Section.level_crossing(a, b, fa, fb, level)
+      lo, hi = [fa, fb].minmax
+      next expect(lo < level && level < hi).to be(false) if x.nil?
+
+      # f is linear along the edge: at x it takes the level exactly.
+      t = (level - fa).to_r / (fb - fa)
+      expect(fa + (t * (fb - fa))).to eq(level)
+      expect(x).to eq(a.zip(b).map { |p, q| p + (t * (q - p)) })
+      expect(Oracle::Section.level_crossing(b, a, fb, fa, level)).to eq(x)
+    end
+  end
+
+  it "matches native" do
+    native!
+    property_of { [Array.new(3) { range(-50, 50) }, Array.new(3) { range(-50, 50) }] + Array.new(3) { range(-19, 19) } }
+      .check(500) do |a, b, fa, fb, level|
+      oracle = Oracle::Section.level_crossing(a, b, fa, fb, level + Rational(1, 2))
+      native = SketchLinux::Native::Section.level_crossing(a.map(&:to_f), b.map(&:to_f), fa.to_f, fb.to_f, level + 0.5)
+      next expect(native).to be_nil if oracle.nil?
+
+      native.zip(oracle) { |n, o| expect((n - o).abs).to be <= 1e-9 }
+    end
+  end
+end
+
+RSpec.describe "[MATH-4.2] an element crosses a slab when some part of it lies inside" do
+  it "counts a box that spans a thin slab though none of its corners lie in it" do
+    corners = [[0, 0, 0], [10, 0, 0], [0, 10, 10], [10, 10, 10]]
+    expect(Oracle::Slab.reached_by?([0, 0, 5], [0, 0, 0], 4, true, corners)).to be(true)
+    expect(corners.map { Oracle::Slab.contains?([0, 0, 5], [0, 0, 0], 4, true, _1) }).to all(be(false))
+    expect(Oracle::Slab.reached_by?([0, 0, 50], [0, 0, 0], 4, true, corners)).to be(false)
+  end
+
+  it "matches native away from the slab's faces" do
+    native!
+    property_of { [Array.new(rand(1..4)) { Array.new(3) { range(-50, 50) } }, range(1, 20), boolean] }
+      .check(1_000) do |points, depth, centred|
+      faces = centred ? [Rational(-depth, 2), Rational(depth, 2)] : [0, depth]
+      next if points.any? { |p| faces.any? { |f| (p[2] - f).abs < BigDecimal("1e-6") } }
+
+      native = SketchLinux::Native::Slab.reached_by?([0.0, 0, 0], [0.0, 0, 0], depth.to_f, centred,
+                                                     points.map { _1.map(&:to_f) })
+      expect(native).to eq(Oracle::Slab.reached_by?([0, 0, 0], [0, 0, 0], depth, centred, points))
+    end
+  end
+end

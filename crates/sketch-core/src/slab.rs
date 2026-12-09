@@ -98,6 +98,22 @@ impl Slab {
         }
     }
 
+    /// Crossing test for an element: some part of it lies in the slab — `[MATH-4.2]`. The
+    /// signed distances of a connected element (an edge, a face, a body's surface) fill the
+    /// interval between their least and greatest value at its vertices, so it reaches the slab
+    /// exactly when that interval meets the slab's range.
+    pub fn reached_by(&self, points: impl IntoIterator<Item = DVec3>) -> bool {
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for p in points {
+            let d = self.signed_distance(p);
+            lo = lo.min(d);
+            hi = hi.max(d);
+        }
+        let (a, b) = self.range();
+        let tol = 1e-9 * (1.0 + self.depth);
+        lo <= hi && lo <= b + tol && hi >= a - tol
+    }
+
     /// Window test for an element: all its vertices inside — `[MATH-4.2]`.
     pub fn contains_all(&self, points: &[DVec3]) -> bool {
         !points.is_empty() && points.iter().all(|p| self.contains(*p))

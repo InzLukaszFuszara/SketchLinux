@@ -2258,3 +2258,9 @@ msgstr "Add section planes through the whole model, parallel to the active plane
 
 msgid "That would be more than 1000 section planes: make the section deeper"
 msgstr "That would be more than 1000 section planes: make the section deeper"
+
+msgid "Nothing selected reaches into the section"
+msgstr "Nothing selected reaches into the section"
+
+msgid "{} slice"
+msgstr "{} slice"

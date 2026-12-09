@@ -283,7 +283,9 @@ The **section slab lies on the active sketch plane**, centred on it (`o` and `m`
 origin and normal, mode "centred"); section planes and slab picks keep their own `(o, p)`. It is
 shown as a translucent orange band around the plane, bounded by its two faces; outside can be
 dimmed or hidden (*isolate*). Edges/faces count as inside when all vertices are (window) or any
-part is (crossing) `[MATH-4.2]`. Depth is typed, Ctrl+scroll, or a tool preset; the slab moves
+part is (crossing) `[MATH-4.2]`: a connected element's `δ` fills the interval between its least
+and greatest value at the vertices, so it crosses the slab when that interval meets the slab's
+range, even with no vertex inside (a box spanning a thin slab). Depth is typed, Ctrl+scroll, or a tool preset; the slab moves
 and turns with the plane (typing, gizmo, *follow view*), or the plane and slab are **stepped
 through the model** by `D`. On a flat sketch it appears as a **band**.
 
@@ -615,6 +617,20 @@ Rules:
   `t_k = k·D` for every whole `k` with `lo ≤ k·D ≤ hi`, the planes through `o + t_k·N`
   `[MATH-15.3]` (at most 1000). Every section plane records the full turn and size of the
   plane it was made on and the slab depth (format version 4).
+- **Transforms in the section** — in the section scope, Move, Rotate, Scale and Mirror first cut
+  the slab out of the bodies that hold the selection and change only that slice. Each body is
+  split by the slab's two planes: with `f(x) = m·(x − o)`, an edge from `a` to `b` whose ends lie
+  strictly on either side of a level `ℓ` is cut at `t = (ℓ − f(a))/(f(b) − f(a))`,
+  `x = a + t·(b − a)` `[MATH-15.4]`, and every cut is closed by flat faces: the open boundary
+  edges on the plane, reversed, form loops; seen from outside the part, counter-clockwise loops
+  are outlines and clockwise ones holes of the smallest outline holding them; a convex outline
+  without holes is one face; any other region is ear-clipped after bridging its holes, its
+  diagonals are flipped until they are locally Delaunay and neighbouring triangles are joined
+  while they stay convex, so a ring is closed by a strip of quads. The
+  slice becomes a new object beside its body (*Block slice*), what lies outside the slab stays,
+  a body wholly in the slab moves whole, and the selection follows the slices; one undo step,
+  also for a whole gizmo drag. Copies, arrays and edits inside an open group or component do
+  not cut; component instances are not cut. Stored with the transform (format version 5).
 - **X-ray** uses weighted blended order-independent transparency.
 - **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
   *Slab* mode reaches the inside of the object.
@@ -1216,6 +1232,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] **Move, Rotate, Scale, Mirror, Array** in the tool frame (first users of the frame)
       `[MATH-13.2]`–`[MATH-13.6]`: typed values, copies with new ids, timeline features, a
       dragged step merges into one undo step, preview in the see-through pass
+- [x] **Transforms in the section** `[MATH-15.4]`: in the section scope Move, Rotate, Scale and
+      Mirror cut the slab out of the selected bodies, closed by flat faces, and move the slice
+      as a new object, in one undo step — `section_transforms.feature`
 - [x] **Open groups and component instances** to edit them in place (carried over from M2):
       double-click, Enter in the outliner or the palette opens, Esc or a click outside closes;
       the outside is dimmed and cannot be picked; faces, edges and vertices inside an instance

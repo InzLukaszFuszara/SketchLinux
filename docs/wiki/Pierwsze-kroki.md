@@ -107,7 +107,10 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
   **Kopia** przekształca kopię zamiast oryginału. Można też przeciągać strzałki i okręgi
   gizma, które stoi w środku zaznaczenia: oś pod kursorem podświetla się na bursztynowo, a
-  kliknięcie prawym przyciskiem pozwala wpisać wartość z klawiatury. Więcej:
+  kliknięcie prawym przyciskiem pozwala wpisać wartość z klawiatury. Przy zakresie
+  **W przekroju** **Przesuń**, **Obróć**, **Skaluj** i **Odbij** najpierw wycinają warstwę
+  przekroju z zaznaczonych obiektów (oba cięcia domknięte płaskimi ścianami), a zmieniają tylko
+  ten wycinek, który staje się nowym obiektem, np. „Block – wycinek”. Więcej:
   [[Moving and copying]].
 - **Usuń** na kartach **Zaznacz** i **Modyfikuj** (albo klawisz Delete) usuwa zaznaczone
   wierzchołki, krawędzie, ściany i obiekty.

@@ -502,7 +502,11 @@ impl ViewState {
             return Err("Select something to transform".into());
         }
         let frame = self.doc.state().tool_frame();
-        let (op, tops) = self.doc.plan_transform(elements.clone(), frame, kind, copy);
+        self.name_slices();
+        let (op, tops) = self
+            .doc
+            .plan_transform(elements.clone(), frame, kind, copy)
+            .map_err(|e| e.message_id().to_owned())?;
         self.edit(op).map_err(|e| e.message_id().to_owned())?;
         if !tops.is_empty() {
             let mut selected = if kind.is_array() {
@@ -520,6 +524,11 @@ impl ViewState {
             );
         }
         Ok(())
+    }
+
+    /// Names slices cut out in the section scope in the window's language ("Block slice").
+    fn name_slices(&mut self) {
+        self.doc.slice_name = crate::i18n::tr(&self.locale, "{} slice");
     }
 
     /// The transform gizmo (ROADMAP §3.13): with Move, Rotate or Scale chosen on the Modify tab
@@ -563,13 +572,20 @@ impl ViewState {
         if let Some(kind) = kind {
             let mut frame = self.doc.state().tool_frame();
             frame.origin = d.frame.origin;
-            let (op, copies) = self
+            self.name_slices();
+            r = self
                 .doc
-                .plan_transform(d.elements.clone(), frame, kind, self.copy);
-            r = self.doc.apply(op).map(|_| {
-                d.applied = true;
-                d.copies = copies;
-            });
+                .plan_transform(d.elements.clone(), frame, kind, self.copy)
+                .and_then(|(op, copies)| {
+                    self.doc.apply(op)?;
+                    d.applied = true;
+                    if !self.copy && !copies.is_empty() {
+                        // Slices cut out in the section scope: the gizmo follows them.
+                        self.doc.selection.show(copies.iter().copied());
+                    }
+                    d.copies = copies;
+                    Ok(())
+                });
         }
         self.transform_drag = Some(d);
         self.sync();
@@ -606,7 +622,8 @@ impl ViewState {
             let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
             let mut frame = self.doc.state().tool_frame();
             frame.origin = gizmo.origin;
-            let (op, copies) = self.doc.plan_transform(elements, frame, kind, self.copy);
+            self.name_slices();
+            let (op, copies) = self.doc.plan_transform(elements, frame, kind, self.copy)?;
             self.edit(op)?;
             if !copies.is_empty() {
                 self.select(

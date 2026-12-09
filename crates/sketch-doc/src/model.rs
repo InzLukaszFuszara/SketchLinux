@@ -1032,15 +1032,18 @@ impl DocumentState {
         out
     }
 
-    /// Whether an element reaches into a slab: any of its vertices (for an object, any vertex
-    /// of its bodies) lies inside — the *crossing* test of `[MATH-4.2]`.
+    /// Whether an element reaches into a slab: some part of it (for an object, of one of its
+    /// bodies) lies inside — the *crossing* test of `[MATH-4.2]`, so a box that spans a thin
+    /// slab reaches into it though none of its corners do.
     pub fn reaches_into(&self, slab: &Slab, e: &ElementRef) -> bool {
         let inside = |body: Id, ids: &mut dyn Iterator<Item = u32>| {
             let (Some(mesh), t) = (self.mesh(body), self.world_transform(body)) else {
                 return false;
             };
-            ids.filter_map(|id| mesh.position(id))
-                .any(|p| slab.contains(t.transform_point3(p)))
+            slab.reached_by(
+                ids.filter_map(|id| mesh.position(id))
+                    .map(|p| t.transform_point3(p)),
+            )
         };
         match *e {
             ElementRef::Vertex { body, v } => inside(body, &mut std::iter::once(v)),
@@ -1057,11 +1060,10 @@ impl DocumentState {
                 .bodies_of(std::slice::from_ref(e))
                 .into_iter()
                 .any(|b| {
-                    let ids: Vec<u32> = self
-                        .mesh(b)
-                        .map(|m| m.vertices.iter().map(|v| v.id).collect())
-                        .unwrap_or_default();
-                    inside(b, &mut ids.into_iter())
+                    let (Some(mesh), t) = (self.mesh(b), self.world_transform(b)) else {
+                        return false;
+                    };
+                    slab.reached_by(mesh.vertices.iter().map(|v| t.transform_point3(v.pos)))
                 }),
             _ => false,
         }

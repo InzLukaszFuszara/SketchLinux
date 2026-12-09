@@ -352,3 +352,32 @@ fn version_3_timelines_add_section_planes_with_the_turn_of_their_vector() {
     assert!((cut.angles - glam::DVec3::new(-45.0, 0.0, 0.0)).length() < 1e-9);
     assert_eq!((cut.size, cut.depth), (None, 50.0));
 }
+
+#[test]
+fn version_5_transforms_cut_the_slice_again_when_the_file_is_opened() {
+    let v5 = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../features/reference/files/v5-lift.skl"
+    );
+    let doc = open(Path::new(v5)).unwrap();
+    let st = doc.state();
+    let slice = st
+        .objects
+        .values()
+        .find(|o| o.name == "Column slice")
+        .expect("the slice");
+    assert_eq!(
+        slice.transform.translation,
+        glam::DVec3::new(500.0, 0.0, 0.0)
+    );
+    // Saved again, the cut is kept and replays to the same state.
+    let dir = scratch("v5-again");
+    let path = dir.join("again.skl");
+    save(&doc, &path, None).unwrap();
+    let again = open(&path).unwrap();
+    assert_eq!(
+        crate::state_hash(again.state()),
+        crate::state_hash(doc.state())
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

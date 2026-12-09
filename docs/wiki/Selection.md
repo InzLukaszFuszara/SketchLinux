@@ -170,7 +170,8 @@ The **Scope** group on the Select tab decides where clicks and the box reach:
 
 - **Anywhere** (the default): they pick whatever they reach.
 - **In section**: they pick only elements that reach into the section slab on the active
-  plane (an element counts when any of its vertices lies inside). Choosing it shows the
+  plane (an element counts when any part of it lies inside, so a box that spans a thin slab
+  counts though none of its corners do). Choosing it shows the
   section in **Highlight** mode if no mode was on, so you see what can be picked. A click on
   something outside the slab picks nothing.
 
@@ -178,6 +179,9 @@ In section, **All** selects everything in the slab, and **Invert** flips only wh
 slab: the rest of the selection stays as it is. Switching the scope keeps the selection, so
 you can select all in the section, switch to **Anywhere** and press **Invert** to select
 everything except the section.
+
+In section, **Move**, **Rotate**, **Scale** and **Mirror** change only what lies in the
+section: they cut it out of the selected objects first (see [[Moving and copying]]).
 
 The scope does not change **Select in slab**, queries or the other pick methods. Scripts use
 `doc.selection.scope = :in_section` (or `:free`).

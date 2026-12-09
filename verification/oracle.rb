@@ -145,6 +145,15 @@ module Oracle
       depth = depth.to_r
       centred ? d.abs <= depth / 2 : d.between?(0, depth)
     end
+
+    # [MATH-4.2] crossing: some part of a connected element lies in the slab, i.e. the interval
+    # of δ over its vertices meets the slab's range.
+    def reached_by?(origin, pov, depth, centred, points)
+      ds = points.map { |p| Vec.dot(Plane.normal(pov), Vec.sub(Pov.exact(p), Pov.exact(origin))) }
+      depth = depth.to_r
+      lo, hi = centred ? [-depth / 2, depth / 2] : [0, depth]
+      ds.min <= hi && ds.max >= lo
+    end
   end
 
   module Falloff
@@ -376,6 +385,16 @@ module Oracle
     def series_offsets(lo, hi, depth)
       lo, hi, depth = [lo, hi, depth].map(&:to_r)
       ((lo / depth).ceil..(hi / depth).floor).map { |k| k * depth }
+    end
+
+    # [MATH-15.4] where the edge a→b crosses the level ℓ of a linear function with f(a) = fa,
+    # f(b) = fb: t = (ℓ − fa)/(fb − fa), x = a + t(b − a); nil unless ℓ lies strictly between.
+    def level_crossing(a, b, fa, fb, level)
+      fa, fb, level = [fa, fb, level].map(&:to_r)
+      return nil unless (fa < level && level < fb) || (fb < level && level < fa)
+
+      t = (level - fa) / (fb - fa)
+      a.map(&:to_r).zip(b.map(&:to_r)).map { |x, y| x + (t * (y - x)) }
     end
   end
 end

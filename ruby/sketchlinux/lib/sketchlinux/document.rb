@@ -543,6 +543,9 @@ module SketchLinux
   # timeline; calls with the same `at_ms` clock of a drag merge into one step. `copy: true`
   # transforms copies (new objects with new ids) and keeps the originals. The selection follows:
   # the copies, or for an array the originals and the copies.
+  # In the section scope (`doc.selection.scope = :in_section`) Move, Rotate, Scale and Mirror
+  # without `copy:` cut the section slab out of the selected bodies first and change only the
+  # slices: new objects named "<body> slice", returned in "copies" and then selected.
   # `preview: true` only shows the result in the see-through pass and returns {View#see_through}.
   class Transform
     def initialize(client)
