@@ -8,7 +8,7 @@ what each release changed in [docs/releases/](docs/releases/).
 
 | | |
 |---|---|
-| **Status** | M0–M2 done and released (0.0.1, 0.1.0, 0.2.0); M3 (planes, sections and transforms) nearly done: released in 0.3.0–0.3.4, 0.3.5 next with Cut out (`.skl` format version 6). Open for M3: 60 fps on a real mid-range iGPU (also open from M1), its usability test and the full check on its final commit. M4 (curves) is next — see the checklists in §7 |
+| **Status** | M0–M2 done and released (0.0.1, 0.1.0, 0.2.0); M3 (planes, sections and transforms) nearly done: released in 0.3.0–0.3.5 (0.3.5 added Cut out, `.skl` format version 6). Open for M3: 60 fps on a real mid-range iGPU (also open from M1), its usability test and the full check on its final commit. M4 (curves) is next — see the checklists in §7 |
 | **Code, comments, commits, docs** | English |
 | **User interface** | English (`en`) and Polish (`pl`) from the first release |
 | **Licences** | GPL-3.0-or-later; geometry crates and Ruby gem LGPL-3.0-or-later; assets and docs CC BY-SA 4.0 ([details](#10-licensing)) |
@@ -1300,8 +1300,8 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 in every section mode on 1 M triangles.
 
 Status of the exit criteria: the three features pass, with `section_planes`,
-`section_transforms`, `cut_out`, `tool_frame` and `transform_tools`; released in 0.3.0–0.3.4,
-0.3.5 next. Still open: the 60 fps measurement on a real iGPU (lavapipe cannot show it), the
+`section_transforms`, `cut_out`, `tool_frame` and `transform_tools`; released in 0.3.0–0.3.5.
+Still open: the 60 fps measurement on a real iGPU (lavapipe cannot show it), the
 usability test and the full check on the final commit. Moved on: the slab band on sketches and
 the section outline as curves (M4), the soft selection (M9).
 
