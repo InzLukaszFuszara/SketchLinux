@@ -99,7 +99,11 @@ selection elements that vanished.
   `normal`, `range`) and `preview`
 - **Section planes** (ROADMAP §7 M3.8): `section_plane.add` (`name`, `origin` as a point or
   text, `pov`; defaults from the active plane) adds one and makes it active, returning `id`,
-  `name`, `origin`, `pov`, `scale`, `normal`, `active`; `section_plane.list`,
+  `name`, `origin`, `pov`, `scale`, `normal`, `active` and what it was made with: `angles`
+  (the full turn of the plane it lay on), `size` (that plane's, or `null`) and `depth` (the
+  section depth); `section_plane.series` (`depth`, mm or text, default the section's; `name`)
+  adds section planes through the whole model in one step, parallel to the active plane and
+  `depth` apart (`[MATH-15.3]`, at most 1000) and returns them; `section_plane.list`,
   `section_plane.edit` (`plane`, `origin`, `pov`), `section_plane.set_active` (`plane` or
   `null`), `section_plane.remove`; `section_plane.outline` (`plane`, default the active one)
   returns polylines with `points`, `plane_points` (U, W in mm), `closed` and `length`;

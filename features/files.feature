@@ -42,7 +42,7 @@ Feature: Documents are saved as .skl files
     And the default scale of 100 % should be 1000 mm
     And the scale of 100 % of the active plane should be 1000 mm
     When I migrate the reference file "v0-table.skl" to a new file
-    Then the migrated file should be at format version 3
+    Then the migrated file should be at format version 4
     And the migrated file should open with the same state hash
 
   Scenario: The format version 1 reference file keeps its scales and its plane's place
@@ -65,3 +65,14 @@ Feature: Documents are saved as .skl files
     When I open the reference file "v3-panel.skl"
     Then the active sketch plane should be "Panel" with its origin at (0, 0, 500)
     And the active plane should be 1200.0 mm wide and 800.0 mm high
+
+  Scenario: A section plane of a format version 3 file gets the turn of its vector
+    When I open the reference file "v3-cut.skl"
+    Then the section plane "Lid cut" should pass through (0, 0, 250)
+    And the section plane "Lid cut" should record the angles -45°, 0°, 0°, no size and the depth 50 mm
+
+  Scenario: The format version 4 reference file keeps its series of section planes
+    When I open the reference file "v4-slices.skl"
+    Then there should be 5 section planes named "Slice 1" to "Slice 5"
+    And the section plane "Slice 3" should pass through (300, 200, 150)
+    And the section plane "Slice 3" should record the angles 90°, 0°, 0°, the size 800 mm × 500 mm and the depth 100 mm

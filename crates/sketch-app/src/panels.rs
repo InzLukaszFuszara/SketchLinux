@@ -539,10 +539,39 @@ impl Outliner {
             }
             items.push((0, ElementRef::Plane(*id), t(&p.name), sub, None));
         }
-        let sections: Vec<(Id, String, bool)> = doc
+        // Where each section plane lies and what it was made with, for its tooltip.
+        let comma = t("Floor plan") == crate::i18n::tr("pl", "Floor plan");
+        let len = |mm: f64| sketch_core::units::format_length(mm, doc.unit, 2, comma);
+        let num = |v: f64| sketch_core::units::format_number(v, 2, comma);
+        let sections: Vec<(Id, String, bool, String)> = doc
             .section_planes
             .iter()
-            .map(|(id, p)| (*id, p.name.clone(), doc.active_section_plane == Some(*id)))
+            .map(|(id, p)| {
+                let o = p.origin;
+                let a = p.angles;
+                let mut place = format!(
+                    "{}: {}; {}; {} · {}: {}°; {}°; {}° · {}: {}",
+                    t("Origin"),
+                    len(o.x),
+                    len(o.y),
+                    len(o.z),
+                    t("Angles"),
+                    num(a.x),
+                    num(a.y),
+                    num(a.z),
+                    t("Depth"),
+                    len(p.depth)
+                );
+                if let Some(s) = p.size {
+                    place = format!("{place} · {}: {}; {}", t("Size"), len(s.x), len(s.y));
+                }
+                (
+                    *id,
+                    p.name.clone(),
+                    doc.active_section_plane == Some(*id),
+                    place,
+                )
+            })
             .collect();
         for (id, tag) in &doc.tags {
             let mut sub = t("Tag");
@@ -630,7 +659,7 @@ impl Outliner {
             rows.push((r, e));
         }
         let mut section_rows = Vec::new();
-        for (id, title, active) in sections {
+        for (id, title, active, place) in sections {
             if !query.is_empty() && !title.to_lowercase().contains(&query) {
                 continue;
             }
@@ -642,6 +671,7 @@ impl Outliner {
             let row = adw::ActionRow::builder()
                 .title(glib::markup_escape_text(&title))
                 .subtitle(glib::markup_escape_text(&subtitle))
+                .tooltip_text(&place)
                 .activatable(true)
                 .build();
             let switch = gtk::Switch::builder()
@@ -662,7 +692,9 @@ impl Outliner {
                 glib::Propagation::Proceed
             });
             row.add_suffix(&switch);
-            row.update_property(&[gtk::accessible::Property::Description(&subtitle)]);
+            row.update_property(&[gtk::accessible::Property::Description(&format!(
+                "{subtitle} · {place}"
+            ))]);
             self.list.append(&row);
             section_rows.push((row.upcast::<gtk::ListBoxRow>(), id));
         }

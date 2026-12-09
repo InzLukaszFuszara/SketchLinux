@@ -296,6 +296,8 @@ impl ViewState {
         let plane = self.doc.active_plane();
         // The slab lies on the active plane, so both give the same cut.
         let (origin, pov, scale) = (plane.origin, plane.pov(), plane.scale);
+        // It records the plane's turn and size, and the section depth.
+        let (angles, size) = (Some(plane.angles), plane.size);
         let name = format!("{name} {}", st.section_planes.len() + 1);
         let id = self.doc.fresh_id();
         self.edit(Operation::AddSectionPlane {
@@ -304,7 +306,25 @@ impl ViewState {
             origin,
             pov,
             scale,
+            angles,
+            size,
+            depth: None,
         })
+    }
+
+    /// Adds section planes through the whole model, parallel to the active plane and one
+    /// section depth apart, in one step (ROADMAP §3.15 *Section plane series*). Returns how
+    /// many were added.
+    pub fn add_section_series(&mut self, name: &str) -> Result<usize, DocError> {
+        let op = self.doc.plan_section_series(name, None)?;
+        let n = match &op {
+            Operation::AddSectionPlanes { planes } => planes.len(),
+            _ => 0,
+        };
+        if n > 0 {
+            self.edit(op)?;
+        }
+        Ok(n)
     }
 
     /// Applies a continuous edit (slider, typing, drag): merges into the previous undo step

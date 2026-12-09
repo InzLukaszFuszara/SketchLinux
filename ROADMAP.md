@@ -609,6 +609,12 @@ Rules:
   `c_top = D/2 − δ(x)`, `c_bottom = δ(x) + D/2` (centred mode; `D − δ`, `δ` in front mode),
   where a negative value clips the fragment `[MATH-15.2]`; caps are drawn with the stencil buffer
   for watertight meshes, outline-only otherwise.
+- **Section plane series** — *Slice into planes* adds section planes through the whole model in
+  one step, parallel to the active plane, one slab depth `D` apart and in step with it: with the
+  model spanning `lo … hi` along the plane's normal `N` from its origin `o`,
+  `t_k = k·D` for every whole `k` with `lo ≤ k·D ≤ hi`, the planes through `o + t_k·N`
+  `[MATH-15.3]` (at most 1000). Every section plane records the full turn and size of the
+  plane it was made on and the slab depth (format version 4).
 - **X-ray** uses weighted blended order-independent transparency.
 - **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
   *Slab* mode reaches the inside of the object.

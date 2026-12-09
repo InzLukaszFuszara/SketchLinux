@@ -440,6 +440,12 @@ module SketchLinux
     def name = data["name"]
     def origin = data["origin"]
     def pov = data["pov"]
+
+    # What the plane was made with: the full turn of the plane it lay on (degrees about X, Y,
+    # Z), that plane's [width, height] in mm (nil: sized to the model) and the section depth.
+    def angles = data["angles"]
+    def size = data["size"]
+    def depth = data["depth"]
     def normal = data["normal"]
     def active? = data["active"]
 
@@ -640,6 +646,15 @@ module SketchLinux
 
     # @return [Array<SectionPlane>]
     def section_planes = @client.call("section_plane.list").map { |s| SectionPlane.new(@client, s["id"]) }
+
+    # Adds section planes through the whole model in one step: parallel to the active plane,
+    # `depth` apart (mm or text; default: the section's depth) and in step with it. None of
+    # them is switched on.
+    # @return [Array<SectionPlane>] the new planes, from one end of the model to the other
+    def slice_into_section_planes(depth: nil, name: nil)
+      @client.call("section_plane.series", { depth: depth, name: name }.compact)
+             .map { |s| SectionPlane.new(@client, s["id"]) }
+    end
 
     # Adds a section plane through `origin` (default: the active plane's origin) with the vector
     # `pov` (default: the active plane's) and makes it the active one.

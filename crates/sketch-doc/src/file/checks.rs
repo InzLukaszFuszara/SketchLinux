@@ -307,3 +307,48 @@ fn version_1_planes_keep_their_place_as_angles() {
     assert!((n - glam::DVec3::new(-s, 0.0, s)).length() < 1e-9);
     assert_eq!(roof.pov(), sketch_core::Pov::new(0.0, 0.0, 100.0));
 }
+
+#[test]
+fn version_3_section_planes_get_the_turn_of_their_vector_and_the_section_depth() {
+    use crate::model::SectionPlane;
+    let mut file = DocumentFile {
+        base: DocumentState::default(),
+        timeline: Timeline::default(),
+        parametric: false,
+        issued_ids: 0,
+    };
+    file.base.section.depth = 12.0;
+    // As a version 3 file is read: no angles, size or depth yet.
+    file.base.section_planes.insert(
+        crate::Id(200),
+        SectionPlane {
+            name: "Cut".into(),
+            origin: glam::DVec3::new(0.0, 0.0, 30.0),
+            pov: sketch_core::Pov::new(0.0, 0.0, 100.0),
+            scale: 100.0,
+            angles: glam::DVec3::NAN,
+            size: Some(glam::DVec2::new(5.0, 5.0)),
+            depth: f64::NAN,
+        },
+    );
+    v3_to_v4(&mut file).unwrap();
+    let p = &file.base.section_planes[&crate::Id(200)];
+    // The vector 0; 0; 100 tilts the floor plan by 45° rising towards +X: −45° about Y.
+    assert!((p.angles - glam::DVec3::new(0.0, -45.0, 0.0)).length() < 1e-9);
+    assert_eq!(p.size, None);
+    assert_eq!(p.depth, 12.0);
+    assert_eq!(p.origin, glam::DVec3::new(0.0, 0.0, 30.0));
+}
+
+#[test]
+fn version_3_timelines_add_section_planes_with_the_turn_of_their_vector() {
+    let v3 = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../features/reference/files/v3-cut.skl"
+    );
+    let doc = open(Path::new(v3)).unwrap();
+    let cut = doc.state().section_planes.values().next().unwrap();
+    assert_eq!(cut.name, "Lid cut");
+    assert!((cut.angles - glam::DVec3::new(-45.0, 0.0, 0.0)).length() < 1e-9);
+    assert_eq!((cut.size, cut.depth), (None, 50.0));
+}

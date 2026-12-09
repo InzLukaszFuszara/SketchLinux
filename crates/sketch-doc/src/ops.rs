@@ -54,6 +54,12 @@ pub enum DocError {
     Mjcf(crate::mjcf::MjcfError),
     /// A plane's size is not two positive lengths.
     PlaneSize,
+    /// A section depth is not a positive length.
+    SectionDepth,
+    /// A section plane series needs a model to cut.
+    NothingToCut,
+    /// A section plane series would hold more than `sketch_core::section::MAX_SERIES` planes.
+    TooManySectionPlanes,
 }
 
 impl From<crate::mjcf::MjcfError> for DocError {
@@ -90,6 +96,11 @@ impl DocError {
             DocError::Mjcf(e) => e.message_id(),
             DocError::PlaneSize => {
                 "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+            }
+            DocError::SectionDepth => "The section depth must be a positive length, e.g. 4 mm",
+            DocError::NothingToCut => "There is no model to cut into section planes",
+            DocError::TooManySectionPlanes => {
+                "That would be more than 1000 section planes: make the section deeper"
             }
         }
     }
@@ -656,6 +667,22 @@ pub enum Operation {
         pov: Pov,
         /// Scale of 100 % (mm).
         scale: f64,
+        /// The full turn of the plane it is made on (degrees, `[MATH-2.9]`); `None`, as in
+        /// files of format version 3: the turn of `pov`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        angles: Option<DVec3>,
+        /// Width and height of the plane it is made on (mm).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        size: Option<DVec2>,
+        /// Depth of the section slab (mm); `None`: the section's depth when it is added.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        depth: Option<f64>,
+    },
+    /// Adds a series of section planes in one step (ROADMAP §3.15 *Section plane series*):
+    /// none of them becomes the active one.
+    AddSectionPlanes {
+        /// The new section planes by id, as they are stored.
+        planes: Vec<(Id, SectionPlane)>,
     },
     /// Moves or turns a section plane.
     EditSectionPlane {
@@ -760,6 +787,7 @@ impl Operation {
             Operation::SetMjcfModel { .. } => "Change simulation settings",
             Operation::Transform { kind, .. } => kind.label(),
             Operation::AddSectionPlane { .. } => "Add section plane",
+            Operation::AddSectionPlanes { .. } => "Add section planes",
             Operation::EditSectionPlane { .. } => "Move section plane",
             Operation::SetActiveSectionPlane { .. } => "Switch section plane",
             Operation::RemoveSectionPlane { .. } => "Remove section plane",
@@ -1577,23 +1605,36 @@ impl Operation {
                 origin,
                 pov,
                 scale,
+                angles,
+                size,
+                depth,
             } => {
-                pov.plane_normal()?;
-                check_scale(*scale)?;
-                if !origin.is_finite() {
-                    return Err(DocError::NotFinite);
-                }
-                st.reserve(*id);
-                st.section_planes.insert(
-                    *id,
-                    SectionPlane {
-                        name: name.clone(),
-                        origin: *origin,
-                        pov: *pov,
-                        scale: *scale,
+                let plane = SectionPlane {
+                    name: name.clone(),
+                    origin: *origin,
+                    pov: *pov,
+                    scale: *scale,
+                    angles: match angles {
+                        Some(a) => *a,
+                        None => crate::Plane::angles_of_pov(*pov)?,
                     },
-                );
+                    size: *size,
+                    depth: depth.unwrap_or(st.section.depth),
+                };
+                check_section_plane(&plane)?;
+                st.reserve(*id);
+                st.section_planes.insert(*id, plane);
                 st.active_section_plane = Some(*id);
+            }
+            Operation::AddSectionPlanes { planes } => {
+                for (id, plane) in planes {
+                    check_section_plane(plane)?;
+                    if st.section_planes.contains_key(id) || st.objects.contains_key(id) {
+                        return Err(DocError::WrongKind);
+                    }
+                    st.reserve(*id);
+                    st.section_planes.insert(*id, plane.clone());
+                }
             }
             Operation::EditSectionPlane { plane, origin, pov } => {
                 pov.plane_normal()?;
@@ -1604,6 +1645,10 @@ impl Operation {
                     .section_planes
                     .get_mut(plane)
                     .ok_or(DocError::NoSuchElement)?;
+                // A new direction turns the recorded turn with it.
+                if p.pov != *pov {
+                    p.angles = crate::Plane::angles_of_pov(*pov)?;
+                }
                 p.origin = *origin;
                 p.pov = *pov;
             }
@@ -1627,6 +1672,24 @@ impl Operation {
         st.refresh_constructions();
         Ok(lineage)
     }
+}
+
+/// Checks a section plane's values: a direction, finite numbers, a scale and a depth.
+fn check_section_plane(p: &SectionPlane) -> Result<(), DocError> {
+    p.pov.plane_normal()?;
+    check_scale(p.scale)?;
+    if !(p.origin.is_finite() && p.angles.is_finite()) {
+        return Err(DocError::NotFinite);
+    }
+    if !(p.depth > 0.0 && p.depth.is_finite()) {
+        return Err(DocError::SectionDepth);
+    }
+    if p.size
+        .is_some_and(|s| !(s.x > 0.0 && s.y > 0.0 && s.is_finite()))
+    {
+        return Err(DocError::PlaneSize);
+    }
+    Ok(())
 }
 
 fn check_parent(st: &DocumentState, parent: Option<Id>) -> Result<(), DocError> {

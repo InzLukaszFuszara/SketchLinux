@@ -111,3 +111,38 @@ RSpec.describe "[MATH-15.1] [MATH-15.2] section outline and clip distances" do
     end
   end
 end
+
+RSpec.describe "[MATH-15.3] a series of section planes through the model" do
+  it "keeps step with the plane and spans the model, the ends included" do
+    t = Oracle::Section.series_offsets(-50, 50, 4)
+    expect(t.size).to eq(25)
+    expect([t.first, t.last]).to eq([-48, 48])
+    expect(Oracle::Section.series_offsets(-8, 8, 4)).to eq([-8, -4, 0, 4, 8])
+    expect(Oracle::Section.series_offsets(1, 3, 4)).to be_empty
+  end
+
+  it "puts every plane inside the span, one depth apart, and leaves no room for another (metamorphic)" do
+    property_of { [range(-300, 300), range(0, 300), range(1, 40)] }.check(300) do |lo, span, d|
+      hi = lo + span
+      t = Oracle::Section.series_offsets(lo, hi, d)
+      expect(t).to all(be_between(lo, hi))
+      t.each_cons(2) { |a, b| expect(b - a).to eq(d) }
+      expect(t).to all(satisfy { |x| (x / d).denominator == 1 })
+      next expect(span).to be < d if t.empty?
+
+      expect(t.first - d).to be < lo
+      expect(t.last + d).to be > hi
+    end
+  end
+
+  it "matches native" do
+    native!
+    property_of { [range(-300, 300), range(0, 300), Rational(range(5, 400), 10)] }.check(300) do |lo, span, d|
+      oracle = Oracle::Section.series_offsets(lo, lo + span, d)
+      native = SketchLinux::Native::Section.series_offsets(lo.to_f, (lo + span).to_f, d.to_f)
+      expect(native.size).to eq(oracle.size)
+      native.zip(oracle) { |a, b| expect((a - b).abs).to be <= 1e-9 }
+    end
+    expect(SketchLinux::Native::Section.series_offsets(0.0, 1e6, 1.0)).to be_nil
+  end
+end

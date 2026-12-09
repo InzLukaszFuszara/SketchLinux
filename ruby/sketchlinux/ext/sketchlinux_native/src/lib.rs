@@ -284,6 +284,11 @@ fn section_plane(
         .collect())
 }
 
+/// `Section.series_offsets(lo, hi, depth) → [t, …]` or nil — `[MATH-15.3]`.
+fn section_series_offsets(lo: f64, hi: f64, depth: f64) -> Option<Vec<f64>> {
+    sketch_core::section::series_offsets(lo, hi, depth)
+}
+
 /// `Section.clip_distances(origin, pov, depth, centred, point) → [top, bottom]` — `[MATH-15.2]`.
 fn section_clip(
     ruby: &Ruby,
@@ -662,6 +667,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     units.define_singleton_method("mm_per_unit", function!(units_factor, 1))?;
     units.define_singleton_method("format", function!(units_format, 4))?;
     let sec = native.define_module("Section")?;
+    sec.define_singleton_method("series_offsets", function!(section_series_offsets, 3))?;
     sec.define_singleton_method("plane_section", function!(section_plane, 4))?;
     sec.define_singleton_method("clip_distances", function!(section_clip, 5))?;
     sec.define_singleton_method("total_length_packed", function!(section_total_length, 4))?;

@@ -370,6 +370,13 @@ module Oracle
       depth = depth.to_r
       centred ? [depth / 2 - d, d + depth / 2] : [depth - d, d]
     end
+
+    # [MATH-15.3] offsets t_k = k·D of a series of section planes through a model spanning
+    # lo ..= hi along the normal, in step with the plane at 0 (exact: whole k with lo ≤ kD ≤ hi)
+    def series_offsets(lo, hi, depth)
+      lo, hi, depth = [lo, hi, depth].map(&:to_r)
+      ((lo / depth).ceil..(hi / depth).floor).map { |k| k * depth }
+    end
   end
 end
 

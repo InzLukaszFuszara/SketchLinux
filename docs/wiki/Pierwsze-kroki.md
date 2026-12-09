@@ -99,7 +99,10 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
   zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie, Warstwa), a pole
   **Głębokość** ustala jej grubość. **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
-  środku, a `[` i `]` przesuwają płaszczyznę razem z warstwą przez model.
+  środku, a `[` i `]` przesuwają płaszczyznę razem z warstwą przez model. **Potnij na
+  płaszczyzny** dodaje jednym krokiem płaszczyzny przekroju przez cały model, równoległe do
+  aktywnej płaszczyzny, co jedną głębokość przekroju. Każda płaszczyzna przekroju pamięta swoje
+  położenie, obrót, rozmiar i głębokość (widać je po najechaniu na jej wiersz w Strukturze).
 - Karta **Modyfikuj**: wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**, **Odbij**,
   **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
   **Kopia** przekształca kopię zamiast oryginału. Można też przeciągać strzałki i okręgi

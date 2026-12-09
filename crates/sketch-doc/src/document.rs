@@ -14,7 +14,7 @@ use std::hash::{Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{DocumentState, ElementRef, Id, Plane};
+use crate::model::{DocumentState, ElementRef, Id, Plane, SectionPlane};
 use crate::ops::{DocError, Lineage, Operation};
 use crate::selection::Selection;
 
@@ -193,6 +193,56 @@ impl Document {
     pub fn fresh_id(&mut self) -> Id {
         self.issued = self.issued.max(self.state.next_id) + 1;
         Id(self.issued)
+    }
+
+    /// The operation that adds a series of section planes through the whole model (ROADMAP
+    /// §3.15 *Section plane series*): parallel to the active plane, `depth` apart (default: the
+    /// section's depth) and in step with it, from one end of the model to the other along its
+    /// normal `[MATH-15.3]`. Each records the active plane's turn and size and the depth, and is
+    /// named `name` and its number.
+    pub fn plan_section_series(
+        &mut self,
+        name: &str,
+        depth: Option<f64>,
+    ) -> Result<Operation, DocError> {
+        let depth = depth.unwrap_or(self.state.section.depth);
+        if !(depth > 0.0 && depth.is_finite()) {
+            return Err(DocError::SectionDepth);
+        }
+        let plane = self.active_plane().clone();
+        let frame = plane.frame();
+        let scene = crate::Scene::build(&self.state, &[]);
+        let (lo, hi) = scene
+            .mesh
+            .positions
+            .iter()
+            .map(|p| (*p - frame.origin).dot(frame.n))
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), t| {
+                (lo.min(t), hi.max(t))
+            });
+        if lo > hi {
+            return Err(DocError::NothingToCut);
+        }
+        let offsets = sketch_core::section::series_offsets(lo, hi, depth)
+            .ok_or(DocError::TooManySectionPlanes)?;
+        let first = self.state.section_planes.len() + 1;
+        let planes = offsets
+            .iter()
+            .enumerate()
+            .map(|(k, t)| {
+                let sp = SectionPlane {
+                    name: format!("{name} {}", first + k),
+                    origin: frame.origin + frame.n * *t,
+                    pov: plane.pov(),
+                    scale: plane.scale,
+                    angles: plane.angles,
+                    size: plane.size,
+                    depth,
+                };
+                (self.fresh_id(), sp)
+            })
+            .collect();
+        Ok(Operation::AddSectionPlanes { planes })
     }
 
     /// The operation of a Move, Rotate, Scale, Mirror or Array of `elements` in `frame`, with

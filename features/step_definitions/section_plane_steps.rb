@@ -83,3 +83,96 @@ end
 When("I remove the section plane {string}") do |name|
   section_plane(name).remove
 end
+
+# Section plane series ([MATH-15.3]): where the oracle puts the planes, from the model's
+# points along the sketch plane's normal.
+def oracle_series(depth)
+  plane = doc.active_plane
+  n = plane.normal
+  origin = plane.origin
+  t = cylinder_points.values.map { |p| p.zip(origin, n).sum { |x, o, k| (x - o) * k } }
+  Oracle::Section.series_offsets(t.min.round(9).to_r, t.max.round(9).to_r, depth)
+                 .map { |k| origin.zip(n).map { |o, c| o + k.to_f * c } }
+end
+
+When("I slice the model into section planes") do
+  @series = doc.slice_into_section_planes
+end
+
+When("I slice the model into section planes {string} apart") do |depth|
+  @series = doc.slice_into_section_planes(depth: depth)
+end
+
+When("I try to slice the model into section planes {string} apart") do |depth|
+  @error = capture_api_error { doc.slice_into_section_planes(depth: depth) }
+end
+
+Then("the section planes should lie where the oracle puts a series {float} mm apart through the model") do |depth|
+  expected = oracle_series(depth.to_r)
+  origins = doc.section_planes.map(&:origin)
+  expect(origins.size).to eq(expected.size)
+  origins.zip(expected) { |o, e| expect(o).to be_close_to_vector(e, 1e-9) }
+end
+
+Then("there should be {int} section planes from height {float} mm to {float} mm") do |n, lo, hi|
+  heights = doc.section_planes.map { _1.origin[2] }
+  expect(heights.size).to eq(n)
+  expect(heights.minmax).to eq([lo, hi])
+end
+
+Then("there should be no section planes") do
+  expect(doc.section_planes).to be_empty
+end
+
+Then("every section plane should record the sketch plane's angles and size and the depth {float} mm") do |depth|
+  plane = doc.active_plane
+  doc.section_planes.each do |sp|
+    expect(sp.angles).to be_close_to_vector(plane.angles, 1e-9)
+    expect(sp.size).to eq(plane.size)
+    expect(sp.depth).to be_within(1e-9).of(depth)
+  end
+end
+
+Then("every section plane should be parallel to the sketch plane") do
+  n = doc.active_plane.normal
+  doc.section_planes.each { |sp| expect(sp.normal).to be_close_to_vector(n, 1e-9) }
+end
+
+Given("the sketch plane at height {float} mm turned by {float}° X, {float}° Y, {float}° Z and {float} mm wide and {float} mm high") do |h, x, y, z, w, hh|
+  plane = doc.active_plane
+  plane.origin = [0, 0, h]
+  plane.angles = [x, y, z]
+  plane.size = [w, hh]
+end
+
+Given("the section depth is {float} mm") do |depth|
+  doc.view.slab.depth = depth
+end
+
+When("I add a section plane {string} on the sketch plane") do |name|
+  doc.add_section_plane(name: name)
+end
+
+Then("the section plane {string} should record the angles {float}°, {float}°, {float}°, the size {float} mm × {float} mm and the depth {float} mm") do |name, x, y, z, w, h, depth|
+  sp = section_plane(name)
+  expect(sp.angles).to be_close_to_vector([x, y, z], 1e-9)
+  expect(sp.size).to eq([w, h])
+  expect(sp.depth).to be_within(1e-9).of(depth)
+end
+
+Then("the section plane {string} should pass through {vector}") do |name, point|
+  expect(section_plane(name).origin).to be_close_to_vector(point, 1e-9)
+end
+
+Then("the section plane {string} should record the angles {float}°, {float}°, {float}°, no size and the depth {float} mm") do |name, x, y, z, depth|
+  sp = section_plane(name)
+  expect(sp.angles).to be_close_to_vector([x, y, z], 1e-9)
+  expect(sp.size).to be_nil
+  expect(sp.depth).to be_within(1e-9).of(depth)
+end
+
+Then("there should be {int} section planes named {string} to {string}") do |n, first, last|
+  names = doc.section_planes.map(&:name)
+  expect(names.size).to eq(n)
+  expect([names.first, names.last]).to eq([first, last])
+end

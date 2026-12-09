@@ -168,6 +168,14 @@ A **section plane** keeps a cut through the model so you can come back to it. On
 on and the section mode is **Off**, everything in front of the plane is hidden and the cut is filled with the blue hatched section
 fill, as in the **Cut** mode.
 
+**Slice into planes** cuts the whole model into section planes in one step, like the slices of
+a scan: parallel to the active plane, one section **Depth** apart and in step with the plane,
+from one end of the model to the other (at most 1000). None of them is switched on; switch the
+one you want in the outliner. One Ctrl+Z removes the whole series.
+
+Every section plane remembers where it was made: its origin, the turn (angles) and size of the
+plane it lay on, and the section depth. Hover over its row in the outliner to see them.
+
 Section planes are listed in the **Outliner**. The switch next to each one turns it on or off;
 only one is on at a time. With its row focused, **Space** switches it and **Delete** removes it.
 Each change is a step you can undo. From a script you can export the outline of a section

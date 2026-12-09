@@ -533,6 +533,22 @@ pub struct SectionPlane {
     pub pov: Pov,
     /// The scale of 100 % for its percentages (mm).
     pub scale: f64,
+    /// The full turn of the plane it was made on: angles about the world X, Y and Z axes in
+    /// degrees `[MATH-2.9]`, so that it can be put back exactly; its normal is the one of
+    /// `pov` (format version 4; unset, NaN, only while an older file is read).
+    #[serde(default = "unset_angles")]
+    pub angles: DVec3,
+    /// Width and height of the plane it was made on (mm); `None`: sized to the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<DVec2>,
+    /// Depth of the section slab when it was made (mm; format version 4, unset as `angles`).
+    #[serde(default = "unset_scale")]
+    pub depth: f64,
+}
+
+/// Placeholder for angles missing from older files (filled in by the migration).
+fn unset_angles() -> DVec3 {
+    DVec3::NAN
 }
 
 impl SectionPlane {

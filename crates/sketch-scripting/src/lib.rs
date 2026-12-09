@@ -163,6 +163,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.see_through",
     "section_plane.add",
     "section_plane.list",
+    "section_plane.series",
     "section_plane.edit",
     "section_plane.set_active",
     "section_plane.remove",
@@ -1006,6 +1007,8 @@ impl Host {
         json!({
             "id": id, "name": sp.name, "origin": sp.origin.to_array(),
             "pov": [sp.pov.x, sp.pov.y, sp.pov.z], "scale": sp.scale,
+            "angles": sp.angles.to_array(), "size": sp.size.map(|s| s.to_array()),
+            "depth": sp.depth,
             "normal": sp.frame().map(|f| f.n.to_array()),
             "active": self.st().active_section_plane == Some(id),
         })
@@ -1759,9 +1762,15 @@ impl Host {
                         _ => return Err(invalid_params("origin: a point")),
                     },
                 };
-                let pov = match p.get("pov") {
-                    None => active.pov(),
-                    Some(_) => parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
+                // On the active plane it records that plane's turn and size; with a vector of
+                // its own, the turn of the vector.
+                let (pov, angles, size) = match p.get("pov") {
+                    None => (active.pov(), Some(active.angles), active.size),
+                    Some(_) => (
+                        parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
+                        None,
+                        None,
+                    ),
                 };
                 let n = self.st().section_planes.len() + 1;
                 let name = p
@@ -1782,10 +1791,53 @@ impl Host {
                         origin,
                         pov,
                         scale,
+                        angles,
+                        size,
+                        depth: None,
                     },
                     p,
                 )?;
                 Ok(self.section_plane_json(id))
+            }
+            "section_plane.series" => {
+                // Section planes through the whole model, parallel to the active plane and
+                // `depth` apart (mm or text; default: the section's depth), in one step.
+                let unit = self.st().unit;
+                let depth = match p.get("depth") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(text)) => Some(
+                        sketch_core::units::parse_length(text, unit)
+                            .map_err(|_| invalid_params("depth: a length, e.g. 4 mm"))?,
+                    ),
+                    Some(v) => Some(v.as_f64().ok_or_else(|| invalid_params("depth: mm"))?),
+                };
+                let name = p
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map_or_else(
+                        || (self.translate)(&self.locale, "Section plane"),
+                        str::to_owned,
+                    );
+                let op = self
+                    .document
+                    .plan_section_series(&name, depth)
+                    .map_err(|e| self.domain(&e))?;
+                let ids: Vec<Id> = match &op {
+                    Operation::AddSectionPlanes { planes } => {
+                        planes.iter().map(|(id, _)| *id).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                if !ids.is_empty() {
+                    self.edit(op, p)?;
+                }
+                Ok(json!(
+                    ids.iter()
+                        .map(|id| self.section_plane_json(*id))
+                        .collect::<Vec<_>>()
+                ))
             }
             "section_plane.list" => Ok(json!(
                 self.st()

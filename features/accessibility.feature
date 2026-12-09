@@ -180,6 +180,12 @@ Feature: Every control can be used with a screen reader and the keyboard
       | -100; -100; 0  | save-plane, delete-plane, undo                 | Floor plan, Plane 1  | Plane 1    |
 
   @M3
+  Scenario: The Section tab slices the model into section planes
+    When the main window opens on the "section" tab with the plane "0; 0; 0" and the actions "section-plane-series"
+    Then the window should list section planes from "Section plane 1" on
+    And there should be controls named "Slice into planes"
+
+  @M3
   Scenario Outline: A section plane is added on the plane chosen on the Plane tab
     # The slab lies on the active plane, so the cut lies there too.
     When the main window opens on the "section" tab with the plane "<plane>" and the actions "<actions>"
