@@ -107,7 +107,7 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   głębokość przekroju; ich warstwy pokrywają cały model. Każda płaszczyzna przekroju pamięta swoje
   położenie, obrót, rozmiar i głębokość (widać je po najechaniu na jej wiersz w Strukturze).
 - Karta **Modyfikuj** działa na tym, co zaznaczono na karcie **Zaznacz** (kliknięcia w widoku
-  nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**), wpisz
+  nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Skaluj**), wpisz
   wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter. **Odbij** działa od razu po
   naciśnięciu, a **Szyk** pyta o liczbę i krok, np. `5; 20 mm`. Układ narzędzia ustawia się jak
   płaszczyznę: **Położenie** X, Y, Z w jednostce dokumentu i **Kąty** w stopniach lub radianach;
@@ -116,8 +116,8 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   gizma, które stoi w środku zaznaczenia i przechodzi do środka nowego zaznaczenia (bez
   zaznaczenia gizma nie ma): oś pod kursorem podświetla się na bursztynowo, a
   kliknięcie prawym przyciskiem (albo przytrzymanie lewego przez sekundę) pozwala wpisać
-  wartość z klawiatury. Przy zakresie
-  **W przekroju** **Przesuń**, **Obróć**, **Skaluj** i **Odbij** najpierw wycinają warstwę
+  wartość z klawiatury. Obraca się okręgami gizma, przy każdym narzędziu. Przy zakresie
+  **W przekroju** przesuwanie, obracanie (okręgami gizma), skalowanie i **Odbij** najpierw wycinają warstwę
   przekroju z zaznaczonych obiektów (oba cięcia domknięte płaskimi ścianami), a zmieniają tylko
   ten wycinek, który staje się nowym obiektem, np. „Block – wycinek”. Z włączoną **Kopią**
   obiekty zostają całe, a zmienia się kopia wycinka. Więcej:

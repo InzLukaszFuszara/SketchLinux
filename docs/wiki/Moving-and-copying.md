@@ -49,14 +49,15 @@ On the Modify tab the gizmo sits at the middle of the selection and stays there 
 change it; when you select something else it moves to the middle of the new selection. In
 the **In section** scope it sits at the middle of what lies in the slab. With nothing
 selected there is no gizmo. Its arrows and rings point along the tool frame's axes U, W and N.
-With **Move**, **Rotate** or **Scale** on the gizmo does what that tool does; with another
-tool its arrows move and its rings rotate the selection. Shift with the arrow keys and Page
+Its arrows move the selection, or scale it with **Scale** on, and its rings rotate it, with
+any tool: the Modify tab has no Rotate button. Shift with the arrow keys and Page
 Up/Down moves the selection one step along U, W or N.
 
 - Hover over an arrow or a ring: it lights up in amber, so you see what a drag will take.
 - Drag an **arrow** to move the selection along that axis. With **Scale** on, dragging an
   arrow scales the selection along that axis: dragging by the arrow's length doubles it.
 - Drag a **ring** to rotate the selection about that axis. The ring about N is drawn too.
+  Right-click a ring to type the angle.
 - **Right-click** an arrow or a ring, or hold the left button on it for a second, to type the
   amount: a length (`10 mm`, `2 cm`), an angle
   in degrees, or a scale factor. Press Enter to apply it, Escape to cancel. A value that cannot
@@ -67,7 +68,7 @@ Each drag, and each typed amount, is one step of undo.
 
 ### With typed values
 
-Select something, press **Move**, **Rotate** or **Scale** on the Modify tab and type the amount
+Select something, press **Move** or **Scale** on the Modify tab and type the amount
 in the **Measurements** box, then press Enter. Lengths without a unit are in the document unit.
 **Mirror** acts as soon as you press it. **Array** opens a box for its count and step; press
 Enter there to make the copies.
@@ -75,7 +76,6 @@ Enter there to make the copies.
 | Tool | Type | Example |
 |---|---|---|
 | **Move** | `u; w; n`, or one length along N | `0; 0; 50 mm`, `10 mm` |
-| **Rotate** | an angle about N through the origin, or an axis and an angle | `90`, `u 45`, `w -30°` |
 | **Scale** | one factor, or three factors along U, W and N | `2`, `2; 1; 1` |
 | **Mirror** | nothing: press the button to mirror across the frame's U–W plane | |
 | **Array** | in its own box: `count; spacing` in a row along U (or `w`, `n` first), `count; angle°` in a circle about N | `5; 20 mm`, `w 3; 60 mm`, `6; 360°` |

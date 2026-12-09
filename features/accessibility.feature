@@ -183,7 +183,8 @@ Feature: Every control can be used with a screen reader and the keyboard
     And there should be no control labelled "Tool frame vector"
     And there should be no control labelled "Tool frame scale of 100 %"
     And there should be controls named "Lock"
-    And there should be controls named "Move", "Rotate" and "Scale"
+    And there should be controls named "Move", "Scale" and "Cut out"
+    And there should be no control named "Rotate"
     And there should be controls named "Mirror", "Array" and "Copy"
     And the tool frame source should be described as "Frame: Active plane (0 mm; 0 mm; 0 mm · 0°; 0°; 0°)"
 
@@ -202,7 +203,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     Examples:
       | buttons                       | tool   |
       | move                          | move   |
-      | rotate, scale, array          | scale  |
+      | scale, array                  | scale  |
       | move, select                  | select |
 
   @M3

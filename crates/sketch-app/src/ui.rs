@@ -2852,7 +2852,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         }
     }
     if let Some(tools) = env("SKETCHLINUX_TOOL") {
-        // Presses tool buttons of the Modify tab in order, as clicks do: `move,rotate,select`
+        // Presses tool buttons of the Modify tab in order, as clicks do: `move,scale,select`
         // (`select` presses the active tool again to release it; `mirror` mirrors the selection,
         // `array` opens its entry).
         for tool in tools.split(',').map(str::trim) {

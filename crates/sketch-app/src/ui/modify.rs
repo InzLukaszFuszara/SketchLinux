@@ -369,8 +369,9 @@ pub(super) fn frame_groups(
     )
 }
 
-/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move, Rotate and Scale in the tool
-/// frame, with values typed in the Measurements box or dragged on the gizmo; Mirror, which acts
+/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move and Scale in the tool frame,
+/// with values typed in the Measurements box or dragged on the gizmo, whose rings rotate with
+/// either tool; Mirror, which acts
 /// at once; Array, which asks for its count and step; Cut out, which takes what lies in the
 /// section out of the selection; and the Copy toggle. They act on what the
 /// Select tab selected. Choosing another tool returns an unlocked tool frame to the active plane.
@@ -380,18 +381,13 @@ pub(super) fn tools_group(
     show_error: Rc<dyn Fn(String)>,
 ) -> (gtk::Box, gtk::ToggleButton) {
     let t = |id: &str| tt(id);
-    let tools: [(&str, &str, &str, &str); 3] = [
+    // Rotating is done on the gizmo's rings, with any tool (no Rotate button).
+    let tools: [(&str, &str, &str, &str); 2] = [
         (
             "move",
             "↔",
             "Move",
             "Move the selection along U, W or N: type u; w; n",
-        ),
-        (
-            "rotate",
-            "⟳",
-            "Rotate",
-            "Rotate the selection about N through the frame's origin: type an angle, or u 45",
         ),
         (
             "scale",
