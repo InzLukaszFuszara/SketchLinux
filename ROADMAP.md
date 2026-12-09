@@ -646,7 +646,7 @@ Rules:
   tags, holding the body (its rest) and the slice (*Block slice*), which becomes the selection.
   With Copy on, the body stays whole. It needs the section in use (the *In section* scope, a
   section mode, isolation or a switched-on section plane). Stored as a `cut_out` feature
-  (format version 5).
+  (format version 6).
 - **X-ray** uses weighted blended order-independent transparency.
 - **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
   *Slab* mode reaches the inside of the object.

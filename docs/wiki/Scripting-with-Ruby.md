@@ -13,14 +13,14 @@ You need Ruby 3.3 or newer. Download the gem for your computer from the
 [releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases) and install it:
 
 ```bash
-gem install sketchlinux-0.3.4-x86_64-linux.gem      # or …-aarch64-linux.gem
+gem install sketchlinux-0.3.5-x86_64-linux.gem      # or …-aarch64-linux.gem
 ```
 
 The gem starts the program named `sketchlinux`. If you use the AppImage or Windows, tell it
 where the program is:
 
 ```bash
-export SKETCHLINUX_BIN=/path/to/SketchLinux-0.3.4-x86_64.AppImage
+export SKETCHLINUX_BIN=/path/to/SketchLinux-0.3.5-x86_64.AppImage
 ```
 
 On Windows the program is `bin\sketchlinux.exe` in the installation folder, e.g.

@@ -31,6 +31,18 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.3.5" date="2026-12-09" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.5</url>
+      <description>
+        <p>Cut out and a simpler selection (milestone M3):</p>
+        <ul>
+          <li>Cut out takes what lies in the section out of an object as an object of its own</li>
+          <li>Invert selects everything that is not selected, in the whole model</li>
+          <li>Switching section planes in the outliner redraws each one's slab</li>
+          <li>Isolate stands beside Cut; Rotate and box select left the window</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.4" date="2026-12-09" type="development">
       <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.4</url>
       <description>

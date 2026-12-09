@@ -74,10 +74,10 @@ REFERENCE_FILES = {
     doc.view.select([column.ref])
     doc.transform.move(by: [500, 0, 0])
   end,
-  # Format 5 also stores Cut out: the middle 100 mm of a column taken out as a child body, the
+  # Format 6 stores Cut out: the middle 100 mm of a column taken out as a child body, the
   # column becoming a group of its rest and the slice; and the band of one side face of a
   # second column cut out open.
-  "v5-cut-out.skl" => lambda do |doc|
+  "v6-cut-out.skl" => lambda do |doc|
     column = doc.add_box(size: [200, 200, 1000], name: "Column")
     side = doc.add_box(min: [500, 0, 0], size: [200, 200, 1000], name: "Wall")
     doc.active_plane.origin = [0, 0, 500]

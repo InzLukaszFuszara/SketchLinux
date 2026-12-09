@@ -383,12 +383,12 @@ fn version_5_transforms_cut_the_slice_again_when_the_file_is_opened() {
 }
 
 #[test]
-fn version_5_cut_out_replays_the_groups_and_slices() {
-    let v5 = concat!(
+fn version_6_cut_out_replays_the_groups_and_slices() {
+    let v6 = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../features/reference/files/v5-cut-out.skl"
+        "/../../features/reference/files/v6-cut-out.skl"
     );
-    let doc = open(Path::new(v5)).unwrap();
+    let doc = open(Path::new(v6)).unwrap();
     let st = doc.state();
     for (name, faces) in [("Column slice", 6), ("Wall slice", 1)] {
         let (id, slice) = st
@@ -400,7 +400,7 @@ fn version_5_cut_out_replays_the_groups_and_slices() {
         let group = &st.objects[&slice.parent.expect("in a group")];
         assert_eq!(group.kind, crate::model::ObjectKind::Group);
     }
-    let dir = scratch("v5-cut-out-again");
+    let dir = scratch("v6-cut-out-again");
     let path = dir.join("again.skl");
     save(&doc, &path, None).unwrap();
     let again = open(&path).unwrap();
