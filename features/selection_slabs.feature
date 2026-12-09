@@ -17,6 +17,17 @@ Feature: Section slabs in the universal selection
     When a script tries to place the slab apart from the plane
     Then the script should be told that the section lies on the active plane
 
+  Scenario: In the section scope a box picks only what lies in the slab
+    Given the camera looks at the model from "Front"
+    And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
+    When I choose the selection scope "in section"
+    Then the section should be shown in the mode "highlight"
+    When I select points with a box over the whole view
+    Then every selected point should lie between height 48 mm and 52 mm
+    When I choose the selection scope "free"
+    And I select points with a box over the whole view
+    Then the selected points should not all lie in the slab
+
   Scenario: Selecting points in a slab of given depth
     When I place the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     And I select all points in the slab

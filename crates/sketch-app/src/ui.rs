@@ -774,6 +774,36 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.notify_document();
         });
     }
+    // Scope: free, or only inside the section slab (ROADMAP §3.4).
+    let free_toggle = ribbon_toggle(
+        "◯",
+        &t("Anywhere"),
+        &t("Clicks and the box pick whatever they reach"),
+    );
+    let in_section_toggle = ribbon_toggle(
+        "⊜",
+        &t("In section"),
+        &t(
+            "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section",
+        ),
+    );
+    in_section_toggle.set_group(Some(&free_toggle));
+    free_toggle.set_active(true);
+    for (toggle, scope) in [
+        (&free_toggle, sketch_doc::Scope::Free),
+        (&in_section_toggle, sketch_doc::Scope::InSection),
+    ] {
+        let (vp, syncing) = (viewport.clone(), syncing.clone());
+        toggle.connect_toggled(move |b| {
+            if b.is_active() && !syncing.get() {
+                if let Err(e) = vp.state.borrow_mut().set_scope(scope) {
+                    eprintln!("scope: {}", e.message_id());
+                }
+                vp.refresh();
+                vp.notify_document();
+            }
+        });
+    }
     let mut select_buttons = Vec::new();
     for (icon, label, tip, action) in [
         (
@@ -865,6 +895,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .collect::<Vec<_>>(),
             ),
             group(&t("Operator"), &[sticky_drop.upcast_ref()]),
+            group(
+                &t("Scope"),
+                &[free_toggle.upcast_ref(), in_section_toggle.upcast_ref()],
+            ),
             group(
                 &t("Select"),
                 &select_buttons
@@ -1336,12 +1370,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             sticky_drop.clone(),
             syncing.clone(),
         );
+        let (free_toggle, in_section_toggle) = (free_toggle.clone(), in_section_toggle.clone());
         viewport.connect_document(move || {
-            let (filter, sticky) = {
+            let (filter, sticky, scope) = {
                 let st = vp.state.borrow();
-                (st.doc.selection.filter.clone(), st.doc.selection.sticky)
+                let sel = &st.doc.selection;
+                (sel.filter.clone(), sel.sticky, sel.scope)
             };
             syncing.set(true);
+            match scope {
+                sketch_doc::Scope::Free => free_toggle.set_active(true),
+                sketch_doc::Scope::InSection => in_section_toggle.set_active(true),
+            }
             for (b, kinds) in fb.iter() {
                 let on = !filter.0.is_empty() && kinds.iter().all(|k| filter.0.contains(k));
                 if b.is_active() != on {

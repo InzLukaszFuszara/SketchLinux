@@ -72,6 +72,11 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   (Ctrl+] i Ctrl+[).
 - **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
   do lewej wszystko, czego ramka dotyka.
+- Grupa **Zakres**: **Swobodne** zaznacza wszystko, czego sięgnie kliknięcie lub ramka, a
+  **W przekroju** tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie (włącza też
+  przekrój w trybie Podświetlenie).
+- **Miękkie** zaznaczenie mierzy odległość wzdłuż osi aktywnej płaszczyzny: obrócenie
+  płaszczyzny obraca też jego zasięg.
 - **Zapytanie** (Ctrl+F), np. `face.area < 1 mm²` albo `face.normal.z > 0.9`. Nazwy w
   zapytaniach są po angielsku; opis języka: [[Selection]].
 - Strona **Historia** w panelu bocznym pokazuje każdy krok zaznaczania. Krok można wyłączyć,

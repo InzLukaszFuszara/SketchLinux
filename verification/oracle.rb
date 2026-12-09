@@ -176,8 +176,11 @@ module Oracle
     end
 
     # [MATH-8.2] d = ‖Rᵀ(x − c)‖_A with A the ellipsoid factors along (U, W, N)
-    def soft_distance(centre, pov, radii, x)
-      f = Plane.frame(pov)
+    def soft_distance(centre, pov, radii, x) = soft_distance_in(centre, Plane.frame(pov), radii, x)
+
+    # [MATH-8.2] in a frame given by its axes ("u", "w", "n"), e.g. a plane's
+    # Plane.frame_from_angles: the soft selection measures along the active plane's axes.
+    def soft_distance_in(centre, f, radii, x)
       v = Vec.sub(Pov.exact(x), Pov.exact(centre))
       local = %w[u w n].map { |k| Vec.dot(v, f[k]) }
       Vec.sqrt(local.zip(radii.map(&:to_r)).sum { |c, a| (c / a)**2 })

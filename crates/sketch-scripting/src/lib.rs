@@ -101,6 +101,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "selection.clear",
     "selection.set_filter",
     "selection.set_sticky",
+    "selection.set_scope",
     "selection.history",
     "selection.undo_step",
     "selection.redo_step",
@@ -377,13 +378,17 @@ fn section_json(st: &sketch_doc::DocumentState) -> Value {
 }
 
 /// Soft-selection settings as JSON (ROADMAP §3.8).
-fn soft_json(s: &SoftSelection) -> Value {
+fn soft_json(st: &sketch_doc::DocumentState, s: &SoftSelection) -> Value {
     let profile = serde_json::to_value(s.profile)
         .ok()
         .and_then(|v| v.as_str().map(str::to_lowercase));
+    // The falloff frame is the active plane's: its turn as angles and its axes.
+    let plane = &st.planes[&st.active_plane];
+    let f = plane.frame();
     json!({
         "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
-        "profile": profile, "pov": [s.pov.x, s.pov.y, s.pov.z], "radii": s.radii.to_array(),
+        "profile": profile, "radii": s.radii.to_array(), "angles": plane.angles.to_array(),
+        "u": f.u.to_array(), "w": f.w.to_array(), "n": f.n.to_array(),
     })
 }
 
@@ -660,7 +665,10 @@ impl Host {
             soft.profile = profile_param(name)?;
         }
         if p.get("pov").is_some() {
-            soft.pov = parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z] required"))?;
+            // Like the section slab, the falloff takes its axes from the active plane.
+            return Err(invalid_params(
+                "the soft selection's frame is the active plane's: turn the plane instead",
+            ));
         }
         if p.get("radii").is_some() {
             soft.radii = vec3(p, "radii")?;
@@ -995,6 +1003,7 @@ impl Host {
             "count_by_kind": counts,
             "filter": self.document.selection.filter.0.iter().map(|k| k.name()).collect::<Vec<_>>(),
             "sticky": self.document.selection.sticky.map(|o| o.name()),
+            "scope": self.document.selection.scope.name(),
         })
     }
 
@@ -1662,9 +1671,7 @@ impl Host {
                     Some(along) => {
                         let frame = self
                             .st()
-                            .soft
-                            .as_ref()
-                            .and_then(SoftSelection::frame)
+                            .soft_frame()
                             .or_else(|| self.st().tool_frame().frame())
                             .unwrap_or_else(|| self.document.active_plane().frame());
                         let dir = match along.as_str() {
@@ -2466,13 +2473,13 @@ impl Host {
                 Ok(json!(self.document.parametric))
             }
             "selection.get" => Ok(self.selection_json()),
-            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json)),
+            "selection.soft" => Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s))),
             "selection.set_soft" => {
                 let soft = self.soft_input(p)?;
                 if Some(&soft) != self.st().soft.as_ref() {
                     self.edit(Operation::SetSoftSelection { soft }, p)?;
                 }
-                Ok(self.st().soft.as_ref().map_or(Value::Null, soft_json))
+                Ok(self.st().soft.as_ref().map_or(Value::Null, |s| soft_json(self.st(), s)))
             }
             "selection.clear_soft" => {
                 if self.st().soft.is_some() {
@@ -2544,6 +2551,25 @@ impl Host {
             }
             "selection.set_sticky" => {
                 self.document.selection.sticky = operator_param(p)?;
+                Ok(self.selection_json())
+            }
+            "selection.set_scope" => {
+                // In the section scope the slab is shown (Highlight when no mode shows it), so
+                // that what pointing can reach is visible.
+                let text: String = param(p, "scope")?;
+                let scope = sketch_doc::Scope::parse(&text)
+                    .ok_or_else(|| invalid_params("scope: free or in_section"))?;
+                if scope == sketch_doc::Scope::InSection
+                    && sketch_render::SectionMode::effective(
+                        &self.st().section.mode,
+                        self.st().section.isolate,
+                    ) == sketch_render::SectionMode::Off
+                {
+                    let mut section = self.st().section.clone();
+                    section.mode = "highlight".into();
+                    self.edit(Operation::SetSection { section }, p)?;
+                }
+                self.document.selection.scope = scope;
                 Ok(self.selection_json())
             }
             "selection.history" => Ok(json!(

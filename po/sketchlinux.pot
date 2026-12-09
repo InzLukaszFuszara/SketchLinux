@@ -2200,3 +2200,18 @@ msgstr ""
 
 msgid "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth"
 msgstr ""
+
+msgid "Anywhere"
+msgstr ""
+
+msgid "In section"
+msgstr ""
+
+msgid "Scope"
+msgstr ""
+
+msgid "Clicks and the box pick whatever they reach"
+msgstr ""
+
+msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
+msgstr ""

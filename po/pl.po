@@ -2211,3 +2211,18 @@ msgstr "warstwa wyśrodkowana na płaszczyźnie"
 
 msgid "Slab gizmo: Shift+arrows move the plane and its slab along U and W, Shift+Page Up and Page Down by the slab's depth"
 msgstr "Uchwyt warstwy: Shift+strzałki przesuwają płaszczyznę z warstwą wzdłuż U i W, Shift+Page Up i Page Down o głębokość warstwy"
+
+msgid "Anywhere"
+msgstr "Swobodne"
+
+msgid "In section"
+msgstr "W przekroju"
+
+msgid "Scope"
+msgstr "Zakres"
+
+msgid "Clicks and the box pick whatever they reach"
+msgstr "Kliknięcia i ramka zaznaczają wszystko, czego sięgną"
+
+msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
+msgstr "Kliknięcia i ramka zaznaczają tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; włącza przekrój"

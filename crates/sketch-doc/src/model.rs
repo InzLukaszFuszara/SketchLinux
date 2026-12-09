@@ -549,8 +549,9 @@ impl SectionPlane {
 }
 
 /// Soft-selection falloff (ROADMAP §3.8): full strength within `r_in` of the centre, fading
-/// to nothing at `r_out`, measured in the frame of `pov` with ellipsoid factors `radii`
-/// along `U`, `W` and `N` — `[MATH-8.1]`, `[MATH-8.2]`.
+/// to nothing at `r_out`, measured with ellipsoid factors `radii` along the `U`, `W` and `N`
+/// axes of the active sketch plane — `[MATH-8.1]`, `[MATH-8.2]`. Like the section slab, the
+/// soft selection takes its frame from the plane: turning the plane turns the falloff.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SoftSelection {
     /// Centre `c` (mm).
@@ -562,9 +563,6 @@ pub struct SoftSelection {
     /// Profile `f(τ)`.
     #[serde(default)]
     pub profile: Falloff,
-    /// Orientation of the falloff frame (zero = world axes).
-    #[serde(default)]
-    pub pov: Pov,
     /// Ellipsoid factors along `U`, `W`, `N` (`(1, 1, 1)`: a sphere).
     #[serde(default = "unit_radii")]
     pub radii: DVec3,
@@ -581,7 +579,6 @@ impl Default for SoftSelection {
             r_in: 0.0,
             r_out: 100.0,
             profile: Falloff::Smoothstep,
-            pov: Pov::FLOOR_PLAN,
             radii: DVec3::ONE,
         }
     }
@@ -589,7 +586,7 @@ impl Default for SoftSelection {
 
 impl SoftSelection {
     /// Whether the settings can be used: finite centre, `0 ≤ r_in ≤ r_out`, positive finite
-    /// ellipsoid factors and a valid POV.
+    /// ellipsoid factors.
     pub fn is_valid(&self) -> bool {
         self.centre.is_finite()
             && self.r_in.is_finite()
@@ -598,20 +595,20 @@ impl SoftSelection {
             && self.r_out >= self.r_in
             && self.radii.is_finite()
             && self.radii.min_element() > 0.0
-            && self.pov.plane_normal().is_ok()
     }
 
-    /// The falloff frame: origin at the centre, axes from the POV.
-    pub fn frame(&self) -> Option<Frame> {
-        Frame::new(self.centre, self.pov).ok()
+    /// The falloff frame on `plane`: origin at the centre, the plane's axes.
+    pub fn frame_on(&self, plane: &Plane) -> Frame {
+        Frame {
+            origin: self.centre,
+            ..plane.frame()
+        }
     }
 
-    /// Weight of a world point — `[MATH-8.1]` of the distance `[MATH-8.2]`.
-    pub fn weight(&self, x: DVec3) -> f64 {
-        self.frame().map_or(0.0, |f| {
-            self.profile
-                .weight(soft_distance(&f, self.radii, x), self.r_in, self.r_out)
-        })
+    /// Weight of a world point in `frame` — `[MATH-8.1]` of the distance `[MATH-8.2]`.
+    pub fn weight_in(&self, frame: &Frame, x: DVec3) -> f64 {
+        self.profile
+            .weight(soft_distance(frame, self.radii, x), self.r_in, self.r_out)
     }
 }
 
@@ -705,6 +702,12 @@ impl DocumentState {
     pub fn section_slab(&self) -> Option<Slab> {
         let plane = self.planes.get(&self.active_plane)?;
         Some(self.section.slab_on(plane))
+    }
+
+    /// The soft selection's falloff frame: its centre with the active plane's axes.
+    pub fn soft_frame(&self) -> Option<Frame> {
+        let plane = self.planes.get(&self.active_plane)?;
+        Some(self.soft.as_ref()?.frame_on(plane))
     }
 
     /// The mesh of a body.
@@ -977,7 +980,7 @@ impl DocumentState {
 
     /// Like [`Self::soft_weights`], with the world position of each vertex.
     pub fn soft_points(&self, bodies: Option<&BTreeSet<Id>>) -> Vec<(ElementRef, DVec3, f64)> {
-        let Some(soft) = &self.soft else {
+        let (Some(soft), Some(frame)) = (&self.soft, self.soft_frame()) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -995,10 +998,49 @@ impl DocumentState {
             let t = self.world_transform(*id);
             for v in &mesh.vertices {
                 let p = t.transform_point3(v.pos);
-                out.push((ElementRef::Vertex { body: *id, v: v.id }, p, soft.weight(p)));
+                out.push((
+                    ElementRef::Vertex { body: *id, v: v.id },
+                    p,
+                    soft.weight_in(&frame, p),
+                ));
             }
         }
         out
+    }
+
+    /// Whether an element reaches into a slab: any of its vertices (for an object, any vertex
+    /// of its bodies) lies inside — the *crossing* test of `[MATH-4.2]`.
+    pub fn reaches_into(&self, slab: &Slab, e: &ElementRef) -> bool {
+        let inside = |body: Id, ids: &mut dyn Iterator<Item = u32>| {
+            let (Some(mesh), t) = (self.mesh(body), self.world_transform(body)) else {
+                return false;
+            };
+            ids.filter_map(|id| mesh.position(id))
+                .any(|p| slab.contains(t.transform_point3(p)))
+        };
+        match *e {
+            ElementRef::Vertex { body, v } => inside(body, &mut std::iter::once(v)),
+            ElementRef::Edge { body, a, b } => inside(body, &mut [a, b].into_iter()),
+            ElementRef::Face { body, f } => {
+                let verts = self
+                    .mesh(body)
+                    .and_then(|m| m.face(f))
+                    .map(|f| f.verts.clone())
+                    .unwrap_or_default();
+                inside(body, &mut verts.into_iter())
+            }
+            ElementRef::Object(_) => self
+                .bodies_of(std::slice::from_ref(e))
+                .into_iter()
+                .any(|b| {
+                    let ids: Vec<u32> = self
+                        .mesh(b)
+                        .map(|m| m.vertices.iter().map(|v| v.id).collect())
+                        .unwrap_or_default();
+                    inside(b, &mut ids.into_iter())
+                }),
+            _ => false,
+        }
     }
 
     /// Approximate memory use of the meshes (for the undo budget).

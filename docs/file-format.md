@@ -52,7 +52,8 @@ DocumentFile(
 - **Section** (version 3): `section` keeps the display `mode`, the slab's `depth` and
   `isolate`. The slab is always centred on the active plane, so the reference plane a section
   had of its own in older versions (`height`, `origin`, `pov`, `placement`) is no longer
-  stored, and is ignored when an older file is read.
+  stored, and is ignored when an older file is read. Likewise the soft selection (`soft`) no
+  longer stores a `pov`: its falloff takes the axes of the active plane.
 - **Plane size** (version 3): a plane may store `size: Some(DVec2(width, height))`, its
   width along U and height along W in millimetres, both positive and finite; the plane is
   drawn as a rectangle of that size centred on its origin. A plane without `size` (the field
@@ -148,7 +149,7 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   |---|---|
   | 0 → 1 | Adds the scale of 100 %: the document default and every plane get 100 of the unit the document shows (e.g. `1000.0` mm for a document in cm). |
   | 1 → 2 | Turns planes by angles: each plane of the base state gets the angles of the frame its `pov` gave (ROADMAP `[MATH-2.2]`), so it lies exactly where it did. |
-  | 2 → 3 | Adds the plane size: every plane is sized to the model (`size` left out), so it is drawn as before. The section's own reference plane is dropped: its slab is centred on the active plane. |
+  | 2 → 3 | Adds the plane size: every plane is sized to the model (`size` left out), so it is drawn as before. The section's own reference plane and the soft selection's `pov` are dropped: both follow the active plane. |
 
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.

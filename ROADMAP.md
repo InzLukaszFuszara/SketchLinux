@@ -349,7 +349,9 @@ deviation from the source curves `[MATH-7.1]`.
 
 ### 3.8 Soft-selection deformation `[MATH-8]`
 
-With selection centre `c`, inner radius `r_in`, outer radius `r_out`, POV frame `R = F(p)` (§3.3), displacement `Δ` in frame coordinates:
+With selection centre `c`, inner radius `r_in`, outer radius `r_out`, frame `R` = the axes
+`(U, W, N)` of the **active sketch plane** (§3.2; like the section slab, the falloff turns with the
+plane), displacement `Δ` in frame coordinates:
 
 ```
 dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A        (A = optional ellipsoid radii)                 [MATH-8.2]
@@ -1155,6 +1157,10 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       (the band on sketches comes with the curves in M4)
 - [x] **Section display modes** (§3.15): Off, Highlight, X-ray, Cut, Slab, switched in the context
       bar with slab height and depth; clip distances `[MATH-15.2]` (fragment discard for now)
+- [x] **Selection scope**: *anywhere* or *in section* on the Select tab — in section, clicks
+      and regions pick only elements reaching into the slab, and the slab is shown; the soft
+      selection measures along the active plane's axes (format version 3 drops its `pov`);
+      `selection_slabs.feature`, `soft_falloff.feature`
 - [x] **Section on the plane**: the slab is always centred on the active sketch plane and drawn as
       an orange band around it; its own height, vector, origin and placement are gone (format
       version 3 drops them), *slice-through* and *follow view* move and turn the plane;

@@ -292,3 +292,41 @@ fn sets_hold_static_live_and_replayed_contents() {
     ));
     assert_eq!(set_elements(&st, Id(604)), Err(SelectionError::NoSuchStep));
 }
+
+#[test]
+fn in_the_section_scope_pointing_reaches_only_into_the_slab() {
+    let mut st = with_box();
+    // A 4 mm slab around a floor plan 10 mm up: 8 to 12 mm, so the top face and the four
+    // sides reach into it, the bottom face does not.
+    st.section.depth = 4.0;
+    st.planes.get_mut(&st.active_plane).unwrap().origin = DVec3::new(0.0, 0.0, 10.0);
+    let all: Vec<ElementRef> = st
+        .mesh(BOX)
+        .unwrap()
+        .faces
+        .iter()
+        .map(|f| face(f.id))
+        .collect();
+    assert_eq!(all.len(), 6);
+    let mut sel = Selection::default();
+    assert_eq!(sel.scope, Scope::Free);
+    assert_eq!(sel.pick(&st, elements(&all), None).unwrap(), 6);
+    sel.scope = Scope::InSection;
+    assert_eq!(sel.pick(&st, elements(&all), None).unwrap(), 5);
+    let slab = st.section_slab().unwrap();
+    assert!(sel.items().iter().all(|e| st.reaches_into(&slab, e)));
+    assert!(st.reaches_into(&slab, &ElementRef::Object(BOX)));
+    // Scripts and the outliner name their elements: the scope leaves them alone.
+    let named = PickMethod::Elements {
+        elements: all.clone(),
+        how: "script".into(),
+    };
+    assert_eq!(sel.pick(&st, named, None).unwrap(), 6);
+    // A slab away from the box: pointing reaches nothing.
+    st.planes.get_mut(&st.active_plane).unwrap().origin = DVec3::new(0.0, 0.0, 50.0);
+    assert_eq!(sel.pick(&st, elements(&all), None).unwrap(), 0);
+    assert!(!st.reaches_into(&st.section_slab().unwrap(), &ElementRef::Object(BOX)));
+    assert_eq!(Scope::parse("In section"), Some(Scope::InSection));
+    assert_eq!(Scope::parse(Scope::Free.name()), Some(Scope::Free));
+    assert_eq!(Scope::parse("sideways"), None);
+}

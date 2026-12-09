@@ -44,6 +44,8 @@ pub(crate) struct View {
     gizmo: bool,
     /// Soft selection of the document and the weighted points of the selection's bodies.
     soft: Option<sketch_doc::SoftSelection>,
+    /// The soft selection's falloff frame (its centre, the active plane's axes).
+    soft_frame: Option<sketch_core::Frame>,
     soft_points: Vec<(DVec3, f64)>,
     /// Draw the soft selection's heat map and radius rings.
     heat_map: bool,
@@ -77,6 +79,7 @@ impl Default for View {
             plane_grid: true,
             gizmo: false,
             soft: None,
+            soft_frame: None,
             soft_points: Vec::new(),
             heat_map: true,
             preview: None,
@@ -132,6 +135,7 @@ impl View {
         self.plane = Some(doc.active_plane().frame());
         self.plane_size = doc.active_plane().size;
         self.soft = doc.state().soft.clone();
+        self.soft_frame = doc.state().soft_frame();
         self.soft_points = if self.soft.is_some() {
             let items: Vec<_> = doc.selection.items().iter().copied().collect();
             let bodies = (!items.is_empty()).then(|| doc.state().bodies_of(&items));
@@ -232,7 +236,7 @@ impl View {
         scene.soft = self.soft.as_ref().filter(|_| self.heat_map).and_then(|s| {
             Some(SoftOverlay {
                 points: &self.soft_points,
-                frame: s.frame()?,
+                frame: self.soft_frame?,
                 radii: [s.r_in, s.r_out],
                 axes: s.radii,
             })

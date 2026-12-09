@@ -241,22 +241,21 @@ fn soft_selection_validity_and_weight() {
         ..SoftSelection::default()
     };
     assert!(ok.is_valid());
-    assert_eq!(ok.weight(DVec3::new(2.0, 0.0, 0.0)), 0.5);
-    assert_eq!(ok.weight(DVec3::new(0.0, 0.0, 1.0)), 1.0);
+    let floor = Plane::floor_plan();
+    let frame = ok.frame_on(&floor);
+    assert_eq!(ok.weight_in(&frame, DVec3::new(2.0, 0.0, 0.0)), 0.5);
+    assert_eq!(ok.weight_in(&frame, DVec3::new(0.0, 0.0, 1.0)), 1.0);
     let squashed = SoftSelection {
         radii: DVec3::new(1.0, 1.0, 0.5),
         ..ok.clone()
     };
     // Along N the distance doubles: 1 mm counts as 2.
-    assert_eq!(squashed.weight(DVec3::new(0.0, 0.0, 1.0)), 0.5);
-    let bad_pov = SoftSelection {
-        pov: Pov::new(f64::NAN, 0.0, 0.0),
+    assert_eq!(squashed.weight_in(&frame, DVec3::new(0.0, 0.0, 1.0)), 0.5);
+    let bad = SoftSelection {
+        radii: DVec3::new(1.0, 0.0, 1.0),
         ..ok.clone()
     };
-    assert!(!bad_pov.is_valid());
-    assert_eq!(bad_pov.weight(DVec3::ZERO), 0.0);
-    assert!(bad_pov.frame().is_none());
-    assert_eq!(ok.frame().unwrap().origin, DVec3::ZERO);
+    assert!(!bad.is_valid());
     let d = SoftSelection::default();
     assert_eq!((d.r_in, d.r_out, d.radii), (0.0, 100.0, DVec3::ONE));
     assert!(d.is_valid());
@@ -265,6 +264,32 @@ fn soft_selection_validity_and_weight() {
     let back: SoftSelection = serde_json::from_str(json).unwrap();
     assert_eq!(back.radii, DVec3::ONE);
     assert_eq!(back.profile, Falloff::Smoothstep);
+}
+
+#[test]
+fn the_soft_selection_takes_its_axes_from_the_active_plane() {
+    let mut st = with_box();
+    assert_eq!(st.soft_frame(), None);
+    st.soft = Some(SoftSelection {
+        centre: DVec3::new(1.0, 2.0, 3.0),
+        r_in: 1.0,
+        r_out: 3.0,
+        profile: Falloff::Linear,
+        radii: DVec3::new(1.0, 1.0, 0.5),
+    });
+    let plane = st.planes.get_mut(&st.active_plane).unwrap();
+    plane.origin = DVec3::new(50.0, 0.0, 0.0);
+    plane.angles = DVec3::new(90.0, 0.0, 0.0);
+    let axes = plane.frame();
+    let frame = st.soft_frame().unwrap();
+    // The centre stays where it is; only the axes come from the plane.
+    assert_eq!(frame.origin, DVec3::new(1.0, 2.0, 3.0));
+    assert_eq!((frame.u, frame.w, frame.n), (axes.u, axes.w, axes.n));
+    // The squashed axis is the plane's normal: 1 mm along it counts as 2.
+    let soft = st.soft.as_ref().unwrap();
+    let w = soft.weight_in(&frame, frame.origin + axes.n);
+    assert!((w - 0.5).abs() < 1e-12);
+    assert!((soft.weight_in(&frame, frame.origin + 2.0 * axes.w) - 0.5).abs() < 1e-12);
 }
 
 #[test]

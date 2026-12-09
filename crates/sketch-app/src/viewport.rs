@@ -545,10 +545,10 @@ impl ViewState {
 
     /// The radius rings of the soft selection (inner, outer) in world coordinates.
     fn soft_rings(&self) -> Vec<Vec<DVec3>> {
-        let Some(soft) = self.doc.state().soft.as_ref().filter(|_| self.heat_map) else {
-            return Vec::new();
-        };
-        let Some(frame) = soft.frame() else {
+        let st = self.doc.state();
+        let (Some(soft), Some(frame)) =
+            (st.soft.as_ref().filter(|_| self.heat_map), st.soft_frame())
+        else {
             return Vec::new();
         };
         [soft.r_in, soft.r_out]
@@ -581,7 +581,7 @@ impl ViewState {
         let Some(soft) = self.doc.state().soft.clone() else {
             return Ok(());
         };
-        let (Some(frame), ray) = (soft.frame(), self.ray_at(x, y)) else {
+        let (Some(frame), ray) = (self.doc.state().soft_frame(), self.ray_at(x, y)) else {
             return Ok(());
         };
         let Some(r) = sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir)
@@ -598,6 +598,16 @@ impl ViewState {
             },
             true,
         )
+    }
+
+    /// Chooses where clicks and region picks reach; the section scope shows the slab.
+    pub fn set_scope(&mut self, scope: sketch_doc::Scope) -> Result<(), DocError> {
+        if scope == sketch_doc::Scope::InSection {
+            self.edit_section(show_slab, false)?;
+        }
+        self.doc.selection.scope = scope;
+        self.sync();
+        Ok(())
     }
 
     /// Steps the active plane, and the slab on it, through the model by the slab's depth
@@ -958,7 +968,7 @@ impl ViewState {
             .and_then(|s| {
                 Some(SoftOverlay {
                     points: &self.soft_points,
-                    frame: s.frame()?,
+                    frame: self.doc.state().soft_frame()?,
                     radii: [s.r_in, s.r_out],
                     axes: s.radii,
                 })

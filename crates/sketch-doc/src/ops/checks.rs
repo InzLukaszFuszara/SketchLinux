@@ -890,10 +890,6 @@ fn soft_selection_settings_are_checked() {
             radii: DVec3::new(1.0, 1.0, f64::INFINITY),
             ..ok.clone()
         },
-        SoftSelection {
-            pov: Pov::new(f64::NAN, 0.0, 0.0),
-            ..ok.clone()
-        },
     ] {
         assert_eq!(set(bad.clone()), Err(DocError::WrongKind), "{bad:?}");
     }

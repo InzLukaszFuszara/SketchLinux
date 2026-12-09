@@ -151,6 +151,19 @@ slab.slice_through                        # the plane moves one depth further
 slab.select(operator: :subtract)
 ```
 
+### Picking only inside the section
+
+The **Scope** group on the Select tab decides where clicks and the box reach:
+
+- **Anywhere** (the default): they pick whatever they reach.
+- **In section**: they pick only elements that reach into the section slab on the active
+  plane (an element counts when any of its vertices lies inside). Choosing it shows the
+  section in **Highlight** mode if no mode was on, so you see what can be picked. A click on
+  something outside the slab picks nothing.
+
+The scope does not change **Select in slab**, queries or the other pick methods. Scripts use
+`doc.selection.scope = :in_section` (or `:free`).
+
 ## Soft selection
 
 A **soft selection** reaches past the selected elements and fades out with the distance: it is
@@ -188,14 +201,17 @@ Scripts use `doc.selection.soft`:
 soft = doc.selection.soft
 soft.set(center: [20, 0, 50], r_in: "10 mm", r_out: "3 cm", profile: :cosine)
 soft.set(center: :selection)              # the middle of the selection
-soft.set(pov: [0, 0, 100], radii: [1, 1, 3])  # an ellipsoid, three times longer along N
+doc.active_plane.pov = [0, 0, 100]       # the falloff turns with the plane
+soft.set(radii: [1, 1, 3])                # an ellipsoid, three times longer along N
 soft.weights                              # { vertex reference => weight }
 soft.weights(all: true)                   # every body, whatever is selected
 soft.clear                                # off again: soft.set? is false
 ```
 
-`pov` turns the frame the distance is measured in, and `radii` stretch it along its `U`, `W`
-and `N` axes: with `[1, 1, 3]` a point 3 mm along `N` counts as 1 mm away.
+The distance is measured along the axes of the active sketch plane, as the section slab is:
+turn the plane on the Plane tab and the falloff turns with it, while its centre stays where it
+is. `radii` stretch it along the plane's `U`, `W` and `N` axes: with `[1, 1, 3]` a point 3 mm
+along `N` counts as 1 mm away.
 
 ## Coming later
 

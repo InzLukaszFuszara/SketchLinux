@@ -145,3 +145,22 @@ Then("the slab normal and the sketch plane's normal should be the camera's back 
   doc.view.slab.normal.zip(doc.camera.back).each { |a, b| expect(a).to be_within(1e-9).of(b) }
   doc.active_plane.normal.zip(doc.camera.back).each { |a, b| expect(a).to be_within(1e-9).of(b) }
 end
+
+# Selection scope (ROADMAP §3.4): free, or only inside the section slab.
+When("I choose the selection scope {string}") do |scope|
+  doc.selection.scope = scope.tr(" ", "_")
+end
+
+When("I select points with a box over the whole view") do
+  doc.selection.filter = [:vertex]
+  doc.selection.region(rect: [[0, 0], [800, 600]])
+end
+
+Then("the section should be shown in the mode {string}") do |mode|
+  expect(doc.view.slab.state["mode"]).to eq(mode)
+end
+
+Then("the selected points should not all lie in the slab") do
+  expect(selected_points).not_to be_empty
+  expect(doc.selection.items - points_in_slab).not_to be_empty
+end

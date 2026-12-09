@@ -37,7 +37,9 @@ selection elements that vanished.
 - **Selection**: `selection.get`, `selection.pick` (`elements` or a `method`: all, none, invert,
   connected, grow, shrink, loop, ring, angle, similar), `selection.region` (rect, lasso, touch,
   paint), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
-  `selection.set_filter`, `selection.set_sticky`, `selection.history`,
+  `selection.set_filter`, `selection.set_sticky`, `selection.set_scope` (`free`, or
+  `in_section`: clicks and regions pick only what reaches into the section slab, which it
+  shows), `selection.history`,
   `selection.undo_step`, `selection.redo_step`, `selection.edit_step`; every pick takes an
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,
@@ -80,8 +82,10 @@ selection elements that vanished.
 - **Soft selection** (ROADMAP §3.8): `selection.set_soft` (an undoable document edit) takes
   `centre` (`[x, y, z]`, a text such as `"0; 0; 3 m"`, or `"selection"`), `r_in` and `r_out`
   (mm, `"2 cm"` or `"50 %"`), `profile` (`smoothstep`, `cosine`, `gaussian`, `linear`,
-  `constant`), `pov` and `radii` (ellipsoid factors along `U`, `W`, `N`); unset values keep
-  their current setting. `selection.soft` returns the settings or `null`;
+  `constant`) and `radii` (ellipsoid factors along the active plane's `U`, `W`, `N`; `pov` is
+  refused: the falloff turns with the plane); unset values keep their current setting.
+  `selection.soft` returns the settings, with the plane's `angles` and axes `u`, `w`, `n`, or
+  `null`;
   `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
   selection's bodies (every body when nothing is selected or with `all: true`).
   `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings
