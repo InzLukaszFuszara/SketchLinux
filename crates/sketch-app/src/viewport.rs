@@ -87,8 +87,8 @@ pub struct ViewState {
     pub mode: SectionMode,
     pub slab_height: f64,
     pub slab_depth: f64,
-    /// Active sketch plane vector (zero = floor plan).
-    pub plane_pov: Pov,
+    /// Angles of the active sketch plane about the world axes (degrees; zero = floor plan).
+    pub plane_angles: DVec3,
     /// Scale of 100 % of the active plane (mm).
     pub plane_scale: f64,
     /// Origin of the active plane (mm).
@@ -212,7 +212,7 @@ impl ViewState {
             self.hovered = None;
         }
         let st = self.doc.state();
-        self.plane_pov = self.doc.active_plane().pov;
+        self.plane_angles = self.doc.active_plane().angles;
         self.plane_scale = self.doc.active_plane().scale;
         self.plane_origin = self.doc.active_plane().origin;
         self.unit = st.unit;
@@ -279,7 +279,7 @@ impl ViewState {
         let plane = self.doc.active_plane();
         let (origin, pov, scale) = match st.section.frame() {
             Some(f) if self.mode != SectionMode::Off => (f.origin, f.pov, st.pov_scale),
-            _ => (plane.origin, plane.pov, plane.scale),
+            _ => (plane.origin, plane.pov(), plane.scale),
         };
         let name = format!("{name} {}", st.section_planes.len() + 1);
         let id = self.doc.fresh_id();
@@ -300,13 +300,27 @@ impl ViewState {
         r
     }
 
-    /// Changes the vector of the active plane.
-    pub fn set_plane(&mut self, pov: Pov) -> Result<(), DocError> {
-        if pov == self.plane_pov {
+    /// Turns the active plane: its angles about the world axes (degrees) `[MATH-2.9]`.
+    pub fn set_plane_angles(&mut self, angles: DVec3) -> Result<(), DocError> {
+        if angles == self.plane_angles {
             return Ok(());
         }
         let plane = self.doc.state().active_plane;
-        self.edit(Operation::SetPlanePov { plane, pov }).map(|_| ())
+        self.edit(Operation::SetPlaneAngles { plane, angles })
+            .map(|_| ())
+    }
+
+    /// Moves the origin of the active plane to percentages of its scale of 100 % along the
+    /// world axes: `(0, 0, 100)` is 100 mm above the world origin when 100 % = 100 mm.
+    pub fn set_plane_origin_percent(&mut self, percent: DVec3) -> Result<(), DocError> {
+        if !percent.is_finite() {
+            return Err(DocError::NotFinite);
+        }
+        let origin = percent * (self.plane_scale / 100.0);
+        if origin == self.plane_origin {
+            return Ok(());
+        }
+        self.set_plane_origin(origin, false)
     }
 
     /// Changes the scale of 100 % of the active plane (mm).
@@ -319,22 +333,29 @@ impl ViewState {
             .map(|_| ())
     }
 
-    /// Applies what was typed for the plane: a vector, a scale of 100 %, or both.
+    /// Applies what was typed for the plane: three percentages place its origin (of the scale
+    /// of 100 %, which a fourth value sets first), `origin …` places it in lengths, `angles …`
+    /// turns it, `100 % = …` sets the scale.
     pub fn set_plane_entry(&mut self, entry: sketch_core::PovEntry) -> Result<(), DocError> {
-        if let Some(pov) = entry.pov {
-            pov.plane_normal()?;
-        }
         if let Some(scale) = entry.scale {
             sketch_core::check_scale(scale)?;
         }
-        if let Some(pov) = entry.pov {
-            self.set_plane(pov)?;
+        if let Some(p) = entry.pov
+            && !DVec3::new(p.x, p.y, p.z).is_finite()
+        {
+            return Err(DocError::NotFinite);
         }
         if let Some(scale) = entry.scale {
             self.set_plane_scale(scale)?;
         }
+        if let Some(p) = entry.pov {
+            self.set_plane_origin_percent(DVec3::new(p.x, p.y, p.z))?;
+        }
         if let Some(origin) = entry.origin {
             self.set_plane_origin(origin, false)?;
+        }
+        if let Some(angles) = entry.angles {
+            self.set_plane_angles(angles)?;
         }
         Ok(())
     }
@@ -637,8 +658,9 @@ impl ViewState {
             id,
             name: name.to_owned(),
             origin: p.origin,
-            pov: p.pov,
+            pov: p.pov(),
             scale: p.scale,
+            angles: Some(p.angles),
         })?;
         self.edit(Operation::SetActivePlane { plane: id })?;
         Ok(id)
@@ -861,7 +883,7 @@ impl ViewState {
         (scene.slab, scene.mode) = self.cut();
         scene.grid = self.grid;
         scene.grid_spacing = self.unit.grid_spacing_mm();
-        scene.plane = Frame::new(self.plane_origin, self.plane_pov).ok();
+        scene.plane = Some(self.doc.active_plane().frame());
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
@@ -960,7 +982,7 @@ impl Viewport {
             mode: SectionMode::Off,
             slab_height: 0.0,
             slab_depth: 16.0,
-            plane_pov: Pov::FLOOR_PLAN,
+            plane_angles: DVec3::ZERO,
             plane_scale: sketch_core::default_scale(Unit::default()),
             plane_origin: DVec3::ZERO,
             plane_grid: true,
@@ -1053,17 +1075,17 @@ impl Viewport {
         let p = st.doc.active_plane();
         let len = |v: f64| sketch_core::units::format_length(v, st.unit, 1, comma);
         let mut text = format!(
-            "{}: {} — {} {}; {}; {} — {} {} %; {} %; {} %",
+            "{}: {} — {} {}; {}; {} — {} {}°; {}°; {}°",
             t("Sketch plane"),
             t(&p.name),
             t("origin"),
             len(p.origin.x),
             len(p.origin.y),
             len(p.origin.z),
-            t("vector"),
-            sketch_core::units::format_number(p.pov.x, 2, comma),
-            sketch_core::units::format_number(p.pov.y, 2, comma),
-            sketch_core::units::format_number(p.pov.z, 2, comma),
+            t("angles"),
+            sketch_core::units::format_number(p.angles.x, 2, comma),
+            sketch_core::units::format_number(p.angles.y, 2, comma),
+            sketch_core::units::format_number(p.angles.z, 2, comma),
         );
         if st.gizmo {
             text.push_str(". ");
@@ -1504,9 +1526,13 @@ impl Viewport {
                             Some(GizmoChange::Origin(origin)) => {
                                 Some(Operation::SetPlaneOrigin { plane, origin })
                             }
-                            Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
-                                .ok()
-                                .map(|pov| Operation::SetPlanePov { plane, pov }),
+                            // The plane turns with its U and W ([MATH-2.9]).
+                            Some(GizmoChange::Normal(n)) => {
+                                frame.turned_to(n).ok().map(|f| Operation::SetPlaneAngles {
+                                    plane,
+                                    angles: f.angles(),
+                                })
+                            }
                             None => None,
                         };
                         if let Some(op) = op

@@ -42,12 +42,20 @@ Feature: Documents are saved as .skl files
     And the default scale of 100 % should be 1000 mm
     And the scale of 100 % of the active plane should be 1000 mm
     When I migrate the reference file "v0-table.skl" to a new file
-    Then the migrated file should be at format version 1
+    Then the migrated file should be at format version 2
     And the migrated file should open with the same state hash
 
-  Scenario: The format version 1 reference file keeps its scales
+  Scenario: The format version 1 reference file keeps its scales and its plane's place
     When I open the reference file "v1-roof.skl"
     Then the active sketch plane should be "Roof" with its origin at (0, 0, 3000)
     And the scale of 100 % of the active plane should be 2000 mm
     And the default scale of 100 % should be 1000 mm
     And the POV vector should be (-2000, 0, 2000) with length 2828.4271 mm
+    And the active plane should be turned by 0° X, -45° Y, 0° Z
+    And the sketch plane normal should be approximately (-0.7071, 0.0, 0.7071)
+
+  Scenario: The format version 2 reference file keeps its turned plane
+    When I open the reference file "v2-wall.skl"
+    Then the active sketch plane should be "Wall" with its origin at (0, 0, 1000)
+    And the active plane should be turned by 90° X, 0° Y, 30° Z
+    And the plane axis u should be approximately (0.8660, 0.5, 0.0)

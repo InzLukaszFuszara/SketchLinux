@@ -30,6 +30,13 @@ REFERENCE_FILES = {
     doc.add_box(size: [4000, 3000, 2500], name: "House")
     roof = doc.planes.add(name: "Roof", pov: SketchLinux::Pov.new(0, 0, 100, scale: 2000), origin: [0, 0, 3000])
     roof.activate
+  end,
+  # Format 2 turns planes by angles about the world axes: a wall 1 m up, stood up about X and
+  # turned 30° about Z (a turn a percent-offset vector cannot hold).
+  "v2-wall.skl" => lambda do |doc|
+    doc.add_box(size: [2000, 2000, 2000], name: "Block")
+    wall = doc.planes.add(name: "Wall", origin: [0, 0, 1000], angles: [90, 0, 30])
+    wall.activate
   end
 }.freeze
 

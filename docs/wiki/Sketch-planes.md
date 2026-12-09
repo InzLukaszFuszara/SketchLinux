@@ -7,46 +7,59 @@ active plane.
 
 ![The Plane tab with the 100 % = field and its metre presets](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-scale-presets-en.png)
 
-## The plane vector
+## Position and angles
 
-A plane is tilted by three percentages, the **plane vector**. `0 %; 0 %; 0 %` is the floor
-plan. Each percentage moves the tip of the plane's "up" direction:
+A plane is placed by its **origin** and turned by three **angles**.
 
-| You type | Plane |
+**Position.** The **X %**, **Y %** and **Z %** fields give the origin as percentages of the
+scale of 100 % (see below) along the world axes. With 100 % = 100 mm, `0; 0; 100` puts the
+origin 100 mm above the world origin, and `0; 100; 100` 100 mm along Y and 100 mm up. Press
+Enter or click **Apply**. You can also type the position in the **Measurements** box at the
+bottom of the window: `0; 0; 100`, `0 %, 0 %, 100 %` or `x=0 y=0 z=100`. With `;` between
+the numbers you can use a decimal comma: `12,5; 0; 0`.
+
+**Angles.** The **X °**, **Y °** and **Z °** fields turn the plane about its origin, starting
+from the floor plan: first about the world X axis, then about Y, then about Z. Press Enter or
+click **Turn**. In the Measurements box type `angles 90; 0; 30` (Polish: `kąty 90; 0; 30`).
+
+| Angles X; Y; Z | Plane |
 |---|---|
 | `0; 0; 0` | Floor plan (horizontal) |
-| `0; 0; 100` | Tilted 45°, rising towards +X |
-| `-100; -100; 0` | Front (vertical, facing −Y) |
-| `-100; 0; -100` | Right (vertical, facing +X) |
+| `90; 0; 0` | Front (vertical, facing −Y) |
+| `90; 0; 90` | Right (vertical, facing +X) |
+| `0; -45; 0` | Tilted 45°, rising towards +X |
+| `0; 0; 30` | Horizontal, its U axis turned 30° from X |
 
-Type the vector in the **X %**, **Y %** and **Z %** fields and press Enter, or type it in the
-**Measurements** box at the bottom of the window. These forms are accepted: `0; 0; 100`,
-`0 %, 0 %, 100 %`, `x=0 y=0 z=100` and `pov 0 0 100`. With `;` between the numbers you can
-use a decimal comma: `12,5; 0; 0`. The **Tilt** readout on the tab says how steep the plane is
-and which way it rises. The presets **Floor plan**, **Front**, **Right** and **45° slope** are
-on the tab and in the command palette (Ctrl+Shift+P).
+The **Tilt** readout on the tab says how steep the plane is and which way it rises. The
+presets **Floor plan**, **Front**, **Right** and **45° slope** set the angles; they are on the
+tab and in the command palette (Ctrl+K). The status bar shows the active plane as
+`Plane: Roof (0 %; 0 %; 100 % · 0°; −45°; 0°)`.
+
+Files from SketchLinux 0.3.0 and scripts may still give a plane a **plane vector** of three
+percentages, e.g. `0; 0; 100` for the 45° slope. The plane then gets the angles of that
+vector: it lies where it did.
 
 ## The scale of 100 %
 
-The percentages also have a **length**. The field **100 % =** next to the percentage fields
-says what length 100 % stands for. A new document uses 100 of its unit, for example
-100 mm. The scale never changes the direction of the plane. It sets how far the plane
-vector reaches, and it gives a length to percentages typed in length fields.
+The percentages have a **length**. The field **100 % =** next to the position fields says
+what length 100 % stands for. A new document uses 100 of its unit, for example 100 mm. The
+scale never turns the plane. It sets how far a percentage of the position reaches, and it
+gives a length to percentages typed in length fields.
 
 - Type the scale in any unit and press Enter: `2 m`, `250` (in the document's unit),
   `3' 6"` or `1 1/2 in`.
 - Click **▾** next to the field for the **metre presets** 0.1 m, 1 m, 10 m and 100 m. The
   presets are also in the command palette ("Scale of 100 % = 1 m").
-- In the Measurements box, add the scale as a fourth value, `0; 0; 100; 2 m`, or type it on
-  its own: `100 % = 2 m` or `scale 2 m`.
+- In the Measurements box, add the scale as a fourth value, `0; 0; 100; 2 m` (the origin
+  goes 2 m up), or type it on its own: `100 % = 2 m` or `scale 2 m`.
 - Length fields accept percentages of the scale. With 100 % = 2 m, `50 %` in the slab
   height is 1 m.
 - The scale must be a positive length. Otherwise SketchLinux says "The scale of 100 % must be
   a positive length, e.g. 100 mm" and nothing changes.
 - Changing the document's unit does not change the scale: 2 m stays 2 m.
 
-The inspector on the right shows the scale `s` and the length of the plane vector `|V|` in
-the document's unit. For `0; 0; 100` and 100 % = 2 m, `|V|` is about 2.83 m.
+The inspector on the right shows the position and the angles of the plane, its tilt and the
+scale `s`.
 
 Every plane has its own scale. New planes get the document's default scale, which scripts
 set with `doc.pov_scale = "1 m"`.
@@ -64,7 +77,7 @@ Every plane passes through its **origin**. To move it:
   plane;
 - drag the **gizmo**. While the Plane tab is open, the gizmo shows the plane's axes at the
   origin: red U, green W and blue N. Drag an arrow to move the origin along it. Drag a ring to
-  tilt the plane; the percentages change as you drag. Each drag is one step of undo;
+  tilt the plane; the angles change as you drag. Each drag is one step of undo;
 - use the keyboard: in the 3D view, `Shift+←/→` and `Shift+↑/↓` move the origin along U and W,
   and `Shift+Page Up/Page Down` along N, by 10 % of the scale of 100 %. A screen reader
   announces where the plane is.
@@ -88,15 +101,21 @@ active. When you delete the active plane, the floor plan becomes active.
 
 ```ruby
 doc = SketchLinux.active_document
-roof = doc.planes.add(name: "Roof", pov: SketchLinux::Pov.new(0, 0, 100, scale: 2000),
-                      origin: [0, 0, 3000])
+roof = doc.planes.add(name: "Roof", origin: [0, 0, 3000], angles: [0, -45, 0])
 roof.activate
 roof.name = "Main roof"
 roof.pov_scale = "2,5 m"
 doc.planes.map(&:name)                  # => ["Floor plan", "Main roof"]
 doc.active_plane.tilt.angle_deg.round(6) # => 45.0
+roof.angles = "0; -30; 15"              # or [0, -30, 15]
+roof.origin_percent = [0, 0, 120]       # 120 % of 2,5 m up: 3 m
+roof.angles                             # => [0.0, -30.0, 15.0]
 roof.delete                             # the floor plan is active again
 ```
+
+`planes.add` also takes `pov:` instead of `angles:` (the plane gets the angles of that
+vector), and `plane.pov = [0, 0, 100]` turns a plane the same way. `plane.pov` reads the
+vector of the plane's normal.
 
 `SketchLinux::Pov` is a plain value: `Pov.new(0, 0, 100, scale: 2000).vector` is
 `[-2000, 0, 2000]` (mm), `#length(50)` is half the scale, and `#normal`, `#frame` and `#tilt`

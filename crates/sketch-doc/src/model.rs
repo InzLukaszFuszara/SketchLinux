@@ -217,15 +217,26 @@ pub struct Tag {
     pub locked: bool,
 }
 
-/// A named sketch plane: origin and percent-offset vector.
+/// A named sketch plane: its origin and its angles about the world axes `[MATH-2.9]`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Plane {
     /// Display name.
     pub name: String,
     /// Origin in world coordinates.
     pub origin: DVec3,
-    /// Percent-offset vector.
-    pub pov: Pov,
+    /// Angles about the world X, Y and Z axes in degrees, applied in that order to the floor
+    /// plan about the origin — `[MATH-2.9]`.
+    #[serde(default)]
+    pub angles: DVec3,
+    /// The percent-offset vector of format version 1 files, turned into `angles` by the
+    /// migration to version 2; never written.
+    #[serde(
+        default,
+        rename = "pov",
+        skip_serializing,
+        deserialize_with = "legacy_pov"
+    )]
+    pub(crate) legacy_pov: Option<Pov>,
     /// The scale of 100 % in mm (ROADMAP §3.1); unset (NaN) only while a version 0 file is
     /// read, before its migration.
     #[serde(default = "unset_scale")]
@@ -236,6 +247,11 @@ pub struct Plane {
     /// Why a construction plane could not be recomputed (message id); it keeps its last place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub broken: Option<String>,
+}
+
+/// Reads the bare POV of a version 1 plane (RON writes no `Some(…)` around it).
+fn legacy_pov<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Pov>, D::Error> {
+    Pov::deserialize(d).map(Some)
 }
 
 /// Placeholder for scales missing from version 0 files (filled in by the migration).
@@ -255,23 +271,55 @@ impl Plane {
         Self {
             name: "Floor plan".into(),
             origin: DVec3::ZERO,
-            pov: Pov::FLOOR_PLAN,
+            angles: DVec3::ZERO,
+            legacy_pov: None,
             scale: default_scale(Unit::default()),
             construction: None,
             broken: None,
         }
     }
 
-    /// The POV vector `V(p, s)` of the plane (mm) — `[MATH-1.3]`.
+    /// A free plane through `origin` with the given angles (degrees) `[MATH-2.9]`.
+    pub fn new(name: impl Into<String>, origin: DVec3, angles: DVec3, scale: f64) -> Self {
+        Self {
+            name: name.into(),
+            origin,
+            angles,
+            legacy_pov: None,
+            scale,
+            construction: None,
+            broken: None,
+        }
+    }
+
+    /// The canonical POV of the plane's normal `[MATH-13.1]`: what slabs, section planes and
+    /// the tool frame take from the plane (the normal, not the turn about it).
+    pub fn pov(&self) -> Pov {
+        self.frame().pov
+    }
+
+    /// The POV vector `V(p, s)` of the plane's canonical POV (mm) — `[MATH-1.3]`.
     pub fn vector(&self) -> DVec3 {
-        self.pov
+        self.pov()
             .vector(self.scale)
             .expect("planes always hold a valid scale")
     }
 
-    /// The plane's frame `(o; U, W, N)`.
+    /// The angles that give the frame of a POV `[MATH-2.2]` (old files and scripts that set a
+    /// plane by its vector).
+    pub fn angles_of_pov(pov: Pov) -> Result<DVec3, sketch_core::PovError> {
+        Ok(Frame::new(DVec3::ZERO, pov)?.angles())
+    }
+
+    /// The plane's frame `(o; U, W, N)` `[MATH-2.9]`.
     pub fn frame(&self) -> Frame {
-        Frame::new(self.origin, self.pov).expect("planes always hold a valid POV")
+        Frame::from_angles(self.origin, self.angles).expect("planes always hold finite angles")
+    }
+
+    /// The origin as percentages of the scale of 100 % along the world axes: `(0, 0, 100)` is
+    /// 100 mm above the world origin when 100 % = 100 mm.
+    pub fn origin_percent(&self) -> DVec3 {
+        self.origin * (100.0 / self.scale)
     }
 }
 
@@ -413,7 +461,7 @@ impl ToolFrame {
         match source {
             FrameSource::Plane => {
                 let plane = &st.planes[&st.active_plane];
-                (f.origin, f.pov, f.scale) = (plane.origin, plane.pov, plane.scale);
+                (f.origin, f.pov, f.scale) = (plane.origin, plane.pov(), plane.scale);
             }
             FrameSource::World => {
                 (f.origin, f.pov, f.scale) = (DVec3::ZERO, Pov::FLOOR_PLAN, st.pov_scale);
@@ -630,7 +678,7 @@ impl DocumentState {
         let follow = ToolFrame {
             source: FrameSource::Plane,
             origin: plane.origin,
-            pov: plane.pov,
+            pov: plane.pov(),
             scale: plane.scale,
             locked: false,
         };

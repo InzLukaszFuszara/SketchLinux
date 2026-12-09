@@ -39,6 +39,19 @@ fn plane_frame(ruby: &Ruby, p: Vec<f64>) -> Result<RHash, Error> {
     Ok(hash)
 }
 
+/// `Plane.frame_from_angles([α, β, γ]) → {"u", "w", "n", "angles"}` (degrees; `angles` read
+/// back from the frame) — `[MATH-2.9]`.
+fn plane_frame_from_angles(ruby: &Ruby, a: Vec<f64>) -> Result<RHash, Error> {
+    let frame = Frame::from_angles(DVec3::ZERO, vec3(ruby, a)?)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let hash = ruby.hash_new();
+    hash.aset("u", frame.u.to_array().to_vec())?;
+    hash.aset("w", frame.w.to_array().to_vec())?;
+    hash.aset("n", frame.n.to_array().to_vec())?;
+    hash.aset("angles", frame.angles().to_array().to_vec())?;
+    Ok(hash)
+}
+
 /// `Pov.canonical([mx, my, mz]) → [px, py, pz]` — `[MATH-13.1]`.
 fn pov_canonical(ruby: &Ruby, m: Vec<f64>) -> Result<Vec<f64>, Error> {
     let p =
@@ -579,6 +592,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
 
     let plane = native.define_module("Plane")?;
     plane.define_singleton_method("frame", function!(plane_frame, 1))?;
+    plane.define_singleton_method("frame_from_angles", function!(plane_frame_from_angles, 1))?;
     let pov_mod = native.define_module("Pov")?;
     pov_mod.define_singleton_method("canonical", function!(pov_canonical, 1))?;
     pov_mod.define_singleton_method("vector", function!(pov_vector, 2))?;

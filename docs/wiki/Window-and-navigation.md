@@ -99,9 +99,11 @@ The **Plane** tab sets the *active plane*, the plane you will draw on (drawing a
 version 0.4). The default is the **Floor plan**. The presets are **Floor plan**, **Front**,
 **Right** and **45° slope**.
 
-You can also type a plane as three percentages, the *plane vector*, either in the X, Y and Z
-fields of the tab or in the Measurements box, for example `0; 0; 100` (a 45° slope). Press
-Enter or click **Apply**. The tab shows how much the plane is tilted.
+Type the position of the plane's origin as three percentages of the scale of 100 % in the
+X %, Y % and Z % fields of the tab or in the Measurements box, for example `0; 0; 100` (100 mm
+up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the X °, Y ° and
+Z ° fields, for example `90; 0; 0` (standing up, facing −Y). Press Enter, or click **Apply**
+or **Turn**. The tab shows how much the plane is tilted.
 
 More about planes, named planes and the scale of 100 %: [[Sketch planes]].
 

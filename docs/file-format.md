@@ -1,14 +1,14 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 1**, which SketchLinux 0.3
-writes (version 0 was written by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 2**, which SketchLinux 0.3.1
+writes (version 1 was written by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 1, generator: "SketchLinux 0.3.0")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 2, generator: "SketchLinux 0.3.1")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |
@@ -21,7 +21,7 @@ The texts are [RON](https://github.com/ron-rs/ron). Readers must look at `manife
 DocumentFile(
     base: DocumentState(        // the state before the first timeline feature
         planes: {               // named sketch planes; the floor plan always exists
-            Id(1): Plane(name: "Floor plan", origin: DVec3(0, 0, 0), pov: Pov(x: 0, y: 0, z: 0), scale: 100.0),
+            Id(1): Plane(name: "Floor plan", origin: DVec3(0, 0, 0), angles: DVec3(0, 0, 0), scale: 100.0),
         },
         active_plane: Id(1),
         objects: { … },         // bodies, groups and component instances by stable id
@@ -49,6 +49,11 @@ DocumentFile(
 )
 ```
 
+- **Plane angles** (version 2): a plane stores `angles`, its turn about the world X, Y and Z
+  axes in degrees, applied in that order to the floor plan about the plane's origin (ROADMAP
+  §3.2, `[MATH-2.9]`), instead of the percent-offset vector `pov` of version 1. In the
+  timeline, `add_plane` keeps its `pov` and may carry `angles: Some(DVec3(…))`, which wins;
+  `set_plane_pov` (the normal from a vector) and `set_plane_angles` both turn a plane.
 - **Scale of 100 %** (version 1): every plane has a `scale` and the document a `pov_scale`,
   both lengths in millimetres, positive and finite (ROADMAP §3.1). A version 1 file that lacks
   them, or holds a scale that is not positive, is *damaged*.
@@ -133,11 +138,12 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   | Step | Change |
   |---|---|
   | 0 → 1 | Adds the scale of 100 %: the document default and every plane get 100 of the unit the document shows (e.g. `1000.0` mm for a document in cm). |
+  | 1 → 2 | Turns planes by angles: each plane of the base state gets the angles of the frame its `pov` gave (ROADMAP `[MATH-2.2]`), so it lies exactly where it did. |
 
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
 - `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
-  `v1-roof.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  `v1-roof.skl`, `v2-wall.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
   existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.

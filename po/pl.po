@@ -157,9 +157,6 @@ msgstr "Spadek 45°"
 msgid "Apply"
 msgstr "Zastosuj"
 
-msgid "Apply the typed percentages"
-msgstr "Zastosuj wpisane procenty"
-
 msgid "Custom plane"
 msgstr "Własna płaszczyzna"
 
@@ -190,8 +187,8 @@ msgstr "Pozioma (plan podłogi)"
 msgid "Measurements"
 msgstr "Wymiary"
 
-msgid "Measurements: type the plane vector (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m) or only the scale (100 % = 2 m); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
-msgstr "Wymiary: wpisz wektor płaszczyzny (np. 0; 0; 100), ze skalą 100 % (0; 0; 100; 2 m) albo samą skalę (100 % = 2 m); na karcie Przekrój wysokość; głębokość (np. 50 mm; 4 mm)"
+msgid "Measurements: type the position of the plane's origin in percent of 100 % (e.g. 0; 0; 100), with the scale of 100 % (0; 0; 100; 2 m), only the scale (100 % = 2 m) or the angles (angles 90; 0; 0); on the Section tab, height; depth (e.g. 50 mm; 4 mm)"
+msgstr "Wymiary: wpisz położenie początku płaszczyzny w procentach skali 100 % (np. 0; 0; 100), ze skalą 100 % (0; 0; 100; 2 m), samą skalę (100 % = 2 m) albo kąty (kąty 90; 0; 0); na karcie Przekrój: wysokość; głębokość (np. 50 mm; 4 mm)"
 
 msgid "Normal display; the slab is not shown"
 msgstr "Zwykłe wyświetlanie; warstwa nie jest pokazywana"
@@ -202,9 +199,6 @@ msgstr "To nie jest długość"
 msgid "Object"
 msgstr "Obiekt"
 
-msgid "Offset of"
-msgstr "Przesunięcie"
-
 msgid "Orbit"
 msgstr "Obracanie"
 
@@ -213,9 +207,6 @@ msgstr "Równoległy"
 
 msgid "Parallel projection instead of perspective"
 msgstr "Rzut równoległy zamiast perspektywy"
-
-msgid "Plane vector (percent offsets from the X axis)"
-msgstr "Wektor płaszczyzny (procentowe przesunięcia względem osi X)"
 
 msgid "Presets"
 msgstr "Presety"
@@ -579,8 +570,8 @@ msgstr "Przeciągnij, aby obracać wokół punktu pod kursorem, Shift+przeciągn
 msgid "Planes and sections"
 msgstr "Płaszczyzny i przekroje"
 
-msgid "Type a plane vector such as 0; 0; 100 to tilt the sketch plane by 45°. On the Section tab, slabs highlight what happens inside the object."
-msgstr "Wpisz wektor płaszczyzny, np. 0; 0; 100, aby pochylić płaszczyznę szkicu o 45°. Na karcie Przekrój plastry wyróżniają to, co dzieje się wewnątrz obiektu."
+msgid "On the Plane tab, type the position 0; 0; 100 to lift the sketch plane by 100 % and the angles 90; 0; 0 to stand it up. On the Section tab, slabs highlight what happens inside the object."
+msgstr "Na karcie Płaszczyzna wpisz położenie 0; 0; 100, aby podnieść płaszczyznę szkicu o 100 %, i kąty 90; 0; 0, aby ją postawić. Na karcie Przekrój warstwy wyróżniają to, co dzieje się wewnątrz obiektu."
 
 msgid "Previous"
 msgstr "Wstecz"
@@ -2212,3 +2203,39 @@ msgstr "Usuń aktywną nazwaną płaszczyznę; plan podłogi zostaje"
 
 msgid "Turn off soft selection"
 msgstr "Wyłącz miękkie zaznaczenie"
+
+msgid "Enter three angles in degrees, e.g. 0; 45; 0"
+msgstr "Wpisz trzy kąty w stopniach, np. 0; 45; 0"
+
+msgid "Turn plane"
+msgstr "Obróć płaszczyznę"
+
+msgid "Position (percent of the scale of 100 %)"
+msgstr "Położenie (procent skali 100 %)"
+
+msgid "Angles"
+msgstr "Kąty"
+
+msgid "Position of the plane's origin in percent of the scale of 100 % along"
+msgstr "Położenie początku płaszczyzny w procentach skali 100 % wzdłuż osi"
+
+msgid "Position"
+msgstr "Położenie"
+
+msgid "Move the origin to the typed percentages"
+msgstr "Przesuń początek do wpisanych procentów"
+
+msgid "Angle of the plane about its origin, turning about the world axis"
+msgstr "Kąt płaszczyzny wokół jej początku, obrót wokół osi świata"
+
+msgid "Angle"
+msgstr "Kąt"
+
+msgid "Turn"
+msgstr "Obróć"
+
+msgid "Turn the plane by the typed angles: about X, then Y, then Z"
+msgstr "Obróć płaszczyznę o wpisane kąty: wokół X, potem Y, potem Z"
+
+msgid "angles"
+msgstr "kąty"

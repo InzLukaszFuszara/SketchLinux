@@ -133,7 +133,14 @@ module SketchLinux
     def floor_plan? = id == 1
     # Origin in mm.
     def origin = data["origin"]
-    # Percent-offset vector `[x, y, z]` (zero = floor plan); see also #to_pov.
+    # Origin in percent of the scale of 100 % along the world axes: `[0, 0, 100]` is 100 mm
+    # above the world origin when 100 % = 100 mm.
+    def origin_percent = data["origin_percent"]
+    # Angles about the world X, Y and Z axes in degrees, applied in that order to the floor
+    # plan about the origin ([MATH-2.9]); zero = floor plan.
+    def angles = data["angles"]
+    # The canonical percent-offset vector of the plane's normal `[x, y, z]` ([MATH-13.1]); see
+    # also #to_pov.
     def pov = data["pov"]
 
     # @return [Pov] with the plane's scale
@@ -171,7 +178,19 @@ module SketchLinux
       @client.call("plane.set_pov_text", target.merge(text: text))
     end
 
-    # Sets the percent-offset vector (an array or a {Pov}); raises {ApiError} for invalid
+    # Turns the plane: angles about the world X, Y and Z axes in degrees (an array, or text
+    # such as "0; 45; 0" or "0°; 45°; 0°"); one undoable step ([MATH-2.9]).
+    def angles=(value)
+      @client.call("plane.set_angles", target.merge(angles: value.is_a?(String) ? value : value.map(&:to_f)))
+    end
+
+    # Moves the origin to percentages of the scale of 100 % along the world axes.
+    def origin_percent=(xyz)
+      @client.call("plane.set_origin_percent", target.merge(percent: xyz.map(&:to_f)))
+    end
+
+    # Sets the plane's normal from a percent-offset vector (an array or a {Pov}): the plane
+    # gets the angles of that vector's frame ([MATH-2.2]); raises {ApiError} for invalid
     # vectors (nothing changes).
     def pov=(value)
       @client.call("plane.set_pov", target.merge(pov: value.to_a.map(&:to_f)))
@@ -348,9 +367,11 @@ module SketchLinux
       @client.call("plane.set_active", { plane: plane.is_a?(Plane) ? plane.id : plane })
     end
 
-    # Adds a plane. `pov` is an array, a {Pov} or text ("0; 0; 100"); `origin` in mm.
-    def add(name:, pov: [0, 0, 0], origin: [0, 0, 0])
+    # Adds a plane. `origin` in mm; `angles` about the world axes in degrees ([MATH-2.9]), or
+    # else `pov`, an array, a {Pov} or text ("0; 0; 100"), for its normal.
+    def add(name:, pov: [0, 0, 0], origin: [0, 0, 0], angles: nil)
       params = { name: name, origin: origin.map(&:to_f) }
+      params[:angles] = angles.is_a?(String) ? angles : angles.map(&:to_f) if angles
       params[:scale] = pov.scale if pov.is_a?(Pov) && pov.scale
       if pov.is_a?(String)
         params[:text] = pov

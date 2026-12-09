@@ -143,9 +143,9 @@ fn files_open_and_migrate_from_disk() {
         open(&dir.join("missing.skl")),
         Err(FileError::Io(_))
     ));
-    // A current file migrates as version 1 and keeps its thumbnail.
+    // A current file migrates as its own version and keeps its thumbnail.
     let out = dir.join("out.skl");
-    assert_eq!(migrate(&path, &out), Ok(1));
+    assert_eq!(migrate(&path, &out), Ok(FORMAT_VERSION));
     let mut zip = zip::ZipArchive::new(Cursor::new(std::fs::read(&out).unwrap())).unwrap();
     assert_eq!(read_entry(&mut zip, "thumbnail.png").unwrap(), b"png");
     // A version 0 file migrates as version 0 and comes out as version 1.
@@ -242,4 +242,26 @@ fn a_scale_left_unset_by_the_migrations_damages_the_file() {
     let mut plane = ok;
     plane.base.planes.values_mut().next().unwrap().scale = 0.0;
     assert!(matches!(check_scales(&plane), Err(FileError::Damaged(_))));
+}
+
+#[test]
+fn version_1_planes_keep_their_place_as_angles() {
+    let v1 = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../features/reference/files/v1-roof.skl"
+    );
+    let doc = open(Path::new(v1)).unwrap();
+    let roof = doc.active_plane();
+    assert_eq!(roof.name, "Roof");
+    assert!(roof.legacy_pov.is_none());
+    // The vector 0; 0; 100 tilted the floor plan by 45° rising towards +X: −45° about Y.
+    assert!(
+        (roof.angles - glam::DVec3::new(0.0, -45.0, 0.0)).length() < 1e-9,
+        "{:?}",
+        roof.angles
+    );
+    let n = roof.frame().n;
+    let s = std::f64::consts::FRAC_1_SQRT_2;
+    assert!((n - glam::DVec3::new(-s, 0.0, s)).length() < 1e-9);
+    assert_eq!(roof.pov(), sketch_core::Pov::new(0.0, 0.0, 100.0));
 }

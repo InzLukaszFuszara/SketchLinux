@@ -56,7 +56,7 @@ fn set_vector(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
 
 #[then(regex = r"^the active sketch plane vector should be (\S+) % X, (\S+) % Y, (\S+) % Z$")]
 fn vector_is(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
-    let p = w.doc.active_plane().pov;
+    let p = w.doc.active_plane().pov();
     assert!(close([p.x, p.y, p.z], [x, y, z]));
 }
 
@@ -79,11 +79,54 @@ fn w_points(w: &mut CoreWorld, a: String) {
 
 #[then(regex = r"^the vector readout should show a tilt of (\S+)° rising towards ([+-][XYZ])$")]
 fn tilt_is(w: &mut CoreWorld, angle: f64, a: String) {
-    let tilt = w.doc.active_plane().pov.tilt().unwrap();
+    let tilt = w.doc.active_plane().pov().tilt().unwrap();
     assert!((tilt.angle_deg - angle).abs() <= TOL);
     let r = tilt.rising_towards.expect("tilted plane");
     let e = axis(&a);
     assert!(close([r.x, r.y, 0.0], [e[0], e[1], 0.0]));
+}
+
+#[when(regex = r"^I place the plane origin at (\S+) % X, (\S+) % Y, (\S+) % Z$")]
+#[given(regex = r"^the plane origin is at (\S+) % X, (\S+) % Y, (\S+) % Z$")]
+fn place_origin(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let plane = w.doc.state().active_plane;
+    let origin = DVec3::new(x, y, z) * (w.doc.active_plane().scale / 100.0);
+    w.error = w
+        .doc
+        .apply(Operation::SetPlaneOrigin { plane, origin })
+        .err();
+}
+
+#[when(regex = r"^I turn the plane by (\S+)° X, (\S+)° Y, (\S+)° Z$")]
+fn turn_plane(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let plane = w.doc.state().active_plane;
+    w.error = w
+        .doc
+        .apply(Operation::SetPlaneAngles {
+            plane,
+            angles: DVec3::new(x, y, z),
+        })
+        .err();
+}
+
+#[when(regex = r#"^I type the angles "(.+)"$"#)]
+fn type_angles(w: &mut CoreWorld, text: String) {
+    match sketch_core::parse_angles(&text) {
+        Some(angles) => turn_plane(w, angles.x, angles.y, angles.z),
+        None => w.message = Some(sketch_core::PovParseError::Angles.to_string()),
+    }
+}
+
+#[then(regex = r"^the active plane should be turned by (\S+)° X, (\S+)° Y, (\S+)° Z$")]
+fn turned_by(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let a = w.doc.active_plane().angles;
+    assert!(close(a.to_array(), [x, y, z]), "angles {a:?}");
+}
+
+#[then(regex = r"^the plane axis u should be approximately \((\S+), (\S+), (\S+)\)$")]
+fn u_is(w: &mut CoreWorld, x: f64, y: f64, z: f64) {
+    let u = w.doc.active_plane().frame().u;
+    assert!(close(u.to_array(), [x, y, z]), "u {u:?}");
 }
 
 #[then("the sketch plane should be unchanged")]
@@ -116,6 +159,7 @@ fn set_scale(w: &mut CoreWorld, text: &str) {
             pov: None,
             scale: Some(parse_length(text, w.doc.state().unit).expect("a length")),
             origin: None,
+            angles: None,
         }
     };
     w.doc
@@ -271,6 +315,7 @@ fn add_plane(w: &mut CoreWorld, name: String, pov: Pov, origin: DVec3) {
             origin,
             pov,
             scale,
+            angles: None,
         })
         .expect("plane added");
 }

@@ -3,7 +3,7 @@
 
 //! The POV frame shared by sketch planes, slabs, sculpting and modelling tools (ROADMAP §3.2–3.3).
 
-use glam::{DMat3, DVec2, DVec3};
+use glam::{DMat3, DQuat, DVec2, DVec3, EulerRot};
 
 use crate::pov::{Pov, PovError};
 
@@ -49,6 +49,52 @@ impl Frame {
         Self::new(DVec3::ZERO, Pov::FLOOR_PLAN).expect("zero POV is valid")
     }
 
+    /// The frame of a sketch plane given by its origin and its angles about the world axes
+    /// (degrees) — `[MATH-2.9]`: `R = R_z(γ) · R_y(β) · R_x(α)` turns the floor plan about
+    /// `o`, first about X by `α`, then about Y by `β`, then about Z by `γ`;
+    /// `U = R·x̂`, `W = R·ŷ`, `N = R·ẑ`. Zero angles give the floor plan's axes. `pov` is the
+    /// canonical POV of `N` `[MATH-13.1]` (it keeps the normal, not the turn about it).
+    pub fn from_angles(origin: DVec3, angles_deg: DVec3) -> Result<Self, PovError> {
+        if !angles_deg.is_finite() {
+            return Err(PovError::ZeroLength);
+        }
+        let r = DMat3::from_quat(angles_rotation(angles_deg));
+        let n = r.z_axis;
+        Ok(Self {
+            origin,
+            u: r.x_axis,
+            w: r.y_axis,
+            n,
+            pov: Pov::canonical_from_normal(n)?,
+        })
+    }
+
+    /// The angles about the world axes (degrees, each in `(−180°, 180°]`) that give this
+    /// frame's axes — the inverse of [`Frame::from_angles`] `[MATH-2.9]`.
+    pub fn angles(&self) -> DVec3 {
+        let q = DQuat::from_mat3(&self.matrix()).normalize();
+        let (z, y, x) = q.to_euler(EulerRot::ZYX);
+        DVec3::new(x, y, z).map(|a| clean_angle(a.to_degrees()))
+    }
+
+    /// The frame turned by the shortest rotation that takes its normal to `normal` (a gizmo
+    /// ring drag): `U` and `W` turn with it, so a plane keeps its turn about the normal.
+    pub fn turned_to(&self, normal: DVec3) -> Result<Self, PovError> {
+        let len = normal.length();
+        if len < crate::EPSILON || !len.is_finite() {
+            return Err(PovError::ZeroLength);
+        }
+        let q = DQuat::from_rotation_arc(self.n, normal / len);
+        let n = (q * self.n).normalize();
+        Ok(Self {
+            origin: self.origin,
+            u: (q * self.u).normalize(),
+            w: (q * self.w).normalize(),
+            n,
+            pov: Pov::canonical_from_normal(n)?,
+        })
+    }
+
     /// Rotation matrix `F(p) = [u w m]`.
     pub fn matrix(&self) -> DMat3 {
         DMat3::from_cols(self.u, self.w, self.n)
@@ -74,6 +120,27 @@ impl Frame {
     pub fn plane_point(&self, st: DVec2) -> DVec3 {
         self.to_world(st.extend(0.0))
     }
+}
+
+/// The rotation of `[MATH-2.9]`: `R = R_z(γ) · R_y(β) · R_x(α)` for angles `(α, β, γ)` in
+/// degrees about the world X, Y and Z axes (applied in that order).
+pub fn angles_rotation(angles_deg: DVec3) -> DQuat {
+    let a = angles_deg * (std::f64::consts::PI / 180.0);
+    DQuat::from_euler(EulerRot::ZYX, a.z, a.y, a.x)
+}
+
+/// An angle in degrees in `(−180°, 180°]`, with values within 1e-9 of a whole thousandth of a
+/// degree rounded to it (so 90° reads 90, not 89.99999999999999).
+fn clean_angle(a: f64) -> f64 {
+    let mut a = a % 360.0;
+    if a <= -180.0 {
+        a += 360.0;
+    } else if a > 180.0 {
+        a -= 360.0;
+    }
+    let r = (a * 1000.0).round() / 1000.0;
+    let r = if (a - r).abs() < 1e-9 { r } else { a };
+    if r == 0.0 { 0.0 } else { r }
 }
 
 #[cfg(test)]
@@ -112,7 +179,64 @@ mod tests {
         assert_abs_diff_eq!(f.w, DVec3::Z, epsilon = 1e-12);
     }
 
+    #[test]
+    fn angles_turn_the_floor_plan_about_the_world_axes() {
+        let f = Frame::from_angles(DVec3::new(0.0, 0.0, 100.0), DVec3::ZERO).unwrap();
+        assert_abs_diff_eq!(f.u, DVec3::X, epsilon = 1e-12);
+        assert_abs_diff_eq!(f.w, DVec3::Y, epsilon = 1e-12);
+        assert_abs_diff_eq!(f.n, DVec3::Z, epsilon = 1e-12);
+        assert_eq!(f.pov, Pov::FLOOR_PLAN);
+        assert_eq!(f.origin, DVec3::new(0.0, 0.0, 100.0));
+        // 90° about X stands the plane up facing −Y: the front wall.
+        let f = Frame::from_angles(DVec3::ZERO, DVec3::new(90.0, 0.0, 0.0)).unwrap();
+        assert_abs_diff_eq!(f.u, DVec3::X, epsilon = 1e-12);
+        assert_abs_diff_eq!(f.w, DVec3::Z, epsilon = 1e-12);
+        assert_abs_diff_eq!(f.n, -DVec3::Y, epsilon = 1e-12);
+        assert_eq!(f.angles(), DVec3::new(90.0, 0.0, 0.0));
+        // X first, then Z: the wall turned to face +X.
+        let f = Frame::from_angles(DVec3::ZERO, DVec3::new(90.0, 0.0, 90.0)).unwrap();
+        assert_abs_diff_eq!(f.n, DVec3::X, epsilon = 1e-12);
+        assert_abs_diff_eq!(f.u, DVec3::Y, epsilon = 1e-12);
+        // A turn about Z alone keeps the normal and turns U.
+        let f = Frame::from_angles(DVec3::ZERO, DVec3::new(0.0, 0.0, 30.0)).unwrap();
+        assert_abs_diff_eq!(f.n, DVec3::Z, epsilon = 1e-12);
+        assert_eq!(f.angles(), DVec3::new(0.0, 0.0, 30.0));
+        assert!(Frame::from_angles(DVec3::ZERO, DVec3::new(f64::NAN, 0.0, 0.0)).is_err());
+    }
+
+    #[test]
+    fn turning_a_frame_to_a_normal_keeps_its_turn() {
+        let f = Frame::from_angles(DVec3::X, DVec3::new(0.0, 0.0, 30.0)).unwrap();
+        let t = f.turned_to(-DVec3::Y * 2.0).unwrap();
+        assert_abs_diff_eq!(t.n, -DVec3::Y, epsilon = 1e-12);
+        assert_eq!(t.origin, DVec3::X);
+        assert!((t.u.cross(t.w) - t.n).length() < 1e-12);
+        // Turned about X by 90°: U (30° in the floor) rises towards +Z and keeps its X.
+        let (sin, cos) = 30f64.to_radians().sin_cos();
+        assert_abs_diff_eq!(t.u, DVec3::new(cos, 0.0, sin), epsilon = 1e-12);
+        assert!(f.turned_to(DVec3::ZERO).is_err());
+    }
+
+    #[test]
+    fn angles_read_back_in_the_half_open_range() {
+        assert_eq!(clean_angle(-180.0), 180.0);
+        assert_eq!(clean_angle(540.0), 180.0);
+        assert_eq!(clean_angle(270.0), -90.0);
+        assert_eq!(clean_angle(-0.0), 0.0);
+        assert_eq!(clean_angle(89.999_999_999_999_99), 90.0);
+        assert_eq!(clean_angle(12.345_6), 12.345_6);
+    }
+
     proptest! {
+        #[test]
+        fn angles_round_trip_through_the_frame(x in -179.0..179.0f64, y in -89.0..89.0f64, z in -179.0..179.0f64) {
+            let f = Frame::from_angles(DVec3::ZERO, DVec3::new(x, y, z)).unwrap();
+            prop_assert!((f.u.cross(f.w) - f.n).length() < 1e-9);
+            prop_assert!((f.pov.plane_normal().unwrap() - f.n).length() < 1e-7);
+            let back = Frame::from_angles(DVec3::ZERO, f.angles()).unwrap();
+            prop_assert!((back.matrix() - f.matrix()).abs_diff_eq(DMat3::ZERO, 1e-9));
+        }
+
         #[test]
         fn frame_is_right_handed_orthonormal(x in -500.0..500.0f64, y in -500.0..500.0f64, z in -500.0..500.0f64) {
             let pov = Pov::new(x, y, z);

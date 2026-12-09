@@ -121,3 +121,30 @@ RSpec.describe "[MATH-3.1] [MATH-13.1] rotating the scene and the frame together
     end
   end
 end
+
+RSpec.describe "[MATH-2.9] plane turned by angles about the world axes" do
+  it "gives the floor plan, the presets and a turn in the floor by hand" do
+    f = Oracle::Plane.frame_from_angles([0, 0, 0])
+    expect(f).to eq("u" => [1, 0, 0], "w" => [0, 1, 0], "n" => [0, 0, 1])
+    tol = BigDecimal("1e-40")
+    front = Oracle::Plane.frame_from_angles([90, 0, 0])
+    expect_close(front["n"], [0, -1, 0], tol)
+    expect_close(front["w"], [0, 0, 1], tol)
+    right = Oracle::Plane.frame_from_angles([90, 0, 90])
+    expect_close(right["n"], [1, 0, 0], tol)
+    expect_close(right["u"], [0, 1, 0], tol)
+    slope = Oracle::Plane.frame_from_angles([0, -45, 0])
+    expect_close(slope["n"], Oracle::Plane.normal([0, 0, 100]), tol)
+  end
+
+  it "matches native, is right-handed and reads its angles back" do
+    native!
+    property_of { [range(-179, 179), range(-89, 89), range(-179, 179)].map { _1 + rand.round(3) } }.check(500) do |a|
+      expected = Oracle::Plane.frame_from_angles(a)
+      actual = SketchLinux::Native::Plane.frame_from_angles(a)
+      %w[u w n].each { |k| expect_close(actual[k], expected[k], BigDecimal("1e-12")) }
+      expect_close(Oracle::Vec.cross(expected["u"], expected["w"]), expected["n"], BigDecimal("1e-40"))
+      expect_close(actual["angles"], a, BigDecimal("1e-9"))
+    end
+  end
+end

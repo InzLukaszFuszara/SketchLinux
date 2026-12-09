@@ -1,16 +1,75 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 @M3 @core
-Feature: Sketch planes from percent-offset vectors
+Feature: Sketch planes placed in percent and turned by angles
   As a designer
-  I want to tilt the floor plan by typing percentage offsets
+  I want to place a sketch plane by percentages of the scale of 100 % and turn it by angles
   So that I can sketch on any plane precisely
 
   Scenario: The default plane is the floor plan
     Given a new empty document
     Then the active sketch plane vector should be 0 % X, 0 % Y, 0 % Z
+    And the active plane should be turned by 0° X, 0° Y, 0° Z
     And the sketch plane normal should be approximately (0.0, 0.0, 1.0)
     And the plane axes u and w should be the world X and Y axes
+
+  # Position in percent of the scale of 100 % and angles about the world axes ([MATH-2.9])
+
+  @undoable
+  Scenario Outline: The origin is placed in percent of the scale of 100 %
+    Given a new empty document
+    And the scale of 100 % of the active plane is "<scale>"
+    When I place the plane origin at <x> % X, <y> % Y, <z> % Z
+    Then the active sketch plane should be "Floor plan" with its origin at <origin>
+    And the sketch plane normal should be approximately (0.0, 0.0, 1.0)
+
+    Examples:
+      | scale  | x  | y   | z   | origin         |
+      | 100 mm | 0  | 0   | 100 | (0, 0, 100)    |
+      | 100 mm | 0  | 100 | 100 | (0, 100, 100)  |
+      | 2 m    | 50 | 0   | 25  | (1000, 0, 500) |
+
+  @undoable
+  Scenario Outline: The plane turns about its origin by angles about the world axes
+    Given a new empty document
+    And the plane origin is at 0 % X, 0 % Y, 100 % Z
+    When I turn the plane by <x>° X, <y>° Y, <z>° Z
+    Then the sketch plane normal should be approximately <normal>
+    And the plane axis u should be approximately <u>
+    And the active sketch plane should be "Floor plan" with its origin at (0, 0, 100)
+
+    Examples:
+      | x  | y   | z  | normal                 | u                     |
+      | 90 | 0   | 0  | (0.0, -1.0, 0.0)       | (1.0, 0.0, 0.0)       |
+      | 90 | 0   | 90 | (1.0, 0.0, 0.0)        | (0.0, 1.0, 0.0)       |
+      | 0  | -45 | 0  | (-0.7071, 0.0, 0.7071) | (0.7071, 0.0, 0.7071) |
+      | 0  | 0   | 30 | (0.0, 0.0, 1.0)        | (0.8660, 0.5, 0.0)    |
+
+  Scenario: Turning by -45° about Y gives the 45° slope of the vector 0; 0; 100
+    Given a new empty document
+    When I turn the plane by 0° X, -45° Y, 0° Z
+    Then the vector readout should show a tilt of 45° rising towards +X
+    And the active sketch plane vector should be 0 % X, 0 % Y, 100 % Z
+
+  Scenario Outline: Typing the angles with the keyboard
+    Given a new empty document
+    When I type the angles "<text>"
+    Then the active plane should be turned by 90° X, 0° Y, 30° Z
+
+    Examples:
+      | text          |
+      | 90; 0; 30     |
+      | 90°; 0°; 30°  |
+      | x=90 y=0 z=30 |
+
+  @i18n
+  Scenario: Incomplete angles are refused
+    Given a new empty document
+    When I type the angles "90; 0"
+    Then the sketch plane should be unchanged
+    And I should see the message "Enter three angles in degrees, e.g. 0; 45; 0"
+
+  # A percent-offset vector still sets the plane's normal (scripts and older files)
 
   @undoable
   Scenario: Tilting the floor plan by 100 % Z
@@ -158,9 +217,9 @@ Feature: Sketch planes from percent-offset vectors
   @i18n @undoable
   Scenario: A decimal comma in the scale
     Given a new empty document
-    When I type "12,5; 0; 0; 2,5 m" as the plane vector
+    When I type "0; 12,5; 0; 2,5 m" as the plane vector
     Then the scale of 100 % of the active plane should be 2500 mm
-    And the active sketch plane vector should be 12.5 % X, 0 % Y, 0 % Z
+    And the active sketch plane vector should be 0 % X, 12.5 % Y, 0 % Z
     And the metre presets should be labelled in the UI language
 
   @undoable

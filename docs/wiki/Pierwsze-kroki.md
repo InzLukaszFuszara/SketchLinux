@@ -79,9 +79,11 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
 
 ## Płaszczyzny, przekroje i przekształcenia
 
-- Karta **Płaszczyzna** pochyla płaszczyznę szkicu trzema procentami (wektor płaszczyzny);
-  `0 %; 0 %; 0 %` to rzut poziomy. Pole **100 % =** mówi, jakiej długości odpowiada 100 %.
-  Więcej: [[Sketch planes]].
+- Karta **Płaszczyzna** ustawia płaszczyznę szkicu. Pola **X %**, **Y %**, **Z %** to
+  położenie jej początku w procentach skali **100 % =** (przy 100 % = 100 mm `0; 0; 100` to
+  punkt 100 mm nad początkiem układu), a pola **X °**, **Y °**, **Z °** obracają ją wokół
+  osi świata (najpierw X, potem Y, potem Z). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
+  płaszczyzna przednia. Więcej: [[Sketch planes]].
 - Karta **Przekrój** przecina model warstwą. Ctrl+M zmienia tryb (Wyłączony, Podświetlenie,
   Prześwietlenie, Cięcie, Warstwa). **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
   środku, a `[` i `]` przesuwają warstwę przez model.
