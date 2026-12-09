@@ -75,6 +75,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     And every control should be reachable with the keyboard
     And there should be a control named "<control>"
     And there should be a control named "Add body"
+    And the timeline should show the newest feature first
 
     Examples:
       | panel    | control       |

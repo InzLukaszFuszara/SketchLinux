@@ -874,7 +874,8 @@ impl HistoryPanel {
     }
 }
 
-/// The timeline strip along the bottom (parametric mode): one button per feature.
+/// The timeline strip along the bottom (parametric mode): one button per feature, the newest
+/// on the left.
 #[derive(Clone)]
 pub struct TimelineStrip {
     pub widget: gtk::Box,
@@ -952,7 +953,8 @@ impl TimelineStrip {
                     .build(),
             );
         }
-        for (i, f) in features.iter().enumerate() {
+        // The newest feature comes first, on the left, where the strip starts.
+        for (i, f) in features.iter().enumerate().rev() {
             let label = t(f.op.label());
             let mut state = Vec::new();
             if i >= marker {

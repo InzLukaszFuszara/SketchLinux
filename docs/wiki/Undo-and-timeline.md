@@ -33,7 +33,8 @@ in order.
 ![The parametric timeline along the bottom of the window](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-table-timeline-outliner-en.png)
 
 To see the timeline, turn on ☰ → **Parametric timeline**. It appears along the bottom of the
-window. Each feature is a button with its number and name. If the document has no features
+window. Each feature is a button with its number and name; the newest is on the left, so the
+latest edits are in view without scrolling. If the document has no features
 yet, the strip says *Every edit appears here*.
 
 Click a feature to open its menu:

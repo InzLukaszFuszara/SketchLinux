@@ -70,6 +70,13 @@ When("the main window opens the reference file {string} on the {string} panel wi
               args: [File.expand_path("../reference/files/#{name}", __dir__)])
 end
 
+Then("the timeline should show the newest feature first") do
+  pattern = /\A#{Regexp.escape(SketchLinux.t("Feature"))} (\d+):/
+  numbers = @report["controls"].filter_map { _1["tooltip"].to_s[pattern, 1]&.to_i }
+  expect(numbers.size).to be > 1
+  expect(numbers).to eq(numbers.sort.reverse)
+end
+
 When("the main window opens without a document") do
   open_window(locale: "en", env: { "SKETCHLINUX_SAMPLE" => "" })
 end
