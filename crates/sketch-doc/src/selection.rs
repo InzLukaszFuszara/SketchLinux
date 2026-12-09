@@ -349,23 +349,19 @@ impl Selection {
         };
         let operator = operator.or(self.sticky).unwrap_or(default);
         let mut p = evaluate(st, &method, &self.items, &self.filter)?;
-        // Pointing, All and Invert reach only what they may: in the section scope what lies in
-        // the slab (crossing: an element counts when any part of it lies inside), in the free
-        // scope what the view shows (a cut or an isolated slab hides the rest, and so do
-        // hidden tags). Invert flips what they reach and keeps the rest of the selection as it
-        // is, so switching the scope or the view finds it intact.
+        // Pointing and All reach only what they may: in the section scope what lies in the slab
+        // (crossing: an element counts when any part of it lies inside), in the free scope what
+        // the view shows (a cut or an isolated slab hides the rest, and so do hidden tags).
+        // Invert selects everything of the kinds at hand that is not selected, wherever it lies.
         let pointed =
             matches!(&method, PickMethod::Elements { how, .. } if POINTED.contains(&how.as_str()));
-        if pointed || matches!(method, PickMethod::All | PickMethod::Invert) {
+        if pointed || matches!(method, PickMethod::All) {
             let shown = match self.scope {
                 Scope::InSection => st.section_slab().map(Shown::Inside),
                 Scope::Free => Some(st.shown()),
             };
             if let Some(shown) = shown {
                 p.retain(|e| st.shows(&shown, e));
-                if matches!(method, PickMethod::Invert) {
-                    p.extend(self.items.iter().filter(|e| !st.shows(&shown, e)).copied());
-                }
             }
         }
         self.save_undo();

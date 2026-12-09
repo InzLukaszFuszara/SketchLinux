@@ -13,14 +13,14 @@ You need Ruby 3.3 or newer. Download the gem for your computer from the
 [releases page](https://github.com/InzLukaszFuszara/SketchLinux/releases) and install it:
 
 ```bash
-gem install sketchlinux-0.3.4-x86_64-linux.gem      # or …-aarch64-linux.gem
+gem install sketchlinux-0.3.5-x86_64-linux.gem      # or …-aarch64-linux.gem
 ```
 
 The gem starts the program named `sketchlinux`. If you use the AppImage or Windows, tell it
 where the program is:
 
 ```bash
-export SKETCHLINUX_BIN=/path/to/SketchLinux-0.3.4-x86_64.AppImage
+export SKETCHLINUX_BIN=/path/to/SketchLinux-0.3.5-x86_64.AppImage
 ```
 
 On Windows the program is `bin\sketchlinux.exe` in the installation folder, e.g.
@@ -97,6 +97,7 @@ doc.transform.scale(factor: [2, 1, 1])         # along U only
 doc.transform.mirror(copy: true)               # keeps the original
 doc.transform.array(count: 6, kind: :circular, angle: 360)
 doc.transform.typed(:move, "0; 0; 50 mm")      # as typed in the Measurements box
+doc.transform.cut_out                          # what lies in the section becomes "<body> slice"
 ```
 
 See [[Moving and copying]] for the tools.

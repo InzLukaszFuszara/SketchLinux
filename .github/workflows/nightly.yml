@@ -95,6 +95,7 @@ jobs:
       - run: $APT update && $APT install $DEPS
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - run: scripts/fetch-mujoco.sh
       - name: Property tests, 4096 cases each
         env: { PROPTEST_CASES: "4096" }
         run: cargo test --release -p sketch-core -p sketch-doc
@@ -152,6 +153,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
+      - run: scripts/fetch-mujoco.sh
       - name: Native vs Ruby, criterion, targets (rubber band over 1 M faces ≤ 100 ms)
         # Shared runners vary by tens of per cent between runs (75–106 ms for the same code):
         # CPU targets fail only above 1.5 × the roadmap target and report anything over it.

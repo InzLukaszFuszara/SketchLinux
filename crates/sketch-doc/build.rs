@@ -3,10 +3,16 @@
 
 //! Embeds the bundled component library (`data/library/<category>/<name>.skl`) into the crate,
 //! so every build — the application, the AppImage, the Windows installer and the tests — carries it.
+//! The physics tests find the MuJoCo library that `scripts/fetch-mujoco.sh` unpacks at run time
+//! through an rpath set on the test programs only.
 
 use std::{env, fs, path::PathBuf};
 
 fn main() {
+    println!("cargo:rerun-if-env-changed=MUJOCO_DYNAMIC_LINK_DIR");
+    if let Ok(dir) = env::var("MUJOCO_DYNAMIC_LINK_DIR") {
+        println!("cargo:rustc-link-arg-tests=-Wl,-rpath,{dir}");
+    }
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../data/library");
     println!("cargo:rerun-if-changed={}", root.display());
     let mut items = Vec::new();

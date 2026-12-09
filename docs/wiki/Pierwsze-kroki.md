@@ -20,7 +20,7 @@ Program jest we wczesnej fazie rozwoju. W wersji 0.3 można:
 Pobierz plik ze [strony wydań](https://github.com/InzLukaszFuszara/SketchLinux/releases):
 
 ```bash
-chmod +x SketchLinux-0.3.4-x86_64.AppImage && ./SketchLinux-0.3.4-x86_64.AppImage
+chmod +x SketchLinux-0.3.5-x86_64.AppImage && ./SketchLinux-0.3.5-x86_64.AppImage
 ```
 
 Na Windows (od wersji 0.3) uruchom instalator `SketchLinux-<wersja>-x86_64-setup.exe`: doda
@@ -70,15 +70,13 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 - Na karcie **Zaznaczanie** przyciski **Wierzchołki**, **Krawędzie**, **Ściany** i
   **Obiekty** decydują, co da się kliknąć. Gdy włączone są np. tylko **Wierzchołki**,
   kliknięcie ściany zaznacza jej najbliższy narożnik.
-- **Wszystko** (Ctrl+A) i **Odwróć** (Ctrl+I).
-- **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
-  do lewej wszystko, czego ramka dotyka. Ramka sięga przez całą głębokość modelu. Bez
-  włączonego filtra zaznacza rodzaje już zaznaczone, a gdy nic nie jest zaznaczone, całe
-  obiekty.
+- **Wszystko** (Ctrl+A) i **Odwróć** (Ctrl+I). **Odwróć** zaznacza wszystko oprócz tego,
+  co jest zaznaczone (tych samych rodzajów, wszędzie w modelu).
 - Grupa **Zakres**: **Swobodne** zaznacza tylko to, co widać w widoku 3D (cięcie, izolowana
   warstwa, włączona płaszczyzna przekroju i ukryte tagi chowają resztę), a **W przekroju**
   tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; ten zakres izoluje
-  warstwę. Powrót do zakresu Swobodne nie wyłącza widoku przekroju. Zaznaczenie zostaje przy
+  warstwę. Powrót z niego do zakresu Swobodne wyłącza widok przekroju (tryb i izolację).
+  Zaznaczenie zostaje przy
   przełączaniu płaszczyzn przekroju i po pokazaniu całego modelu.
 - **Zapytanie** (Ctrl+F), np. `face.area < 1 mm²` albo `face.normal.z > 0.9`. Nazwy w
   zapytaniach są po angielsku; opis języka: [[Selection]].
@@ -100,15 +98,18 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
 - Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
   wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
-  zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie), **Izoluj** pokazuje tylko
+  zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie), **Izoluj** obok **Cięcia**
+  pokazuje tylko
   warstwę, a pole **Głębokość** ustala jej grubość (w nowym dokumencie 1 jednostka). `[` i `]`
   przesuwają płaszczyznę razem z warstwą przez model. **Dodaj płaszczyznę przekroju** zapamiętuje
   całą warstwę, po obu stronach płaszczyzny. **Potnij na płaszczyzny** dodaje jednym krokiem
   płaszczyzny przekroju przez cały model, równoległe do aktywnej płaszczyzny, co jedną
   głębokość przekroju; ich warstwy pokrywają cały model. Każda płaszczyzna przekroju pamięta swoje
   położenie, obrót, rozmiar i głębokość (widać je po najechaniu na jej wiersz w Strukturze).
+  Włączona w Strukturze płaszczyzna przekroju rysuje swoją własną warstwę, także przy
+  włączonym trybie przekroju albo **Izoluj**.
 - Karta **Modyfikuj** działa na tym, co zaznaczono na karcie **Zaznacz** (kliknięcia w widoku
-  nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**), wpisz
+  nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Skaluj**), wpisz
   wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter. **Odbij** działa od razu po
   naciśnięciu, a **Szyk** pyta o liczbę i krok, np. `5; 20 mm`. Układ narzędzia ustawia się jak
   płaszczyznę: **Położenie** X, Y, Z w jednostce dokumentu i **Kąty** w stopniach lub radianach;
@@ -117,12 +118,19 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   gizma, które stoi w środku zaznaczenia i przechodzi do środka nowego zaznaczenia (bez
   zaznaczenia gizma nie ma): oś pod kursorem podświetla się na bursztynowo, a
   kliknięcie prawym przyciskiem (albo przytrzymanie lewego przez sekundę) pozwala wpisać
-  wartość z klawiatury. Przy zakresie
-  **W przekroju** **Przesuń**, **Obróć**, **Skaluj** i **Odbij** najpierw wycinają warstwę
+  wartość z klawiatury. Obraca się okręgami gizma, przy każdym narzędziu. Przy zakresie
+  **W przekroju** przesuwanie, obracanie (okręgami gizma), skalowanie i **Odbij** najpierw wycinają warstwę
   przekroju z zaznaczonych obiektów (oba cięcia domknięte płaskimi ścianami), a zmieniają tylko
   ten wycinek, który staje się nowym obiektem, np. „Block – wycinek”. Z włączoną **Kopią**
   obiekty zostają całe, a zmienia się kopia wycinka. Więcej:
   [[Moving and copying]].
+- **Wytnij** (✂) na karcie **Modyfikuj** wydziela to, co leży w przekroju, z zaznaczenia jako
+  osobny obiekt. Zaznaczony obiekt jest cięty i oba cięcia są domknięte; zaznaczone ściany
+  (albo ich wszystkie krawędzie lub wierzchołki) tracą tylko części w przekroju, bez
+  domykania. Cięty obiekt staje się grupą o tej samej nazwie z resztą obiektu i wycinkiem,
+  który zostaje zaznaczony. Z włączoną **Kopią** obiekt zostaje cały. Działa przy włączonym
+  przekroju (zakres **W przekroju**, tryb przekroju, **Izoluj** albo włączona płaszczyzna
+  przekroju).
 - **Usuń** na karcie **Modyfikuj** (albo klawisz Delete) usuwa zaznaczone
   wierzchołki, krawędzie, ściany i obiekty.
 - Dwukrotne kliknięcie grupy albo komponentu otwiera go do edycji; Esc zamyka.

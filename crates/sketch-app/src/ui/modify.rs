@@ -369,9 +369,11 @@ pub(super) fn frame_groups(
     )
 }
 
-/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move, Rotate and Scale in the tool
-/// frame, with values typed in the Measurements box or dragged on the gizmo; Mirror, which acts
-/// at once; Array, which asks for its count and step; and the Copy toggle. They act on what the
+/// The transform tools of the Modify tab (ROADMAP §7 M3.11): Move and Scale in the tool frame,
+/// with values typed in the Measurements box or dragged on the gizmo, whose rings rotate with
+/// either tool; Mirror, which acts
+/// at once; Array, which asks for its count and step; Cut out, which takes what lies in the
+/// section out of the selection; and the Copy toggle. They act on what the
 /// Select tab selected. Choosing another tool returns an unlocked tool frame to the active plane.
 pub(super) fn tools_group(
     viewport: &Viewport,
@@ -379,18 +381,13 @@ pub(super) fn tools_group(
     show_error: Rc<dyn Fn(String)>,
 ) -> (gtk::Box, gtk::ToggleButton) {
     let t = |id: &str| tt(id);
-    let tools: [(&str, &str, &str, &str); 3] = [
+    // Rotating is done on the gizmo's rings, with any tool (no Rotate button).
+    let tools: [(&str, &str, &str, &str); 2] = [
         (
             "move",
             "↔",
             "Move",
             "Move the selection along U, W or N: type u; w; n",
-        ),
-        (
-            "rotate",
-            "⟳",
-            "Rotate",
-            "Rotate the selection about N through the frame's origin: type an angle, or u 45",
         ),
         (
             "scale",
@@ -518,6 +515,33 @@ pub(super) fn tools_group(
         let vp = viewport.clone();
         copy.connect_toggled(move |b| vp.state.borrow_mut().copy = b.is_active());
     }
+    // Cut out: what lies in the section becomes a child object of its own (ROADMAP §3.15).
+    let cut_out = ribbon_button(
+        "✂",
+        &t("Cut out"),
+        &t(
+            "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole",
+        ),
+    );
+    cut_out.add_css_class("tool-cut-out");
+    {
+        let (vp, show_error, tt, copy) = (
+            viewport.clone(),
+            show_error.clone(),
+            tt.clone(),
+            copy.clone(),
+        );
+        cut_out.connect_clicked(move |_| {
+            let r = vp.state.borrow_mut().cut_out(copy.is_active());
+            match r {
+                Ok(()) => {
+                    vp.refresh();
+                    vp.notify_document();
+                }
+                Err(e) => show_error(tt(&e)),
+            }
+        });
+    }
     // Deletes what is selected: vertices, edges, faces and objects (one undoable step).
     let delete = ribbon_button(
         "✕",
@@ -531,6 +555,7 @@ pub(super) fn tools_group(
         .chain([
             mirror.upcast_ref(),
             array.upcast_ref(),
+            cut_out.upcast_ref(),
             copy.upcast_ref(),
             delete.upcast_ref(),
         ])

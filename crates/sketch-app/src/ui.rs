@@ -696,12 +696,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &[
             group(
                 &t("Section view"),
+                // Isolate stands beside Cut, the last mode.
                 &mode_buttons
                     .iter()
                     .map(|b| b.upcast_ref::<gtk::Widget>())
+                    .chain([isolate_toggle.upcast_ref()])
                     .collect::<Vec<_>>(),
             ),
-            group(&t("Slab"), &[&depth_w, isolate_toggle.upcast_ref()]),
+            group(&t("Slab"), &[&depth_w]),
             group(
                 &t("Move"),
                 &[
@@ -785,13 +787,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let free_toggle = ribbon_toggle(
         "◯",
         &t("Anywhere"),
-        &t("Clicks and the box pick whatever they reach"),
+        &t("Clicks pick whatever the view shows; turns the section view off"),
     );
     let in_section_toggle = ribbon_toggle(
         "⊜",
         &t("In section"),
         &t(
-            "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section",
+            "Clicks pick only what reaches into the section slab on the active plane; shows the section",
         ),
     );
     in_section_toggle.set_group(Some(&free_toggle));
@@ -837,35 +839,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         b.set_action_name(Some(&format!("win.{action}")));
         select_buttons.push(b);
     }
-    let box_toggle = ribbon_toggle(
-        "⬚",
-        &t("Box select"),
-        &format!(
-            "{} (B)",
-            t("Drag a rectangle to select: left to right encloses, right to left crosses")
-        ),
-    );
-    {
-        let vp = viewport.clone();
-        box_toggle.connect_toggled(move |b| {
-            let changed = {
-                let mut st = vp.state.borrow_mut();
-                let changed = st.box_select != b.is_active();
-                st.box_select = b.is_active();
-                changed
-            };
-            if changed {
-                vp.refresh();
-            }
-        });
-        let (vp, b) = (viewport.clone(), box_toggle.clone());
-        viewport.connect_changed(move || {
-            let on = vp.state.borrow().box_select;
-            if b.is_active() != on {
-                b.set_active(on);
-            }
-        });
-    }
     let select_page = page(
         &t,
         &[
@@ -888,7 +861,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     .map(|b| b.upcast_ref::<gtk::Widget>())
                     .collect::<Vec<_>>(),
             ),
-            group(&t("Region"), &[box_toggle.upcast_ref()]),
         ],
     );
 
@@ -2880,7 +2852,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         }
     }
     if let Some(tools) = env("SKETCHLINUX_TOOL") {
-        // Presses tool buttons of the Modify tab in order, as clicks do: `move,rotate,select`
+        // Presses tool buttons of the Modify tab in order, as clicks do: `move,scale,select`
         // (`select` presses the active tool again to release it; `mirror` mirrors the selection,
         // `array` opens its entry).
         for tool in tools.split(',').map(str::trim) {

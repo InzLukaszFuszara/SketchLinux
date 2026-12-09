@@ -1,14 +1,14 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 5**, which SketchLinux 0.3.4
-writes (version 4 was written by SketchLinux 0.3.2, version 3 by SketchLinux 0.3.1, version 2 by development builds of 0.3.1, version 1 by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 6**, which SketchLinux 0.3.5
+writes (version 5 was written by SketchLinux 0.3.4, version 4 by SketchLinux 0.3.2, version 3 by SketchLinux 0.3.1, version 2 by development builds of 0.3.1, version 1 by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 5, generator: "SketchLinux 0.3.4")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 6, generator: "SketchLinux 0.3.5")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |
@@ -59,6 +59,16 @@ DocumentFile(
   With `keep: true` (the transform's `copy`) the body stays whole and the slice is a copy of
   what lies in the slab, and the objects in `whole` are copied too. `pieces` and `whole` are
   left out when empty, `keep` when false, `cut` when there is none.
+- **Cut out** (version 6): a `cut_out` feature holds `cut: CutOut(normal: DVec3(…), origin:
+  DVec3(…), range: (lo, hi), pieces: [CutOutPiece(body: Id(…), faces: [3, 4], group: Id(…),
+  piece: Id(…), name: "…")], keep: false)`, with the slab as for a transform. On replay each
+  `body` is cut: with no `faces`, wholly, both parts closed by flat faces; otherwise only the
+  listed faces, left open, with the new points also put into the faces they share an edge
+  with. The new group `group` takes the body's name, parent, placement and tags; the body
+  (keeping what lies outside the slab) and the new body `piece` (the slice, named `name`)
+  become its children, placed as the group. A body the slab no longer crosses, or that it
+  wholly holds without `keep`, is left alone. With `keep: true` the body stays whole. `faces`
+  is left out when empty, `keep` when false.
 - **Section planes record their plane** (version 4): every section plane stores `angles`,
   the full turn of the plane it was made on (degrees about X, Y and Z, `[MATH-2.9]`; its normal
   is the one of `pov`), that plane's `size` (left out: sized to the model) and `depth`, the
@@ -174,11 +184,12 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   | 2 → 3 | Adds the plane size: every plane is sized to the model (`size` left out), so it is drawn as before. The section's own reference plane and the soft selection's `pov` are dropped: both follow the active plane. |
   | 3 → 4 | Section planes record their plane: each section plane of the base state gets the angles of the frame its `pov` gives (`[MATH-2.2]`), no size and the file's section depth. Section planes added by the timeline get the same when it is replayed. |
   | 4 → 5 | Older files hold no transform with a `cut`. The version is raised so that older builds refuse files whose transforms cut the section slab out, instead of moving whole bodies. The soft selection is dropped: its settings are ignored and its features leave the timeline (for every file read, also one a development build of version 5 wrote). |
+  | 5 → 6 | Older files hold no `cut_out` feature, so nothing changes. The version is raised so that SketchLinux 0.3.4 refuses files with cut-outs and asks for an update, instead of failing on a feature it does not know. |
 
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
 - `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
-  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, `v4-soft.skl`, `v5-lift.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, `v4-soft.skl`, `v5-lift.skl`, `v6-cut-out.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
   existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.

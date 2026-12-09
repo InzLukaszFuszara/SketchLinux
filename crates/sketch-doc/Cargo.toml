@@ -29,10 +29,20 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 cucumber = "0.21"
 futures = "0.3"
 
+# The physics tests load exported models into MuJoCo (libmujoco from scripts/fetch-mujoco.sh),
+# on Linux only: elsewhere the crate needs its windowing renderer. Pinned: from 7.1 on the
+# crate's licence adds terms beyond MIT and Apache-2.0.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+mujoco-rs = { version = "=7.0.0", default-features = false }
+
 [[bench]]
 name = "selection"
 harness = false
 
 [[test]]
 name = "bdd"
+harness = false
+
+[[test]]
+name = "physics"
 harness = false

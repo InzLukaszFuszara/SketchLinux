@@ -839,9 +839,6 @@ msgstr ""
 msgid "Operator"
 msgstr ""
 
-msgid "Region"
-msgstr ""
-
 msgid "Vertices"
 msgstr ""
 
@@ -936,9 +933,6 @@ msgid "Query, e.g. face.area < 1 mm² and normal.z > 0.9"
 msgstr ""
 
 msgid "Properties: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Numbers may have units."
-msgstr ""
-
-msgid "Drag a rectangle to select: left to right encloses, right to left crosses"
 msgstr ""
 
 msgid "Undo the last selection step"
@@ -1087,9 +1081,6 @@ msgid "group"
 msgid_plural "groups"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "Box select"
-msgstr ""
 
 msgid "Change plane scale"
 msgstr ""
@@ -2051,12 +2042,6 @@ msgstr ""
 msgid "Scope"
 msgstr ""
 
-msgid "Clicks and the box pick whatever they reach"
-msgstr ""
-
-msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
-msgstr ""
-
 msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
 msgstr ""
 
@@ -2169,4 +2154,22 @@ msgid "Floor grid size"
 msgstr ""
 
 msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
+msgstr ""
+
+msgid "Cut out"
+msgstr ""
+
+msgid "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole"
+msgstr ""
+
+msgid "Turn on the section to cut out"
+msgstr ""
+
+msgid "Select something to cut out"
+msgstr ""
+
+msgid "Clicks pick whatever the view shows; turns the section view off"
+msgstr ""
+
+msgid "Clicks pick only what reaches into the section slab on the active plane; shows the section"
 msgstr ""

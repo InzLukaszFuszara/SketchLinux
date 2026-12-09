@@ -1420,6 +1420,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mujoco-rs"
+version = "7.0.0+mj-3.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5bddac2d7f3b6f9cb06368f2b2cb9a6508f1f09c07a8c94b82661c74cef6fdd3"
+dependencies = [
+ "bytemuck",
+ "log",
+ "paste",
+ "pkg-config",
+]
+
+[[package]]
 name = "naga"
 version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1551,6 +1563,12 @@ dependencies = [
  "libc",
  "system-deps",
 ]
+
+[[package]]
+name = "paste"
+version = "1.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "peg"
@@ -1976,7 +1994,7 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "sketch-app"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "gettext",
  "glam",
@@ -1991,7 +2009,7 @@ dependencies = [
 
 [[package]]
 name = "sketch-core"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "approx",
  "criterion",
@@ -2003,13 +2021,14 @@ dependencies = [
 
 [[package]]
 name = "sketch-doc"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "ciborium",
  "criterion",
  "cucumber",
  "futures",
  "glam",
+ "mujoco-rs",
  "proptest",
  "ron",
  "serde",
@@ -2020,21 +2039,21 @@ dependencies = [
 
 [[package]]
 name = "sketch-ops"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "sketch-core",
 ]
 
 [[package]]
 name = "sketch-print"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "sketch-core",
 ]
 
 [[package]]
 name = "sketch-render"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "ash",
  "criterion",
@@ -2047,7 +2066,7 @@ dependencies = [
 
 [[package]]
 name = "sketch-scripting"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "glam",
  "serde",
@@ -2059,14 +2078,14 @@ dependencies = [
 
 [[package]]
 name = "sketch-solver"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "sketch-core",
 ]
 
 [[package]]
 name = "sketchlinux_native"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "glam",
  "magnus",

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 SketchLinux contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Cutting a slab out of a polygon mesh (ROADMAP §3.15 *Transforms in the section*): the mesh
-//! is split by the slab's two planes and every cut is closed by flat faces, so a closed body
-//! gives two closed parts — `[MATH-15.4]`.
+//! Cutting a slab out of a polygon mesh (ROADMAP §3.15 *Transforms in the section*, *Cut out*):
+//! the mesh is split by the slab's two planes and every cut is closed by flat faces, so a closed
+//! body gives two closed parts — `[MATH-15.4]`. Cutting chosen faces only leaves both parts
+//! open ([`cut_faces`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -28,6 +29,20 @@ fn side(f: f64, level: f64, eps: f64) -> i8 {
 /// faces get new ids, shared by neither part, and both parts continue the id counters past
 /// them (so they can be joined again without clashes).
 pub fn split(mesh: &PolyMesh, m: DVec3, level: f64) -> (PolyMesh, PolyMesh) {
+    let (below, above, _) = split_with(mesh, m, level, true);
+    (below, above)
+}
+
+/// New points where the cut crossed an edge, by the edge's key.
+type Crossings = HashMap<(u32, u32), u32>;
+
+/// [`split`], closing the cut only with `close`; also returns the points made on edges.
+fn split_with(
+    mesh: &PolyMesh,
+    m: DVec3,
+    level: f64,
+    close: bool,
+) -> (PolyMesh, PolyMesh, Crossings) {
     let index = mesh.vertex_index();
     let pos = |id: u32| mesh.vertices[index[&id]].pos;
     let reach = mesh
@@ -44,7 +59,7 @@ pub fn split(mesh: &PolyMesh, m: DVec3, level: f64) -> (PolyMesh, PolyMesh) {
     let mut next_vertex = mesh.next_vertex;
     let mut next_face = mesh.next_face;
     let mut new_points: BTreeMap<u32, DVec3> = BTreeMap::new();
-    let mut crossings: HashMap<(u32, u32), u32> = HashMap::new();
+    let mut crossings: Crossings = HashMap::new();
     let mut below: Vec<Face> = Vec::new();
     let mut above: Vec<Face> = Vec::new();
     let mut on: BTreeSet<u32> = sides
@@ -116,6 +131,9 @@ pub fn split(mesh: &PolyMesh, m: DVec3, level: f64) -> (PolyMesh, PolyMesh) {
     let mut parts = [below, above];
     // The closing faces: below the level they face along +m, above it along −m.
     for (part, normal) in parts.iter_mut().zip([m, -m]) {
+        if !close {
+            break;
+        }
         let caps = closing_faces(part, &on, normal, &point);
         for verts in caps {
             part.push(Face {
@@ -126,19 +144,27 @@ pub fn split(mesh: &PolyMesh, m: DVec3, level: f64) -> (PolyMesh, PolyMesh) {
         }
     }
     let [below, above] = parts;
-    let build = |faces: Vec<Face>| {
-        let used: BTreeSet<u32> = faces.iter().flat_map(|f| f.verts.iter().copied()).collect();
-        PolyMesh {
-            vertices: used
-                .into_iter()
-                .map(|id| Vertex { id, pos: point(id) })
-                .collect(),
-            faces,
-            next_vertex,
-            next_face,
-        }
-    };
-    (build(below), build(above))
+    let build = |faces: Vec<Face>| with_used_vertices(faces, &point, next_vertex, next_face);
+    (build(below), build(above), crossings)
+}
+
+/// A mesh of `faces` with the vertices they use, placed by `point`.
+fn with_used_vertices(
+    faces: Vec<Face>,
+    point: &impl Fn(u32) -> DVec3,
+    next_vertex: u32,
+    next_face: u32,
+) -> PolyMesh {
+    let used: BTreeSet<u32> = faces.iter().flat_map(|f| f.verts.iter().copied()).collect();
+    PolyMesh {
+        vertices: used
+            .into_iter()
+            .map(|id| Vertex { id, pos: point(id) })
+            .collect(),
+        faces,
+        next_vertex,
+        next_face,
+    }
 }
 
 /// Faces that close the open boundary a part has on the level: the boundary's half-edges that
@@ -236,6 +262,61 @@ pub fn cut_slab(mesh: &PolyMesh, m: DVec3, lo: f64, hi: f64) -> (PolyMesh, PolyM
     slice.next_vertex = outside.next_vertex;
     slice.next_face = outside.next_face;
     (outside, slice)
+}
+
+/// Cuts the parts of the faces `chosen` that lie in the slab `lo ≤ m·p ≤ hi` out of `mesh`,
+/// without closing anything: the rest (the other faces and what of the chosen faces lies
+/// outside the slab) and the slice. Where a chosen face is cut on an edge it shares with
+/// another face, the point is put into that face too, so the rest has no cracks; it has an
+/// opening where the slice was. Either may have no faces.
+pub fn cut_faces(
+    mesh: &PolyMesh,
+    chosen: &BTreeSet<u32>,
+    m: DVec3,
+    lo: f64,
+    hi: f64,
+) -> (PolyMesh, PolyMesh) {
+    let index = mesh.vertex_index();
+    let (picked, mut kept): (Vec<Face>, Vec<Face>) = mesh
+        .faces
+        .iter()
+        .cloned()
+        .partition(|f| chosen.contains(&f.id));
+    let point = |id: u32| mesh.vertices[index[&id]].pos;
+    let part = with_used_vertices(picked, &point, mesh.next_vertex, mesh.next_face);
+    let (under, rest, first) = split_with(&part, m, lo, false);
+    let (slice, over, second) = split_with(&rest, m, hi, false);
+    for crossings in [&first, &second] {
+        for face in &mut kept {
+            insert_crossings(face, crossings);
+        }
+    }
+    let mut points: HashMap<u32, DVec3> = mesh.vertices.iter().map(|v| (v.id, v.pos)).collect();
+    for v in under.vertices.iter().chain(&over.vertices) {
+        points.insert(v.id, v.pos);
+    }
+    kept.extend(under.faces);
+    kept.extend(over.faces);
+    let (next_vertex, next_face) = (over.next_vertex, over.next_face);
+    let outside = with_used_vertices(kept, &|id| points[&id], next_vertex, next_face);
+    let mut slice = slice;
+    slice.next_vertex = next_vertex;
+    slice.next_face = next_face;
+    (outside, slice)
+}
+
+/// Puts the points made on edges of `face` into its ring, between the edge's ends.
+fn insert_crossings(face: &mut Face, crossings: &Crossings) {
+    let k = face.verts.len();
+    let mut ring = Vec::with_capacity(k);
+    for i in 0..k {
+        let (u, v) = (face.verts[i], face.verts[(i + 1) % k]);
+        ring.push(u);
+        if let Some(x) = crossings.get(&edge_key(u, v)) {
+            ring.push(*x);
+        }
+    }
+    face.verts = ring;
 }
 
 #[cfg(test)]

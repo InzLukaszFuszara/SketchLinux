@@ -78,6 +78,13 @@ Then("the captions of the ribbon buttons should make one line") do
                                "#{lines.transform_values { |c| c.map { _1["text"] } }.inspect}"
 end
 
+Then("the ribbon button {string} should stand right after {string}") do |button, before|
+  texts = @report["ribbon_captions"].map { _1["text"] }
+  at = texts.index(SketchLinux.t(before))
+  expect(at).not_to be_nil, "no caption #{before.inspect} in #{texts.inspect}"
+  expect(texts[at + 1]).to eq(SketchLinux.t(button))
+end
+
 Then("the timeline should show the newest feature first") do
   pattern = /\A#{Regexp.escape(SketchLinux.t("Feature"))} (\d+):/
   numbers = @report["controls"].filter_map { _1["tooltip"].to_s[pattern, 1]&.to_i }

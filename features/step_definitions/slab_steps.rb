@@ -180,6 +180,10 @@ Then("the slab should be isolated") do
   expect(doc.view.slab.isolate?).to be(true)
 end
 
+Then("the slab should not be isolated") do
+  expect(doc.view.slab.isolate?).to be(false)
+end
+
 When("I show the whole model") do
   doc.view.section_mode = "off"
   doc.view.slab.isolate = false

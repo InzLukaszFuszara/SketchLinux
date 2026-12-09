@@ -244,16 +244,21 @@ impl View {
         self.section_slab
     }
 
-    /// What cuts the view: the section display, or else the active section plane: the slab
-    /// it was made with, both sides of it, with only its contents (*Cut* for a plane without
-    /// a depth: everything in front of it is removed and the cut is capped).
+    /// What cuts the view: a switched-on section plane draws the slab it was made with (its
+    /// origin, angles and depth, both sides of it) in the section mode, or, with no mode on,
+    /// with only its contents (*Cut* for a plane without a depth: everything in front of it is
+    /// removed and the cut is capped). Without one, the section slab on the active plane.
     fn cut(&self) -> (Option<Slab>, SectionMode) {
         match (self.mode(), &self.section_plane) {
             (SectionMode::Off, Some(plane)) => match plane.view() {
                 Some((slab, true)) => (Some(slab), SectionMode::Slab),
                 view => (view.map(|v| v.0), SectionMode::Cut),
             },
-            (mode, _) => (self.slab(), mode),
+            (mode, Some(plane)) => match plane.view() {
+                Some((slab, _)) => (Some(slab), mode),
+                None => (self.slab(), mode),
+            },
+            (mode, None) => (self.slab(), mode),
         }
     }
 
@@ -407,6 +412,21 @@ impl View {
                     "plane_grid": self.plane_grid,
                     "gizmo": self.gizmo,
                     "background": self.theme.background_rgb8(),
+                }))
+            }
+            "view.drawn_section" => {
+                // The cut the view draws, its planes measured along its normal.
+                let (slab, mode) = self.cut();
+                let range = slab.map(|s| {
+                    let (lo, hi) = s.range();
+                    let o = s.frame.n.dot(s.frame.origin);
+                    (o + lo, o + hi)
+                });
+                Ok(json!({
+                    "mode": mode.name().to_lowercase(),
+                    "normal": slab.map(|s| s.frame.n.to_array()),
+                    "bottom": range.map(|r| r.0),
+                    "top": range.map(|r| r.1),
                 }))
             }
             "view.section_style" => {

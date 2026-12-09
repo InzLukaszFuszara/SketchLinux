@@ -847,9 +847,6 @@ msgstr "Wybieraj"
 msgid "Operator"
 msgstr "Operator"
 
-msgid "Region"
-msgstr "Obszar"
-
 msgid "Vertices"
 msgstr "Wierzchołki"
 
@@ -945,9 +942,6 @@ msgstr "Zapytanie, np. face.area < 1 mm² and normal.z > 0.9"
 
 msgid "Properties: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Numbers may have units."
 msgstr "Właściwości: kind, area, length, x, y, z, normal.z, vertices, tag, name, locked. Liczby mogą mieć jednostki."
-
-msgid "Drag a rectangle to select: left to right encloses, right to left crosses"
-msgstr "Przeciągnij prostokąt, aby zaznaczyć: w prawo – całe elementy, w lewo – przecinane"
 
 msgid "Undo the last selection step"
 msgstr "Cofnij ostatni krok zaznaczenia"
@@ -1098,9 +1092,6 @@ msgid_plural "groups"
 msgstr[0] "grupa"
 msgstr[1] "grupy"
 msgstr[2] "grup"
-
-msgid "Box select"
-msgstr "Ramka"
 
 msgid "Change plane scale"
 msgstr "Zmiana skali płaszczyzny"
@@ -2062,12 +2053,6 @@ msgstr "W przekroju"
 msgid "Scope"
 msgstr "Zakres"
 
-msgid "Clicks and the box pick whatever they reach"
-msgstr "Kliknięcia i ramka zaznaczają wszystko, czego sięgną"
-
-msgid "Clicks and the box pick only what reaches into the section slab on the active plane; shows the section"
-msgstr "Kliknięcia i ramka zaznaczają tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; włącza przekrój"
-
 msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
 msgstr "Położenie początku płaszczyzny w aktywnej jednostce albo 50 % skali 100 %, wzdłuż"
 
@@ -2181,3 +2166,21 @@ msgstr "Rozmiar siatki podłogi"
 
 msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
 msgstr "Długość, np. 10 mm lub 1/2 m, zatwierdzana klawiszem Enter; puste pole dopasowuje siatkę do modelu i jednostki"
+
+msgid "Cut out"
+msgstr "Wytnij"
+
+msgid "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole"
+msgstr "Wydziel to, co leży w przekroju, z zaznaczonych obiektów lub ścian jako obiekt potomny; z Kopią oryginał zostaje cały"
+
+msgid "Turn on the section to cut out"
+msgstr "Włącz przekrój, aby wyciąć"
+
+msgid "Select something to cut out"
+msgstr "Zaznacz coś do wycięcia"
+
+msgid "Clicks pick whatever the view shows; turns the section view off"
+msgstr "Kliknięcia zaznaczają to, co widać w widoku; wyłącza widok przekroju"
+
+msgid "Clicks pick only what reaches into the section slab on the active plane; shows the section"
+msgstr "Kliknięcia zaznaczają tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; pokazuje przekrój"

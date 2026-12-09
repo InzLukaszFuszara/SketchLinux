@@ -34,7 +34,7 @@ The filter buttons on the Select tab choose which kinds of elements can be picke
 one or more. When none is on, every kind can be picked. With only some kinds on, a click
 picks the nearest allowed element of what is under the pointer: with only **Vertices** on, a
 click on a face picks its nearest corner, and the highlight under the pointer shows the same
-element. The filter also limits *All*, box select and queries.
+element. The filter also limits *All*, *Invert* and queries.
 
 ## Selecting many elements at once
 
@@ -43,31 +43,18 @@ element. The filter also limits *All*, box select and queries.
 | **All** | Ctrl+A | Selects everything the filter allows |
 | **None** | Esc | Clears the selection |
 | **Invert** | Ctrl+I | Selects everything that is not selected, and deselects the rest |
+
+**Invert** works on the kinds already selected (or the filter's kinds; whole objects when
+nothing is selected) and reaches the whole model, whatever the scope and the section view
+show: select one face and invert, and every other face of the model is selected.
 | **Query** | Ctrl+F | Selects by properties (see below) |
-
-### Box select
-
-Press **B** or click **Box select**, then drag a rectangle in the 3D view:
-
-- drag from **left to right** to select what lies **entirely inside** the rectangle;
-- drag from **right to left** to select everything the rectangle **touches**.
-
-While box select is on, the left button draws rectangles instead of orbiting; you can still
-orbit with the middle button. Press **B** again to turn box select off. The keys and the
-sticky operator work as for clicks: Shift + drag adds, and so on. Box select
-is fast even on large models, about 0.1 s for a million faces.
-
-The box reaches through the whole depth of the model: it picks what lies behind other parts
-too, within the rectangle you drew on the screen. When no filter button is on, it picks the
-kinds already selected, or whole objects when nothing is selected, as **All** does.
 
 ### Only what you see
 
-In the **Anywhere** scope, clicks, the box, **All** and **Invert** reach only what the 3D view
-shows. Points hidden by a tag, cut away by the **Cut** mode, or outside an isolated slab or a
-switched-on section plane are not picked, and **Invert** leaves them as they are. The
-selection itself stays: switch section planes, or show the whole model again, and what you
-selected before is still selected.
+In the **Anywhere** scope, clicks and **All** reach only what the 3D view shows. Points hidden
+by a tag, cut away by the **Cut** mode, or outside an isolated slab or a switched-on section
+plane are not picked. The selection itself stays: switch section planes, or show the whole
+model again, and what you selected before is still selected.
 
 ## Queries
 
@@ -149,7 +136,7 @@ In dense models it lets you select slice by slice:
    turn the plane, and the slab with it, to face you. With the **Gizmo** on, drag the arrows
    to move the plane and its slab and the rings to turn them.
 3. On the **Select** tab choose the scope **In section** and click **All** (Ctrl+A), or click
-   and drag a box: you pick only what lies in the slab.
+   elements: you pick only what lies in the slab.
 4. Press `]` to move the plane and its slab through the model by the slab's depth
    (**Slice forward**), `[` to go back, and select again.
 
@@ -175,7 +162,7 @@ slab.select(operator: :subtract)
 
 ### Picking only inside the section
 
-The **Scope** group on the Select tab decides where clicks and the box reach:
+The **Scope** group on the Select tab decides where clicks and **All** reach:
 
 - **Anywhere** (the default): they pick whatever they reach.
 - **In section**: they pick only elements that reach into the section slab on the active
@@ -184,11 +171,10 @@ The **Scope** group on the Select tab decides where clicks and the box reach:
   drawn (in **Highlight** mode if no mode was on), so you see exactly what can be picked. A
   click on something outside the slab picks nothing.
 
-In section, **All** selects everything in the slab, and **Invert** flips only what lies in the
-slab: the rest of the selection stays as it is. Switching back to **Anywhere** keeps the
-selection and the section view; clicks then reach what the view shows. To select everything
-except the section, select all in the section, switch to **Anywhere**, turn the section off
-on the Section tab (or turn off **Isolate**) and press **Invert**.
+In section, **All** selects everything in the slab. Switching back to **Anywhere** keeps the
+selection and turns the section view off (its mode and **Isolate**; a switched-on section
+plane stays on); clicks then reach what the view shows. To select everything except the
+section, select all in the section and press **Invert**.
 
 In section, **Move**, **Rotate**, **Scale** and **Mirror** change only what lies in the
 section: they cut it out of the selected objects first (see [[Moving and copying]]).

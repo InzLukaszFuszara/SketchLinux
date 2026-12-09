@@ -73,6 +73,23 @@ REFERENCE_FILES = {
     doc.selection.scope = "in_section"
     doc.view.select([column.ref])
     doc.transform.move(by: [500, 0, 0])
+  end,
+  # Format 6 stores Cut out: the middle 100 mm of a column taken out as a child body, the
+  # column becoming a group of its rest and the slice; and the band of one side face of a
+  # second column cut out open.
+  "v6-cut-out.skl" => lambda do |doc|
+    column = doc.add_box(size: [200, 200, 1000], name: "Column")
+    side = doc.add_box(min: [500, 0, 0], size: [200, 200, 1000], name: "Wall")
+    doc.active_plane.origin = [0, 0, 500]
+    doc.view.slab.depth = 100
+    doc.selection.scope = "in_section"
+    doc.view.select([column.ref])
+    doc.transform.cut_out
+    mesh = side.mesh
+    x = mesh["vertices"].to_h { [_1["id"], _1["position"][0]] }
+    face = mesh["faces"].find { |f| f["vertices"].all? { (x[_1] - 500).abs < 1e-9 } }
+    doc.view.select([SketchLinux::Ref.face(side.id, face["id"])])
+    doc.transform.cut_out
   end
 }.freeze
 

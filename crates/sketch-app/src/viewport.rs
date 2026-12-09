@@ -58,8 +58,6 @@ struct DragState {
     moving: bool,
     last: (f64, f64),
     modifiers: gdk::ModifierType,
-    /// Rubber-band selection instead of orbiting.
-    band: bool,
 }
 
 /// Milliseconds since the program started (clock for merging continuous edits).
@@ -148,10 +146,6 @@ pub struct ViewState {
     /// Whole width of the floor grid in mm; `None` sizes it to the model.
     pub grid_size: Option<f64>,
     pub orbit_about_cursor: bool,
-    /// Left drag draws a rubber band (B) instead of orbiting.
-    pub box_select: bool,
-    /// The rubber band being drawn (logical pixels).
-    pub band: Option<((f64, f64), (f64, f64))>,
     /// Highlighted buffer elements of the selection.
     pub selected: Vec<Element>,
     pub hovered: Option<Element>,
@@ -179,8 +173,9 @@ impl ViewState {
         self.doc.state().section_slab()
     }
 
-    /// The cut drawn: the section slab and mode, or, while no section mode is on, the active
-    /// section plane's slab with only its contents (ROADMAP §7 M3.8).
+    /// The cut drawn (ROADMAP §7 M3.8): a switched-on section plane's slab (its origin, angles
+    /// and depth) in the section mode, or, while no mode is on, with only its contents;
+    /// without one, the section slab on the active plane.
     fn cut(&self) -> (Option<Slab>, SectionMode) {
         let st = self.doc.state();
         match (
@@ -192,7 +187,11 @@ impl ViewState {
                 Some((slab, true)) => (Some(slab), SectionMode::Slab),
                 view => (view.map(|v| v.0), SectionMode::Cut),
             },
-            (mode, _) => (self.slab(), mode),
+            (mode, Some(plane)) => match plane.view() {
+                Some((slab, _)) => (Some(slab), mode),
+                None => (self.slab(), mode),
+            },
+            (mode, None) => (self.slab(), mode),
         }
     }
 
@@ -542,6 +541,29 @@ impl ViewState {
         Ok(())
     }
 
+    /// Cut out (ROADMAP §3.15): takes what lies in the section out of the selection as child
+    /// bodies, one undo step, and selects them; `copy` keeps the originals whole.
+    pub fn cut_out(&mut self, copy: bool) -> Result<(), String> {
+        let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        if elements.is_empty() {
+            return Err("Select something to cut out".into());
+        }
+        self.name_slices();
+        let (op, tops) = self
+            .doc
+            .plan_cut_out(&elements, copy)
+            .map_err(|e| e.message_id().to_owned())?;
+        self.edit(op).map_err(|e| e.message_id().to_owned())?;
+        self.select(
+            PickMethod::Elements {
+                elements: tops,
+                how: "transform".into(),
+            },
+            Some(Operator::Replace),
+        );
+        Ok(())
+    }
+
     /// Names slices cut out in the section scope in the window's language ("Block slice").
     fn name_slices(&mut self) {
         self.doc.slice_name = crate::i18n::tr(&self.locale, "{} slice");
@@ -736,8 +758,20 @@ impl ViewState {
     }
 
     /// Chooses where clicks and region picks reach. The section scope isolates the slab, so
-    /// that only what can be picked is drawn; the free scope keeps the section as it is.
+    /// that only what can be picked is drawn; going back from it to the free scope turns the
+    /// section view off (no mode, no isolation). The selection stays either way.
     pub fn set_scope(&mut self, scope: sketch_doc::Scope) -> Result<(), DocError> {
+        if scope == sketch_doc::Scope::Free
+            && self.doc.selection.scope == sketch_doc::Scope::InSection
+        {
+            self.edit_section(
+                |s| {
+                    s.mode = "off".into();
+                    s.isolate = false;
+                },
+                false,
+            )?;
+        }
         if scope == sketch_doc::Scope::InSection {
             self.edit_section(
                 |s| {
@@ -1177,8 +1211,6 @@ impl Viewport {
             grid_spacing: None,
             grid_size: None,
             orbit_about_cursor: true,
-            box_select: false,
-            band: None,
             selected: Vec::new(),
             hovered: None,
             renderer,
@@ -1648,40 +1680,6 @@ impl Viewport {
         self.notify_document();
     }
 
-    /// Selects what a rubber band from `a` to `b` covers: left→right a window, right→left
-    /// a crossing ([MATH-4.3]).
-    fn finish_band(&self, a: (f64, f64), b: (f64, f64), modifiers: gdk::ModifierType) {
-        {
-            let mut st = self.state.borrow_mut();
-            st.band = None;
-            let (w, h) = (f64::from(st.size.0), f64::from(st.size.1));
-            let region = sketch_doc::Region::Rect {
-                from: [a.0, a.1],
-                to: [b.0, b.1],
-            };
-            // A box with no filter takes the kinds All would: those selected, or objects.
-            let kinds = sketch_doc::pick::wide_kinds(
-                st.doc.state(),
-                &st.doc.selection.filter,
-                st.doc.selection.items(),
-            );
-            let elements = sketch_doc::pick::region_pick(
-                st.doc.state(),
-                &st.camera,
-                [w, h],
-                &region,
-                &sketch_doc::Filter::of(kinds),
-            );
-            let how = region.how().to_owned();
-            st.select(
-                PickMethod::Elements { elements, how },
-                operator_of(modifiers),
-            );
-        }
-        self.refresh();
-        self.notify_document();
-    }
-
     fn connect(&self) {
         self.widget
             .update_property(&[gtk::accessible::Property::Label("3D view")]);
@@ -1689,7 +1687,6 @@ impl Viewport {
         self.overlay.set_draw_func(move |_, cr, w, h| {
             let st = state.borrow();
             draw_axis_letters(&st, cr, f64::from(w), f64::from(h));
-            draw_band(&st, cr);
         });
 
         let this = self.clone();
@@ -1742,7 +1739,6 @@ impl Viewport {
                 }
             }
             let start = st.camera.begin_drag(x, y, w, h);
-            let band = st.box_select && !st.frame_gizmo && g.current_button() == 1;
             st.drag = Some(DragState {
                 start,
                 x0: x,
@@ -1751,7 +1747,6 @@ impl Viewport {
                 moving: false,
                 last: (0.0, 0.0),
                 modifiers,
-                band,
             });
         });
         let this = self.clone();
@@ -1836,14 +1831,6 @@ impl Viewport {
                     this.notify_document();
                     return;
                 }
-                if d.band {
-                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
-                    st.band = d.moving.then_some(((d.x0, d.y0), (d.x0 + dx, d.y0 + dy)));
-                    st.drag = Some(d);
-                    drop(st);
-                    this.overlay.queue_draw();
-                    return;
-                }
                 if !d.moving {
                     if dx.hypot(dy) < DRAG_THRESHOLD {
                         return;
@@ -1874,7 +1861,7 @@ impl Viewport {
             this.refresh();
         });
         let this = self.clone();
-        drag.connect_drag_end(move |g, dx, dy| {
+        drag.connect_drag_end(move |g, _, _| {
             let ended = this.state.borrow_mut().drag.take();
             let gizmo = this.state.borrow_mut().gizmo_drag.take();
             if this.state.borrow().transform_drag.is_some() {
@@ -1890,12 +1877,12 @@ impl Viewport {
                     return;
                 }
             }
-            if let Some(d) = ended {
-                if d.band && d.moving {
-                    this.finish_band((d.x0, d.y0), (d.x0 + dx, d.y0 + dy), d.modifiers);
-                } else if !d.moving && g.current_button() == 1 && !this.opened_by_click.take() {
-                    this.click(d.x0, d.y0, d.modifiers);
-                }
+            if let Some(d) = ended
+                && !d.moving
+                && g.current_button() == 1
+                && !this.opened_by_click.take()
+            {
+                this.click(d.x0, d.y0, d.modifiers);
             }
         });
         self.widget.add_controller(drag);
@@ -2097,14 +2084,6 @@ impl Viewport {
                     this.announce_slab();
                     glib::Propagation::Stop
                 }
-                gdk::Key::b | gdk::Key::B => {
-                    {
-                        let mut st = this.state.borrow_mut();
-                        st.box_select = !st.box_select;
-                    }
-                    this.refresh();
-                    glib::Propagation::Stop
-                }
                 gdk::Key::_1 | gdk::Key::KP_1 => view(cube(0, -1, 0)),
                 gdk::Key::_3 | gdk::Key::KP_3 => view(cube(1, 0, 0)),
                 gdk::Key::_7 | gdk::Key::KP_7 => view(cube(0, 0, 1)),
@@ -2191,24 +2170,6 @@ fn dmabuf_texture(
 }
 
 /// Letters at the positive ends of the axes (colour is never the only cue, ROADMAP §5.5).
-/// The rubber band: solid for a window (left→right), dashed for a crossing (right→left).
-fn draw_band(st: &ViewState, cr: &gtk::cairo::Context) {
-    let Some(((x0, y0), (x1, y1))) = st.band else {
-        return;
-    };
-    let (r, g, b) = (0.21, 0.52, 0.89);
-    cr.rectangle(x0.min(x1), y0.min(y1), (x1 - x0).abs(), (y1 - y0).abs());
-    cr.set_source_rgba(r, g, b, 0.12);
-    let _ = cr.fill_preserve();
-    cr.set_source_rgba(r, g, b, 0.9);
-    cr.set_line_width(1.0);
-    if x1 < x0 {
-        cr.set_dash(&[5.0, 3.0], 0.0);
-    }
-    let _ = cr.stroke();
-    cr.set_dash(&[], 0.0);
-}
-
 fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
     if !st.grid {
         return;

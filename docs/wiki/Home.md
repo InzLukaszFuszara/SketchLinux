@@ -26,8 +26,8 @@ Download a file from the [releases page](https://github.com/InzLukaszFuszara/Ske
 **AppImage** (runs without installing):
 
 ```bash
-chmod +x SketchLinux-0.3.4-x86_64.AppImage
-./SketchLinux-0.3.4-x86_64.AppImage
+chmod +x SketchLinux-0.3.5-x86_64.AppImage
+./SketchLinux-0.3.5-x86_64.AppImage
 ```
 
 **Windows** (from version 0.3): run `SketchLinux-<version>-x86_64-setup.exe`. It installs for
@@ -45,7 +45,7 @@ environment variable).
 - [[Documents and files]]: opening, saving, autosave and recovering after a crash
 - [[Undo and timeline]]: undo, redo and the parametric timeline
 - [[Sketch planes]]: position, angles, the scale of 100 % and named planes
-- [[Selection]]: clicking, box select, the filter, operators, queries, history and sets
+- [[Selection]]: clicking, the filter, operators, queries, history and sets
 - [[Moving and copying]]: the tool frame, Move, Rotate, Scale, Mirror and Array
 - [[Groups, components and tags]]: the outliner and organising a model
 - [[Simulation in MuJoCo]]: physics properties, joints and the export to MJCF

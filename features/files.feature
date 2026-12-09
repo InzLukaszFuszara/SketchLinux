@@ -42,7 +42,7 @@ Feature: Documents are saved as .skl files
     And the default scale of 100 % should be 1000 mm
     And the scale of 100 % of the active plane should be 1000 mm
     When I migrate the reference file "v0-table.skl" to a new file
-    Then the migrated file should be at format version 5
+    Then the migrated file should be at format version 6
     And the migrated file should open with the same state hash
 
   Scenario: The format version 1 reference file keeps its scales and its plane's place
@@ -89,3 +89,12 @@ Feature: Documents are saved as .skl files
     And "Column" should be closed and keep only what lies below 450 mm and above 550 mm
     And the slice "Column slice" should be closed and reach from (500, 0, 450) to (700, 200, 550)
     And the timeline should list "add_body, set_plane_origin, set_section, set_section, transform"
+
+  Scenario: The format version 6 reference file keeps what Cut out took out of the columns
+    When I open the reference file "v6-cut-out.skl"
+    Then "Column" should be a group holding the bodies "Column" and "Column slice"
+    And "Column" should be closed and keep only what lies below 450 mm and above 550 mm
+    And the slice "Column slice" should be closed and reach from (0, 0, 450) to (200, 200, 550)
+    And "Wall" should be a group holding the bodies "Wall" and "Wall slice"
+    And the slice "Wall slice" should be one open face from (500, 0, 450) to (500, 200, 550)
+    And the timeline should list "add_body, add_body, set_plane_origin, set_section, set_section, cut_out, cut_out"

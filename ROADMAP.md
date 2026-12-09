@@ -636,6 +636,17 @@ Rules:
   are not cut. Stored with the transform (format version 5). The transform gizmo sits at the
   middle of the selection (in the section scope: its centre with the offset along the normal
   clamped into the slab), follows every change of the selection and is hidden without one.
+- **Cut out** — on the Modify tab, *Cut out* takes what lies in the section slab out of the
+  selection as a child object, in one undo step. A body selected whole (or in a selected group)
+  is cut as above, both parts closed `[MATH-15.4]`; selected faces have only their parts in the
+  slab cut out and nothing is closed, and a selected edge or vertex counts for the faces all of
+  whose edges or corners are selected. Where a chosen face is cut on an edge it shares with
+  another face, the new point is put into that face too, so the rest has an opening and no
+  cracks. Each body cut becomes a group of its name, in its place and with its placement and
+  tags, holding the body (its rest) and the slice (*Block slice*), which becomes the selection.
+  With Copy on, the body stays whole. It needs the section in use (the *In section* scope, a
+  section mode, isolation or a switched-on section plane). Stored as a `cut_out` feature
+  (format version 6).
 - **X-ray** uses weighted blended order-independent transparency.
 - **Picking follows what is visible**: clipped elements cannot be picked, so a click in *Cut* or
   *Slab* mode reaches the inside of the object.
@@ -1229,8 +1240,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       frame-time benchmark of every mode on 1 M triangles (target 16.7 ms on a GPU)
 - [x] **Section planes** (slab view: a plane switched on shows only its section slab, both
       sides of it `[MATH-4.1]`, with the section fill; outline export as polylines and SVG;
-      switched on and off in the outliner; export as curves on the plane follows with curves
-      in M4); a new document's slab is one of its unit deep
+      switched on and off in the outliner, also drawn with its own slab while a section mode
+      is on; export as curves on the plane follows with curves in M4); a new document's slab
+      is one of its unit deep
 - [x] **Soft falloff core** `[MATH-8.1]` `[MATH-8.2]`: standard profiles, Euclidean metric in
       the POV frame with ellipsoid radii (the math stays in `sketch-core`; the soft selection
       with its heat map and radius rings was taken out of the window and the scripting API in
@@ -1243,6 +1255,9 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] **Transforms in the section** `[MATH-15.4]`: in the section scope Move, Rotate, Scale and
       Mirror cut the slab out of the selected bodies, closed by flat faces, and move the slice
       as a new object, in one undo step — `section_transforms.feature`
+- [x] **Cut out** on the Modify tab: what lies in the section becomes a child body in a group of
+      the cut body's name, closed for whole bodies and open for faces, edges and vertices; Copy
+      keeps the body whole — `cut_out.feature`
 - [x] **Open groups and component instances** to edit them in place (carried over from M2):
       double-click, Enter in the outliner or the palette opens, Esc or a click outside closes;
       the outside is dimmed and cannot be picked; faces, edges and vertices inside an instance

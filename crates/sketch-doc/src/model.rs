@@ -1026,7 +1026,13 @@ impl DocumentState {
     pub fn shown(&self) -> Shown {
         let mode = self.section.mode.as_str();
         if mode != "off" {
-            let Some(slab) = self.section_slab() else {
+            // A switched-on section plane is drawn with its own slab in the mode.
+            let plane = self
+                .active_section_plane
+                .and_then(|id| self.section_planes.get(&id))
+                .and_then(SectionPlane::view)
+                .map(|(slab, _)| slab);
+            let Some(slab) = plane.or_else(|| self.section_slab()) else {
                 return Shown::Everything;
             };
             return if self.section.isolate || mode == "slab" {

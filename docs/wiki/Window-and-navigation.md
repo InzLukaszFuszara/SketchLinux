@@ -125,7 +125,8 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **X-ray** | The model is see-through; the slab stays solid |
 | **Cut** | Everything above the slab is removed |
 
-**Isolate** next to the depth shows only the slab, whatever the mode.
+**Isolate**, beside **Cut** in the **Section view** group, shows only the slab, whatever the
+mode.
 **Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
 it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
 tab or type it in the Measurements box, for example `4 mm`; a new document's slab is one of
@@ -170,7 +171,10 @@ A **section plane** keeps a cut through the model so you can come back to it. On
 **Plane** tab, and switches it on; it keeps the section slab, centred on the plane and
 reaching half the section depth to either side. While a section plane is on and the section
 mode is **Off**, only what lies in its slab is shown, on both sides of the plane, and both
-cuts are filled with the blue hatched section fill.
+cuts are filled with the blue hatched section fill. With a section mode on (or **Isolate**),
+the view draws the plane's own slab in that mode instead of the slab on the active plane, so
+switching section planes in the outliner always shows the one switched on, with its origin,
+angles and depth.
 
 **Slice into planes** cuts the whole model into section planes in one step, like the slices of
 a scan: parallel to the active plane, one section **Depth** apart and in step with the plane;

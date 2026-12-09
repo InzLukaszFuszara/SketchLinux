@@ -38,8 +38,9 @@ selection elements that vanished.
   connected, grow, shrink, loop, ring, angle, similar), `selection.region` (rect, lasso, touch,
   paint; with no filter the kinds selected, or objects), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
   `selection.set_filter`, `selection.set_sticky`, `selection.set_scope` (`free`: clicks,
-  regions, `all` and `invert` pick only what the view shows; or `in_section`: they pick only
-  what reaches into the section slab, which it isolates), `selection.history`,
+  regions and `all` pick only what the view shows, and coming from `in_section` it turns the
+  section mode and isolation off; or `in_section`: they pick only what reaches into the
+  section slab, which it isolates; `invert` reaches the whole model in either), `selection.history`,
   `selection.undo_step`, `selection.redo_step`, `selection.edit_step`; every pick takes an
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,
@@ -123,13 +124,23 @@ selection elements that vanished.
   slices (new objects named after their body, e.g. *Block slice*) and the bodies wholly in the
   slab, which are what moved and become the selection. With nothing in the slab it fails with
   *Nothing selected reaches into the section*.
+  `transform.cut_out` (`elements`, default: the selection; `copy`) takes what lies in the
+  section slab out of the selected bodies, closed, or of the selected faces, open (a selected
+  edge or vertex counts for the faces all of whose edges or corners are selected). Each body
+  cut becomes a group of its name holding the body and the slice (*Block slice*); with `copy`
+  the body stays whole. It returns `copies` (the slices, which become the selection),
+  `selection` and `revision`. It needs the section in use (the `in_section` scope, a section
+  mode, isolation or a switched-on section plane), else it fails with *Turn on the section to
+  cut out*; with nothing in the slab, with *Nothing selected reaches into the section*.
   `transform.gizmo` (`tool`, default `move`) returns the transform gizmo of the selection:
   `origin` (the middle of the selection), the tool frame's axes `u`, `w`, `n` and its `size`,
   or `null` with nothing selected. `transform.drag_gizmo` (`tool`, `handle` — `u`, `w`, `n` for
   the arrows, `tilt_u`, `tilt_w`, `turn_n` for the rings —, `path` of pointer positions,
   `viewport`, `copy`, `elements`) drags it as the window does and returns the transform result
   with the `kind` it made and the `gizmo` afterwards
-- **View**: `view.section_style`,
+- **View**: `view.section_style`, `view.drawn_section` (the cut the view draws: `mode`,
+  `normal`, and its `bottom` and `top` along the normal in mm; a switched-on section plane's
+  own slab, else the section slab on the active plane),
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),
   `view.select`, `view.screenshot`

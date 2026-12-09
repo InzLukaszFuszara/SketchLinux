@@ -28,7 +28,7 @@ use crate::ops::Operation;
 use crate::polymesh::PolyMesh;
 
 /// The format version written by this build.
-pub const FORMAT_VERSION: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 
 /// Largest uncompressed entry accepted (guards against zip bombs).
 const MAX_ENTRY: u64 = 2 * 1024 * 1024 * 1024;
@@ -225,7 +225,7 @@ type Migration = fn(&mut DocumentFile) -> Result<(), FileError>;
 
 /// Migrations, indexed by the version they upgrade from. Every format change appends a step
 /// here and a golden file to `features/reference/files/` (`v<version>-*.skl`).
-const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5];
+const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6];
 
 /// Version 1 adds the scale of 100 % (ROADMAP §3.1): old files get 100 of their unit (the one
 /// the document shows, after the active timeline), for the document default and every plane.
@@ -298,6 +298,13 @@ fn v3_to_v4(file: &mut DocumentFile) -> Result<(), FileError> {
 /// the features that changed them are dropped from the timeline after the migrations
 /// ([`drop_soft_selection`]).
 fn v4_to_v5(_file: &mut DocumentFile) -> Result<(), FileError> {
+    Ok(())
+}
+
+/// Version 6 adds the *Cut out* feature (`cut_out`, ROADMAP §3.15). Older files hold none, so
+/// nothing changes; the version is raised so that SketchLinux 0.3.4 refuses files with cut-outs
+/// and asks for an update instead of failing on a feature it does not know.
+fn v5_to_v6(_file: &mut DocumentFile) -> Result<(), FileError> {
     Ok(())
 }
 

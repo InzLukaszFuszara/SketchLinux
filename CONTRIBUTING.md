@@ -32,8 +32,9 @@ you commit:
 
 ```bash
 cargo fmt --all --check
+scripts/fetch-mujoco.sh                # once: MuJoCo for the physics tests (BUILDING.md)
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace                 # unit, property and Rust BDD (@core) tests
+cargo test --workspace                 # unit, property, Rust BDD (@core) and physics (@mujoco) tests
 bundle exec rake                       # RuboCop, gem specs, translations, BDD (en + pl), verify:math
 reuse lint
 ```

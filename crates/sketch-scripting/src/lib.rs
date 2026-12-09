@@ -152,6 +152,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.pick",
     "view.select",
     "view.section_style",
+    "view.drawn_section",
     "view.section_outline",
     "view.section_outline_length",
     "view.screenshot",
@@ -175,6 +176,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "transform.scale",
     "transform.mirror",
     "transform.array",
+    "transform.cut_out",
     "transform.gizmo",
     "transform.drag_gizmo",
 ];
@@ -1846,6 +1848,35 @@ impl Host {
                 }
                 self.transform(frame, kind, p)
             }
+            "transform.cut_out" => {
+                // Cut out (ROADMAP §3.15): what lies in the section slab is taken out of the
+                // selected bodies (closed) or faces (open) as child bodies; `copy` keeps them.
+                let elements: Vec<ElementRef> = match p.get("elements") {
+                    Some(_) => param(p, "elements")?,
+                    None => self.document.selection.items().iter().copied().collect(),
+                };
+                if elements.is_empty() {
+                    return Err(self.message_error("Select something to cut out"));
+                }
+                let copy = p.get("copy").and_then(Value::as_bool).unwrap_or(false);
+                let (op, tops) = self
+                    .document
+                    .plan_cut_out(&elements, copy)
+                    .map_err(|e| self.domain(&e))?;
+                let r = self.edit(op, p)?;
+                self.pick(
+                    PickMethod::Elements {
+                        elements: tops.clone(),
+                        how: "transform".into(),
+                    },
+                    &json!({"operator": "replace"}),
+                )?;
+                Ok(json!({
+                    "copies": tops,
+                    "selection": self.document.selection.items(),
+                    "revision": self.report(r)["revision"],
+                }))
+            }
             "transform.gizmo" => {
                 // Where the transform gizmo of the Modify tab sits: the centre of the selection
                 // (or of `elements`), with the tool frame's axes, and its arrows' length.
@@ -2602,10 +2633,20 @@ impl Host {
             "selection.set_scope" => {
                 // In the section scope the slab is isolated (shown alone, in Highlight when no
                 // mode shows it), so that what pointing can reach is all that is drawn. Going
-                // back to the free scope keeps the section as it is.
+                // back from it to the free scope turns the section view off.
                 let text: String = param(p, "scope")?;
                 let scope = sketch_doc::Scope::parse(&text)
                     .ok_or_else(|| invalid_params("scope: free or in_section"))?;
+                if scope == sketch_doc::Scope::Free
+                    && self.document.selection.scope == sketch_doc::Scope::InSection
+                {
+                    let mut section = self.st().section.clone();
+                    section.mode = "off".into();
+                    section.isolate = false;
+                    if section != self.st().section {
+                        self.edit(Operation::SetSection { section }, p)?;
+                    }
+                }
                 if scope == sketch_doc::Scope::InSection {
                     let mut section = self.st().section.clone();
                     if section.mode == "off" {

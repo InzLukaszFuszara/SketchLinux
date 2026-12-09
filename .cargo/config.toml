@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: CC0-1.0
+#
+# The physics tests link the official MuJoCo library that scripts/fetch-mujoco.sh unpacks
+# (only the tests of sketch-doc use it; the program and the gem do not).
+[env]
+MUJOCO_DYNAMIC_LINK_DIR = { value = "target/mujoco/mujoco-3.17.0/lib", relative = true }

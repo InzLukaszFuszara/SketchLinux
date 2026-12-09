@@ -41,6 +41,22 @@ Then("no section plane should be active") do
   expect(doc.active_section_plane).to be_nil
 end
 
+Then("the view should draw the slab from {float} mm to {float} mm in the mode {string}") do |lo, hi, mode|
+  drawn = doc.view.drawn_section
+  expect(drawn["mode"]).to eq(mode)
+  expect(drawn["normal"]).to be_close_to_vector([0, 0, 1], 1e-9)
+  expect(drawn["bottom"]).to be_within(1e-9).of(lo)
+  expect(drawn["top"]).to be_within(1e-9).of(hi)
+end
+
+Then("the view should draw the slab of the sketch plane in the mode {string}") do |mode|
+  drawn = doc.view.drawn_section
+  slab = doc.view.slab.state
+  expect(drawn["mode"]).to eq(mode)
+  expect(drawn["bottom"]).to be_within(1e-9).of(slab["reference"][2] - (slab["depth"] / 2.0))
+  expect(drawn["top"]).to be_within(1e-9).of(slab["reference"][2] + (slab["depth"] / 2.0))
+end
+
 When("I move the section plane {string} to height {float} mm") do |name, h|
   section_plane(name).origin = [0, 0, h]
 end
