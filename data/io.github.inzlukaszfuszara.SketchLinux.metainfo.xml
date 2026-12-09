@@ -31,6 +31,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.3.1" date="2026-12-09" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.1</url>
+      <description>
+        <p>Planes and sections made simpler, and fixes (milestone M3):</p>
+        <ul>
+          <li>The plane is placed in the document's unit, turned by angles and given a size</li>
+          <li>The section slab is centred on the active plane and drawn as a band</li>
+          <li>The soft selection follows the plane; picks can be kept in the section</li>
+          <li>A new document starts in the unit chosen last</li>
+          <li>Clicks select faces, edges and vertices under the pointer</li>
+          <li>The outliner selects rows; discarding recovered work sticks</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-08" type="development">
       <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.0</url>
       <description>

@@ -11,7 +11,8 @@ groups, components, bodies, planes, tags and selection sets.
 
 - **Search**: type in the field at the top to show only the rows whose names match.
 - **Selection** works both ways: select rows to select those objects in the 3D view, and
-  objects you select in the view are highlighted in the outliner.
+  objects you select in the view are highlighted in the outliner. A click selects a row, so
+  you can click from row to row; **Enter** or a double click opens a group or component.
 - **F2** renames the chosen row.
 - **Space** shows or hides a tag.
 - **Delete** deletes the chosen objects. Like every edit, this can be undone with Ctrl+Z.

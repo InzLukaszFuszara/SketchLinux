@@ -8,7 +8,7 @@ writes (version 2 was written by its development builds, version 1 was written b
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 2, generator: "SketchLinux 0.3.1")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 3, generator: "SketchLinux 0.3.1")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |
@@ -33,7 +33,7 @@ DocumentFile(
         section: Section(mode: "off", depth: 16.0),   // the slab lies on the active plane
         pov_scale: 100.0,       // default scale of 100 % (mm) for new planes and tool frames
         soft: Some(SoftSelection(centre: (20.0, 0.0, 50.0), r_in: 10.0, r_out: 30.0,
-            profile: Smoothstep, pov: (0.0, 0.0, 0.0), radii: (1.0, 1.0, 1.0))),
+            profile: Smoothstep, radii: (1.0, 1.0, 1.0))),   // along the active plane
         section_planes: {       // saved cuts; left out when there are none
             Id(120): SectionPlane(name: "Middle", origin: (0.0, 0.0, 50.0),
                 pov: (0.0, 0.0, 0.0), scale: 100.0),

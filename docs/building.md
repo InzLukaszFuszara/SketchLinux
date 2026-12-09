@@ -133,11 +133,11 @@ a localised `message` and the English `data.message_id`.
 
 | Variable | Effect |
 |---|---|
-| `SKETCHLINUX_SAMPLE=torus` | open a sample (vase, torus, cylinder, box) |
+| `SKETCHLINUX_SAMPLE=torus` | open a built-in test document (vase, torus, cylinder, box) |
 | `SKETCHLINUX_VIEW="Top Front"` | start in a navigation-cube view |
-| `SKETCHLINUX_TAB=plane` | ribbon tab (view, plane, section, select) |
-| `SKETCHLINUX_PANEL=outliner` | side panel page (properties, outliner, history) |
-| `SKETCHLINUX_SECTION_MODE`, `SKETCHLINUX_UNIT`, `SKETCHLINUX_PLANE` | section mode, unit, plane vector |
+| `SKETCHLINUX_TAB=plane` | ribbon tab (view, plane, section, select, modify) |
+| `SKETCHLINUX_PANEL=outliner` | side panel page (properties, outliner, history, library) |
+| `SKETCHLINUX_SECTION_MODE`, `SKETCHLINUX_UNIT`, `SKETCHLINUX_PLANE` | section mode, unit, plane as typed in the Measurements box (`0; 0; 100`, `origin 0; 0; 1 cm`, `angles 90; 0; 0`, `100 % = 2 m`) |
 | `SKETCHLINUX_THEME=dark` | light, dark or system style |
 | `SKETCHLINUX_SIZE=560x800` | window size |
 | `SKETCHLINUX_ACTION=win.preferences` | run window actions after start, comma-separated (e.g. `win.select-all,win.parametric`) |
