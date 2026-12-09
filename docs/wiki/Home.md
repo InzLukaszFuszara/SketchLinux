@@ -15,7 +15,7 @@ print it. It is a native GNOME application, rendered with Vulkan and scriptable 
 > describe what the current version can do. A feature that is not released yet is marked with
 > the version it arrives in.
 
-![SketchLinux with a table document, the outliner and the parametric timeline](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-table-timeline-outliner-en.png)
+![SketchLinux with a table document, the outliner and the parametric timeline](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-table-timeline-outliner-en.png)
 
 ## Install
 

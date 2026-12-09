@@ -29,17 +29,19 @@ with Vulkan and scriptable in Ruby.
 > verification suites run in CI. Plan and normative mathematics: **[ROADMAP.md](ROADMAP.md)**;
 > executable scenarios: [`features/`](features/).
 
-![A table document with its outliner and the parametric timeline](design/screenshots/m2-table-timeline-outliner-en.png)
+![A table document with its outliner and the parametric timeline](design/screenshots/m3-table-timeline-outliner-en.png)
 
-![The Select tab, the selection history and the query dialog, in Polish](design/screenshots/m2-select-history-query-pl.png)
+![The Select tab, the selection history and the query dialog, dark style, in Polish](design/screenshots/m3-dark-select-query-pl.png)
 
-![SketchLinux with the ribbon, the navigation cube and the inspector](design/screenshots/m1-shell-en.png)
+![SketchLinux with the ribbon, the navigation cube and the inspector](design/screenshots/m3-shell-en.png)
 
-![The dark theme with the command palette, in Polish](design/screenshots/m1-dark-palette-pl.png)
+![The dark theme with the command palette, in Polish](design/screenshots/m3-dark-palette-pl.png)
 
-![Section display modes: Off, Highlight, X-ray, Cut, Slab](design/screenshots/m3-section-modes.png)
+![Section display modes: Off, Highlight, X-ray, Cut, and Isolate](design/screenshots/m3-section-modes.png)
 
-![The Plane tab with the scale of 100 % and its metre presets, dark style, in Polish](design/screenshots/m3-dark-scale-presets-pl.png)
+![The Plane tab with position, angles and the plane gizmo, dark style, in Polish](design/screenshots/m3-dark-plane-pl.png)
+
+![Cut out on the Modify tab: the slices of two columns in the section](design/screenshots/m3-cut-out-en.png)
 
 ## How it works
 
@@ -54,13 +56,11 @@ with Vulkan and scriptable in Ruby.
 
 ## Features (planned)
 
-- **Percent planes** — the floor plan is the default; the plane's origin is typed in
-  percentages of the scale of 100 % (`0; 0; 100` → 100 mm up when 100 % = 100 mm) and the plane
-  is turned by angles about the world axes (`90; 0; 0` → Front plane). Type them on the
-  keyboard in the ribbon or the Measurements box. Set what length **100 %** stands for
-  (`100 % = 2 m`), and percentage offsets also give vectors, distances and coordinates in the
-  tilted frame.
-- **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section, Select tabs).
+- **Planes by position and angles** — the floor plan is the default; the plane's origin is
+  typed as lengths in any unit (or in percent of the scale of 100 %: `0; 0; 100` → 100 mm up
+  when 100 % = 100 mm) and the plane is turned by angles about the world axes (`90; 0; 0` →
+  Front plane), in degrees or radians. Type them in the ribbon or the Measurements box.
+- **Ribbon** with UTF-8 symbol buttons, captions and tooltips (View, Plane, Section, Select and Modify tabs).
 - **Zoom in and out** towards the cursor (wheel) or the view centre (`+`/`−`, ribbon), zoom extents.
 - **Metric and US units** — mm, cm, m, in, ft; type lengths in any unit (`2,5 cm`, `3' 6"`,
   `1 1/2 in`), shown in your unit with a decimal comma in Polish.
@@ -71,8 +71,9 @@ with Vulkan and scriptable in Ruby.
   deviation report.
 - **3D object in the main window** — orbit it on a **quaternion trackball** around the point under
   the cursor (no gimbal lock), navigation cube with smooth slerp transitions, turntable option.
-- **Section display modes** — Off, Highlight, X-ray, Cut, Slab: the slab's inside and the
-  operation in progress are **highlighted within the object**, with section outlines and caps.
+- **Section display modes** — Off, Highlight, X-ray, Cut and Isolate: the slab's inside and the
+  operation in progress are **highlighted within the object**, with section outlines and caps;
+  section planes and slicing the model into them; **Cut out** of what lies in the section.
 - **One selection model everywhere** — window/crossing, lasso, paint, query, **section slabs with
   depth**; the selection is kept while rotating slabs, views, tools and planes; editable history,
   own undo, live selection sets.
@@ -106,7 +107,7 @@ with a Vulkan driver.
 ```bash
 # run a release from https://github.com/InzLukaszFuszara/SketchLinux/releases
 # (LANGUAGE=pl or LANGUAGE=en forces the UI language)
-chmod +x SketchLinux-0.1.0-x86_64.AppImage && ./SketchLinux-0.1.0-x86_64.AppImage   # AppImage
+chmod +x SketchLinux-0.3.5-x86_64.AppImage && ./SketchLinux-0.3.5-x86_64.AppImage   # AppImage
 # Windows: run SketchLinux-<version>-x86_64-setup.exe
 gem install sketchlinux-0.1.0-x86_64-linux.gem                     # Ruby scripting gem
 

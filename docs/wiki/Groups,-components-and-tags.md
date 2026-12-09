@@ -7,7 +7,7 @@
 The **Outliner** page of the side panel (F9) shows everything in the document as a tree:
 groups, components, bodies, planes, tags and selection sets.
 
-![The outliner in the dark style, in Polish](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-dark-outliner-pl.png)
+![The outliner in the dark style, in Polish](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-dark-outliner-pl.png)
 
 - **Groups are folded**: click the arrow on the left of a group, or press **Right** and
   **Left** on its row, to show or hide what is inside. A group opens by itself when you select
@@ -77,7 +77,7 @@ The **Library** page of the side panel holds ready parts: 100 parts in seven cat
 (Furniture, Kitchen, Food, Household, Garden and nature, Vehicles, Buildings and street) that
 come with SketchLinux, and the parts in your own folders.
 
-![The Library page of the side panel](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-library-en-light.png)
+![The Library page of the side panel](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-library-en.png)
 
 - **Find a part**: type in the field at the top. Names and categories are found in English and
   in the language of the interface. The drop-down shows one category, or only your folders.

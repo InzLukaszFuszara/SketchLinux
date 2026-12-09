@@ -1,6 +1,6 @@
 # Window and navigation
 
-![The window with the ribbon, the navigation cube and the inspector](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m1-shell-en.png)
+![The window with the ribbon, the navigation cube and the inspector](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-shell-en.png)
 
 ## The window
 
@@ -126,7 +126,7 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **Cut** | Everything above the slab is removed |
 
 **Isolate**, beside **Cut** in the **Section view** group, shows only the slab, whatever the
-mode.
+mode; with the section **Off** it turns on **Highlight**, so that the slab is shown.
 **Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
 it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
 tab or type it in the Measurements box, for example `4 mm`; a new document's slab is one of
@@ -193,7 +193,7 @@ plane, where it cuts the model, as polylines or as an SVG drawing in millimetres
 
 ![Two section planes in the outliner; the tilted one cuts the cylinder](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-planes-en.png)
 
-![The section modes Off, Highlight, X-ray, Cut and Slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
+![The section modes Off, Highlight, X-ray and Cut, and Isolate](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-modes.png)
 
 ## Appearance and preferences
 

@@ -4,7 +4,7 @@ The **Modify** tab holds the tools that move, turn, scale, mirror and copy what 
 selected, and the **tool frame** they work in. Every tool works on whatever you selected:
 whole objects, faces, edges or vertices (see [[Selection]]).
 
-![The Modify tab with the tool frame taken from a sloping face, a mirrored copy and a row of copies](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-tool-frame-en.png)
+![The Modify tab with the tool frame, the gizmo on the selected box, a mirrored copy and a row of copies](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-tool-frame-en.png)
 
 ## The tool frame
 
@@ -109,6 +109,8 @@ component, and component instances are not cut. In the **Anywhere** scope the to
 selection as before.
 
 ### Cutting out what lies in the section
+
+![Cut out: the middle of a column taken out whole and closed, and a band of one side of a second column cut out open; each column is now a group](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-cut-out-en.png)
 
 **Cut out** (✂) on the Modify tab takes what lies in the section slab out of the selection and
 makes it an object of its own. It works while the section is in use: with the selection

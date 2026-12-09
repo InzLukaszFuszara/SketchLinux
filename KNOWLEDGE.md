@@ -138,7 +138,7 @@ Remove msgids that are no longer used, or `i18n:check` / reviewers will flag the
 - File format version 6 (0.3.5: `cut_out` features; 5 = 0.3.4, 4 = 0.3.2). A released
   version's format is frozen: new saved data needs the next version.
 - Section: the slab lies on the active plane; modes Off, Highlight, X-ray, Cut + *Isolate*
-  (internally `SectionMode::Slab`); a switched-on section plane draws its own slab
+  (internally `SectionMode::Slab`; isolating with Off turns on Highlight); a switched-on section plane draws its own slab
   (`view.drawn_section`). `section_in_use()` = scope In section, a mode, Isolate or a plane.
 - Selection scope: Anywhere reaches what the view shows and turns the section view off;
   In section isolates the slab; Invert reaches the whole model. No box select in the window.

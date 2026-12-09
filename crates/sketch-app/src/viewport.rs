@@ -2213,7 +2213,7 @@ fn draw_axis_letters(st: &ViewState, cr: &gtk::cairo::Context, w: f64, h: f64) {
 
 /// Shows the slab (the Highlight mode) when no section mode shows it: moving or picking with
 /// an invisible slab would show nothing.
-fn show_slab(s: &mut Section) {
+pub(crate) fn show_slab(s: &mut Section) {
     if SectionMode::effective(&s.mode, s.isolate) == SectionMode::Off {
         s.mode = SectionMode::Highlight.name().to_lowercase();
     }

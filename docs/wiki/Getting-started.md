@@ -14,19 +14,20 @@ opens the **Library** page of the side panel, from which you drag ready-made par
 view (the same page opens with **Library** on the **View** tab). **Start on the empty floor
 plan** hides the empty view.
 
-![The empty document with the component library](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m1-empty-state-en.png)
+![The empty document with the component library](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-empty-state-en.png)
 
 ## 2. The parts of the window
 
 - The **header bar** at the top has the undo and redo buttons, the document name and the main
   menu (☰).
-- The **ribbon** below it has the tabs **View**, **Plane**, **Section** and **Select**. Each
+- The **ribbon** below it has the tabs **View**, **Plane**, **Section**, **Select** and
+  **Modify**. Each
   button shows a symbol and a caption; hover over it to see what it does and its shortcut.
-- The **context bar** under the ribbon shows the **Measurements** box, where you type values.
+- The **Measurements** box in the bar at the bottom is where you type values.
 - The **3D view** fills the middle. The **navigation cube** sits in its top-right corner.
-- The **side panel** on the right has three pages: **Properties** (the inspector),
-  **Outliner** and **History**. Show or hide it with F9.
-- The **status bar** at the bottom summarises the selection.
+- The **side panel** on the right has four pages: **Properties** (the inspector),
+  **Outliner**, **History** and **Library**. Show or hide it with F9.
+- The **status bar** beside it summarises the selection, the plane and the tool frame.
 
 More in [[Window and navigation]].
 
@@ -45,7 +46,8 @@ More in [[Window and navigation]].
 - **Shift + click** adds to the selection, **Ctrl + click** toggles an element.
 - On the **Select** tab, the filter buttons **Vertices**, **Edges**, **Faces** and
   **Objects** choose what clicks can pick.
-- Press **B** and drag a rectangle to select many elements at once.
+- **All** (Ctrl+A) selects everything the filter allows, **Invert** (Ctrl+I) everything that
+  is not selected.
 
 The **Properties** page of the side panel shows what you selected: lengths, areas and normals.
 More in [[Selection]].

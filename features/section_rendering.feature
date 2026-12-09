@@ -25,6 +25,15 @@ Feature: Section display modes highlight operations inside the object
       | slab      | hidden      | highlighted | hidden      |
 
   @undoable
+  Scenario: Isolating with the section off shows the slab alone in Highlight
+    Given the section display mode is "off"
+    When I isolate the slab
+    Then the section should be shown in the mode "highlight"
+    And faces above the slab should be drawn hidden
+    And faces inside the slab should be drawn highlighted
+    And faces below the slab should be drawn hidden
+
+  @undoable
   Scenario: The section outline follows the cut
     When I choose the section display mode "slab"
     Then the section outline should consist of 2 closed polylines

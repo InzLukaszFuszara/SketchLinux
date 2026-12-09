@@ -1107,6 +1107,11 @@ impl Host {
         }
         if let Some(i) = p.get("isolate").and_then(Value::as_bool) {
             section.isolate = i;
+            // Isolating shows the slab alone, so a section that is off is shown in Highlight,
+            // as the window and the section scope do.
+            if i && section.mode == "off" {
+                section.mode = "highlight".into();
+            }
         }
         Ok(section)
     }

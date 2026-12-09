@@ -4,7 +4,7 @@ SketchLinux has **one selection** for the 3D view, the outliner and scripts. Wha
 select in one place is selected everywhere. Most commands act on the selection, and most of
 the selection tools are on the **Select** tab of the ribbon (Alt+L).
 
-![The Select tab, the selection history and a query, in the dark style](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-dark-select-history-en.png)
+![The Select tab with Faces on, a clicked face inverted and the two steps in the selection history](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-select-history-en.png)
 
 ## Clicking
 
