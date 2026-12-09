@@ -164,3 +164,13 @@ Then("the selected points should not all lie in the slab") do
   expect(selected_points).not_to be_empty
   expect(doc.selection.items - points_in_slab).not_to be_empty
 end
+
+When("I select all points the scope reaches") do
+  doc.selection.filter = [:vertex]
+  doc.selection.all
+end
+
+Then("exactly the points outside the slab should be selected") do
+  inside = points_in_slab
+  expect(doc.selection.items).to match_array(cylinder_points.keys - inside)
+end

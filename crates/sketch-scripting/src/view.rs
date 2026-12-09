@@ -239,6 +239,10 @@ impl View {
                 frame: self.soft_frame?,
                 radii: [s.r_in, s.r_out],
                 axes: s.radii,
+                section: (self.mode() != SectionMode::Off)
+                    .then_some(self.plane)
+                    .flatten()
+                    .map(|plane| plane.origin),
             })
         });
         scene

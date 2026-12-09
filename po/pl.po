@@ -2223,3 +2223,24 @@ msgstr "Położenie początku płaszczyzny w aktywnej jednostce albo 50 % skali 
 
 msgid "Move the origin to the typed position"
 msgstr "Przesuń początek do wpisanego położenia"
+
+msgid "Delete the selected vertices, edges, faces and objects (Delete)"
+msgstr "Usuń zaznaczone wierzchołki, krawędzie, ściany i obiekty (Delete)"
+
+msgid "Hide the contents"
+msgstr "Ukryj zawartość"
+
+msgid "Show the contents"
+msgstr "Pokaż zawartość"
+
+msgid "Move the selection along"
+msgstr "Przesuń zaznaczenie wzdłuż"
+
+msgid "Rotate the selection about"
+msgstr "Obróć zaznaczenie wokół"
+
+msgid "Scale the selection along"
+msgstr "Skaluj zaznaczenie wzdłuż"
+
+msgid "Turn about the normal"
+msgstr "Obróć wokół normalnej"

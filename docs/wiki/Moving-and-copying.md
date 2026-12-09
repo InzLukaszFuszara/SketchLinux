@@ -42,6 +42,25 @@ On the Modify tab the **Measurements** box also sets the frame:
 
 ## Move, Rotate, Scale, Mirror and Array
 
+### With the gizmo
+
+With **Move**, **Rotate** or **Scale** on and something selected, the gizmo sits at the
+middle of the selection and stays there while you change it. Its arrows and rings point along
+the tool frame's axes U, W and N.
+
+- Hover over an arrow or a ring: it lights up in amber, so you see what a drag will take.
+- Drag an **arrow** to move the selection along that axis. With **Scale** on, dragging an
+  arrow scales the selection along that axis: dragging by the arrow's length doubles it.
+- Drag a **ring** to rotate the selection about that axis. The ring about N is drawn too.
+- **Right-click** an arrow or a ring to type the amount: a length (`10 mm`, `2 cm`), an angle
+  in degrees, or a scale factor. Press Enter to apply it, Escape to cancel. A value that cannot
+  be read is marked red.
+- With **Copy** on, a drag transforms a copy and the copy becomes the selection.
+
+Each drag, and each typed amount, is one step of undo.
+
+### With typed values
+
 Select something, press a tool on the Modify tab and type the amount in the **Measurements**
 box, then press Enter. Lengths without a unit are in the document unit; percent is of the
 frame's scale of 100 %.

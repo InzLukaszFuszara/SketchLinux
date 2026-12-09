@@ -847,6 +847,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)",
             "select-query",
         ),
+        (
+            "✕",
+            "Delete",
+            "Delete the selected vertices, edges, faces and objects (Delete)",
+            "delete",
+        ),
     ] {
         let b = ribbon_button(icon, &t(label), &t(tip));
         b.set_action_name(Some(&format!("win.{action}")));

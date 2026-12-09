@@ -2212,3 +2212,24 @@ msgstr ""
 
 msgid "Move the origin to the typed position"
 msgstr ""
+
+msgid "Delete the selected vertices, edges, faces and objects (Delete)"
+msgstr ""
+
+msgid "Hide the contents"
+msgstr ""
+
+msgid "Show the contents"
+msgstr ""
+
+msgid "Move the selection along"
+msgstr ""
+
+msgid "Rotate the selection about"
+msgstr ""
+
+msgid "Scale the selection along"
+msgstr ""
+
+msgid "Turn about the normal"
+msgstr ""

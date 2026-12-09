@@ -158,6 +158,74 @@ pub enum TransformKind {
 }
 
 impl TransformKind {
+    /// What a drag on the transform gizmo does with the tool `tool` (ROADMAP §3.13): rings
+    /// rotate about their axis by the ring angle (`[MATH-3.3]`); arrows move along their axis by
+    /// the drag distance (`[MATH-3.2]`), or with the Scale tool scale along it so that the
+    /// arrow's tip follows the pointer (`[MATH-3.4]`). `frame` is the gizmo's frame, `size` its
+    /// arrows' length. `None` while the rays give no answer, and for tools without a gizmo.
+    pub fn from_gizmo(
+        tool: &str,
+        frame: &sketch_core::Frame,
+        size: f64,
+        handle: sketch_core::construction::GizmoHandle,
+        press: sketch_core::construction::Ray,
+        now: sketch_core::construction::Ray,
+    ) -> Option<Self> {
+        use sketch_core::construction as c;
+        if !matches!(tool, "move" | "rotate" | "scale") {
+            return None;
+        }
+        let value = if handle.is_ring() {
+            c::ring_angle(frame.origin, handle.axis(frame), press, now)?
+        } else {
+            let d = c::arrow_distance(frame, handle, press, now)?;
+            if tool == "scale" {
+                c::arrow_scale_factor(size, d)?
+            } else {
+                d
+            }
+        };
+        Self::from_gizmo_value(tool, handle, value)
+    }
+
+    /// The transform a value typed on a gizmo handle makes: degrees about a ring's axis, a
+    /// length along an arrow, or with the Scale tool a factor along it.
+    pub fn from_gizmo_value(
+        tool: &str,
+        handle: sketch_core::construction::GizmoHandle,
+        value: f64,
+    ) -> Option<Self> {
+        use sketch_core::construction::GizmoHandle as H;
+        if !value.is_finite() || !matches!(tool, "move" | "rotate" | "scale") {
+            return None;
+        }
+        let axis = match handle {
+            H::U | H::TiltU => Axis::U,
+            H::W | H::TiltW => Axis::W,
+            H::N | H::TurnN => Axis::N,
+        };
+        let along = match axis {
+            Axis::U => DVec3::X,
+            Axis::W => DVec3::Y,
+            Axis::N => DVec3::Z,
+        };
+        Some(if handle.is_ring() {
+            TransformKind::Rotate {
+                axis,
+                degrees: value,
+            }
+        } else if tool == "scale" {
+            if value <= 0.0 {
+                return None;
+            }
+            TransformKind::Scale {
+                factors: DVec3::ONE + along * (value - 1.0),
+            }
+        } else {
+            TransformKind::Move { by: along * value }
+        })
+    }
+
     /// Parses what is typed in the Measurements box for a transform tool (`move`, `rotate`,
     /// `scale`, `mirror`, `array`) in `frame`; lengths without a unit are in `unit`, percent is
     /// of the frame's scale. On failure, the English message id of the expected form.
@@ -851,6 +919,9 @@ impl Operation {
             }
             Operation::Delete { elements } => {
                 let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                // Objects there before: an element of one deleted earlier in this list (a
+                // group and its members, an object and its faces) goes with it.
+                let existed: BTreeSet<Id> = st.objects.keys().copied().collect();
                 for e in elements {
                     if let ElementRef::Plane(id) = *e {
                         if id == FLOOR_PLAN {
@@ -861,6 +932,13 @@ impl Operation {
                             st.active_plane = FLOOR_PLAN;
                         }
                         lineage.removed.push(*e);
+                        continue;
+                    }
+                    let owner = match *e {
+                        ElementRef::Object(id) => Some(id),
+                        other => other.body(),
+                    };
+                    if owner.is_some_and(|o| existed.contains(&o) && !st.objects.contains_key(&o)) {
                         continue;
                     }
                     check_editable(st, e)?;

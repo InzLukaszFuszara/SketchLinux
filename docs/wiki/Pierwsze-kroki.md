@@ -102,7 +102,12 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   środku, a `[` i `]` przesuwają płaszczyznę razem z warstwą przez model.
 - Karta **Modyfikuj**: wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**, **Odbij**,
   **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
-  **Kopia** przekształca kopię zamiast oryginału. Więcej: [[Moving and copying]].
+  **Kopia** przekształca kopię zamiast oryginału. Można też przeciągać strzałki i okręgi
+  gizma, które stoi w środku zaznaczenia: oś pod kursorem podświetla się na bursztynowo, a
+  kliknięcie prawym przyciskiem pozwala wpisać wartość z klawiatury. Więcej:
+  [[Moving and copying]].
+- **Usuń** na kartach **Zaznacz** i **Modyfikuj** (albo klawisz Delete) usuwa zaznaczone
+  wierzchołki, krawędzie, ściany i obiekty.
 - Dwukrotne kliknięcie grupy albo komponentu otwiera go do edycji; Esc zamyka.
 
 ## Dokumenty, cofanie i oś czasu
@@ -116,6 +121,7 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   wycofać model do miejsca po niej, wyłączyć ją albo usunąć.
 - Strona **Struktura** pokazuje grupy, komponenty, bryły, tagi i zestawy zaznaczenia.
   Kliknięcie zaznacza wiersz, a Enter albo dwukrotne kliknięcie otwiera grupę lub komponent.
+  Strzałka po lewej stronie grupy rozwija ją i zwija.
   F2 zmienia nazwę, Spacja pokazuje lub ukrywa tag, Delete usuwa.
 - Strona **Biblioteka** zawiera 100 gotowych części (licencja CC BY-SA 4.0) i części z Twoich
   folderów. Przeciągnij część do widoku 3D, a stanie na aktywnej płaszczyźnie; Enter wstawia ją

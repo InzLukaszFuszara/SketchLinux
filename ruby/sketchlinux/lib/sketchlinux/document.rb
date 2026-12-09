@@ -574,6 +574,17 @@ module SketchLinux
     # would hold, e.g. typed(:move, "0; 0; 50 mm"), typed(:rotate, "u 45"), typed(:array, "6; 360°").
     def typed(tool, text, **options) = call("transform.#{tool}", { text: text }, options)
 
+    # Where the transform gizmo of the Modify tab sits: Hash with "origin" (the centre of the
+    # selection), the axes "u", "w", "n" and the arrows' "size" (mm).
+    def gizmo(**options) = call("transform.gizmo", {}, options)
+
+    # Drags a handle of the transform gizmo (:u, :w, :n arrows; :tilt_u, :tilt_w, :turn_n rings)
+    # along `path` ([x, y] pixels in `viewport`) with `tool` (:move, :rotate or :scale), as in
+    # the window: arrows move (or scale), rings rotate. One undo step.
+    def drag_gizmo(tool, handle, path, viewport: [800, 600], **options)
+      call("transform.drag_gizmo", { tool: tool.to_s, handle: handle.to_s, path: path, viewport: viewport }, options)
+    end
+
     private
 
     def call(method, params, options)

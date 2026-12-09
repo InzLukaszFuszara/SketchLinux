@@ -222,3 +222,27 @@ end
 Then("the soft selection should have outer radius {float} mm") do |r|
   expect(soft.r_out).to be_within(1e-9).of(r)
 end
+
+# The ring the program draws, against [MATH-8.3] by the oracle on the active plane.
+def soft_ring(which) = soft.rings[which == "inner" ? 0 : 1]
+
+Then("the {word} ring should be drawn about {vector} where the falloff cuts the plane") do |which, centre|
+  state = soft.state
+  r = state[which == "inner" ? "r_in" : "r_out"]
+  plane_point = doc.active_plane.origin
+  expected = Oracle::Falloff.ring_in_plane(state["centre"], soft_axes(state), state["radii"], r, plane_point)
+  ring = soft_ring(which)
+  expect(ring["centre"]).to be_close_to_vector(centre, 1e-9)
+  expect(ring["centre"]).to be_close_to_vector(expected[0].map(&:to_f), 1e-9)
+  expect(ring["radius"]).to be_within(1e-9).of(expected[1].to_f)
+end
+
+Then("the {word} ring should be drawn about {vector} with radius {float} mm") do |which, centre, radius|
+  ring = soft_ring(which)
+  expect(ring["centre"]).to be_close_to_vector(centre, 1e-9)
+  expect(ring["radius"]).to be_within(1e-9).of(radius)
+end
+
+Then("the {word} ring should not be drawn, for the plane only touches it") do |which|
+  expect(soft_ring(which)).to be_nil
+end

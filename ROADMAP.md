@@ -215,6 +215,20 @@ ring about unit a through o:   xᵢ = rᵢ ∩ {(x − o)·a = 0},  vᵢ = xᵢ 
                                θ = atan2(a·(v₀ × v₁), v₀·v₁),   m' = rot(a, θ) m             [MATH-3.3]
 ```
 
+**Transform gizmo.** With Move, Rotate or Scale chosen on the Modify tab and something
+selected, the same gizmo sits at the centre of the selection with the tool frame's axes, and a
+third ring turns about `N`. Dragging transforms the selection live, as one undo step: an arrow
+moves it by `Δt = t_now − t_press` along its axis (`[MATH-3.2]`), a ring rotates it about its
+axis through the centre by `θ` (`[MATH-3.3]`), and with Scale an arrow of length `g` scales
+along its axis about the centre so that its tip follows the pointer:
+
+```
+k = max((g + Δt) / g, 0.01)                                                            [MATH-3.4]
+```
+
+The handle under the pointer is highlighted; a right click on it asks for the value instead (a
+length, a factor or an angle).
+
 From the keyboard, `Shift+←/→` and `Shift+↑/↓` move the origin along `U` and `W`, and
 `Shift+Page Up/Down` along `N`, by 10 % of the scale of 100 %; the percentages can be typed.
 
@@ -358,6 +372,14 @@ dᵢ  = ‖ Rᵀ (xᵢ − c) ‖_A        (A = optional ellipsoid radii)       
 τᵢ  = clamp((dᵢ − r_in) / (r_out − r_in), 0, 1)
 wᵢ  = 1 − f(τᵢ)                 (f(0) = 0, f(1) = 1)                       [MATH-8.1]
 xᵢ' = xᵢ + wᵢ · R · Δ
+```
+
+While a section is shown the radius rings are drawn where the falloff cuts the active plane
+through `p`, not through the centre:
+
+```
+h  = (p − c) · N ,   ρ² = r² − (h / a_n)²
+ring: (x_u / a_u)² + (x_w / a_w)² = ρ²  about  c + h·N   (none when ρ² ≤ 0)   [MATH-8.3]
 ```
 
 Inside `r_in` the weight is exactly 1 — **sharp, full strength in the centre**; towards `r_out`

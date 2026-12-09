@@ -16,6 +16,7 @@ use gtk::{gdk, glib};
 use sketch_core::camera::{DragStart, look_at_plane_from, slerp, view_transition_ms};
 use sketch_core::construction::{
     GizmoChange, GizmoHandle, Ray, gizmo_drag, gizmo_handle_at, gizmo_shapes, gizmo_size,
+    transform_gizmo_shapes,
 };
 use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
 use sketch_doc::{
@@ -31,6 +32,18 @@ use sketch_render::{
 const DRAG_THRESHOLD: f64 = 3.0;
 /// Pick radius for hover and clicks (pixels).
 const PICK_RADIUS: u32 = 6;
+
+/// A drag on the transform gizmo (Modify tab): the handle, the gizmo's frame and the pointer
+/// ray at the press, what is transformed, and whether a step is applied for the preview.
+#[derive(Debug, Clone)]
+struct TransformDrag {
+    handle: GizmoHandle,
+    frame: Frame,
+    press: Ray,
+    elements: Vec<ElementRef>,
+    applied: bool,
+    copies: Vec<ElementRef>,
+}
 
 /// An active pointer drag.
 #[derive(Clone, Copy)]
@@ -106,6 +119,12 @@ pub struct ViewState {
     pub pick_origin: bool,
     /// The gizmo handle being dragged, with the plane's frame and the pointer ray at the press.
     gizmo_drag: Option<(GizmoHandle, Frame, Ray)>,
+    /// A drag on the transform gizmo, previewed by applying it (and undoing the previous step).
+    transform_drag: Option<TransformDrag>,
+    /// The gizmo handle under the pointer, drawn highlighted.
+    pub gizmo_hover: Option<GizmoHandle>,
+    /// Transforms keep the original and change a copy (the Copy toggle of the Modify tab).
+    pub copy: bool,
     /// Weighted points of the soft selection (world position, weight).
     pub soft_points: Vec<(DVec3, f64)>,
     /// Draw the soft selection's heat map and radius rings.
@@ -483,8 +502,133 @@ impl ViewState {
         Ok(())
     }
 
+    /// The transform gizmo (ROADMAP §3.13): with Move, Rotate or Scale chosen on the Modify tab
+    /// and something selected, the gizmo sits at the centre of the selection, with the tool
+    /// frame's axes, and dragging it transforms the selection.
+    pub fn transform_gizmo(&self) -> Option<Frame> {
+        if !(self.frame_gizmo && matches!(self.tool.as_str(), "move" | "rotate" | "scale")) {
+            return None;
+        }
+        if let Some(d) = &self.transform_drag {
+            // While dragging, the gizmo follows what it moves; it stays where it was pressed
+            // while turning or scaling.
+            return Some(match self.selection_centre() {
+                Some(c) if !d.handle.is_ring() && self.tool == "move" => Frame {
+                    origin: c,
+                    ..d.frame
+                },
+                _ => d.frame,
+            });
+        }
+        let centre = self.selection_centre()?;
+        let frame = self.doc.state().tool_frame().frame()?;
+        Some(Frame {
+            origin: centre,
+            ..frame
+        })
+    }
+
+    /// Previews a drag on the transform gizmo: the previous preview step is undone and `kind`
+    /// applied to what was selected at the press, in the tool frame moved to the gizmo.
+    fn preview_transform(&mut self, kind: Option<TransformKind>) -> Result<(), DocError> {
+        let Some(mut d) = self.transform_drag.take() else {
+            return Ok(());
+        };
+        if d.applied {
+            self.doc.undo()?;
+            d.applied = false;
+            d.copies.clear();
+        }
+        let mut r = Ok(());
+        if let Some(kind) = kind {
+            let mut frame = self.doc.state().tool_frame();
+            frame.origin = d.frame.origin;
+            let (op, copies) = self
+                .doc
+                .plan_transform(d.elements.clone(), frame, kind, self.copy);
+            r = self.doc.apply(op).map(|_| {
+                d.applied = true;
+                d.copies = copies;
+            });
+        }
+        self.transform_drag = Some(d);
+        self.sync();
+        r
+    }
+
+    /// Ends a drag on the transform gizmo: copies become the selection.
+    fn finish_transform(&mut self) {
+        if let Some(d) = self.transform_drag.take()
+            && d.applied
+            && !d.copies.is_empty()
+        {
+            self.select(
+                PickMethod::Elements {
+                    elements: d.copies,
+                    how: "transform".into(),
+                },
+                Some(Operator::Replace),
+            );
+        }
+    }
+
+    /// Applies a value typed on a gizmo handle (right click): with the transform gizmo a length
+    /// to move, a factor to scale or an angle to rotate the selection; otherwise a length to
+    /// move the plane (or the tool frame) along an arrow, or an angle to tilt it about a ring.
+    pub fn gizmo_value(&mut self, handle: GizmoHandle, value: f64) -> Result<(), DocError> {
+        if !value.is_finite() {
+            return Err(DocError::NotFinite);
+        }
+        if let Some(gizmo) = self.transform_gizmo() {
+            let Some(kind) = TransformKind::from_gizmo_value(&self.tool, handle, value) else {
+                return Err(DocError::NotFinite);
+            };
+            let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+            let mut frame = self.doc.state().tool_frame();
+            frame.origin = gizmo.origin;
+            let (op, copies) = self.doc.plan_transform(elements, frame, kind, self.copy);
+            self.edit(op)?;
+            if !copies.is_empty() {
+                self.select(
+                    PickMethod::Elements {
+                        elements: copies,
+                        how: "transform".into(),
+                    },
+                    Some(Operator::Replace),
+                );
+            }
+            return Ok(());
+        }
+        let frame = self.gizmo_frame();
+        let axis = handle.axis(&frame);
+        let change = if handle.is_ring() {
+            GizmoChange::Normal(sketch_core::construction::tilt_normal(frame.n, axis, value))
+        } else {
+            GizmoChange::Origin(frame.origin + axis * value)
+        };
+        if self.frame_gizmo {
+            return match change {
+                GizmoChange::Origin(o) => self.edit_tool_frame(|f| f.origin = o, false),
+                GizmoChange::Normal(n) => {
+                    let pov = Pov::canonical_from_normal(n)?;
+                    self.edit_tool_frame(|f| f.pov = pov, false)
+                }
+            };
+        }
+        match change {
+            GizmoChange::Origin(origin) => self.set_plane_origin(origin, false),
+            GizmoChange::Normal(n) => {
+                let angles = frame.turned_to(n)?.angles();
+                self.set_plane_angles(angles)
+            }
+        }
+    }
+
     /// The frame the gizmo shows and changes.
     pub fn gizmo_frame(&self) -> Frame {
+        if let Some(f) = self.transform_gizmo() {
+            return f;
+        }
         if self.frame_gizmo
             && let Some(f) = self.doc.state().tool_frame().frame()
         {
@@ -543,17 +687,33 @@ impl ViewState {
         self.doc.state().centre_of(&items)
     }
 
-    /// The radius rings of the soft selection (inner, outer) in world coordinates.
-    fn soft_rings(&self) -> Vec<Vec<DVec3>> {
+    /// The section plane the soft selection's rings lie on while a section is shown: the
+    /// active plane's origin (`None` without a section).
+    fn soft_section_point(&self) -> Option<DVec3> {
+        (self.mode != SectionMode::Off).then(|| self.doc.active_plane().origin)
+    }
+
+    /// The radius rings of the soft selection (0 inner, 1 outer) in world coordinates: through
+    /// its centre, or while a section is shown where its falloff cuts the active plane
+    /// (`[MATH-8.3]`; a ring the plane misses is left out).
+    fn soft_rings(&self) -> Vec<(usize, Vec<DVec3>)> {
         let st = self.doc.state();
         let (Some(soft), Some(frame)) =
             (st.soft.as_ref().filter(|_| self.heat_map), st.soft_frame())
         else {
             return Vec::new();
         };
+        let section = self.soft_section_point();
         [soft.r_in, soft.r_out]
             .iter()
-            .map(|r| sketch_core::soft_ring(&frame, soft.radii, *r, 96))
+            .enumerate()
+            .filter_map(|(k, r)| {
+                let ring = match section {
+                    Some(p) => sketch_core::soft_ring_in_plane(&frame, soft.radii, *r, p, 96)?,
+                    None => sketch_core::soft_ring(&frame, soft.radii, *r, 96),
+                };
+                Some((k, ring))
+            })
             .collect()
     }
 
@@ -563,8 +723,16 @@ impl ViewState {
         let shapes: Vec<(GizmoHandle, Vec<DVec3>)> = self
             .soft_rings()
             .into_iter()
-            .zip([GizmoHandle::U, GizmoHandle::W])
-            .map(|(ring, tag)| (tag, ring))
+            .map(|(k, ring)| {
+                (
+                    if k == 0 {
+                        GizmoHandle::U
+                    } else {
+                        GizmoHandle::W
+                    },
+                    ring,
+                )
+            })
             .collect();
         gizmo_handle_at(
             &shapes,
@@ -584,8 +752,13 @@ impl ViewState {
         let (Some(frame), ray) = (self.doc.state().soft_frame(), self.ray_at(x, y)) else {
             return Ok(());
         };
-        let Some(r) = sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir)
-        else {
+        let r = match self.soft_section_point() {
+            Some(p) => {
+                sketch_core::ring_radius_in_plane(&frame, soft.radii, p, ray.origin, ray.dir)
+            }
+            None => sketch_core::ring_radius_on_ray(&frame, soft.radii, ray.origin, ray.dir),
+        };
+        let Some(r) = r else {
             return Ok(());
         };
         self.edit_soft(
@@ -704,8 +877,11 @@ impl ViewState {
 
     /// The gizmo's shapes at the active plane, sized for the view.
     fn gizmo_shapes(&self) -> Vec<(GizmoHandle, Vec<DVec3>)> {
-        let frame = self.gizmo_frame();
-        gizmo_shapes(&frame, gizmo_size(self.camera.distance))
+        let size = gizmo_size(self.camera.distance);
+        match self.transform_gizmo() {
+            Some(frame) => transform_gizmo_shapes(&frame, size),
+            None => gizmo_shapes(&self.gizmo_frame(), size),
+        }
     }
 
     /// The gizmo handle under a logical pointer position.
@@ -947,6 +1123,8 @@ impl ViewState {
         scene.plane_size = self.doc.active_plane().size;
         scene.gizmo = self.gizmo;
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
+        scene.gizmo_turn = self.transform_gizmo().is_some();
+        scene.gizmo_hover = self.gizmo_hover;
         scene.selected = &self.selected;
         scene.dimmed = &self.dimmed;
         scene.hovered = self.hovered;
@@ -971,6 +1149,7 @@ impl ViewState {
                     frame: self.doc.state().soft_frame()?,
                     radii: [s.r_in, s.r_out],
                     axes: s.radii,
+                    section: self.soft_section_point(),
                 })
             });
         scene
@@ -1051,6 +1230,9 @@ impl Viewport {
             tool: "select".into(),
             pick_origin: false,
             gizmo_drag: None,
+            transform_drag: None,
+            gizmo_hover: None,
+            copy: false,
             soft_points: Vec::new(),
             heat_map: true,
             see_through: sketch_doc::overlay::SeeThrough::default(),
@@ -1382,6 +1564,93 @@ impl Viewport {
         });
     }
 
+    /// Asks for the value of a gizmo handle in a popover at the pointer: a length along an
+    /// arrow (a factor with the Scale tool), an angle in degrees about a ring.
+    fn ask_gizmo_value(&self, handle: GizmoHandle, x: f64, y: f64) {
+        let (prompt, kind, unit, scale) = {
+            let st = self.state.borrow();
+            let t = |id: &str| crate::i18n::tr(&st.locale, id);
+            let axis = match handle {
+                GizmoHandle::U | GizmoHandle::TiltU => "U",
+                GizmoHandle::W | GizmoHandle::TiltW => "W",
+                GizmoHandle::N | GizmoHandle::TurnN => "N",
+            };
+            let kind = if handle.is_ring() {
+                GizmoValue::Angle
+            } else if st.transform_gizmo().is_some() && st.tool == "scale" {
+                GizmoValue::Factor
+            } else {
+                GizmoValue::Length
+            };
+            let prompt = if st.transform_gizmo().is_some() {
+                let what = match kind {
+                    GizmoValue::Angle => "Rotate the selection about",
+                    GizmoValue::Factor => "Scale the selection along",
+                    GizmoValue::Length => "Move the selection along",
+                };
+                format!("{} {axis}", t(what))
+            } else {
+                t(handle.label())
+            };
+            let hint = match kind {
+                GizmoValue::Angle => "°".to_owned(),
+                GizmoValue::Factor => "×".to_owned(),
+                GizmoValue::Length => st.unit.symbol().to_owned(),
+            };
+            let scale = if st.frame_gizmo {
+                st.doc.state().tool_frame().scale
+            } else {
+                st.plane_scale
+            };
+            (format!("{prompt} ({hint})"), kind, st.unit, scale)
+        };
+        let label = gtk::Label::builder().label(&prompt).xalign(0.0).build();
+        let entry = gtk::Entry::builder().width_chars(14).build();
+        crate::a11y::name(&entry, &prompt);
+        let content = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .margin_top(6)
+            .margin_bottom(6)
+            .margin_start(6)
+            .margin_end(6)
+            .build();
+        content.append(&label);
+        content.append(&entry);
+        let popover = gtk::Popover::builder().child(&content).build();
+        popover.set_parent(&self.widget);
+        popover.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+        popover.connect_closed(|p| {
+            let p = p.clone();
+            glib::idle_add_local_once(move || p.unparent());
+        });
+        let (this, pop) = (self.clone(), popover.clone());
+        entry.connect_activate(move |e| {
+            let value = parse_gizmo_value(&e.text(), kind, unit, scale);
+            let r = match value {
+                Some(v) => this.state.borrow_mut().gizmo_value(handle, v).is_ok(),
+                None => false,
+            };
+            if r {
+                pop.popdown();
+                this.refresh();
+                this.notify_document();
+                this.announce_plane();
+            } else {
+                e.add_css_class("error");
+            }
+        });
+        // The entry takes the keyboard once the popover is shown.
+        let focus = entry.clone();
+        popover.connect_map(move |_| {
+            let focus = focus.clone();
+            glib::idle_add_local_once(move || {
+                focus.grab_focus();
+            });
+        });
+        popover.popup();
+    }
+
     fn click(&self, x: f64, y: f64, modifiers: gdk::ModifierType) {
         if self.state.borrow().pick_origin {
             let r = {
@@ -1497,9 +1766,21 @@ impl Viewport {
             if g.current_button() == 1
                 && let Some(handle) = st.gizmo_handle_at(x, y)
             {
-                let frame = st.gizmo_frame();
                 let ray = st.ray_at(x, y);
-                st.gizmo_drag = Some((handle, frame, ray));
+                if let Some(frame) = st.transform_gizmo() {
+                    let elements = st.doc.selection.items().iter().copied().collect();
+                    st.transform_drag = Some(TransformDrag {
+                        handle,
+                        frame,
+                        press: ray,
+                        elements,
+                        applied: false,
+                        copies: Vec::new(),
+                    });
+                } else {
+                    let frame = st.gizmo_frame();
+                    st.gizmo_drag = Some((handle, frame, ray));
+                }
             } else if g.current_button() == 1 {
                 st.ring_drag = st.ring_at(x, y);
             }
@@ -1531,6 +1812,30 @@ impl Viewport {
                         && let Err(e) = st.drag_ring(ring, d.x0 + dx, d.y0 + dy)
                     {
                         eprintln!("soft ring: {}", e.message_id());
+                    }
+                    drop(st);
+                    this.refresh();
+                    this.notify_document();
+                    return;
+                }
+                if let Some(t) = st
+                    .transform_drag
+                    .as_ref()
+                    .map(|t| (t.handle, t.frame, t.press))
+                {
+                    // Transform gizmo: the selection follows the pointer; the drag is one
+                    // undo step, previewed by undoing and applying again.
+                    let (handle, frame, press) = t;
+                    d.moving = d.moving || dx.hypot(dy) >= DRAG_THRESHOLD;
+                    st.drag = Some(d);
+                    if d.moving {
+                        let now = st.ray_at(d.x0 + dx, d.y0 + dy);
+                        let size = gizmo_size(st.camera.distance);
+                        let kind =
+                            TransformKind::from_gizmo(&st.tool, &frame, size, handle, press, now);
+                        if let Err(e) = st.preview_transform(kind) {
+                            eprintln!("transform: {}", e.message_id());
+                        }
                     }
                     drop(st);
                     this.refresh();
@@ -1630,6 +1935,12 @@ impl Viewport {
             let ended = this.state.borrow_mut().drag.take();
             let gizmo = this.state.borrow_mut().gizmo_drag.take();
             let ring = this.state.borrow_mut().ring_drag.take();
+            if this.state.borrow().transform_drag.is_some() {
+                this.state.borrow_mut().finish_transform();
+                this.refresh();
+                this.notify_document();
+                return;
+            }
             if ring.is_some() && ended.is_some_and(|d| d.moving) {
                 this.state.borrow_mut().doc.end_merge();
                 return;
@@ -1651,6 +1962,18 @@ impl Viewport {
         });
         self.widget.add_controller(drag);
 
+        // Right click on a gizmo handle: type its value instead of dragging (ROADMAP §3.13).
+        let typed = gtk::GestureClick::builder().button(3).build();
+        let this = self.clone();
+        typed.connect_pressed(move |g, _, x, y| {
+            let handle = this.state.borrow().gizmo_handle_at(x, y);
+            if let Some(handle) = handle {
+                g.set_state(gtk::EventSequenceState::Claimed);
+                this.ask_gizmo_value(handle, x, y);
+            }
+        });
+        self.widget.add_controller(typed);
+
         // Double-click: open the group or instance under the pointer (ROADMAP §7 M3.12).
         let double = gtk::GestureClick::builder().button(1).build();
         let this = self.clone();
@@ -1670,12 +1993,30 @@ impl Viewport {
         let motion = gtk::EventControllerMotion::new();
         let this = self.clone();
         motion.connect_motion(move |_, x, y| {
-            this.state.borrow_mut().pointer = (x, y);
+            let changed = {
+                let mut st = this.state.borrow_mut();
+                st.pointer = (x, y);
+                // The gizmo handle under the pointer lights up, unless a drag is under way.
+                let hover = if st.drag.is_some_and(|d| d.moving) {
+                    st.gizmo_hover
+                } else {
+                    st.gizmo_handle_at(x, y)
+                };
+                let changed = hover != st.gizmo_hover;
+                st.gizmo_hover = hover;
+                changed
+            };
+            if changed {
+                this.refresh();
+            }
             this.schedule_hover();
         });
         let this = self.clone();
         motion.connect_leave(move |_| {
-            let had = this.state.borrow_mut().hovered.take().is_some();
+            let had = {
+                let mut st = this.state.borrow_mut();
+                st.gizmo_hover.take().is_some() | st.hovered.take().is_some()
+            };
             if had {
                 this.refresh();
             }
@@ -2014,4 +2355,29 @@ fn picked_kind(kind: ElementKind) -> Option<sketch_doc::PickedKind> {
         ElementKind::Edge => Some(sketch_doc::PickedKind::Edge),
         ElementKind::Curve => None,
     }
+}
+
+/// What a value typed on a gizmo handle is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GizmoValue {
+    /// A length along an arrow (in the document's unit, or percent of the scale of 100 %).
+    Length,
+    /// An angle in degrees about a ring.
+    Angle,
+    /// A scale factor along an arrow (`1.5`, or `150 %`).
+    Factor,
+}
+
+/// Reads a value typed on a gizmo handle; `None` when it is not one.
+fn parse_gizmo_value(text: &str, kind: GizmoValue, unit: Unit, scale: f64) -> Option<f64> {
+    let number = |t: &str| t.trim().replace(',', ".").parse::<f64>().ok();
+    let v = match kind {
+        GizmoValue::Length => sketch_core::units::parse_length_or_percent(text, unit, scale).ok(),
+        GizmoValue::Angle => number(text.trim().trim_end_matches('°')),
+        GizmoValue::Factor => match text.trim().strip_suffix('%') {
+            Some(p) => number(p).map(|p| p / 100.0),
+            None => number(text),
+        },
+    }?;
+    (v.is_finite() && (kind != GizmoValue::Factor || v > 0.0)).then_some(v)
 }

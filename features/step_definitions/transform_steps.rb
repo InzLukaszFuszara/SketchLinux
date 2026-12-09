@@ -176,3 +176,42 @@ Then(/^the corner of "([^"]+)" at \((.+)\) should be previewed at \((.+)\)$/) do
   expect(mark).not_to be_nil
   expect_point(mark["moved"], xyz(to))
 end
+
+# The transform gizmo (Modify tab): dragged along pixel paths in PLANE_VIEWPORT.
+Given("the camera looks at the box from the Iso view") do
+  doc.camera.set_view("Iso")
+end
+
+Then("the transform gizmo should be at {vector}") do |point|
+  expect_point(doc.transform.gizmo["origin"], point)
+end
+
+def gizmo_arrow_path(axis, mm)
+  g = doc.transform.gizmo
+  o = g["origin"]
+  dir = g[axis.downcase]
+  [px(o), px(add_v(o, scale_v(dir, mm / 2.0))), px(add_v(o, scale_v(dir, mm)))]
+end
+
+When(/^I drag (a copy along )?the ([UWN]) arrow of the transform gizmo by ([\d.]+) mm with the (\w+) tool$/) do |copy, axis, mm, tool|
+  @undo_before = doc.undo_stack["undo"].length
+  path = gizmo_arrow_path(axis, mm.to_f)
+  doc.transform.drag_gizmo(tool, axis.downcase, path, viewport: PLANE_VIEWPORT, copy: !copy.nil?)
+end
+
+When(/^I drag the ([UWN]) arrow of the transform gizmo by half its length with the (\w+) tool$/) do |axis, tool|
+  path = gizmo_arrow_path(axis, doc.transform.gizmo["size"] / 2.0)
+  doc.transform.drag_gizmo(tool, axis.downcase, path, viewport: PLANE_VIEWPORT)
+end
+
+When(/^I drag the ring about N of the transform gizmo by (-?[\d.]+)° with the (\w+) tool$/) do |degrees, tool|
+  g = doc.transform.gizmo
+  o = g["origin"]
+  radius = g["size"] * 0.7
+  ring = lambda do |deg|
+    t = deg * Math::PI / 180
+    px(add_v(o, add_v(scale_v(g["u"], radius * Math.cos(t)), scale_v(g["w"], radius * Math.sin(t)))))
+  end
+  steps = [0, degrees.to_f / 3, 2 * degrees.to_f / 3, degrees.to_f]
+  doc.transform.drag_gizmo(tool, :turn_n, steps.map(&ring), viewport: PLANE_VIEWPORT)
+end

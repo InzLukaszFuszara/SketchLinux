@@ -358,6 +358,22 @@ impl Selection {
         {
             p.retain(|e| st.reaches_into(&slab, e));
         }
+        // All and Invert reach the slab too: Invert flips what lies in the slab and keeps the
+        // rest of the selection as it is, so switching back to the free scope finds it intact.
+        if self.scope == Scope::InSection
+            && matches!(method, PickMethod::All | PickMethod::Invert)
+            && let Some(slab) = st.section_slab()
+        {
+            p.retain(|e| st.reaches_into(&slab, e));
+            if matches!(method, PickMethod::Invert) {
+                p.extend(
+                    self.items
+                        .iter()
+                        .filter(|e| !st.reaches_into(&slab, e))
+                        .copied(),
+                );
+            }
+        }
         self.save_undo();
         self.items = operator.combine(&self.items, &p);
         self.history.push(Step {

@@ -2216,3 +2216,24 @@ msgstr "Position of the plane's origin in the active unit, or 50 % of the scale 
 
 msgid "Move the origin to the typed position"
 msgstr "Move the origin to the typed position"
+
+msgid "Delete the selected vertices, edges, faces and objects (Delete)"
+msgstr "Delete the selected vertices, edges, faces and objects (Delete)"
+
+msgid "Hide the contents"
+msgstr "Hide the contents"
+
+msgid "Show the contents"
+msgstr "Show the contents"
+
+msgid "Move the selection along"
+msgstr "Move the selection along"
+
+msgid "Rotate the selection about"
+msgstr "Rotate the selection about"
+
+msgid "Scale the selection along"
+msgstr "Scale the selection along"
+
+msgid "Turn about the normal"
+msgstr "Turn about the normal"

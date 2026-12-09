@@ -178,6 +178,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "transform.scale",
     "transform.mirror",
     "transform.array",
+    "transform.gizmo",
+    "transform.drag_gizmo",
 ];
 
 /// JSON-RPC error code for domain errors (invalid geometry, nothing to undo, …).
@@ -385,10 +387,27 @@ fn soft_json(st: &sketch_doc::DocumentState, s: &SoftSelection) -> Value {
     // The falloff frame is the active plane's: its turn as angles and its axes.
     let plane = &st.planes[&st.active_plane];
     let f = plane.frame();
+    // The drawn radius rings: through the centre, or while a section is shown where the
+    // falloff cuts the active plane ([MATH-8.3]); each as its centre and radius in the
+    // ellipsoid's units (null where the plane misses it).
+    let shown = sketch_render::SectionMode::effective(&st.section.mode, st.section.isolate)
+        != sketch_render::SectionMode::Off;
+    let frame = s.frame_on(plane);
+    let ring = |r: f64| {
+        let points = if shown {
+            sketch_core::soft_ring_in_plane(&frame, s.radii, r, plane.origin, 4)
+        } else {
+            Some(sketch_core::soft_ring(&frame, s.radii, r, 4))
+        }?;
+        let centre = points[..4].iter().copied().sum::<DVec3>() / 4.0;
+        let a_u = if s.radii.x > 0.0 { s.radii.x } else { 1.0 };
+        Some(json!({"centre": centre.to_array(), "radius": (points[0] - centre).length() / a_u}))
+    };
     json!({
         "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
         "profile": profile, "radii": s.radii.to_array(), "angles": plane.angles.to_array(),
         "u": f.u.to_array(), "w": f.w.to_array(), "n": f.n.to_array(),
+        "rings": [ring(s.r_in), ring(s.r_out)],
     })
 }
 
@@ -780,6 +799,33 @@ impl Host {
                 self.tool_frame_input(&params)
             }
         }
+    }
+
+    /// The transform gizmo's frame: the tool frame's axes at the centre of `elements` (default:
+    /// the selection), and those elements.
+    fn transform_gizmo(
+        &self,
+        frame: &ToolFrame,
+        p: &Value,
+    ) -> Result<(sketch_core::Frame, Vec<ElementRef>), Value> {
+        let elements: Vec<ElementRef> = match p.get("elements") {
+            Some(_) => param(p, "elements")?,
+            None => self.document.selection.items().iter().copied().collect(),
+        };
+        let centre = self
+            .st()
+            .centre_of(&elements)
+            .ok_or_else(|| self.message_error("Select something to transform"))?;
+        let f = frame
+            .frame()
+            .ok_or_else(|| self.domain(&DocError::WrongKind))?;
+        Ok((
+            sketch_core::Frame {
+                origin: centre,
+                ..f
+            },
+            elements,
+        ))
     }
 
     /// A length in mm: a number, or a text in any unit or in percent of the frame's scale.
@@ -1838,6 +1884,65 @@ impl Host {
                     return Ok(self.see_through_json());
                 }
                 self.transform(frame, kind, p)
+            }
+            "transform.gizmo" => {
+                // Where the transform gizmo of the Modify tab sits: the centre of the selection
+                // (or of `elements`), with the tool frame's axes, and its arrows' length.
+                let frame = self.transform_frame(p)?;
+                let (gizmo, _) = self.transform_gizmo(&frame, p)?;
+                self.view.sync(&self.document);
+                Ok(json!({
+                    "origin": gizmo.origin.to_array(),
+                    "u": gizmo.u.to_array(), "w": gizmo.w.to_array(), "n": gizmo.n.to_array(),
+                    "size": sketch_core::construction::gizmo_size(self.view.camera.distance),
+                }))
+            }
+            "transform.drag_gizmo" => {
+                // A drag on the transform gizmo along `path` ([x, y] pixels in `viewport`), as
+                // the window does with Move, Rotate or Scale chosen: one undo step.
+                let tool = p
+                    .get("tool")
+                    .and_then(Value::as_str)
+                    .unwrap_or("move")
+                    .to_owned();
+                let handle = p
+                    .get("handle")
+                    .and_then(Value::as_str)
+                    .and_then(GizmoHandle::parse)
+                    .ok_or_else(|| {
+                        invalid_params("handle must be u, w, n, tilt_u, tilt_w or turn_n")
+                    })?;
+                let points: Vec<Vec<f64>> = p
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(vec).collect())
+                    .unwrap_or_default();
+                if points.len() < 2 || points.iter().any(|q| q.len() != 2) {
+                    return Err(invalid_params("path must hold at least two [x, y] points"));
+                }
+                let mut frame = self.transform_frame(p)?;
+                let (gizmo, _) = self.transform_gizmo(&frame, p)?;
+                frame.origin = gizmo.origin;
+                let vp = viewport_param(p);
+                self.view.sync(&self.document);
+                let cam = &self.view.camera;
+                let press = cam.ray(points[0][0], points[0][1], vp[0], vp[1]);
+                let last = &points[points.len() - 1];
+                let now = cam.ray(last[0], last[1], vp[0], vp[1]);
+                let size = sketch_core::construction::gizmo_size(cam.distance);
+                let kind = sketch_doc::TransformKind::from_gizmo(
+                    &tool, &gizmo, size, handle, press, now,
+                )
+                .ok_or_else(|| {
+                    invalid_params(
+                        "tool must be move, rotate or scale, and the path must cross the handle",
+                    )
+                })?;
+                let mut out = self.transform(frame, kind, p)?;
+                let (after, _) = self.transform_gizmo(&self.transform_frame(p)?, &json!({}))?;
+                out["gizmo"] = json!(after.origin.to_array());
+                out["kind"] = serde_json::to_value(kind).unwrap_or(Value::Null);
+                Ok(out)
             }
             "tool_frame.get" => Ok(tool_frame_json(&self.st().tool_frame())),
             "tool_frame.set" => {
