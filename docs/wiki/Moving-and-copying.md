@@ -9,36 +9,37 @@ whole objects, faces, edges or vertices (see [[Selection]]).
 ## The tool frame
 
 The tool frame is a small coordinate system: an **origin** and three axes, **U** and **W** in
-its plane and **N** across it. It is set by a vector in percent of its **scale of 100 %**
-(the scale works as for a sketch plane, see [[Sketch planes]]). One frame is shared by all the tools, so a direction you
-set up once is used by the next tool too.
+its plane and **N** across it. It is set as a sketch plane is (see [[Sketch planes]]): its
+**Position** X, Y and Z in the document unit, and its **Angles** about the world X, Y and Z
+axes in degrees or radians, as chosen next to them. One frame is shared by all the tools, so a
+direction you set up once is used by the next tool too.
 
 Choose where the frame comes from in **Source**:
 
 | Source | The frame |
 |---|---|
 | **Active plane** (default) | follows the active sketch plane |
-| **Typed** | the vector you type in **Vector**, e.g. `0; 0; 100` for a 45° slope |
-| **Picked geometry** | the selected face, edge, or two or three vertices; two vertices also set the scale of 100 % to their distance |
+| **Selection** | sits at the centre of what is selected, turned as the active plane |
+| **Typed** | the position and angles you type; typing angles makes the frame typed |
+| **Picked geometry** | the selected face, edge, or two or three vertices |
 | **View** | faces you, from the current view direction |
-| **World** | the world axes, with a zero vector |
+| **World** | the world axes at the world origin |
 
-A picked face tilted 45° up towards +X reads `0 %; 0 %; 100 %`, and a front face
-`−100 %; −100 %; 0 %`, the same numbers as the plane presets.
+The tools work on what you selected on the **Select** tab: clicks in the view on the Modify
+tab do not change the selection.
 
 The frame is drawn as a gizmo while the Modify tab is open; drag its arrows and rings as with
 the plane gizmo. The status bar always shows it, e.g.
-`Frame: Picked geometry (0 %; 0 %; 100 %; 100 % = 40 mm) · locked`.
+`Frame: Selection (110 mm; 10 mm; 10 mm · 0°; 0°; 0°) · locked`.
 
 When you pick another tool, an unlocked frame goes back to the active plane. Press **Lock** to
-keep the frame and its scale while you switch tools.
+keep the frame while you switch tools.
 
-On the Modify tab the **Measurements** box also sets the frame:
+Type in a **Position** or **Angles** field and press Enter to apply all three. On the Modify
+tab the **Measurements** box also moves the frame:
 
-- `pov 0 0 100` sets the vector;
-- `100 % = 2 m` sets the scale of 100 %;
 - `origin 0; 0; 3 m` sets the origin;
-- `u; w; n`, e.g. `50 %; 0; 25 mm`, moves the origin in frame coordinates (when no tool is on).
+- `u; w; n`, e.g. `50 mm; 0; 25 mm`, moves the origin in frame coordinates (when no tool is on).
 
 ## Move, Rotate, Scale, Mirror and Array
 
@@ -65,19 +66,19 @@ Each drag, and each typed amount, is one step of undo.
 
 ### With typed values
 
-Select something, press a tool on the Modify tab and type the amount in the **Measurements**
-box, then press Enter. Lengths without a unit are in the document unit; percent is of the
-frame's scale of 100 %.
+Select something, press **Move**, **Rotate** or **Scale** on the Modify tab and type the amount
+in the **Measurements** box, then press Enter. Lengths without a unit are in the document unit.
+**Mirror** acts as soon as you press it. **Array** opens a box for its count and step; press
+Enter there to make the copies.
 
 | Tool | Type | Example |
 |---|---|---|
-| **Move** | `u; w; n`, one length along N, or `V` for the frame's vector | `0; 0; 50 mm`, `10 %`, `V` |
+| **Move** | `u; w; n`, or one length along N | `0; 0; 50 mm`, `10 mm` |
 | **Rotate** | an angle about N through the origin, or an axis and an angle | `90`, `u 45`, `w -30°` |
 | **Scale** | one factor, or three factors along U, W and N | `2`, `2; 1; 1` |
-| **Mirror** | nothing: press Enter to mirror across the frame's U–W plane | |
-| **Array** | `count; spacing` in a row along U (or `w`, `n` first), `count; angle°` in a circle about N | `5; 20 mm`, `w 3; 60 mm`, `6; 360°` |
+| **Mirror** | nothing: press the button to mirror across the frame's U–W plane | |
+| **Array** | in its own box: `count; spacing` in a row along U (or `w`, `n` first), `count; angle°` in a circle about N | `5; 20 mm`, `w 3; 60 mm`, `6; 360°` |
 
-With **V** and a scale of 1 m, Move moves exactly 1 m in the direction of the frame's vector.
 A full circle (`360°`) spreads the copies evenly; a smaller angle puts the last copy at the end
 of the arc.
 

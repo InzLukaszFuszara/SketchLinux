@@ -372,9 +372,6 @@ msgstr "Distance"
 msgid "Orientation (quaternion)"
 msgstr "Orientation (quaternion)"
 
-msgid "Vector"
-msgstr "Vector"
-
 msgid "Vertex"
 msgstr "Vertex"
 
@@ -1348,9 +1345,6 @@ msgstr "Copy"
 msgid "Copy the selection in a row or a circle: type count; spacing or count; angle°"
 msgstr "Copy the selection in a row or a circle: type count; spacing or count; angle°"
 
-msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
-msgstr "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
-
 msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 msgstr "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 
@@ -1369,9 +1363,6 @@ msgstr "Frame"
 msgid "Keep the original and transform a copy with new ids"
 msgstr "Keep the original and transform a copy with new ids"
 
-msgid "Keep the tool frame and its scale when you switch tools"
-msgstr "Keep the tool frame and its scale when you switch tools"
-
 msgid "Linear array"
 msgstr "Linear array"
 
@@ -1381,17 +1372,11 @@ msgstr "Lock"
 msgid "Mirror"
 msgstr "Mirror"
 
-msgid "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
-msgstr "Mirror the selection across the frame's U–W plane: press Enter in the Measurements box"
-
 msgid "Modify"
 msgstr "Modify"
 
 msgid "_Modify"
 msgstr "_Modify"
-
-msgid "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
-msgstr "Move the selection along U, W or N, or by the frame's vector: type u; w; n or V"
 
 msgid "Only whole objects can be copied"
 msgstr "Only whole objects can be copied"
@@ -1407,9 +1392,6 @@ msgstr "Rotate the selection about N through the frame's origin: type an angle, 
 
 msgid "Scale"
 msgstr "Scale"
-
-msgid "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
-msgstr "Scale of 100 % of the tool frame, e.g. 1 m (Enter)"
 
 msgid "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
 msgstr "Scale the selection about the frame's origin: type a factor, or u; w; n factors"
@@ -1432,32 +1414,14 @@ msgstr "The view has no direction"
 msgid "Tool frame"
 msgstr "Tool frame"
 
-msgid "Tool frame origin"
-msgstr "Tool frame origin"
-
-msgid "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
-msgstr "Tool frame origin: x; y; z, e.g. 0; 0; 50 mm (Enter)"
-
-msgid "Tool frame scale of 100 %"
-msgstr "Tool frame scale of 100 %"
-
 msgid "Tool frame source"
 msgstr "Tool frame source"
-
-msgid "Tool frame vector"
-msgstr "Tool frame vector"
-
-msgid "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
-msgstr "Tool frame vector: x; y; z in %, e.g. 0; 0; 100 (Enter)"
 
 msgid "Tools"
 msgstr "Tools"
 
 msgid "Typed"
 msgstr "Typed"
-
-msgid "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
-msgstr "Where the tool frame comes from: the active plane, a typed vector, the selected face, edge or vertices, the view or the world"
 
 msgid "World"
 msgstr "World"
@@ -2165,3 +2129,39 @@ msgstr "Angle unit"
 
 msgid "Enter three angles, e.g. 0; 45; 0"
 msgstr "Enter three angles, e.g. 0; 45; 0"
+
+msgid "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"
+msgstr "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"
+
+msgid "Position of the tool frame's origin in the active unit, along"
+msgstr "Position of the tool frame's origin in the active unit, along"
+
+msgid "Tool frame position"
+msgstr "Tool frame position"
+
+msgid "Angle of the tool frame about its origin, turning about the world axis"
+msgstr "Angle of the tool frame about its origin, turning about the world axis"
+
+msgid "Tool frame angle"
+msgstr "Tool frame angle"
+
+msgid "Type u; w; n to move the tool frame"
+msgstr "Type u; w; n to move the tool frame"
+
+msgid "Move the selection along U, W or N: type u; w; n"
+msgstr "Move the selection along U, W or N: type u; w; n"
+
+msgid "Mirror the selection across the tool frame's U–W plane"
+msgstr "Mirror the selection across the tool frame's U–W plane"
+
+msgid "count; spacing for a row along U, or count; angle° for a circle about N (Enter)"
+msgstr "count; spacing for a row along U, or count; angle° for a circle about N (Enter)"
+
+msgid "Array count and step"
+msgstr "Array count and step"
+
+msgid "Enter a move as u; w; n, e.g. 0; 0; 50 mm"
+msgstr "Enter a move as u; w; n, e.g. 0; 0; 50 mm"
+
+msgid "Keep the tool frame when you switch tools"
+msgstr "Keep the tool frame when you switch tools"

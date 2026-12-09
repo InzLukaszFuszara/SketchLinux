@@ -106,8 +106,12 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   płaszczyzny przekroju przez cały model, równoległe do aktywnej płaszczyzny, co jedną
   głębokość przekroju; ich warstwy pokrywają cały model. Każda płaszczyzna przekroju pamięta swoje
   położenie, obrót, rozmiar i głębokość (widać je po najechaniu na jej wiersz w Strukturze).
-- Karta **Modyfikuj**: wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**, **Odbij**,
-  **Szyk**), wpisz wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter.
+- Karta **Modyfikuj** działa na tym, co zaznaczono na karcie **Zaznacz** (kliknięcia w widoku
+  nie zmieniają tu zaznaczenia). Wybierz narzędzie (**Przesuń**, **Obróć**, **Skaluj**), wpisz
+  wartość w polu **Wymiary**, np. `0; 0; 50 mm`, i naciśnij Enter. **Odbij** działa od razu po
+  naciśnięciu, a **Szyk** pyta o liczbę i krok, np. `5; 20 mm`. Układ narzędzia ustawia się jak
+  płaszczyznę: **Położenie** X, Y, Z w jednostce dokumentu i **Kąty** w stopniach lub radianach;
+  źródło **Zaznaczenie** stawia go w środku zaznaczenia.
   **Kopia** przekształca kopię zamiast oryginału. Można też przeciągać strzałki i okręgi
   gizma, które stoi w środku zaznaczenia i przechodzi do środka nowego zaznaczenia (bez
   zaznaczenia gizma nie ma): oś pod kursorem podświetla się na bursztynowo, a

@@ -413,12 +413,15 @@ pub enum FrameSource {
     View,
     /// The world: zero POV at the world origin.
     World,
+    /// The selection: its centre, with the active plane's turn.
+    Selection,
 }
 
 impl FrameSource {
     /// Every source in UI order.
-    pub const ALL: [FrameSource; 5] = [
+    pub const ALL: [FrameSource; 6] = [
         FrameSource::Plane,
+        FrameSource::Selection,
         FrameSource::Typed,
         FrameSource::Picked,
         FrameSource::View,
@@ -433,6 +436,7 @@ impl FrameSource {
             FrameSource::Picked => "picked",
             FrameSource::View => "view",
             FrameSource::World => "world",
+            FrameSource::Selection => "selection",
         }
     }
 
@@ -444,6 +448,7 @@ impl FrameSource {
             FrameSource::Picked => "Picked geometry",
             FrameSource::View => "View",
             FrameSource::World => "World",
+            FrameSource::Selection => "Selection",
         }
     }
 
@@ -469,12 +474,56 @@ pub struct ToolFrame {
     /// Kept across tool switches.
     #[serde(default)]
     pub locked: bool,
+    /// The full turn: angles about the world X, Y and Z axes in degrees `[MATH-2.9]`, as a
+    /// plane's, when the frame was turned by angles or taken from a plane (format version 5).
+    /// It counts only while its normal is the one of `pov`: a frame given by a POV alone (or an
+    /// older file) has none and takes the canonical turn of its POV `[MATH-13.1]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angles: Option<DVec3>,
 }
 
 impl ToolFrame {
-    /// The frame `(o; U, W, N)`.
+    /// The frame `(o; U, W, N)`: turned by `angles` when they agree with `pov`, else the
+    /// canonical frame of `pov`.
     pub fn frame(&self) -> Option<Frame> {
-        Frame::new(self.origin, self.pov).ok()
+        let canonical = Frame::new(self.origin, self.pov).ok()?;
+        match self
+            .angles
+            .and_then(|a| Frame::from_angles(self.origin, a).ok())
+        {
+            Some(turned) if turned.n.dot(canonical.n) > 1.0 - 1e-9 => Some(turned),
+            _ => Some(canonical),
+        }
+    }
+
+    /// The angles of the frame about the world X, Y and Z axes in degrees `[MATH-2.9]`.
+    pub fn angles(&self) -> Option<DVec3> {
+        self.frame().map(|f| f.angles())
+    }
+
+    /// Turns the frame by angles about the world X, Y and Z axes (degrees) `[MATH-2.9]`.
+    pub fn turned(self, angles: DVec3) -> Result<ToolFrame, sketch_core::PovError> {
+        let frame = Frame::from_angles(self.origin, angles)?;
+        Ok(ToolFrame {
+            pov: Pov::canonical_from_normal(frame.n)?,
+            angles: Some(angles),
+            ..self
+        })
+    }
+
+    /// The frame at the centre of `items` with the active plane's turn and scale (source
+    /// *selection*); `None` when nothing selected has a position.
+    pub fn at_selection(self, st: &DocumentState, items: &[ElementRef]) -> Option<ToolFrame> {
+        let centre = st.centre_of(items)?;
+        let plane = &st.planes[&st.active_plane];
+        Some(ToolFrame {
+            source: FrameSource::Selection,
+            origin: centre,
+            pov: plane.pov(),
+            scale: plane.scale,
+            angles: Some(plane.angles),
+            ..self
+        })
     }
 
     /// The frame taken from `source`, keeping the other values of `self`: the active plane's
@@ -487,9 +536,11 @@ impl ToolFrame {
             FrameSource::Plane => {
                 let plane = &st.planes[&st.active_plane];
                 (f.origin, f.pov, f.scale) = (plane.origin, plane.pov(), plane.scale);
+                f.angles = Some(plane.angles);
             }
             FrameSource::World => {
                 (f.origin, f.pov, f.scale) = (DVec3::ZERO, Pov::FLOOR_PLAN, st.pov_scale);
+                f.angles = Some(DVec3::ZERO);
             }
             _ => {}
         }
@@ -506,6 +557,7 @@ impl ToolFrame {
         Ok(ToolFrame {
             source,
             pov: Pov::canonical_from_normal(towards)?,
+            angles: None,
             ..self
         })
     }
@@ -670,6 +722,7 @@ impl DocumentState {
             pov: plane.pov(),
             scale: plane.scale,
             locked: false,
+            angles: Some(plane.angles),
         };
         match self.tool_frame {
             Some(f) if f.source != FrameSource::Plane || f.locked => f,

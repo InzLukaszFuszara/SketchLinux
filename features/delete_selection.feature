@@ -34,8 +34,8 @@ Feature: Deleting the selection
     Then there should be no box "A"
     And the box "B" should have 6 faces
 
-  Scenario: The Delete tool is on the Select and Modify tabs
+  Scenario: The Delete tool is on the Modify tab only
     When the main window opens on the "select" tab
-    Then there should be controls named "Delete"
+    Then there should be no control named "Delete"
     When the main window opens on the "modify" tab
     Then there should be controls named "Delete"

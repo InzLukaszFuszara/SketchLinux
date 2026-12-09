@@ -365,8 +365,7 @@ impl TransformKind {
         let parts: Vec<&str> = text.split(';').map(str::trim).collect();
         match tool {
             "move" => {
-                const MSG: &str =
-                    "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector";
+                const MSG: &str = "Enter a move as u; w; n, e.g. 0; 0; 50 mm";
                 let t = text.trim();
                 if t.eq_ignore_ascii_case("v") || t.eq_ignore_ascii_case("pov") {
                     let f = frame.frame().ok_or(MSG)?;

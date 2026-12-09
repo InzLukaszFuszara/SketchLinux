@@ -333,3 +333,28 @@ fn the_view_shows_what_the_cut_or_the_isolated_slab_leaves() {
     st.objects.get_mut(&BOX).unwrap().tags.insert(tag);
     assert!(!st.shows(&Shown::Everything, &low));
 }
+
+#[test]
+fn the_tool_frame_turns_by_angles_and_sits_at_the_selection() {
+    let mut st = with_box();
+    st.planes.get_mut(&FLOOR_PLAN).unwrap().angles = DVec3::new(0.0, 0.0, 30.0);
+    let start = st.tool_frame();
+    // The frame that follows the plane keeps the plane's turn.
+    assert_eq!(start.angles(), Some(DVec3::new(0.0, 0.0, 30.0)));
+    // Typed angles turn the frame as a plane's: 90° about Y lays N in the floor plan.
+    let turned = start.turned(DVec3::new(0.0, 90.0, 0.0)).unwrap();
+    assert_eq!(turned.angles, Some(DVec3::new(0.0, 90.0, 0.0)));
+    let a = turned.angles().unwrap();
+    assert!((a - DVec3::new(0.0, 90.0, 0.0)).length() < 1e-9, "{a}");
+    let n = turned.frame().unwrap().n;
+    assert!(n.z.abs() < 1e-9 && (n.length() - 1.0).abs() < 1e-9, "{n}");
+    assert!(start.turned(DVec3::new(f64::NAN, 0.0, 0.0)).is_err());
+    // The selection source puts the origin at the centre of what is selected.
+    let at = turned
+        .at_selection(&st, &[ElementRef::Object(BOX)])
+        .unwrap();
+    assert_eq!(at.source, FrameSource::Selection);
+    assert!((at.origin - DVec3::splat(0.5)).length() < 1e-9);
+    assert_eq!(at.angles, Some(DVec3::new(0.0, 0.0, 30.0)));
+    assert!(turned.at_selection(&st, &[]).is_none());
+}

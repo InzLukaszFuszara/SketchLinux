@@ -1010,6 +1010,7 @@ fn the_tool_frame_follows_the_plane_until_set_or_locked() {
         pov: sketch_core::Pov::new(0.0, 0.0, 100.0),
         scale: 40.0,
         locked: false,
+        angles: None,
     };
     let op = Operation::SetToolFrame { frame: Some(typed) };
     assert_eq!(op.label(), "Change tool frame");
@@ -1101,6 +1102,7 @@ fn world_frame() -> crate::model::ToolFrame {
         pov: Pov::FLOOR_PLAN,
         scale: 100.0,
         locked: false,
+        angles: None,
     }
 }
 
@@ -1480,6 +1482,7 @@ fn frames_from_a_source_or_a_direction() {
         pov: Pov::new(0.0, 0.0, 100.0),
         scale: 40.0,
         locked: true,
+        angles: None,
     };
     let plane = typed.with_source(&st, FrameSource::Plane);
     let active = &st.planes[&st.active_plane];

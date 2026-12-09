@@ -355,6 +355,7 @@ fn tool_frame_json(f: &ToolFrame) -> Value {
     json!({
         "source": f.source.name(), "origin": f.origin.to_array(),
         "pov": [f.pov.x, f.pov.y, f.pov.z], "scale": f.scale, "locked": f.locked,
+        "angles": f.angles().map(|a| a.to_array()),
         "u": frame.map(|f| f.u.to_array()), "w": frame.map(|f| f.w.to_array()),
         "n": frame.map(|f| f.n.to_array()),
     })
@@ -602,7 +603,7 @@ impl Host {
             None if p.get("pick").is_some() => Some(FrameSource::Picked),
             None => None,
             Some(name) => Some(FrameSource::parse(name).ok_or_else(|| {
-                invalid_params("source must be plane, typed, picked, view or world")
+                invalid_params("source must be plane, selection, typed, picked, view or world")
             })?),
         };
         let mut frame = match source.unwrap_or(FrameSource::Typed) {
@@ -625,10 +626,24 @@ impl Host {
                 sketch_doc::construct::picked_tool_frame(st, current, &inputs)
                     .map_err(|e| self.domain(&e))?
             }
+            FrameSource::Selection => {
+                let items: Vec<ElementRef> =
+                    self.document.selection.items().iter().copied().collect();
+                current
+                    .at_selection(st, &items)
+                    .ok_or_else(|| self.message_error("Nothing selected"))?
+            }
             source => current.with_source(st, source),
         };
         if p.get("pov").is_some() {
             frame.pov = parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?;
+            frame.angles = None;
+        }
+        if p.get("angles").is_some() {
+            let angles = vec3(p, "angles")?;
+            frame = frame
+                .turned(angles)
+                .map_err(|e| self.domain(&DocError::Pov(e)))?;
         }
         if let Some(v) = p.get("origin").filter(|v| !v.is_null()) {
             frame.origin = match construction_input(v, unit)? {
@@ -655,7 +670,8 @@ impl Host {
         // A frame of the active plane with other values is a typed one.
         let plane = current.with_source(st, FrameSource::Plane);
         if frame.source == FrameSource::Plane
-            && (frame.origin, frame.pov, frame.scale) != (plane.origin, plane.pov, plane.scale)
+            && (frame.origin, frame.frame(), frame.scale)
+                != (plane.origin, plane.frame(), plane.scale)
         {
             frame.source = FrameSource::Typed;
         }

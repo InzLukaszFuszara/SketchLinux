@@ -211,6 +211,7 @@ fn transforms_through_an_instance_use_its_placement() {
         pov: sketch_core::Pov::FLOOR_PLAN,
         scale: 100.0,
         locked: false,
+        angles: None,
     };
     let (op, _) = doc
         .plan_transform(

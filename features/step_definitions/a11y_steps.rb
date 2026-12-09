@@ -169,7 +169,15 @@ Then("the ribbon should offer the arrow {string} but not {string}") do |shown, h
   expect(tips).not_to include(a_string_starting_with(SketchLinux.t(hidden)))
 end
 
-# A description such as "Frame: Active plane (0 %; …)" is compared after translating the words
+Then("the tool frame should have position and angle fields for X, Y and Z") do
+  labels = @report["controls"].map { _1["label"] }
+  ["Tool frame position", "Tool frame angle"].product(%w[X Y Z]).each do |name, axis|
+    label = "#{SketchLinux.t(name)} #{axis}"
+    expect(labels).to include(label), "no control labelled #{label.inspect}"
+  end
+end
+
+# A description such as "Frame: Active plane (0 mm; …)" is compared after translating the words
 # before the parenthesis (the message ids) and the decimal marks of the window's language.
 Then("the tool frame source should be described as {string}") do |text|
   control = @report["controls"].find { _1["label"] == SketchLinux.t("Tool frame source") }

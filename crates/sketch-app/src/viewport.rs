@@ -462,8 +462,8 @@ impl ViewState {
         let mut frame = current;
         f(&mut frame);
         if frame.source == FrameSource::Plane
-            && (frame.origin, frame.pov, frame.scale)
-                != (current.origin, current.pov, current.scale)
+            && (frame.origin, frame.frame(), frame.scale)
+                != (current.origin, current.frame(), current.scale)
         {
             frame.source = FrameSource::Typed;
         }
@@ -1463,9 +1463,11 @@ impl Viewport {
                 }
                 let (x, y) = st.pointer;
                 // Nothing outside an open group or component can be picked, so it is not
-                // pre-highlighted either.
-                let hovered = st
-                    .pick(x, y)
+                // pre-highlighted either; nor is anything on the Modify tab, where clicks
+                // do not select.
+                let hovered = (!st.frame_gizmo)
+                    .then(|| st.pick(x, y))
+                    .flatten()
                     .filter(|p| st.object_of(p).is_some())
                     .map(|p| st.hover_element(&p, x, y));
                 let changed = hovered != st.hovered;
@@ -1583,6 +1585,11 @@ impl Viewport {
             self.refresh();
             self.notify_document();
             self.announce_plane();
+            return;
+        }
+        if self.state.borrow().frame_gizmo {
+            // On the Modify tab the tools work on what the Select tab selected: clicks in the
+            // view do not change the selection.
             return;
         }
         if operator_of(modifiers).is_none() && self.state.borrow_mut().click_is_outside(x, y) {
@@ -1708,7 +1715,7 @@ impl Viewport {
                 }
             }
             let start = st.camera.begin_drag(x, y, w, h);
-            let band = st.box_select && g.current_button() == 1;
+            let band = st.box_select && !st.frame_gizmo && g.current_button() == 1;
             st.drag = Some(DragState {
                 start,
                 x0: x,

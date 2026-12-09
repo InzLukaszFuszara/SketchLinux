@@ -104,3 +104,23 @@ Feature: One tool frame for every modelling tool
     When I lock the tool frame
     Then the tool frame source should be "picked"
     And the tool frame vector should be -100 % X, -100 % Y, 0 % Z
+
+  @undoable
+  Scenario: The frame at the centre of the selection
+    Given a box "Cube" of 20 mm at (100, 0, 0)
+    When I select the box "Cube"
+    And I take the selection as the tool frame source
+    Then the tool frame source should be "selection"
+    And the tool frame origin should be at (110, 10, 10)
+    And the tool frame angles should be 0°, 0° and 0°
+
+  Scenario: The selection source needs a selection
+    When I clear the selection
+    Then taking the selection as the tool frame source should fail with "Nothing selected"
+
+  @undoable @persist
+  Scenario: Typed angles turn the frame as a plane's
+    When I turn the tool frame to 0°, 90° and 0°
+    Then the tool frame source should be "typed"
+    And the tool frame angles should be 0°, 90° and 0°
+    And the tool frame normal should lie in the floor plan

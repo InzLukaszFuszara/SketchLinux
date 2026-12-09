@@ -134,7 +134,7 @@ Feature: Move, Rotate, Scale, Mirror and Array in the tool frame
 
     Examples:
       | tool   | text    | message                                                                     |
-      | move   | 1; 2    | Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector      |
+      | move   | 1; 2    | Enter a move as u; w; n, e.g. 0; 0; 50 mm                                   |
       | rotate | x 45    | Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45 |
       | scale  | 0       | A scale factor cannot be zero                                               |
       | array  | 1; 5 mm | An array needs at least two items                                           |

@@ -98,9 +98,12 @@ selection elements that vanished.
   `section_plane.export_svg` (`plane`, `path`) writes them as SVG in millimetres. While a
   section plane is active and the section mode is off, the view cuts at it as in *Cut* mode
 - **Tool frame** (ROADMAP §3.13, §7 M3.10): `tool_frame.get` returns `source` (`plane`,
-  `typed`, `picked`, `view`, `world`), `origin`, `pov`, `scale`, `locked` and the axes `u`, `w`,
-  `n`; `tool_frame.set` (`source`, `pick` as faces, edges or vertices — implies `picked` —,
-  `pov`, `origin`, `scale` as mm or text, `locked`) changes it as one undo step;
+  `selection`, `typed`, `picked`, `view`, `world`), `origin`, `pov`, `scale`, `angles`
+  (degrees, or null), `locked` and the axes `u`, `w`, `n`; `tool_frame.set` (`source` —
+  `selection` puts the origin at the centre of the selection and fails with *Nothing
+  selected* without one —, `pick` as faces, edges or vertices — implies `picked` —, `angles`
+  as `[x, y, z]` degrees, `pov`, `origin`, `scale` as mm or text, `locked`) changes it as one
+  undo step;
   `tool_frame.input` (`text`, `origin`) takes what the Measurements box holds (`u; w; n`,
   `pov 0 0 100`, `100 % = 2 m`, `origin …`) and returns `{frame, point}`;
   `tool_frame.to_world` and `tool_frame.to_local` (`point`) convert coordinates.

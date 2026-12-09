@@ -98,7 +98,10 @@ DocumentFile(
   `add_section_plane` features on the timeline, which check the vector and the scale.
 - **Tool frame** (version 1, optional): `tool_frame` (`source`, `origin`, `pov`, `scale`,
   `locked`) is left out while the frame follows the active plane, so older files read
-  unchanged. It is changed by `set_tool_frame` operations on the timeline.
+  unchanged. It is changed by `set_tool_frame` operations on the timeline. Version 5 adds the
+  source `selection` (the centre of the selection) and the optional `angles` (degrees about
+  the world X, Y and Z axes, as a plane's), left out when the frame has none, so a frame
+  without them reads as before.
 - **Transforms** (version 1): `transform(elements: […], frame: (…), kind: move(by: …) |
   rotate(axis: n, degrees: …) | scale(factors: …) | mirror | linear_array(axis: u, count: …,
   spacing: …) | circular_array(count: …, angle: …), copy: …, ids: […], via: […])` is a timeline feature;

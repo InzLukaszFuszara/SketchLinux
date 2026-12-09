@@ -886,24 +886,23 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     );
 
     // ---------------------------------------------------------------- Modify tab
-    let (frame_group, frame_label, tools_group, copy_toggle) = {
+    let modify_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
+    let (frame_groups, frame_label, tools_group, copy_toggle) = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
             toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
         });
-        let (frame, label) = modify::frame_group(&viewport, &tt, comma, error.clone());
+        let (frames, label) =
+            modify::frame_groups(&viewport, &tt, comma, &modify_angle_unit, error.clone());
         let (tools, copy) = modify::tools_group(&viewport, &tt, error);
-        (frame, label, tools, copy)
+        (frames, label, tools, copy)
     };
     frame_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    let modify_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
     let modify_page = page(
         &t,
-        &[
-            tools_group,
-            frame_group,
-            group(&t("Angle unit"), &[modify_angle_unit.upcast_ref()]),
-        ],
+        &std::iter::once(tools_group)
+            .chain(frame_groups)
+            .collect::<Vec<_>>(),
     );
 
     // ---------------------------------------------------------------- ribbon
@@ -1695,9 +1694,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             let tool = vp.state.borrow().tool.clone();
             let for_frame = matches!(
                 sketch_core::FrameEntry::parse(&text, vp.state.borrow().unit, 1.0),
-                Ok(sketch_core::FrameEntry::Pov(_)
-                    | sketch_core::FrameEntry::Scale(_)
-                    | sketch_core::FrameEntry::Origin(_))
+                Ok(sketch_core::FrameEntry::Origin(_))
             );
             if on_modify && tool != "select" && !for_frame {
                 // A transform tool: the value is its amount in the tool frame (ROADMAP §3.13).
@@ -1722,14 +1719,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 return;
             }
             if on_modify {
-                // The tool frame: "u; w; n" moves its origin in frame coordinates, "pov 0 0
-                // 100" overrides its vector, "100 % = 2 m" sets its scale (ROADMAP §3.13).
+                // The tool frame: "u; w; n" moves its origin in frame coordinates, "origin x y
+                // z" puts it at a point (ROADMAP §3.13). Its angles are typed on the ribbon.
                 let (unit, frame) = {
                     let st = vp.state.borrow();
                     (st.unit, st.doc.state().tool_frame())
                 };
                 let entry = match sketch_core::FrameEntry::parse(&text, unit, frame.scale) {
-                    Ok(entry) => entry,
+                    Ok(
+                        entry @ (sketch_core::FrameEntry::Coords(_)
+                        | sketch_core::FrameEntry::Origin(_)),
+                    ) => entry,
+                    Ok(_) => return show_error(tt("Type u; w; n to move the tool frame")),
                     Err(err) => return show_error(tt(&err.to_string())),
                 };
                 let r = vp.state.borrow_mut().edit_tool_frame(
@@ -1739,12 +1740,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                                 f.origin = fr.to_world(local);
                             }
                         }
-                        sketch_core::FrameEntry::Pov(pov) => {
-                            f.pov = pov;
-                            f.source = sketch_doc::FrameSource::Typed;
-                        }
-                        sketch_core::FrameEntry::Scale(mm) => f.scale = mm,
                         sketch_core::FrameEntry::Origin(o) => f.origin = o,
+                        _ => {}
                     },
                     false,
                 );
@@ -2866,7 +2863,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     if let Some(tools) = env("SKETCHLINUX_TOOL") {
         // Presses tool buttons of the Modify tab in order, as clicks do: `move,rotate,select`
-        // (`select` presses the active tool again to release it).
+        // (`select` presses the active tool again to release it; `mirror` mirrors the selection,
+        // `array` opens its entry).
         for tool in tools.split(',').map(str::trim) {
             let mut found = Vec::new();
             let class = if tool == "select" {
@@ -2875,13 +2873,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 format!("tool-{tool}")
             };
             find_with_class(window.upcast_ref(), &class, &mut found);
-            match found
-                .first()
-                .and_then(|w| w.downcast_ref::<gtk::ToggleButton>())
-            {
-                Some(b) if tool == "select" => b.set_active(false),
-                Some(b) => b.set_active(true),
-                None => eprintln!("sketchlinux: no tool button {tool:?}"),
+            let Some(w) = found.first() else {
+                eprintln!("sketchlinux: no tool button {tool:?}");
+                continue;
+            };
+            if let Some(b) = w.downcast_ref::<gtk::ToggleButton>() {
+                b.set_active(tool != "select");
+            } else if let Some(b) = w.downcast_ref::<gtk::Button>() {
+                // Mirror acts at once on the selection.
+                b.emit_clicked();
+            } else if let Some(b) = w.downcast_ref::<gtk::MenuButton>() {
+                // Array opens its count and step.
+                b.popup();
             }
         }
     }
