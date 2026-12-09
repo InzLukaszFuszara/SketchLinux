@@ -31,6 +31,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="0.3.2" date="2026-12-09" type="development">
+      <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.2</url>
+      <description>
+        <p>Transforms and section planes (milestone M3):</p>
+        <ul>
+          <li>The transform gizmo moves, turns and scales the selection, with typed values</li>
+          <li>A Delete tool removes selected vertices, edges, faces and objects</li>
+          <li>Groups fold in the outliner</li>
+          <li>The model can be sliced into section planes in one step</li>
+          <li>Section planes record the plane they were made on</li>
+          <li>Transforms of large selections are fast</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-09" type="development">
       <url type="details">https://github.com/InzLukaszFuszara/SketchLinux/releases/tag/v0.3.1</url>
       <description>
