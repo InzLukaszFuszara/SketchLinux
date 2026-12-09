@@ -67,6 +67,7 @@ command of the window is in the palette, together with its shortcut.
 | Show the whole model | | Home, or **View → Zoom extents** |
 | Front, Right, Top, isometric view | Navigation cube | 1, 3, 7, 0 |
 | Perspective or parallel projection | **View → Parallel** | 5 |
+| Right-click (touchpad, touch screen) | Hold the left button still for a second | |
 
 - **Orbit about the point under the pointer.** When you start to orbit over the model, the
   point you grabbed stays where it is on the screen. Over empty space, the view orbits about

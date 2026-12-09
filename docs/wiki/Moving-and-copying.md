@@ -57,7 +57,8 @@ Up/Down moves the selection one step along U, W or N.
 - Drag an **arrow** to move the selection along that axis. With **Scale** on, dragging an
   arrow scales the selection along that axis: dragging by the arrow's length doubles it.
 - Drag a **ring** to rotate the selection about that axis. The ring about N is drawn too.
-- **Right-click** an arrow or a ring to type the amount: a length (`10 mm`, `2 cm`), an angle
+- **Right-click** an arrow or a ring, or hold the left button on it for a second, to type the
+  amount: a length (`10 mm`, `2 cm`), an angle
   in degrees, or a scale factor. Press Enter to apply it, Escape to cancel. A value that cannot
   be read is marked red.
 - With **Copy** on, a drag transforms a copy and the copy becomes the selection.

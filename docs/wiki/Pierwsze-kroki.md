@@ -57,6 +57,7 @@ części przeciąga się do widoku 3D (tę samą stronę otwiera **Biblioteka** 
 | Przybliżenie | Kółko myszy (w stronę wskaźnika) | + i − |
 | Pokaż całość | | Home |
 | Widok z przodu, z prawej, z góry, izometryczny | Kostka nawigacyjna | 1, 3, 7, 0 |
+| Prawy przycisk (touchpad, ekran dotykowy) | Przytrzymaj lewy przycisk w miejscu przez sekundę | |
 
 Kliknij ścianę, krawędź albo narożnik kostki, aby spojrzeć z tej strony (26 widoków).
 Jednostkę (mm, cm, m, cale, stopy) wybierzesz na karcie **Widok**. Nowy dokument zaczyna się
@@ -115,7 +116,8 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   **Kopia** przekształca kopię zamiast oryginału. Można też przeciągać strzałki i okręgi
   gizma, które stoi w środku zaznaczenia i przechodzi do środka nowego zaznaczenia (bez
   zaznaczenia gizma nie ma): oś pod kursorem podświetla się na bursztynowo, a
-  kliknięcie prawym przyciskiem pozwala wpisać wartość z klawiatury. Przy zakresie
+  kliknięcie prawym przyciskiem (albo przytrzymanie lewego przez sekundę) pozwala wpisać
+  wartość z klawiatury. Przy zakresie
   **W przekroju** **Przesuń**, **Obróć**, **Skaluj** i **Odbij** najpierw wycinają warstwę
   przekroju z zaznaczonych obiektów (oba cięcia domknięte płaskimi ścianami), a zmieniają tylko
   ten wycinek, który staje się nowym obiektem, np. „Block – wycinek”. Z włączoną **Kopią**

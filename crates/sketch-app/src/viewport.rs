@@ -28,6 +28,9 @@ use sketch_render::{
     floor_extent,
 };
 
+/// How long the left button is held still to act as a right click (GTK's long press takes
+/// 0.5 s at a delay factor of 1).
+const LONG_PRESS_SECONDS: f64 = 1.0;
 /// Pointer movement (pixels) before a press becomes a drag rather than a click.
 const DRAG_THRESHOLD: f64 = 3.0;
 /// Pick radius for hover and clicks (pixels).
@@ -1496,6 +1499,16 @@ impl Viewport {
 
     /// Asks for the value of a gizmo handle in a popover at the pointer: a length along an
     /// arrow (a factor with the Scale tool), an angle about a ring.
+    /// What a right click at `(x, y)` does: on a gizmo handle, asks for its value. Returns
+    /// whether it did anything.
+    fn secondary_click(&self, x: f64, y: f64) -> bool {
+        let handle = self.state.borrow().gizmo_handle_at(x, y);
+        if let Some(handle) = handle {
+            self.ask_gizmo_value(handle, x, y);
+        }
+        handle.is_some()
+    }
+
     fn ask_gizmo_value(&self, handle: GizmoHandle, x: f64, y: f64) {
         let (prompt, kind, unit, scale) = {
             let st = self.state.borrow();
@@ -1891,13 +1904,30 @@ impl Viewport {
         let typed = gtk::GestureClick::builder().button(3).build();
         let this = self.clone();
         typed.connect_pressed(move |g, _, x, y| {
-            let handle = this.state.borrow().gizmo_handle_at(x, y);
-            if let Some(handle) = handle {
+            if this.secondary_click(x, y) {
                 g.set_state(gtk::EventSequenceState::Claimed);
-                this.ask_gizmo_value(handle, x, y);
             }
         });
         self.widget.add_controller(typed);
+
+        // Holding the left button still for a second anywhere in the view acts as a right
+        // click (touchpads and touch screens): the press neither selects nor drags.
+        let hold = gtk::GestureLongPress::builder()
+            .button(1)
+            .delay_factor(LONG_PRESS_SECONDS / 0.5)
+            .build();
+        let this = self.clone();
+        hold.connect_pressed(move |_, x, y| {
+            {
+                let mut st = this.state.borrow_mut();
+                st.drag = None;
+                st.gizmo_drag = None;
+                st.transform_drag = None;
+            }
+            this.opened_by_click.set(true);
+            this.secondary_click(x, y);
+        });
+        self.widget.add_controller(hold);
 
         // Double-click: open the group or instance under the pointer (ROADMAP §7 M3.12).
         let double = gtk::GestureClick::builder().button(1).build();
