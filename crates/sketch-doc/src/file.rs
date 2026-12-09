@@ -437,16 +437,73 @@ pub fn autosave_path(key: &str) -> PathBuf {
     autosave_dir().join(format!("{key}.skl"))
 }
 
+/// Keys whose autosave was removed (saved, closed or discarded): a write of one of them that
+/// was already on its way (autosaves are written off the UI thread) must not bring the file
+/// back, or the next start would offer to recover work that was saved or thrown away.
+/// Writes and removals take this lock, so they cannot interleave.
+static RETIRED_KEYS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 /// Writes an autosave (atomically, so a crash during the write keeps the previous one).
-pub fn write_autosave(bytes: &[u8], key: &str) -> Result<PathBuf, FileError> {
-    let path = autosave_path(key);
-    write_atomic(&path, bytes)?;
-    Ok(path)
+/// Nothing is written for a key whose autosave was removed; returns whether it was written.
+pub fn write_autosave(bytes: &[u8], key: &str) -> Result<bool, FileError> {
+    write_autosave_in(&autosave_dir(), bytes, key)
 }
 
-/// Removes the autosave with a key (after a clean save or close).
+fn write_autosave_in(dir: &Path, bytes: &[u8], key: &str) -> Result<bool, FileError> {
+    let retired = RETIRED_KEYS.lock().unwrap_or_else(|e| e.into_inner());
+    if retired.iter().any(|k| k == key) {
+        return Ok(false);
+    }
+    write_atomic(&dir.join(format!("{key}.skl")), bytes)?;
+    Ok(true)
+}
+
+/// Removes the autosave with a key (after a clean save or close) and retires the key, so a
+/// write still on its way does not bring it back.
 pub fn remove_autosave(key: &str) {
-    let _ = std::fs::remove_file(autosave_path(key));
+    remove_autosave_in(&autosave_dir(), key);
+}
+
+fn remove_autosave_in(dir: &Path, key: &str) {
+    let mut retired = RETIRED_KEYS.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = std::fs::remove_file(dir.join(format!("{key}.skl")));
+    retired.push(key.to_owned());
+}
+
+/// Removes autosaves the user chose to discard (or recovered); a file that is already gone
+/// is no failure. Returns the ones that could not be removed, with the reason.
+pub fn remove_autosaves(paths: &[PathBuf]) -> Vec<(PathBuf, std::io::Error)> {
+    let _lock = RETIRED_KEYS.lock().unwrap_or_else(|e| e.into_inner());
+    paths
+        .iter()
+        .filter_map(|p| match std::fs::remove_file(p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Some((p.clone(), e)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Id of the process that wrote an autosave (the first part of its key).
+pub fn autosave_pid(path: &Path) -> Option<u32> {
+    path.file_stem()?.to_str()?.split('-').next()?.parse().ok()
+}
+
+/// Whether a process with the id is running (Linux; elsewhere unknown, taken as not).
+fn process_running(pid: u32) -> bool {
+    cfg!(target_os = "linux") && Path::new(&format!("/proc/{pid}")).exists()
+}
+
+/// Autosaves left behind by a crash, newest first: not this process's own, and not those of
+/// another SketchLinux window that is still open (it keeps writing them).
+pub fn orphaned_autosaves() -> Vec<Autosave> {
+    orphaned_in(&autosave_dir(), std::process::id(), process_running)
+}
+
+fn orphaned_in(dir: &Path, own: u32, running: impl Fn(u32) -> bool) -> Vec<Autosave> {
+    autosaves_in(dir)
+        .into_iter()
+        .filter(|a| autosave_pid(&a.path).is_none_or(|pid| pid != own && !running(pid)))
+        .collect()
 }
 
 /// An autosave found at start-up.

@@ -2892,10 +2892,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     });
     app.add_action(&about);
     let quit = gio::SimpleAction::new("quit", None);
+    // Quitting closes the windows like their close buttons do, so unsaved changes are asked
+    // about and the autosave of a closed document is removed (app.quit() would skip both).
     let app_weak = app.downgrade();
     quit.connect_activate(move |_, _| {
         if let Some(app) = app_weak.upgrade() {
-            app.quit();
+            for w in app.windows() {
+                w.close();
+            }
         }
     });
     app.add_action(&quit);

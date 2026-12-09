@@ -2232,3 +2232,6 @@ msgstr "Turn the plane by the typed angles: about X, then Y, then Z"
 
 msgid "angles"
 msgstr "angles"
+
+msgid "The autosave could not be removed:"
+msgstr "The autosave could not be removed:"

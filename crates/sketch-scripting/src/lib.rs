@@ -2152,7 +2152,9 @@ impl Host {
                 file::save(&self.document, Path::new(&path), None)
                     .map_err(|e| self.file_error(&e))?;
                 self.document.mark_saved();
+                // The saved document's autosave goes; later edits autosave under a new key.
                 file::remove_autosave(&self.autosave_key);
+                self.autosave_key = file::autosave_key();
                 self.path = Some(path.clone());
                 Ok(json!({"path": path, "state_hash": self.document.state_hash()}))
             }

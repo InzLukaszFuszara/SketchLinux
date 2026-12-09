@@ -349,6 +349,7 @@ impl Files {
         match bytes {
             Ok(bytes) => {
                 std::thread::spawn(move || {
+                    // Not written when the document was saved, closed or discarded meanwhile.
                     if let Err(e) = file::write_autosave(&bytes, &key) {
                         eprintln!("autosave failed: {e}");
                     }
@@ -368,11 +369,10 @@ impl Files {
 
     /// Offers to recover autosaves left by a crash (called once at start-up).
     pub fn offer_recovery(&self) {
-        let own = file::autosave_path(&self.autosave_key.borrow());
-        let found: Vec<PathBuf> = file::autosaves()
+        // Not this window's own autosave, nor those of another window that is still open.
+        let found: Vec<PathBuf> = file::orphaned_autosaves()
             .into_iter()
             .map(|a| a.path)
-            .filter(|p| *p != own)
             .collect();
         let Some(newest) = found.first().cloned() else {
             return;
@@ -401,7 +401,7 @@ impl Files {
                         .state
                         .borrow_mut()
                         .set_document(doc, &this.t("Recovered"), None);
-                    let _ = std::fs::remove_file(&newest);
+                    this.discard_autosaves(std::slice::from_ref(&newest));
                     this.autosaved.set(0);
                     this.vp.refresh();
                     this.vp.notify_document();
@@ -409,14 +409,23 @@ impl Files {
                 }
                 Err(e) => this.toast(&this.t(e.message_id())),
             },
-            "discard" => {
-                for p in &found {
-                    let _ = std::fs::remove_file(p);
-                }
-            }
+            "discard" => this.discard_autosaves(&found),
             _ => {}
         });
         dialog.present(Some(&self.window));
+    }
+
+    /// Removes autosaves the user recovered or discarded; one that cannot be removed is
+    /// reported, since it would be offered again at the next start.
+    fn discard_autosaves(&self, paths: &[PathBuf]) {
+        for (path, e) in file::remove_autosaves(paths) {
+            eprintln!("cannot remove the autosave {}: {e}", path.display());
+            self.toast(&format!(
+                "{} {}",
+                self.t("The autosave could not be removed:"),
+                path.display()
+            ));
+        }
     }
 
     /// Opens files dropped on the window.
