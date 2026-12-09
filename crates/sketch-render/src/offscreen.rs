@@ -2197,10 +2197,14 @@ fn resolve_pick(
             f64::from(y0 + i as u32 / rw) + 0.5,
         )
     };
-    let dist2 = |(px, py): (f64, f64)| (px - x).powi(2) + (py - y).powi(2);
+    // Distances on screen are measured from the centre of the pixel under the cursor, so a
+    // cursor on a pixel corner (integer coordinates, as most pointers report) does not tie
+    // with the neighbouring pixels and the pixel under it is always the nearest one.
+    let (cx, cy) = (x.floor() + 0.5, y.floor() + 0.5);
+    let dist2 = |(px, py): (f64, f64)| (px - cx).powi(2) + (py - cy).powi(2);
     let under_cursor = |i: usize| {
         let (px, py) = pixel(i);
-        (px - 0.5) as i64 == x as i64 && (py - 0.5) as i64 == y as i64
+        (px - 0.5) as i64 == x.floor() as i64 && (py - 0.5) as i64 == y.floor() as i64
     };
     let unproject = |i: usize| {
         let (px, py) = pixel(i);
@@ -2230,10 +2234,10 @@ fn resolve_pick(
     let vertex = candidates
         .iter()
         .map(|v| {
-            (
-                *v,
-                dist2(camera.project(mesh.positions[*v as usize], wf, hf)),
-            )
+            (*v, {
+                let (px, py) = camera.project(mesh.positions[*v as usize], wf, hf);
+                (px - x).powi(2) + (py - y).powi(2)
+            })
         })
         .filter(|(_, d)| *d <= vertex_r2)
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));

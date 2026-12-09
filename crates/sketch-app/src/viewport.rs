@@ -845,13 +845,55 @@ impl ViewState {
     /// What a click on a GPU pick selects (see `Scene::click_target`): an element whose kind
     /// the filter excludes stands for its object, a closed instance for its contents, and
     /// nothing outside an open group or component is picked (ROADMAP §7 M3.12).
-    pub fn element_of(&self, pick: &sketch_render::Pick) -> Option<ElementRef> {
-        self.doc_scene.click_target(
-            self.doc.state(),
-            &self.doc.selection.filter,
-            picked_kind(pick.element.kind)?,
-            pick.element.index as usize,
+    pub fn element_of(&self, pick: &sketch_render::Pick, x: f64, y: f64) -> Option<ElementRef> {
+        let (kind, index) = self.snapped(pick, x, y)?;
+        self.doc_scene
+            .click_target(self.doc.state(), &self.doc.selection.filter, kind, index)
+    }
+
+    /// The buffer element a GPU pick at a logical position stands for with the selection
+    /// filter: the nearest vertex, edge or face of an allowed kind (`Scene::snap_to_filter`),
+    /// else the pick itself.
+    fn snapped(
+        &self,
+        pick: &sketch_render::Pick,
+        x: f64,
+        y: f64,
+    ) -> Option<(sketch_doc::PickedKind, usize)> {
+        let kind = picked_kind(pick.element.kind)?;
+        let index = pick.element.index as usize;
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let project = |p: DVec3| {
+            let (px, py) = self.camera.project(p, w, h);
+            [px, py]
+        };
+        Some(
+            self.doc_scene
+                .snap_to_filter(
+                    self.doc.state(),
+                    &self.doc.selection.filter,
+                    kind,
+                    index,
+                    [x, y],
+                    &project,
+                )
+                .unwrap_or((kind, index)),
         )
+    }
+
+    /// The renderer element to pre-highlight under the pointer (see `snapped`).
+    fn hover_element(&self, pick: &sketch_render::Pick, x: f64, y: f64) -> sketch_render::Element {
+        let Some((kind, index)) = self.snapped(pick, x, y) else {
+            return pick.element;
+        };
+        sketch_render::Element {
+            kind: match kind {
+                sketch_doc::PickedKind::Face => ElementKind::Face,
+                sketch_doc::PickedKind::Vertex => ElementKind::Vertex,
+                sketch_doc::PickedKind::Edge => ElementKind::Edge,
+            },
+            index: index as u32,
+        }
     }
 
     /// The object (in the open context) under a GPU pick, whatever the filter, if it lies
@@ -1311,7 +1353,7 @@ impl Viewport {
                 let hovered = st
                     .pick(x, y)
                     .filter(|p| st.object_of(p).is_some())
-                    .map(|p| p.element);
+                    .map(|p| st.hover_element(&p, x, y));
                 let changed = hovered != st.hovered;
                 st.hovered = hovered;
                 changed
@@ -1345,7 +1387,7 @@ impl Viewport {
         {
             let mut st = self.state.borrow_mut();
             let operator = operator_of(modifiers);
-            let picked = st.pick(x, y).and_then(|p| st.element_of(&p));
+            let picked = st.pick(x, y).and_then(|p| st.element_of(&p, x, y));
             match picked {
                 None if operator.is_none() => {
                     if !st.doc.selection.items().is_empty() {
