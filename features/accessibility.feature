@@ -102,8 +102,26 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "plane" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls named "Look at plane", "Pick origin" and "Save plane"
+    And there should be controls named "Look at plane", "Plane grid" and "Save plane"
     And the 3D view should describe the plane gizmo and its keyboard keys
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
+
+  @M3
+  Scenario Outline: The Plane tab sets the position; the gizmo turns the plane
+    When the main window opens on the "plane" tab in "<locale>"
+    Then the position fields of the plane should show "0 mm", "0 mm" and "0 mm"
+    And there should be no control named "Pick origin"
+    And there should be no control named "Gizmo"
+    And there should be no control named "Turn"
+    And there should be no control named "Front"
+    And there should be no control named "45° slope"
+    And there should be no control labelled "Plane origin"
+    And there should be no control labelled "Angle unit"
+    And the plane should have no angle fields
 
     Examples:
       | locale |
@@ -134,15 +152,14 @@ Feature: Every control can be used with a screen reader and the keyboard
     And there should be no control named "Tilt"
 
   @M3
-  Scenario Outline: The angles of the plane are shown in the angle unit chosen last time
-    When the main window opens on the "plane" tab in "<locale>" with the plane "angles 90; 0; 0" after "<unit>" was chosen as the angle unit
-    Then the angle fields of the plane should show "<x>", "<y>" and "<z>"
-    And the angle unit should be "<symbol>"
+  Scenario Outline: The angle unit chosen last time is on the View tab
+    When the main window opens on the "view" tab in "<locale>" with the plane "angles 90; 0; 0" after "<unit>" was chosen as the angle unit
+    Then the angle unit should be "<symbol>"
 
     Examples:
-      | locale | unit | x          | y   | z   | symbol |
-      | en     | deg  | 90°        | 0°  | 0°  | °      |
-      | pl     | rad  | 1,5708 rad | 0 rad | 0 rad | rad |
+      | locale | unit | symbol |
+      | en     | deg  | °      |
+      | pl     | rad  | rad    |
 
   Scenario Outline: The section mode and the slab are announced
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"

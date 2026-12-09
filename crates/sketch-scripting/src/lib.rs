@@ -1314,7 +1314,9 @@ impl Host {
                     .get("handle")
                     .and_then(Value::as_str)
                     .and_then(GizmoHandle::parse)
-                    .ok_or_else(|| invalid_params("handle must be u, w, n, tilt_u or tilt_w"))?;
+                    .ok_or_else(|| {
+                        invalid_params("handle must be u, w, n, tilt_u, tilt_w or turn_n")
+                    })?;
                 let vp = viewport_param(p);
                 let points: Vec<Vec<f64>> = p
                     .get("path")
@@ -1338,12 +1340,9 @@ impl Host {
                     let op = match change {
                         GizmoChange::Origin(origin) => Operation::SetPlaneOrigin { plane, origin },
                         // The plane turns with its U and W ([MATH-2.9]).
-                        GizmoChange::Normal(n) => Operation::SetPlaneAngles {
+                        GizmoChange::Turn(t) => Operation::SetPlaneAngles {
                             plane,
-                            angles: frame
-                                .turned_to(n)
-                                .map_err(|e| self.domain(&e.into()))?
-                                .angles(),
+                            angles: t.angles(),
                         },
                     };
                     self.edit(op, &json!({"at_ms": t0 + 16 * k as u64}))?;

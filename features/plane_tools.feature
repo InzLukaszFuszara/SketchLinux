@@ -60,6 +60,14 @@ Feature: Placing, viewing and saving sketch planes
     And the last undo step should be "Turn plane"
 
   @undoable
+  Scenario: Dragging the ring about N of the gizmo turns the plane about its normal, as on the Modify tab
+    Given a box of 1000 mm seen from the Iso view
+    When I drag the ring about N of the gizmo by 30°
+    Then the sketch plane normal should be approximately (0.0, 0.0, 1.0)
+    And the active plane should be turned by 0° X, 0° Y, 30° Z
+    And the last undo step should be "Turn plane"
+
+  @undoable
   Scenario: Moving the origin with the keyboard
     Given a new empty document
     And the scale of 100 % of the active plane is "1 m"

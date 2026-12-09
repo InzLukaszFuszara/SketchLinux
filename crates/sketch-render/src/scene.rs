@@ -267,12 +267,10 @@ pub struct Scene<'a> {
     /// Width (along U) and height (along W) of the active plane in mm, centred on its origin;
     /// `None` sizes it to the model. A sized floor plan is drawn too.
     pub plane_size: Option<glam::DVec2>,
-    /// Draw the plane gizmo (U, W, N arrows and tilt rings) at the plane's origin.
+    /// Draw the gizmo (U, W, N arrows and rings about them) at the plane's origin, on top.
     pub gizmo: bool,
     /// Where the gizmo is drawn instead of the plane (the section slab's frame).
     pub gizmo_frame: Option<Frame>,
-    /// The gizmo also has a ring about `N` (the transform gizmo of the Modify tab).
-    pub gizmo_turn: bool,
     /// The gizmo handle under the pointer, drawn highlighted.
     pub gizmo_hover: Option<sketch_core::construction::GizmoHandle>,
     /// Curves as world-space polylines.
@@ -313,7 +311,6 @@ impl<'a> Scene<'a> {
             plane_size: None,
             gizmo: false,
             gizmo_frame: None,
-            gizmo_turn: false,
             gizmo_hover: None,
             curves: &[],
             selected: &[],

@@ -16,9 +16,8 @@ use gtk::{gdk, glib};
 use sketch_core::camera::{DragStart, look_at_plane_from, slerp, view_transition_ms};
 use sketch_core::construction::{
     GizmoChange, GizmoHandle, Ray, gizmo_drag, gizmo_handle_at, gizmo_shapes, gizmo_size,
-    transform_gizmo_shapes,
 };
-use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
+use sketch_core::{Camera, CubeView, Frame, OrbitMode, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, FrameSource, Operation, Operator, PickMethod,
     Section, ToolFrame, TransformKind,
@@ -694,26 +693,32 @@ impl ViewState {
         let frame = self.gizmo_frame();
         let axis = handle.axis(&frame);
         let change = if handle.is_ring() {
-            GizmoChange::Normal(sketch_core::construction::tilt_normal(frame.n, axis, value))
+            GizmoChange::Turn(frame.rotated(axis, value)?)
         } else {
             GizmoChange::Origin(frame.origin + axis * value)
         };
         if self.frame_gizmo {
             return match change {
                 GizmoChange::Origin(o) => self.edit_tool_frame(|f| f.origin = o, false),
-                GizmoChange::Normal(n) => {
-                    let pov = Pov::canonical_from_normal(n)?;
-                    self.edit_tool_frame(|f| f.pov = pov, false)
-                }
+                GizmoChange::Turn(t) => self.turn_tool_frame(&t, false),
             };
         }
         match change {
             GizmoChange::Origin(origin) => self.set_plane_origin(origin, false),
-            GizmoChange::Normal(n) => {
-                let angles = frame.turned_to(n)?.angles();
-                self.set_plane_angles(angles)
-            }
+            GizmoChange::Turn(t) => self.set_plane_angles(t.angles()),
         }
+    }
+
+    /// Turns the tool frame to the axes of `turned` (a ring of its gizmo).
+    fn turn_tool_frame(&mut self, turned: &Frame, merge: bool) -> Result<(), DocError> {
+        let t = self.doc.state().tool_frame().turned(turned.angles())?;
+        self.edit_tool_frame(
+            |f| {
+                f.pov = t.pov;
+                f.angles = t.angles;
+            },
+            merge,
+        )
     }
 
     /// Whether the gizmo is drawn: on the Modify tab only while something is selected.
@@ -854,10 +859,7 @@ impl ViewState {
     /// The gizmo's shapes at the active plane, sized for the view.
     fn gizmo_shapes(&self) -> Vec<(GizmoHandle, Vec<DVec3>)> {
         let size = gizmo_size(self.camera.distance);
-        match self.transform_gizmo() {
-            Some(frame) => transform_gizmo_shapes(&frame, size),
-            None => gizmo_shapes(&self.gizmo_frame(), size),
-        }
+        gizmo_shapes(&self.gizmo_frame(), size)
     }
 
     /// The gizmo handle under a logical pointer position.
@@ -1100,7 +1102,6 @@ impl ViewState {
         scene.plane_size = self.doc.active_plane().size;
         scene.gizmo = self.gizmo_shown();
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
-        scene.gizmo_turn = self.transform_gizmo().is_some();
         scene.gizmo_hover = self.gizmo_hover;
         scene.selected = &self.selected;
         scene.dimmed = &self.dimmed;
@@ -1791,9 +1792,7 @@ impl Viewport {
                                 Some(GizmoChange::Origin(o)) => {
                                     st.edit_tool_frame(|f| f.origin = o, true)
                                 }
-                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
-                                    .map_err(DocError::from)
-                                    .and_then(|pov| st.edit_tool_frame(|f| f.pov = pov, true)),
+                                Some(GizmoChange::Turn(t)) => st.turn_tool_frame(&t, true),
                                 None => Ok(()),
                             };
                             if let Err(e) = r {
@@ -1809,12 +1808,10 @@ impl Viewport {
                                 Some(Operation::SetPlaneOrigin { plane, origin })
                             }
                             // The plane turns with its U and W ([MATH-2.9]).
-                            Some(GizmoChange::Normal(n)) => {
-                                frame.turned_to(n).ok().map(|f| Operation::SetPlaneAngles {
-                                    plane,
-                                    angles: f.angles(),
-                                })
-                            }
+                            Some(GizmoChange::Turn(t)) => Some(Operation::SetPlaneAngles {
+                                plane,
+                                angles: t.angles(),
+                            }),
                             None => None,
                         };
                         if let Some(op) = op

@@ -154,7 +154,8 @@ Then("the 3D view should describe the plane gizmo and its keyboard keys") do
   description = @report["view_description"]
   gizmo_keys = "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
   expect(description).to include(t.call(gizmo_keys))
-  ["Move origin along U", "Move origin along W", "Tilt about U", "Tilt about W"].each do |id|
+  ["Move origin along U", "Move origin along W", "Tilt about U", "Tilt about W",
+   "Turn about the normal"].each do |id|
     expect(description).to include(t.call(id))
   end
 end
@@ -291,14 +292,10 @@ When("the main window opens on the {string} tab in {string} with the plane {stri
   SketchLinux.reset!(locale: locale)
 end
 
-Then("the angle fields of the plane should show {string}, {string} and {string}") do |*texts|
-  fields = %w[X Y Z].map do |axis|
-    label = "#{SketchLinux.t("Angle")} #{axis}"
-    control = @report["controls"].find { _1["label"] == label }
-    expect(control).not_to be_nil, "no control labelled #{label.inspect}"
-    control["value"]
-  end
-  expect(fields).to eq(texts)
+Then("the plane should have no angle fields") do
+  # The only fields for X, Y and Z are the three position fields.
+  axes = @report["controls"].map { _1["label"].to_s }.grep(/ [XYZ]\z/)
+  expect(axes).to match_array(%w[X Y Z].map { "#{SketchLinux.t("Position")} #{_1}" })
 end
 
 Then("the angle unit should be {string}") do |symbol|

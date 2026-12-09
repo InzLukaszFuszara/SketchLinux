@@ -101,16 +101,17 @@ millimetre document shows `10 mm`. In Polish, numbers use a decimal comma.
 ## Sketch planes
 
 The **Plane** tab sets the *active plane*, the plane you will draw on (drawing arrives in
-version 0.4). The default is the **Floor plan**. The presets are **Floor plan**, **Front**,
-**Right** and **45° slope**.
+version 0.4). The default is the **Floor plan**; the presets **Floor plan**, **Front**,
+**Right** and **45° slope** are in the command palette (Ctrl+K).
 
-Type the position of the plane's origin as three lengths in the X, Y and Z fields of the tab,
-for example `0 mm`, `0 mm` and `1 cm` (`50 %` in a field is half the scale of 100 %), or as
-three percentages of the scale of 100 % in the Measurements box, for example `0; 0; 100` (100 mm
-up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the angle fields,
-for example `90; 0; 0` (standing up, facing −Y), in degrees or radians as chosen next to
-them. Press Enter, or click **Apply** or **Turn**. Width and height take fractions too:
-`1/2 m; 3/4 m` or `½ m`.
+Type the position of the plane's origin as three lengths in the **Position** fields X, Y and
+Z of the tab, for example `0 mm`, `0 mm` and `1 cm` (`50 %` in a field is half the scale of
+100 %), and press Enter; or type three percentages of the scale of 100 % in the Measurements
+box, for example `0; 0; 100` (100 mm up when 100 % = 100 mm). Turn the plane with the rings
+of its gizmo, as on the Modify tab, or type its angles about the world X, Y and Z axes in the
+Measurements box, for example `angles 90; 0; 0` (standing up, facing −Y). The **angle unit**,
+degrees or radians, is chosen on the **View** tab next to the units. Width and height take
+fractions too: `1/2 m; 3/4 m` or `½ m`.
 
 More about planes and named planes: [[Sketch planes]].
 
@@ -144,8 +145,8 @@ the see-through parts are blended in the right order however they overlap.
 ![Cut mode: the cut is filled and hatched](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-section-slab-en.png)
 
 The slab turns with the plane: turn the plane on the Plane tab (see
-[[sketch planes|Sketch planes]]) or click **Follow view**; with the **Gizmo** on, the gizmo
-moves and turns the plane and its slab while the Section tab is open. **Isolate** shows only
+[[sketch planes|Sketch planes]]) or click **Follow view**; the gizmo moves and turns the plane
+and its slab while the Section tab is open. **Isolate** shows only
 what is inside the slab, `[` and `]` step the plane and its slab through the model, and
 Ctrl+wheel changes the depth. A screen reader announces the
 mode and the slab whenever they change. See [[Selection]] for selecting slice by slice.

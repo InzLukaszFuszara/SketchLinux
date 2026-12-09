@@ -90,10 +90,12 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   położenie jej początku w aktywnej jednostce: wpisz np. `1 cm`, a w dokumencie w milimetrach
   pole pokaże `10 mm`. Nowy dokument zaczyna się w
   jednostce wybranej ostatnio, a zmiana jednostki nie zmienia modelu (pudło 10 mm staje się
-  pudłem 1 cm). Pola **Kąt X**, **Y**, **Z** obracają ją wokół
-  osi świata (najpierw X, potem Y, potem Z), w stopniach albo radianach — jednostkę kąta
-  wybiera się obok nich (obowiązuje też dla kątów wpisywanych na karcie **Modyfikuj**). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
-  płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
+  pudłem 1 cm). Wpisz wartości i naciśnij Enter w dowolnym z pól. Płaszczyznę obracają okręgi
+  gizma, tak jak na karcie **Modyfikuj**: okręgi wokół U i W ją pochylają, okrąg wokół N
+  obraca ją w jej własnej płaszczyźnie. Kąty wokół osi świata (najpierw X, potem Y, potem Z)
+  można też wpisać w polu **Wymiary**, np. `kąty 90; 0; 0`. Jednostkę kąta (stopnie albo
+  radiany) wybiera się na karcie **Widok** obok jednostek. Kąty `0; 0; 0` to plan podłogi,
+  `90; 0; 0` to płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
   i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m`, `1/2 m; 3/4 m` albo `50 %; 50 %`; puste pole
   albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
 - Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,

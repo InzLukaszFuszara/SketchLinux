@@ -148,9 +148,6 @@ msgstr "Pasek kontekstowy"
 msgid "45° slope"
 msgstr "Spadek 45°"
 
-msgid "Apply"
-msgstr "Zastosuj"
-
 msgid "Custom plane"
 msgstr "Własna płaszczyzna"
 
@@ -198,9 +195,6 @@ msgstr "Równoległy"
 
 msgid "Parallel projection instead of perspective"
 msgstr "Rzut równoległy zamiast perspektywy"
-
-msgid "Presets"
-msgstr "Presety"
 
 msgid "Ribbon"
 msgstr "Wstążka"
@@ -1171,18 +1165,6 @@ msgstr "Płaszczyzna szkicu"
 msgid "origin"
 msgstr "początek"
 
-msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
-msgstr "Początek płaszczyzny: x; y; z w dowolnej jednostce, np. 0; 0; 3 m (Enter)"
-
-msgid "Plane origin"
-msgstr "Początek płaszczyzny"
-
-msgid "Pick origin"
-msgstr "Wskaż początek"
-
-msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
-msgstr "Kliknij punkt w widoku 3D, aby ustawić początek (przyciąga do wierzchołków i ścian)"
-
 msgid "Look at plane"
 msgstr "Patrz na płaszczyznę"
 
@@ -1194,12 +1176,6 @@ msgstr "Siatka płaszczyzny"
 
 msgid "Show the grid of the active plane"
 msgstr "Pokaż siatkę aktywnej płaszczyzny"
-
-msgid "Gizmo"
-msgstr "Uchwyt"
-
-msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
-msgstr "Pokaż uchwyt płaszczyzny: przeciągnij strzałki, aby przesunąć początek, pierścienie, aby pochylić; z klawiatury Shift+strzałki"
 
 msgid "Named planes: choose one to make it active"
 msgstr "Nazwane płaszczyzny: wybierz jedną, aby była aktywna"
@@ -1384,9 +1360,6 @@ msgstr "Wskazana geometria"
 
 msgid "Rotate"
 msgstr "Obróć"
-
-msgid "Rotate the selection about N through the frame's origin: type an angle, or u 45"
-msgstr "Obróć zaznaczenie wokół N przez początek układu: wpisz kąt albo u 45"
 
 msgid "Scale"
 msgstr "Skaluj"
@@ -1984,18 +1957,6 @@ msgstr "Kąty"
 msgid "Position"
 msgstr "Położenie"
 
-msgid "Angle of the plane about its origin, turning about the world axis"
-msgstr "Kąt płaszczyzny wokół jej początku, obrót wokół osi świata"
-
-msgid "Angle"
-msgstr "Kąt"
-
-msgid "Turn"
-msgstr "Obróć"
-
-msgid "Turn the plane by the typed angles: about X, then Y, then Z"
-msgstr "Obróć płaszczyznę o wpisane kąty: wokół X, potem Y, potem Z"
-
 msgid "angles"
 msgstr "kąty"
 
@@ -2056,9 +2017,6 @@ msgstr "Zakres"
 msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
 msgstr "Położenie początku płaszczyzny w aktywnej jednostce albo 50 % skali 100 %, wzdłuż"
 
-msgid "Move the origin to the typed position"
-msgstr "Przesuń początek do wpisanego położenia"
-
 msgid "Delete the selected vertices, edges, faces and objects (Delete)"
 msgstr "Usuń zaznaczone wierzchołki, krawędzie, ściany i obiekty (Delete)"
 
@@ -2118,9 +2076,6 @@ msgstr "Jednostka wpisywanych i wyświetlanych kątów"
 
 msgid "Angle unit"
 msgstr "Jednostka kąta"
-
-msgid "Enter three angles, e.g. 0; 45; 0"
-msgstr "Wpisz trzy kąty, np. 0; 45; 0"
 
 msgid "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"
 msgstr "Skąd pochodzi układ narzędzia: aktywna płaszczyzna, środek zaznaczenia, wpisane wartości, zaznaczona ściana, krawędź lub wierzchołki, widok albo świat"

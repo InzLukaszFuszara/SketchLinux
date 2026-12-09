@@ -135,6 +135,9 @@ Remove msgids that are no longer used, or `i18n:check` / reviewers will flag the
   `R = R_z·R_y·R_x` [MATH-2.9]. Origin typed as lengths (percent of the 100 % scale still
   accepted). Slabs, section planes and the tool frame use the plane's canonical POV of the
   normal (`Plane::pov()`, [MATH-13.1]). The tool frame takes its position from the Modify tab and its turn from a source (angles only in scripts).
+  One gizmo everywhere (`gizmo_shapes`: arrows and rings about U, W, N, drawn on top); a ring
+  turns the whole frame (`Frame::rotated`, `GizmoChange::Turn`). Plane angles: gizmo,
+  Measurements box, scripts; the angle unit is on the View tab.
 - File format version 6 (0.3.5: `cut_out` features; 5 = 0.3.4, 4 = 0.3.2). A released
   version's format is frozen: new saved data needs the next version.
 - Section: the slab lies on the active plane; modes Off, Highlight, X-ray, Cut + *Isolate*

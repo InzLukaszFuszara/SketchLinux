@@ -148,9 +148,6 @@ msgstr "Context bar"
 msgid "45° slope"
 msgstr "45° slope"
 
-msgid "Apply"
-msgstr "Apply"
-
 msgid "Custom plane"
 msgstr "Custom plane"
 
@@ -198,9 +195,6 @@ msgstr "Parallel"
 
 msgid "Parallel projection instead of perspective"
 msgstr "Parallel projection instead of perspective"
-
-msgid "Presets"
-msgstr "Presets"
 
 msgid "Ribbon"
 msgstr "Ribbon"
@@ -1164,18 +1158,6 @@ msgstr "Sketch plane"
 msgid "origin"
 msgstr "origin"
 
-msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
-msgstr "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
-
-msgid "Plane origin"
-msgstr "Plane origin"
-
-msgid "Pick origin"
-msgstr "Pick origin"
-
-msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
-msgstr "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
-
 msgid "Look at plane"
 msgstr "Look at plane"
 
@@ -1187,12 +1169,6 @@ msgstr "Plane grid"
 
 msgid "Show the grid of the active plane"
 msgstr "Show the grid of the active plane"
-
-msgid "Gizmo"
-msgstr "Gizmo"
-
-msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
-msgstr "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
 
 msgid "Named planes: choose one to make it active"
 msgstr "Named planes: choose one to make it active"
@@ -1377,9 +1353,6 @@ msgstr "Picked geometry"
 
 msgid "Rotate"
 msgstr "Rotate"
-
-msgid "Rotate the selection about N through the frame's origin: type an angle, or u 45"
-msgstr "Rotate the selection about N through the frame's origin: type an angle, or u 45"
 
 msgid "Scale"
 msgstr "Scale"
@@ -1977,18 +1950,6 @@ msgstr "Angles"
 msgid "Position"
 msgstr "Position"
 
-msgid "Angle of the plane about its origin, turning about the world axis"
-msgstr "Angle of the plane about its origin, turning about the world axis"
-
-msgid "Angle"
-msgstr "Angle"
-
-msgid "Turn"
-msgstr "Turn"
-
-msgid "Turn the plane by the typed angles: about X, then Y, then Z"
-msgstr "Turn the plane by the typed angles: about X, then Y, then Z"
-
 msgid "angles"
 msgstr "angles"
 
@@ -2049,9 +2010,6 @@ msgstr "Scope"
 msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
 msgstr "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
 
-msgid "Move the origin to the typed position"
-msgstr "Move the origin to the typed position"
-
 msgid "Delete the selected vertices, edges, faces and objects (Delete)"
 msgstr "Delete the selected vertices, edges, faces and objects (Delete)"
 
@@ -2111,9 +2069,6 @@ msgstr "Unit of the angles you type and see"
 
 msgid "Angle unit"
 msgstr "Angle unit"
-
-msgid "Enter three angles, e.g. 0; 45; 0"
-msgstr "Enter three angles, e.g. 0; 45; 0"
 
 msgid "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"
 msgstr "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"

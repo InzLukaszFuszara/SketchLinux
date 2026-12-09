@@ -6,7 +6,7 @@
 //! Every construction gives an origin and a unit normal; [`ConstructedPlane::pov`] converts the
 //! normal to the canonical POV `[MATH-13.1]`, so a construction plane is edited like any other.
 
-use glam::{DQuat, DVec3};
+use glam::DVec3;
 
 use crate::pov::{Pov, PovError};
 
@@ -233,12 +233,8 @@ pub fn ring_angle(origin: DVec3, axis: DVec3, press: Ray, now: Ray) -> Option<f6
     Some(a.dot(v0.cross(v1)).atan2(v0.dot(v1)).to_degrees())
 }
 
-/// The normal after turning the plane by `angle_deg` about one of its in-plane axes.
-pub fn tilt_normal(normal: DVec3, axis: DVec3, angle_deg: f64) -> DVec3 {
-    DQuat::from_axis_angle(axis.normalize(), angle_deg.to_radians()) * normal
-}
-
-/// A handle of the plane gizmo (ROADMAP §7 M3.3).
+/// A handle of the gizmo (ROADMAP §7 M3.3, M3.11): the same arrows and rings for the plane,
+/// the slab and the selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GizmoHandle {
     /// The U arrow: moves the origin along `u`.
@@ -251,7 +247,7 @@ pub enum GizmoHandle {
     TiltU,
     /// The ring about `w`: tilts the plane about its W axis.
     TiltW,
-    /// The ring about `n` of the transform gizmo (Modify tab): turns the selection about N.
+    /// The ring about `n`: turns the plane (or the selection) about its normal.
     TurnN,
 }
 
@@ -272,7 +268,14 @@ impl GizmoHandle {
 
 impl GizmoHandle {
     /// Every handle, arrows first.
-    pub const ALL: [GizmoHandle; 5] = [Self::U, Self::W, Self::N, Self::TiltU, Self::TiltW];
+    pub const ALL: [GizmoHandle; 6] = [
+        Self::U,
+        Self::W,
+        Self::N,
+        Self::TiltU,
+        Self::TiltW,
+        Self::TurnN,
+    ];
 
     /// English accessible name (message id).
     pub fn label(self) -> &'static str {
@@ -307,7 +310,8 @@ pub fn gizmo_size(camera_distance: f64) -> f64 {
 }
 
 /// The gizmo's drawn shapes as polylines in world coordinates: arrows `o → o + size·axis` for
-/// U, W and N, and rings of radius `0.7·size` about U and W.
+/// U, W and N, and rings of radius `0.7·size` about U, W and N (in the order of
+/// [`GizmoHandle::ALL`]).
 pub fn gizmo_shapes(frame: &crate::Frame, size: f64) -> Vec<(GizmoHandle, Vec<DVec3>)> {
     let o = frame.origin;
     let ring = |a: DVec3, b: DVec3| {
@@ -324,24 +328,8 @@ pub fn gizmo_shapes(frame: &crate::Frame, size: f64) -> Vec<(GizmoHandle, Vec<DV
         (GizmoHandle::N, vec![o, o + frame.n * size]),
         (GizmoHandle::TiltU, ring(frame.w, frame.n)),
         (GizmoHandle::TiltW, ring(frame.n, frame.u)),
+        (GizmoHandle::TurnN, ring(frame.u, frame.w)),
     ]
-}
-
-/// The transform gizmo of the Modify tab: the plane gizmo's arrows and rings, and a ring about
-/// `N` of the same radius.
-pub fn transform_gizmo_shapes(frame: &crate::Frame, size: f64) -> Vec<(GizmoHandle, Vec<DVec3>)> {
-    let mut shapes = gizmo_shapes(frame, size);
-    let o = frame.origin;
-    shapes.push((
-        GizmoHandle::TurnN,
-        (0..=48)
-            .map(|k| {
-                let t = std::f64::consts::TAU * f64::from(k) / 48.0;
-                o + (frame.u * t.cos() + frame.w * t.sin()) * size * 0.7
-            })
-            .collect(),
-    ));
-    shapes
 }
 
 /// How far an arrow drag from the `press` ray to the `now` ray goes along the handle's axis:
@@ -403,13 +391,14 @@ pub fn gizmo_handle_at(
 pub enum GizmoChange {
     /// The new origin.
     Origin(DVec3),
-    /// The new unit normal.
-    Normal(DVec3),
+    /// The frame turned about the ring's axis through its origin (U, W and N turn together).
+    Turn(crate::Frame),
 }
 
 /// The change a gizmo drag from the `press` ray to the `now` ray makes to the plane `frame`:
-/// arrows move the origin by `t(now) − t(press)` (`[MATH-3.2]`), rings turn the normal by the
-/// ring angle (`[MATH-3.3]`). `None` when the rays give no answer (e.g. along the axis).
+/// arrows move the origin by `t(now) − t(press)` (`[MATH-3.2]`), rings turn the whole frame
+/// about their axis by the ring angle (`[MATH-3.3]`), as the selection turns on the Modify tab.
+/// `None` when the rays give no answer (e.g. along the axis).
 pub fn gizmo_drag(
     frame: &crate::Frame,
     handle: GizmoHandle,
@@ -419,7 +408,7 @@ pub fn gizmo_drag(
     let axis = handle.axis(frame);
     if handle.is_ring() {
         let angle = ring_angle(frame.origin, axis, press, now)?;
-        Some(GizmoChange::Normal(tilt_normal(frame.n, axis, angle)))
+        frame.rotated(axis, angle).ok().map(GizmoChange::Turn)
     } else {
         Some(GizmoChange::Origin(
             frame.origin + axis * arrow_distance(frame, handle, press, now)?,
@@ -516,8 +505,12 @@ mod tests {
         };
         let a = ring_angle(DVec3::ZERO, DVec3::Z, down(1.0, 0.0), down(0.0, 1.0)).unwrap();
         assert_abs_diff_eq!(a, 90.0, epsilon = 1e-12);
-        let n = tilt_normal(DVec3::Z, DVec3::Y, 90.0);
-        assert_abs_diff_eq!(n, DVec3::X, epsilon = 1e-12);
+        let f = crate::Frame::new(DVec3::ZERO, Pov::FLOOR_PLAN).unwrap();
+        assert_abs_diff_eq!(
+            f.rotated(DVec3::Y, 90.0).unwrap().n,
+            DVec3::X,
+            epsilon = 1e-12
+        );
     }
 
     proptest! {

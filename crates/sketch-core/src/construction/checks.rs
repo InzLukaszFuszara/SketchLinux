@@ -173,7 +173,8 @@ fn handle_names_and_labels() {
             "Move origin along W",
             "Move origin along the normal",
             "Tilt about U",
-            "Tilt about W"
+            "Tilt about W",
+            "Turn about the normal"
         ]
     );
 }
@@ -199,6 +200,10 @@ fn gizmo_shapes_are_arrows_and_rings() {
     assert_abs_diff_eq!(tilt_u[48], tilt_u[0], epsilon = 1e-12);
     assert_abs_diff_eq!(tilt_w[6], o + DVec3::new(h, 0.0, h), epsilon = 1e-12);
     assert_abs_diff_eq!(tilt_w[12], o + DVec3::X * 7.0, epsilon = 1e-12);
+    // The ring about N, of the same radius, from u towards w.
+    let turn_n = &shapes[5].1;
+    assert_abs_diff_eq!(turn_n[0], o + DVec3::X * 7.0, epsilon = 1e-12);
+    assert_abs_diff_eq!(turn_n[12], o + DVec3::Y * 7.0, epsilon = 1e-12);
 }
 
 fn flat(p: DVec3) -> (f64, f64) {
@@ -293,14 +298,28 @@ fn dragging_arrows_moves_the_origin_and_rings_tilt_the_normal() {
         gizmo_drag(&f, GizmoHandle::N, down(1.0, 2.0), down(1.0, 3.0)),
         None
     );
-    // Tilt about U by 90°: the normal ẑ turns to −ŷ.
+    // Tilt about U by 90°: the normal ẑ turns to −ŷ and W to ẑ; U stays.
     let along = |y: f64, z: f64| ray(DVec3::new(-10.0, y, z), DVec3::X);
-    let Some(GizmoChange::Normal(n)) =
+    let Some(GizmoChange::Turn(t)) =
         gizmo_drag(&f, GizmoHandle::TiltU, along(3.0, 3.0), along(2.0, 4.0))
     else {
-        panic!("a tilt changes the normal");
+        panic!("a tilt turns the frame");
     };
-    assert_abs_diff_eq!(n, DVec3::NEG_Y, epsilon = 1e-12);
+    assert_abs_diff_eq!(t.n, DVec3::NEG_Y, epsilon = 1e-12);
+    assert_abs_diff_eq!(t.w, DVec3::Z, epsilon = 1e-12);
+    assert_abs_diff_eq!(t.u, DVec3::X, epsilon = 1e-12);
+    assert_eq!(t.origin, f.origin);
+    // Turn about N by 90° (rays down from x̂ to ŷ about the origin): U turns to ŷ, the normal
+    // stays.
+    let Some(GizmoChange::Turn(t)) =
+        gizmo_drag(&f, GizmoHandle::TurnN, down(2.0, 2.0), down(1.0, 3.0))
+    else {
+        panic!("a turn about the normal turns the frame");
+    };
+    assert_abs_diff_eq!(t.u, DVec3::Y, epsilon = 1e-12);
+    assert_abs_diff_eq!(t.w, DVec3::NEG_X, epsilon = 1e-12);
+    assert_abs_diff_eq!(t.n, DVec3::Z, epsilon = 1e-12);
+    assert_abs_diff_eq!(t.angles(), DVec3::new(0.0, 0.0, 90.0), epsilon = 1e-9);
     // A ray down runs in the plane of the upright ring about W.
     assert_eq!(
         gizmo_drag(&f, GizmoHandle::TiltW, down(1.0, 2.0), down(1.0, 3.0)),
