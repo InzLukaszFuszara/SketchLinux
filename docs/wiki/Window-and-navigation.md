@@ -156,7 +156,7 @@ you see directly:
 - **selected elsewhere**: once you work with the slab, selected points outside it are marked
   with a blue **diamond** instead of a square, so the points you picked at earlier slab
   positions stay visible;
-- **ghosts**: earlier slab positions you selected in are drawn as grey dashed outlines.
+- **ghosts**: earlier slab positions you selected in are drawn as grey dashed outlines, except while the slab is isolated, when nothing outside it is drawn.
 
 ![The selection from an earlier slab position with diamonds, and the ghost of that slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-selected-elsewhere-en.png)
 

@@ -246,3 +246,11 @@ end
 Then("the {word} ring should not be drawn, for the plane only touches it") do |which|
   expect(soft_ring(which)).to be_nil
 end
+
+Then("no earlier slab should be shown as a ghost") do
+  expect(doc.view.see_through["ghosts"]).to be_empty
+end
+
+When("I stop isolating the slab") do
+  doc.view.slab.isolate = false
+end

@@ -178,7 +178,10 @@ pub fn see_through(
             }
         }
     }
-    for step in selection.history() {
+    // Ghosts of earlier slab positions, unless the slab is isolated: then nothing outside it
+    // is drawn, and their outlines would hang in the empty view.
+    let isolated = slab.is_some() && st.section.isolate;
+    for step in selection.history().iter().filter(|_| !isolated) {
         let PickMethod::Slab { slab: pick, .. } = &step.method else {
             continue;
         };
