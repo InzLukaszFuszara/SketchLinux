@@ -1,3 +1,4 @@
 # Features tagged @pending describe later milestones and have no step definitions yet.
-default: --strict --format progress --publish-quiet --tags "not @pending"
+# Features tagged @mujoco run in the Rust physics runner (crates/sketch-doc/tests/physics.rs).
+default: --strict --format progress --publish-quiet --tags "not @pending and not @mujoco"
 pl: --strict --format progress --publish-quiet --tags "@i18n and not @pending"

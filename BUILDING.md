@@ -85,8 +85,9 @@ gem install pkg/sketchlinux-*-x86_64-linux.gem
 
 ```bash
 cargo fmt --all --check
+scripts/fetch-mujoco.sh            # once: the MuJoCo library for the physics tests
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace             # unit, property and Rust BDD tests
+cargo test --workspace             # unit, property and Rust BDD tests, physics in MuJoCo
 bundle exec rake i18n:check        # every message translated
 bundle exec rake bdd               # BDD scenarios through the Ruby gem, in English and Polish
 bundle exec rake verify:math       # independent mathematical verification
@@ -95,6 +96,13 @@ bundle exec rake rubocop           # Ruby style and lint (.rubocop.yml)
 bundle exec rake spec:gem          # unit tests of the gem's Ruby API (no program needed)
 bundle exec rake                   # rubocop, spec:gem, i18n:check, bdd and verify:math together
 ```
+
+The physics scenarios (`features/physics_simulation.feature`, tagged `@mujoco`) export a
+document to MJCF, load it into MuJoCo through the `mujoco-rs` crate and simulate it.
+`scripts/fetch-mujoco.sh` downloads the official MuJoCo 3.17.0 for Linux, checks its SHA-256
+and unpacks it to `target/mujoco`, where `.cargo/config.toml` points the build. Without it,
+building the tests of `sketch-doc` fails with a message about `MUJOCO_DYNAMIC_LINK_DIR`. The
+physics tests run on Linux only.
 
 `rake bdd` starts the real program, and some scenarios open its window. Without a desktop or
 GPU, run it under Xvfb with lavapipe:
@@ -135,8 +143,8 @@ cd fuzz && cargo +nightly fuzz run skl_loader # fuzzing (cargo install cargo-fuz
 ## Continuous integration
 
 - **CI** (`.github/workflows/ci.yml`), on every pull request and push to `main`: the partial
-  check, the same steps as before a commit (`cargo fmt --check`, `cargo clippy -D warnings`,
-  `cargo test`, `bundle exec rake`, `reuse lint`).
+  check, the same steps as before a commit (`cargo fmt --check`, `scripts/fetch-mujoco.sh`,
+  `cargo clippy -D warnings`, `cargo test`, `bundle exec rake`, `reuse lint`).
 - **Full check** (`.github/workflows/nightly.yml`), every Sunday and before every release: the
   partial check, the packages (AppImage, Windows installer, gems) built, installed and tested
   (`.github/workflows/packages.yml`), fuzzing, fresh random seeds, benchmarks, Clippy for Windows,

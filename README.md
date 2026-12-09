@@ -124,7 +124,8 @@ cargo run --release -p sketch-app -- --migrate old.skl new.skl
 cargo run -p sketch-app -- --render=vase.png --mode=X-ray --slab-height=55 --slab-depth=16
 
 # test (Ubuntu: also libvulkan-dev mesa-vulkan-drivers; then `bundle install`)
-cargo test --workspace            # unit, property and Rust BDD (@core) tests
+scripts/fetch-mujoco.sh           # once: MuJoCo for the physics tests
+cargo test --workspace            # unit, property, Rust BDD (@core) and physics (@mujoco) tests
 bundle exec rake bdd              # BDD: the real program driven through the Ruby API (en + pl)
 bundle exec rake verify:math      # independent mathematical verification
 bundle exec rake i18n:check       # translations complete

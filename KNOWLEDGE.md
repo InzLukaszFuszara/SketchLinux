@@ -62,6 +62,7 @@ Large files — never read whole; `grep -n` then read ±40 lines: `ui.rs` (~3400
 ## 4. Commands
 
 ```bash
+scripts/fetch-mujoco.sh                                # once: libmujoco for tests/physics.rs (@mujoco)
 cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace 2>&1 | grep -E "^test result|FAILED|panicked"
 cargo build -p sketch-app && bundle exec rake native   # before any cucumber run
