@@ -21,12 +21,15 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "<tab>" tab
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
+    And the captions of the ribbon buttons should make one line
 
     Examples:
       | tab     |
+      | view    |
       | plane   |
       | section |
       | select  |
+      | modify  |
 
   Scenario Outline: Dialogs have accessible controls
     When the main window opens with the action "<action>"

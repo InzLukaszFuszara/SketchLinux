@@ -182,6 +182,30 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     }
 }
 
+/// The captions of the ribbon buttons on screen, with the window row their text ends on
+/// (not the captions above the ribbon's fields).
+fn captions(root: &gtk::Widget, w: &gtk::Widget, in_button: bool, out: &mut Vec<Value>) {
+    if !w.is_mapped() {
+        return;
+    }
+    let in_button = in_button || w.has_css_class("ribbon-button");
+    if in_button
+        && w.has_css_class("ribbon-caption")
+        && let (Some(label), Some(bounds)) =
+            (w.downcast_ref::<gtk::Label>(), w.compute_bounds(root))
+    {
+        out.push(json!({
+            "text": label.text().to_string(),
+            "bottom": f64::from(bounds.y() + bounds.height()),
+        }));
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        captions(root, &c, in_button, out);
+        child = c.next_sibling();
+    }
+}
+
 /// The header bar's title widget (window title and document name).
 fn window_title(w: &gtk::Widget) -> Option<adw::WindowTitle> {
     if let Some(t) = w.downcast_ref::<adw::WindowTitle>() {
@@ -211,6 +235,13 @@ pub fn write_report(
     let mut controls = Vec::new();
     walk(window.upcast_ref(), &mut controls);
     let title = window_title(window.upcast_ref());
+    let mut ribbon_captions = Vec::new();
+    captions(
+        window.upcast_ref(),
+        window.upcast_ref(),
+        false,
+        &mut ribbon_captions,
+    );
     let report = json!({
         "locale": locale,
         "at_context": std::env::var("GTK_A11Y").unwrap_or_default(),
@@ -218,6 +249,7 @@ pub fn write_report(
         "title": title.as_ref().map(|t| t.title().to_string()),
         "document": title.as_ref().map(|t| t.subtitle().to_string()),
         "controls": controls,
+        "ribbon_captions": ribbon_captions,
         "view_description": view,
         "tool": tool,
         "planes": planes,

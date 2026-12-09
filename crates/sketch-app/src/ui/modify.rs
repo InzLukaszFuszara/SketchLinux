@@ -15,7 +15,7 @@ use sketch_core::units::{format_angle, format_length, parse_angles_in};
 use sketch_core::{AngleUnit, PovParseError};
 use sketch_doc::{DocError, ElementRef, FrameSource, Input, ToolFrame};
 
-use super::{group, labelled_entry, ribbon_button, ribbon_content, ribbon_toggle, strings};
+use super::{group, labelled_entry, ribbon_button, ribbon_toggle, strings};
 use crate::viewport::Viewport;
 
 type Tr = Rc<dyn Fn(&str) -> String>;
@@ -484,16 +484,25 @@ pub(super) fn tools_group(
         ))
         .build();
     crate::a11y::name(&array_entry, &t("Array count and step"));
+    // A plain ribbon button, so that its caption lines up with the others; it opens the
+    // entry below itself.
+    let array = ribbon_button(
+        "⋯",
+        &t("Array"),
+        &t("Copy the selection in a row or a circle: type count; spacing or count; angle°"),
+    );
+    array.add_css_class("tool-array");
     let popover = gtk::Popover::builder().child(&array_entry).build();
-    let array = gtk::MenuButton::builder()
-        .popover(&popover)
-        .tooltip_text(t(
-            "Copy the selection in a row or a circle: type count; spacing or count; angle°",
-        ))
-        .css_classes(["flat", "ribbon-button", "tool-array"])
-        .build();
-    array.set_child(Some(&ribbon_content("⋯", &t("Array"))));
-    crate::a11y::name(&array, &t("Array"));
+    popover.set_parent(&array);
+    {
+        let popover = popover.clone();
+        array.connect_clicked(move |_| popover.popup());
+    }
+    {
+        // A popover set on a widget by hand is unparented with it.
+        let popover = popover.clone();
+        array.connect_destroy(move |_| popover.unparent());
+    }
     {
         let (run, popover) = (run.clone(), popover.clone());
         array_entry.connect_activate(move |e| {

@@ -41,7 +41,7 @@ const CSS: &str = "
 .ribbon-arrow { min-width: 24px; padding: 0 2px; border-radius: 0; background: alpha(@window_bg_color, 0.92); }
 .ribbon-arrow:hover { background: mix(@window_bg_color, @window_fg_color, 0.08); }
 .ribbon-button { padding: 2px 8px; min-width: 52px; }
-.ribbon-icon { font-size: 20px; }
+.ribbon-icon { font-size: 20px; line-height: 24px; min-height: 24px; }
 .ribbon-group-title { font-size: 0.8em; opacity: 0.65; }
 .ribbon-field { min-width: 64px; }
 .welcome-symbol { font-size: 72px; opacity: 0.8; }
@@ -122,16 +122,21 @@ fn ribbon_toggle(icon: &str, caption: &str, tooltip: &str) -> gtk::ToggleButton 
     button
 }
 
-/// A ribbon group: controls in a row with a title underneath.
+/// A ribbon group: controls in a row with a title underneath. The rows of all groups end on
+/// the line above the titles and the ribbon buttons stand on it, so that their captions make
+/// one line across the window whatever else a group holds.
 fn group(title: &str, widgets: &[&gtk::Widget]) -> gtk::Box {
     let row = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
         .spacing(2)
         .vexpand(true)
-        .valign(gtk::Align::Center)
+        .valign(gtk::Align::End)
         .halign(gtk::Align::Center)
         .build();
     for w in widgets {
+        if w.has_css_class("ribbon-button") {
+            w.set_valign(gtk::Align::End);
+        }
         row.append(*w);
     }
     let g = gtk::Box::builder()
@@ -2893,11 +2898,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             if let Some(b) = w.downcast_ref::<gtk::ToggleButton>() {
                 b.set_active(tool != "select");
             } else if let Some(b) = w.downcast_ref::<gtk::Button>() {
-                // Mirror acts at once on the selection.
+                // Mirror acts at once on the selection; Array opens its count and step.
                 b.emit_clicked();
-            } else if let Some(b) = w.downcast_ref::<gtk::MenuButton>() {
-                // Array opens its count and step.
-                b.popup();
             }
         }
     }

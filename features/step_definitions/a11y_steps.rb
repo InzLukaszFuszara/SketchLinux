@@ -70,6 +70,14 @@ When("the main window opens the reference file {string} on the {string} panel wi
               args: [File.expand_path("../reference/files/#{name}", __dir__)])
 end
 
+Then("the captions of the ribbon buttons should make one line") do
+  captions = @report["ribbon_captions"]
+  expect(captions.size).to be > 2
+  lines = captions.group_by { _1["bottom"].round }
+  expect(lines.size).to eq(1), "captions on several lines: " \
+                               "#{lines.transform_values { |c| c.map { _1["text"] } }.inspect}"
+end
+
 Then("the timeline should show the newest feature first") do
   pattern = /\A#{Regexp.escape(SketchLinux.t("Feature"))} (\d+):/
   numbers = @report["controls"].filter_map { _1["tooltip"].to_s[pattern, 1]&.to_i }
