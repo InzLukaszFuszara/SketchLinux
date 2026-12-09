@@ -97,6 +97,7 @@ doc.transform.scale(factor: [2, 1, 1])         # along U only
 doc.transform.mirror(copy: true)               # keeps the original
 doc.transform.array(count: 6, kind: :circular, angle: 360)
 doc.transform.typed(:move, "0; 0; 50 mm")      # as typed in the Measurements box
+doc.transform.cut_out                          # what lies in the section becomes "<body> slice"
 ```
 
 See [[Moving and copying]] for the tools.

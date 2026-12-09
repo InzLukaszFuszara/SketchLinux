@@ -2181,3 +2181,15 @@ msgstr "Rozmiar siatki podłogi"
 
 msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
 msgstr "Długość, np. 10 mm lub 1/2 m, zatwierdzana klawiszem Enter; puste pole dopasowuje siatkę do modelu i jednostki"
+
+msgid "Cut out"
+msgstr "Wytnij"
+
+msgid "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole"
+msgstr "Wydziel to, co leży w przekroju, z zaznaczonych obiektów lub ścian jako obiekt potomny; z Kopią oryginał zostaje cały"
+
+msgid "Turn on the section to cut out"
+msgstr "Włącz przekrój, aby wyciąć"
+
+msgid "Select something to cut out"
+msgstr "Zaznacz coś do wycięcia"

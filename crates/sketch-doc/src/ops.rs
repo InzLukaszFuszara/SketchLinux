@@ -62,6 +62,8 @@ pub enum DocError {
     TooManySectionPlanes,
     /// A transform in the section scope found nothing selected in the slab.
     NothingInSection,
+    /// Cut out needs the section: the selection scope *In section* or a section view.
+    SectionOff,
 }
 
 impl From<crate::mjcf::MjcfError> for DocError {
@@ -105,6 +107,7 @@ impl DocError {
                 "That would be more than 1000 section planes: make the section deeper"
             }
             DocError::NothingInSection => "Nothing selected reaches into the section",
+            DocError::SectionOff => "Turn on the section to cut out",
         }
     }
 }
@@ -203,6 +206,137 @@ pub struct SlabPiece {
     pub piece: Id,
     /// Name of the new object.
     pub name: String,
+}
+
+/// *Cut out* on the Modify tab (ROADMAP §3.15): what lies in the section slab is taken out of
+/// each body as a body of its own. The body becomes a group of the same name, in its place,
+/// holding the body and the slice.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CutOut {
+    /// Unit normal of the slab (world).
+    pub normal: DVec3,
+    /// A point of its mid-plane (world, mm).
+    pub origin: DVec3,
+    /// Signed distances of its two planes from `origin` along `normal` (mm, `lo < hi`).
+    pub range: (f64, f64),
+    /// The bodies cut.
+    pub pieces: Vec<CutOutPiece>,
+    /// Copy mode: the bodies stay whole and the slices are copies of what lies in the slab.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep: bool,
+}
+
+/// One body cut by a [`CutOut`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CutOutPiece {
+    /// The body cut.
+    pub body: Id,
+    /// Its faces to cut, open; empty: the whole body, with both parts closed.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub faces: BTreeSet<u32>,
+    /// Id of the new group that takes the body's place.
+    pub group: Id,
+    /// Id of the new body holding the slice.
+    pub piece: Id,
+    /// Name of the slice.
+    pub name: String,
+}
+
+impl CutOut {
+    /// The slices.
+    pub fn results(&self) -> Vec<ElementRef> {
+        self.pieces
+            .iter()
+            .map(|p| ElementRef::Object(p.piece))
+            .collect()
+    }
+
+    fn apply(&self, st: &mut DocumentState, lineage: &mut Lineage) -> Result<(), DocError> {
+        let (lo, hi) = self.range;
+        if !(self.normal.is_finite()
+            && self.origin.is_finite()
+            && lo.is_finite()
+            && hi.is_finite()
+            && lo < hi
+            && (self.normal.length() - 1.0).abs() < 1e-6)
+        {
+            return Err(DocError::WrongKind);
+        }
+        let mut cut = 0;
+        for p in &self.pieces {
+            check_editable(st, &ElementRef::Object(p.body))?;
+            if p.group == p.piece
+                || [p.group, p.piece]
+                    .iter()
+                    .any(|id| st.objects.contains_key(id) || st.definitions.contains_key(id))
+            {
+                return Err(DocError::WrongKind);
+            }
+            let mesh = st.mesh(p.body).ok_or(DocError::WrongKind)?;
+            let known: BTreeSet<u32> = mesh.faces.iter().map(|f| f.id).collect();
+            if !p.faces.is_subset(&known) {
+                return Err(DocError::NoSuchElement);
+            }
+            // In the body's own coordinates the slab is `lo ≤ m·p + c ≤ hi`.
+            let world = st.world_transform(p.body);
+            let m = world.matrix3.transpose() * self.normal;
+            let c = self.normal.dot(world.translation - self.origin);
+            let (rest, slice) = if p.faces.is_empty() {
+                crate::cut::cut_slab(mesh, m, lo - c, hi - c)
+            } else {
+                crate::cut::cut_faces(mesh, &p.faces, m, lo - c, hi - c)
+            };
+            if slice.faces.is_empty() || (rest.faces.is_empty() && !self.keep) {
+                // Nothing in the slab, or nothing outside it to cut away from.
+                continue;
+            }
+            cut += 1;
+            let body = st.objects[&p.body].clone();
+            if !self.keep {
+                let left: BTreeSet<u32> = rest.faces.iter().map(|f| f.id).collect();
+                lineage
+                    .removed
+                    .extend(p.faces.iter().filter(|f| !left.contains(f)).map(|f| {
+                        ElementRef::Face {
+                            body: p.body,
+                            f: *f,
+                        }
+                    }));
+                *st.mesh_mut(p.body).expect("a body") = rest;
+            }
+            st.reserve(p.group);
+            st.reserve(p.piece);
+            st.objects.insert(
+                p.group,
+                Object {
+                    name: body.name.clone(),
+                    kind: ObjectKind::Group,
+                    parent: body.parent,
+                    transform: body.transform,
+                    tags: body.tags.clone(),
+                    mjcf: None,
+                },
+            );
+            st.objects.insert(
+                p.piece,
+                Object {
+                    name: p.name.clone(),
+                    kind: ObjectKind::Body(Arc::new(slice)),
+                    parent: Some(p.group),
+                    transform: DAffine3::IDENTITY,
+                    tags: body.tags,
+                    mjcf: None,
+                },
+            );
+            let o = st.objects.get_mut(&p.body).expect("checked");
+            o.parent = Some(p.group);
+            o.transform = DAffine3::IDENTITY;
+        }
+        if cut == 0 {
+            return Err(DocError::NothingInSection);
+        }
+        Ok(())
+    }
 }
 
 impl SlabCut {
@@ -877,6 +1011,11 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cut: Option<SlabCut>,
     },
+    /// Takes what lies in the section out of bodies as child bodies (ROADMAP §3.15 *Cut out*).
+    CutOut {
+        /// The cut.
+        cut: CutOut,
+    },
 }
 
 impl Operation {
@@ -919,6 +1058,7 @@ impl Operation {
             Operation::SetMjcf { .. } => "Change physics",
             Operation::SetMjcfModel { .. } => "Change simulation settings",
             Operation::Transform { kind, .. } => kind.label(),
+            Operation::CutOut { .. } => "Cut out",
             Operation::AddSectionPlane { .. } => "Add section plane",
             Operation::AddSectionPlanes { .. } => "Add section planes",
             Operation::EditSectionPlane { .. } => "Move section plane",
@@ -1736,6 +1876,7 @@ impl Operation {
                     }
                 }
             }
+            Operation::CutOut { cut } => cut.apply(st, &mut lineage)?,
             Operation::SetMjcf { object, mjcf } => {
                 check_editable(st, &ElementRef::Object(*object))?;
                 let o = &st.objects[object];

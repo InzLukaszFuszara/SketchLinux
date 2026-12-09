@@ -594,6 +594,13 @@ module SketchLinux
       call("transform.#{tool}", { text: text, angle_unit: angle_unit }.compact, options)
     end
 
+    # Cut out (ROADMAP §3.15): takes what lies in the section slab out of the selected bodies
+    # (both parts closed) or faces (both open; a selected edge or vertex counts for the faces
+    # all of whose edges or corners are selected). Each body cut becomes a group of its name
+    # holding the body and the slice "<body> slice"; `copy: true` keeps the body whole. Needs
+    # the section in use; returns the slices in "copies" and selects them.
+    def cut_out(**options) = call("transform.cut_out", {}, options)
+
     # Where the transform gizmo of the Modify tab sits: Hash with "origin" (the centre of the
     # selection), the axes "u", "w", "n" and the arrows' "size" (mm).
     def gizmo(**options) = call("transform.gizmo", {}, options)

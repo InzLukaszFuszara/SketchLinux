@@ -59,6 +59,16 @@ DocumentFile(
   With `keep: true` (the transform's `copy`) the body stays whole and the slice is a copy of
   what lies in the slab, and the objects in `whole` are copied too. `pieces` and `whole` are
   left out when empty, `keep` when false, `cut` when there is none.
+- **Cut out** (version 5): a `cut_out` feature holds `cut: CutOut(normal: DVec3(…), origin:
+  DVec3(…), range: (lo, hi), pieces: [CutOutPiece(body: Id(…), faces: [3, 4], group: Id(…),
+  piece: Id(…), name: "…")], keep: false)`, with the slab as for a transform. On replay each
+  `body` is cut: with no `faces`, wholly, both parts closed by flat faces; otherwise only the
+  listed faces, left open, with the new points also put into the faces they share an edge
+  with. The new group `group` takes the body's name, parent, placement and tags; the body
+  (keeping what lies outside the slab) and the new body `piece` (the slice, named `name`)
+  become its children, placed as the group. A body the slab no longer crosses, or that it
+  wholly holds without `keep`, is left alone. With `keep: true` the body stays whole. `faces`
+  is left out when empty, `keep` when false.
 - **Section planes record their plane** (version 4): every section plane stores `angles`,
   the full turn of the plane it was made on (degrees about X, Y and Z, `[MATH-2.9]`; its normal
   is the one of `pov`), that plane's `size` (left out: sized to the model) and `depth`, the
@@ -178,7 +188,7 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
 - `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
-  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, `v4-soft.skl`, `v5-lift.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, `v4-soft.skl`, `v5-lift.skl`, `v5-cut-out.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
   existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.

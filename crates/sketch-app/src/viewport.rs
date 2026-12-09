@@ -542,6 +542,29 @@ impl ViewState {
         Ok(())
     }
 
+    /// Cut out (ROADMAP §3.15): takes what lies in the section out of the selection as child
+    /// bodies, one undo step, and selects them; `copy` keeps the originals whole.
+    pub fn cut_out(&mut self, copy: bool) -> Result<(), String> {
+        let elements: Vec<ElementRef> = self.doc.selection.items().iter().copied().collect();
+        if elements.is_empty() {
+            return Err("Select something to cut out".into());
+        }
+        self.name_slices();
+        let (op, tops) = self
+            .doc
+            .plan_cut_out(&elements, copy)
+            .map_err(|e| e.message_id().to_owned())?;
+        self.edit(op).map_err(|e| e.message_id().to_owned())?;
+        self.select(
+            PickMethod::Elements {
+                elements: tops,
+                how: "transform".into(),
+            },
+            Some(Operator::Replace),
+        );
+        Ok(())
+    }
+
     /// Names slices cut out in the section scope in the window's language ("Block slice").
     fn name_slices(&mut self) {
         self.doc.slice_name = crate::i18n::tr(&self.locale, "{} slice");

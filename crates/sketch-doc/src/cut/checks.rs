@@ -114,3 +114,71 @@ fn a_tilted_slab_conserves_the_volume_of_a_box() {
         (10.0 - 1e-9..=25.0 + 1e-9).contains(&f)
     }));
 }
+
+/// Half-edges without a twin: the open boundary.
+fn open_edges(m: &PolyMesh) -> Vec<(u32, u32)> {
+    let mut half = BTreeSet::new();
+    for f in &m.faces {
+        let k = f.verts.len();
+        for i in 0..k {
+            half.insert((f.verts[i], f.verts[(i + 1) % k]));
+        }
+    }
+    half.iter()
+        .filter(|(u, v)| !half.contains(&(*v, *u)))
+        .copied()
+        .collect()
+}
+
+#[test]
+fn cutting_one_side_face_leaves_an_opening_without_cracks() {
+    let b = PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0));
+    let index = b.vertex_index();
+    let side = b
+        .faces
+        .iter()
+        .find(|f| b.face_normal(f, &index).x < -0.9)
+        .unwrap()
+        .id;
+    let (rest, slice) = cut_faces(&b, &BTreeSet::from([side]), DVec3::Z, 3.0, 7.0);
+    rest.validate().unwrap();
+    slice.validate().unwrap();
+    // The slice is the band of the side face in the slab, one open quad.
+    assert_eq!(slice.faces.len(), 1);
+    assert_eq!(heights(&slice), (3.0, 7.0));
+    assert!(slice.vertices.iter().all(|v| v.pos.x == 0.0));
+    assert_eq!(open_edges(&slice).len(), 4);
+    // The rest: five whole faces and the side's two bands, with an opening of four edges where
+    // the slice was; the neighbours took the new points, so nothing else is open.
+    assert_eq!(rest.faces.len(), 7);
+    let opening = open_edges(&rest);
+    assert_eq!(opening.len(), 4, "{opening:?}");
+    let ids = rest.vertex_index();
+    for (u, v) in opening {
+        let (p, q) = (rest.vertices[ids[&u]].pos, rest.vertices[ids[&v]].pos);
+        assert!(p.x == 0.0 && q.x == 0.0 && (3.0..=7.0).contains(&p.z));
+    }
+    for part in [&rest, &slice] {
+        assert!(part.vertices.iter().all(|v| v.id < part.next_vertex));
+        assert!(part.faces.iter().all(|f| f.id < part.next_face));
+    }
+}
+
+#[test]
+fn faces_not_chosen_or_outside_the_slab_are_not_cut() {
+    let b = PolyMesh::cuboid(DVec3::ZERO, DVec3::splat(10.0));
+    let index = b.vertex_index();
+    let top = b
+        .faces
+        .iter()
+        .find(|f| b.face_normal(f, &index).z > 0.9)
+        .unwrap()
+        .id;
+    let (rest, slice) = cut_faces(&b, &BTreeSet::from([top]), DVec3::Z, 3.0, 7.0);
+    assert!(slice.faces.is_empty());
+    assert_eq!(rest.faces.len(), 6);
+    assert!(closed(&rest));
+    let (rest, slice) = cut_faces(&b, &BTreeSet::new(), DVec3::Z, 3.0, 7.0);
+    assert!(slice.faces.is_empty());
+    assert_eq!(rest.faces, b.faces);
+}

@@ -175,6 +175,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "transform.scale",
     "transform.mirror",
     "transform.array",
+    "transform.cut_out",
     "transform.gizmo",
     "transform.drag_gizmo",
 ];
@@ -1845,6 +1846,35 @@ impl Host {
                     return Ok(self.see_through_json());
                 }
                 self.transform(frame, kind, p)
+            }
+            "transform.cut_out" => {
+                // Cut out (ROADMAP §3.15): what lies in the section slab is taken out of the
+                // selected bodies (closed) or faces (open) as child bodies; `copy` keeps them.
+                let elements: Vec<ElementRef> = match p.get("elements") {
+                    Some(_) => param(p, "elements")?,
+                    None => self.document.selection.items().iter().copied().collect(),
+                };
+                if elements.is_empty() {
+                    return Err(self.message_error("Select something to cut out"));
+                }
+                let copy = p.get("copy").and_then(Value::as_bool).unwrap_or(false);
+                let (op, tops) = self
+                    .document
+                    .plan_cut_out(&elements, copy)
+                    .map_err(|e| self.domain(&e))?;
+                let r = self.edit(op, p)?;
+                self.pick(
+                    PickMethod::Elements {
+                        elements: tops.clone(),
+                        how: "transform".into(),
+                    },
+                    &json!({"operator": "replace"}),
+                )?;
+                Ok(json!({
+                    "copies": tops,
+                    "selection": self.document.selection.items(),
+                    "revision": self.report(r)["revision"],
+                }))
             }
             "transform.gizmo" => {
                 // Where the transform gizmo of the Modify tab sits: the centre of the selection

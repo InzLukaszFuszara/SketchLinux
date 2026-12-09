@@ -2174,3 +2174,15 @@ msgstr "Floor grid size"
 
 msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
 msgstr "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
+
+msgid "Cut out"
+msgstr "Cut out"
+
+msgid "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole"
+msgstr "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole"
+
+msgid "Turn on the section to cut out"
+msgstr "Turn on the section to cut out"
+
+msgid "Select something to cut out"
+msgstr "Select something to cut out"

@@ -123,6 +123,13 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   ten wycinek, który staje się nowym obiektem, np. „Block – wycinek”. Z włączoną **Kopią**
   obiekty zostają całe, a zmienia się kopia wycinka. Więcej:
   [[Moving and copying]].
+- **Wytnij** (✂) na karcie **Modyfikuj** wydziela to, co leży w przekroju, z zaznaczenia jako
+  osobny obiekt. Zaznaczony obiekt jest cięty i oba cięcia są domknięte; zaznaczone ściany
+  (albo ich wszystkie krawędzie lub wierzchołki) tracą tylko części w przekroju, bez
+  domykania. Cięty obiekt staje się grupą o tej samej nazwie z resztą obiektu i wycinkiem,
+  który zostaje zaznaczony. Z włączoną **Kopią** obiekt zostaje cały. Działa przy włączonym
+  przekroju (zakres **W przekroju**, tryb przekroju, **Izoluj** albo włączona płaszczyzna
+  przekroju).
 - **Usuń** na karcie **Modyfikuj** (albo klawisz Delete) usuwa zaznaczone
   wierzchołki, krawędzie, ściany i obiekty.
 - Dwukrotne kliknięcie grupy albo komponentu otwiera go do edycji; Esc zamyka.

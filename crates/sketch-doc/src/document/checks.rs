@@ -9,7 +9,7 @@ use std::sync::Arc;
 use glam::DVec3;
 
 use super::*;
-use crate::model::FLOOR_PLAN;
+use crate::model::{FLOOR_PLAN, ObjectKind};
 use crate::ops::TransformKind;
 use crate::polymesh::PolyMesh;
 use crate::selection::PickMethod;
@@ -566,4 +566,86 @@ fn the_gizmo_sits_in_the_middle_of_what_a_transform_in_the_section_changes() {
     doc.selection.scope = crate::selection::Scope::Free;
     assert_eq!(doc.gizmo_centre(&box_ref), Some(DVec3::splat(5.0)));
     assert_eq!(doc.gizmo_centre(&[]), None);
+}
+
+#[test]
+fn cut_out_makes_the_body_a_group_of_the_rest_and_the_slice() {
+    let (mut doc, b) = box_in_section();
+    let parent = doc.state().objects[&b].parent;
+    let steps = doc.undo_labels().len();
+    let (op, tops) = doc.plan_cut_out(&[ElementRef::Object(b)], false).unwrap();
+    let Operation::CutOut { cut } = &op else {
+        panic!("{op:?}")
+    };
+    let (group, slice) = (cut.pieces[0].group, cut.pieces[0].piece);
+    assert_eq!(tops, [ElementRef::Object(slice)]);
+    doc.apply(op).unwrap();
+    assert_eq!(doc.undo_labels().len(), steps + 1);
+    let st = doc.state();
+    assert_eq!(st.objects[&group].kind, ObjectKind::Group);
+    assert_eq!(st.objects[&group].name, st.objects[&b].name);
+    assert_eq!(st.objects[&group].parent, parent);
+    assert_eq!(st.children(Some(group)), vec![b, slice]);
+    assert_eq!(heights(&doc, b), (0.0, 10.0));
+    assert_eq!(heights(&doc, slice), (3.0, 7.0));
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 12);
+    assert_eq!(doc.state().mesh(slice).unwrap().faces.len(), 6);
+    // Undo brings the box back whole, as it was.
+    doc.undo().unwrap();
+    assert!(!doc.state().objects.contains_key(&group));
+    assert_eq!(doc.state().objects[&b].parent, parent);
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 6);
+}
+
+#[test]
+fn cut_out_of_a_copy_keeps_the_body_and_of_faces_leaves_them_open() {
+    let (mut doc, b) = box_in_section();
+    let (op, _) = doc.plan_cut_out(&[ElementRef::Object(b)], true).unwrap();
+    doc.apply(op).unwrap();
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 6);
+
+    let (mut doc, b) = box_in_section();
+    let mesh = doc.state().mesh(b).unwrap().clone();
+    let index = mesh.vertex_index();
+    let side = mesh
+        .faces
+        .iter()
+        .find(|f| mesh.face_normal(f, &index).x < -0.9)
+        .unwrap();
+    let edges: Vec<ElementRef> = (0..4)
+        .map(|i| ElementRef::edge(b, side.verts[i], side.verts[(i + 1) % 4]))
+        .collect();
+    let (op, tops) = doc.plan_cut_out(&edges, false).unwrap();
+    let Operation::CutOut { cut } = &op else {
+        panic!("{op:?}")
+    };
+    assert_eq!(cut.pieces[0].faces, BTreeSet::from([side.id]));
+    doc.apply(op).unwrap();
+    let ElementRef::Object(slice) = tops[0] else {
+        panic!()
+    };
+    assert_eq!(doc.state().mesh(slice).unwrap().faces.len(), 1);
+    assert_eq!(doc.state().mesh(b).unwrap().faces.len(), 7);
+}
+
+#[test]
+fn cut_out_needs_the_section_and_something_in_it() {
+    let mut doc = Document::new();
+    let b = add_box(&mut doc);
+    assert_eq!(
+        doc.plan_cut_out(&[ElementRef::Object(b)], false)
+            .unwrap_err(),
+        DocError::SectionOff
+    );
+    let (mut doc, b) = box_in_section();
+    doc.apply(Operation::SetPlaneOrigin {
+        plane: FLOOR_PLAN,
+        origin: DVec3::new(0.0, 0.0, 50.0),
+    })
+    .unwrap();
+    assert_eq!(
+        doc.plan_cut_out(&[ElementRef::Object(b)], false)
+            .unwrap_err(),
+        DocError::NothingInSection
+    );
 }

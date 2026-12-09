@@ -89,3 +89,12 @@ Feature: Documents are saved as .skl files
     And "Column" should be closed and keep only what lies below 450 mm and above 550 mm
     And the slice "Column slice" should be closed and reach from (500, 0, 450) to (700, 200, 550)
     And the timeline should list "add_body, set_plane_origin, set_section, set_section, transform"
+
+  Scenario: The format version 5 reference file keeps what Cut out took out of the columns
+    When I open the reference file "v5-cut-out.skl"
+    Then "Column" should be a group holding the bodies "Column" and "Column slice"
+    And "Column" should be closed and keep only what lies below 450 mm and above 550 mm
+    And the slice "Column slice" should be closed and reach from (0, 0, 450) to (200, 200, 550)
+    And "Wall" should be a group holding the bodies "Wall" and "Wall slice"
+    And the slice "Wall slice" should be one open face from (500, 0, 450) to (500, 200, 550)
+    And the timeline should list "add_body, add_body, set_plane_origin, set_section, set_section, cut_out, cut_out"

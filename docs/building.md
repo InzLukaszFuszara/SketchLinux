@@ -123,6 +123,14 @@ selection elements that vanished.
   slices (new objects named after their body, e.g. *Block slice*) and the bodies wholly in the
   slab, which are what moved and become the selection. With nothing in the slab it fails with
   *Nothing selected reaches into the section*.
+  `transform.cut_out` (`elements`, default: the selection; `copy`) takes what lies in the
+  section slab out of the selected bodies, closed, or of the selected faces, open (a selected
+  edge or vertex counts for the faces all of whose edges or corners are selected). Each body
+  cut becomes a group of its name holding the body and the slice (*Block slice*); with `copy`
+  the body stays whole. It returns `copies` (the slices, which become the selection),
+  `selection` and `revision`. It needs the section in use (the `in_section` scope, a section
+  mode, isolation or a switched-on section plane), else it fails with *Turn on the section to
+  cut out*; with nothing in the slab, with *Nothing selected reaches into the section*.
   `transform.gizmo` (`tool`, default `move`) returns the transform gizmo of the selection:
   `origin` (the middle of the selection), the tool frame's axes `u`, `w`, `n` and its `size`,
   or `null` with nothing selected. `transform.drag_gizmo` (`tool`, `handle` — `u`, `w`, `n` for

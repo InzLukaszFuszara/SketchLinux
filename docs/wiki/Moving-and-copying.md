@@ -108,6 +108,24 @@ slice is made and changed, and becomes the selection. Arrays, edits inside an op
 component, and component instances are not cut. In the **Anywhere** scope the tools change the whole
 selection as before.
 
+### Cutting out what lies in the section
+
+**Cut out** (✂) on the Modify tab takes what lies in the section slab out of the selection and
+makes it an object of its own. It works while the section is in use: with the selection
+scope **In section**, a section mode, **Isolate** or a switched-on section plane. Otherwise
+it says *Turn on the section to cut out*.
+
+- A selected object (or every body of a selected group) is cut along the slab's two faces, and
+  both cuts are closed by flat faces: the slice and the rest stay solid.
+- Selected faces lose only their parts in the slab, and nothing is closed: the slice is an
+  open surface and the object has an opening where it was. Selected edges or vertices count
+  for the faces all of whose edges or corners are selected.
+
+The object cut becomes a group with its name, in its place, holding the rest of the object and
+the slice (*Block slice*), which becomes the selection. With **Copy** on, the object stays
+whole and the slice is a copy of what lies in the slab. If nothing selected reaches into the
+slab, it says *Nothing selected reaches into the section*. Cut out is one step of undo.
+
 Each tool is one step on the timeline and one step to undo. Inside a section slab, the preview
 of a tool is drawn in the see-through pass, so you can see where hidden parts would go (see
 [[Window and navigation]]).

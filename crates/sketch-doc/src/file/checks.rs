@@ -383,6 +383,35 @@ fn version_5_transforms_cut_the_slice_again_when_the_file_is_opened() {
 }
 
 #[test]
+fn version_5_cut_out_replays_the_groups_and_slices() {
+    let v5 = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../features/reference/files/v5-cut-out.skl"
+    );
+    let doc = open(Path::new(v5)).unwrap();
+    let st = doc.state();
+    for (name, faces) in [("Column slice", 6), ("Wall slice", 1)] {
+        let (id, slice) = st
+            .objects
+            .iter()
+            .find(|(_, o)| o.name == name)
+            .expect("the slice");
+        assert_eq!(st.mesh(*id).unwrap().faces.len(), faces, "{name}");
+        let group = &st.objects[&slice.parent.expect("in a group")];
+        assert_eq!(group.kind, crate::model::ObjectKind::Group);
+    }
+    let dir = scratch("v5-cut-out-again");
+    let path = dir.join("again.skl");
+    save(&doc, &path, None).unwrap();
+    let again = open(&path).unwrap();
+    assert_eq!(
+        crate::state_hash(again.state()),
+        crate::state_hash(doc.state())
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn soft_selection_features_are_dropped_when_a_file_is_read() {
     let v4 = concat!(
         env!("CARGO_MANIFEST_DIR"),

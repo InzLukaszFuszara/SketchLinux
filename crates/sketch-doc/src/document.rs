@@ -8,8 +8,8 @@
 //! edit costs roughly the size of what the edit changed. The undo history is limited by
 //! memory, not by count. The selection has its own undo (Ctrl+Alt+Z).
 
-use std::collections::BTreeSet;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
@@ -386,6 +386,134 @@ impl Document {
             whole,
             keep: copy,
         }))
+    }
+
+    /// Whether the section slab is in use: the selection scope is *In section*, or the view
+    /// shows the section (a section mode, isolation or a switched-on section plane).
+    pub fn section_in_use(&self) -> bool {
+        let st = &self.state;
+        self.selection.scope == crate::selection::Scope::InSection
+            || st.section.mode != "off"
+            || st.section.isolate
+            || st.active_section_plane.is_some()
+    }
+
+    /// Plans *Cut out* of `elements` (ROADMAP §3.15): every body selected whole, or in a selected
+    /// group, has what lies in the section slab cut out, both parts closed; selected faces have
+    /// their parts in the slab cut out, open. A selected edge or vertex counts for the faces
+    /// all of whose edges or corners are selected. With `copy` the bodies stay whole. Returns
+    /// the operation and the slices it makes.
+    pub fn plan_cut_out(
+        &mut self,
+        elements: &[ElementRef],
+        copy: bool,
+    ) -> Result<(Operation, Vec<ElementRef>), DocError> {
+        if !self.section_in_use() {
+            return Err(DocError::SectionOff);
+        }
+        let slab = self.state.section_slab().ok_or(DocError::SectionOff)?;
+        let (lo, hi) = slab.range();
+        let (n, o) = (slab.frame.n, slab.frame.origin);
+        let whole = self.state.bodies_of(
+            &elements
+                .iter()
+                .filter(|e| matches!(e, ElementRef::Object(_)))
+                .copied()
+                .collect::<Vec<_>>(),
+        );
+        // The faces each body has selected, directly or through all their edges or corners.
+        let mut chosen: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+        for body in self.state.bodies_of(elements) {
+            if whole.contains(&body) {
+                continue;
+            }
+            let Some(mesh) = self.state.mesh(body) else {
+                continue;
+            };
+            let mut faces = BTreeSet::new();
+            let mut edges = BTreeSet::new();
+            let mut corners = BTreeSet::new();
+            for e in elements {
+                match *e {
+                    ElementRef::Face { body: b, f } if b == body => {
+                        faces.insert(f);
+                    }
+                    ElementRef::Edge { body: b, a, b: c } if b == body => {
+                        edges.insert(crate::polymesh::edge_key(a, c));
+                    }
+                    ElementRef::Vertex { body: b, v } if b == body => {
+                        corners.insert(v);
+                    }
+                    _ => {}
+                }
+            }
+            for f in &mesh.faces {
+                let k = f.verts.len();
+                let ring =
+                    (0..k).map(|i| crate::polymesh::edge_key(f.verts[i], f.verts[(i + 1) % k]));
+                if faces.contains(&f.id)
+                    || (!edges.is_empty() && ring.clone().all(|e| edges.contains(&e)))
+                    || (!corners.is_empty() && f.verts.iter().all(|v| corners.contains(v)))
+                {
+                    chosen.entry(body).or_default().insert(f.id);
+                }
+            }
+        }
+        let mut pieces = Vec::new();
+        let candidates = whole
+            .iter()
+            .map(|b| (*b, BTreeSet::new()))
+            .chain(chosen)
+            .collect::<Vec<_>>();
+        for (body, faces) in candidates {
+            let (Some(mesh), t) = (self.state.mesh(body), self.state.world_transform(body)) else {
+                continue;
+            };
+            let index = mesh.vertex_index();
+            let ids: Vec<u32> = if faces.is_empty() {
+                mesh.vertices.iter().map(|v| v.id).collect()
+            } else {
+                mesh.faces
+                    .iter()
+                    .filter(|f| faces.contains(&f.id))
+                    .flat_map(|f| f.verts.iter().copied())
+                    .collect()
+            };
+            let (min, max) = ids
+                .iter()
+                .map(|id| n.dot(t.transform_point3(mesh.vertices[index[id]].pos) - o))
+                .fold((f64::MAX, f64::MIN), |(a, b), d| (a.min(d), b.max(d)));
+            let tol = 1e-9 * (1.0 + slab.depth + min.abs().max(max.abs()));
+            if max <= lo + tol || min >= hi - tol {
+                continue;
+            }
+            // A body wholly in the slab has nothing to be cut away from, unless copied.
+            if faces.is_empty() && !copy && min >= lo - tol && max <= hi + tol {
+                continue;
+            }
+            let name = self
+                .slice_name
+                .replace("{}", &self.state.objects[&body].name);
+            pieces.push(crate::ops::CutOutPiece {
+                body,
+                faces,
+                group: self.fresh_id(),
+                piece: self.fresh_id(),
+                name,
+            });
+        }
+        if pieces.is_empty() {
+            return Err(DocError::NothingInSection);
+        }
+        let cut = crate::ops::CutOut {
+            normal: n,
+            origin: o,
+            range: (lo, hi),
+            pieces,
+            keep: copy,
+        };
+        let tops = cut.results();
+        Ok((Operation::CutOut { cut }, tops))
     }
 
     /// Where the transform gizmo of `elements` sits: the middle of their vertices; in the

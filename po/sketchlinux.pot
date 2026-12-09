@@ -2170,3 +2170,15 @@ msgstr ""
 
 msgid "A length such as 10 mm or 1/2 m, applied with Enter; leave it empty to follow the model and the unit"
 msgstr ""
+
+msgid "Cut out"
+msgstr ""
+
+msgid "Take what lies in the section out of the selected objects or faces as a child object; with Copy the original stays whole"
+msgstr ""
+
+msgid "Turn on the section to cut out"
+msgstr ""
+
+msgid "Select something to cut out"
+msgstr ""
