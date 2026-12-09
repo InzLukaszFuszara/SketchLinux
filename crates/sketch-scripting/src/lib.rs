@@ -2632,10 +2632,20 @@ impl Host {
             "selection.set_scope" => {
                 // In the section scope the slab is isolated (shown alone, in Highlight when no
                 // mode shows it), so that what pointing can reach is all that is drawn. Going
-                // back to the free scope keeps the section as it is.
+                // back from it to the free scope turns the section view off.
                 let text: String = param(p, "scope")?;
                 let scope = sketch_doc::Scope::parse(&text)
                     .ok_or_else(|| invalid_params("scope: free or in_section"))?;
+                if scope == sketch_doc::Scope::Free
+                    && self.document.selection.scope == sketch_doc::Scope::InSection
+                {
+                    let mut section = self.st().section.clone();
+                    section.mode = "off".into();
+                    section.isolate = false;
+                    if section != self.st().section {
+                        self.edit(Operation::SetSection { section }, p)?;
+                    }
+                }
                 if scope == sketch_doc::Scope::InSection {
                     let mut section = self.st().section.clone();
                     if section.mode == "off" {

@@ -45,7 +45,7 @@ environment variable).
 - [[Documents and files]]: opening, saving, autosave and recovering after a crash
 - [[Undo and timeline]]: undo, redo and the parametric timeline
 - [[Sketch planes]]: position, angles, the scale of 100 % and named planes
-- [[Selection]]: clicking, box select, the filter, operators, queries, history and sets
+- [[Selection]]: clicking, the filter, operators, queries, history and sets
 - [[Moving and copying]]: the tool frame, Move, Rotate, Scale, Mirror and Array
 - [[Groups, components and tags]]: the outliner and organising a model
 - [[Simulation in MuJoCo]]: physics properties, joints and the export to MJCF

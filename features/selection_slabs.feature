@@ -17,7 +17,7 @@ Feature: Section slabs in the universal selection
     When a script tries to place the slab apart from the plane
     Then the script should be told that the section lies on the active plane
 
-  Scenario: In the section scope a box picks only what lies in the slab, which is isolated
+  Scenario: In the section scope a script's box picks only what lies in the slab, which is isolated
     Given the camera looks at the model from "Front"
     And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     When I choose the selection scope "in section"
@@ -26,35 +26,35 @@ Feature: Section slabs in the universal selection
     When I select points with a box over the whole view
     Then every selected point should lie between height 48 mm and 52 mm
     When I choose the selection scope "free"
-    Then the section should be shown in the mode "highlight"
-    And the slab should be isolated
+    Then the section should be shown in the mode "off"
+    And the slab should not be isolated
     When I select points with a box over the whole view
-    Then every selected point should lie between height 48 mm and 52 mm
-    When I show the whole model
-    And I select points with a box over the whole view
     Then the selected points should not all lie in the slab
 
-  Scenario: The selection is kept until the whole model is shown, and Invert then reaches everywhere
+  Scenario: Going back to the free scope turns the section view off and keeps the selection
     Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     When I choose the selection scope "in section"
     And I select all points the scope reaches
     Then exactly the points in the slab should be selected
     When I choose the selection scope "free"
-    And I show the whole model
-    Then exactly the points in the slab should be selected
+    Then the section should be shown in the mode "off"
+    And the slab should not be isolated
+    And exactly the points in the slab should be selected
     When I invert the selection
     Then exactly the points outside the slab should be selected
 
-  Scenario: In the free scope All and Invert reach only what the cut leaves in the view
+  Scenario: Choosing the free scope when it is already chosen leaves the section view
+    Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
+    And the section display mode is "cut"
+    When I choose the selection scope "free"
+    Then the section should be shown in the mode "cut"
+
+  Scenario: In the free scope All reaches only what the cut leaves in the view, and Invert everything else
     Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     And the section display mode is "cut"
     When I select all points the scope reaches
     Then exactly the points up to height 52 mm should be selected
     When I invert the selection
-    Then no point should be selected
-    When I select all points the scope reaches
-    And I show the whole model
-    And I invert the selection
     Then exactly the points above height 52 mm should be selected
 
   Scenario: A section plane's slab limits the free scope, and the selection outlives switching planes
@@ -82,10 +82,10 @@ Feature: Section slabs in the universal selection
     When I drag a box over the whole view
     Then the selection should be the cylinder object
 
-  Scenario: In the section scope Invert flips only what lies in the slab
-    Given all points of the cylinder are selected
-    And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
+  Scenario: In the section scope Invert selects everything that is not selected, also outside the slab
+    Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     When I choose the selection scope "in section"
+    And I select all points the scope reaches
     And I invert the selection
     Then exactly the points outside the slab should be selected
 

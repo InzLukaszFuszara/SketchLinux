@@ -38,8 +38,9 @@ selection elements that vanished.
   connected, grow, shrink, loop, ring, angle, similar), `selection.region` (rect, lasso, touch,
   paint; with no filter the kinds selected, or objects), `selection.query` ([selection-queries.md](selection-queries.md)), `selection.clear`,
   `selection.set_filter`, `selection.set_sticky`, `selection.set_scope` (`free`: clicks,
-  regions, `all` and `invert` pick only what the view shows; or `in_section`: they pick only
-  what reaches into the section slab, which it isolates), `selection.history`,
+  regions and `all` pick only what the view shows, and coming from `in_section` it turns the
+  section mode and isolation off; or `in_section`: they pick only what reaches into the
+  section slab, which it isolates; `invert` reaches the whole model in either), `selection.history`,
   `selection.undo_step`, `selection.redo_step`, `selection.edit_step`; every pick takes an
   `operator` (replace, add, subtract, toggle, intersect)
 - **Selection sets**: `set.create` (static, live or from a query), `set.list`, `set.elements`,

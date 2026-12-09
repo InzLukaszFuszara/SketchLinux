@@ -70,15 +70,13 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 - Na karcie **Zaznaczanie** przyciski **Wierzchołki**, **Krawędzie**, **Ściany** i
   **Obiekty** decydują, co da się kliknąć. Gdy włączone są np. tylko **Wierzchołki**,
   kliknięcie ściany zaznacza jej najbliższy narożnik.
-- **Wszystko** (Ctrl+A) i **Odwróć** (Ctrl+I).
-- **Ramka** (B): przeciągnięcie od lewej do prawej zaznacza to, co leży w środku, a od prawej
-  do lewej wszystko, czego ramka dotyka. Ramka sięga przez całą głębokość modelu. Bez
-  włączonego filtra zaznacza rodzaje już zaznaczone, a gdy nic nie jest zaznaczone, całe
-  obiekty.
+- **Wszystko** (Ctrl+A) i **Odwróć** (Ctrl+I). **Odwróć** zaznacza wszystko oprócz tego,
+  co jest zaznaczone (tych samych rodzajów, wszędzie w modelu).
 - Grupa **Zakres**: **Swobodne** zaznacza tylko to, co widać w widoku 3D (cięcie, izolowana
   warstwa, włączona płaszczyzna przekroju i ukryte tagi chowają resztę), a **W przekroju**
   tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; ten zakres izoluje
-  warstwę. Powrót do zakresu Swobodne nie wyłącza widoku przekroju. Zaznaczenie zostaje przy
+  warstwę. Powrót z niego do zakresu Swobodne wyłącza widok przekroju (tryb i izolację).
+  Zaznaczenie zostaje przy
   przełączaniu płaszczyzn przekroju i po pokazaniu całego modelu.
 - **Zapytanie** (Ctrl+F), np. `face.area < 1 mm²` albo `face.normal.z > 0.9`. Nazwy w
   zapytaniach są po angielsku; opis języka: [[Selection]].
@@ -100,7 +98,8 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
   albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
 - Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
   wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
-  zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie), **Izoluj** pokazuje tylko
+  zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie), **Izoluj** obok **Cięcia**
+  pokazuje tylko
   warstwę, a pole **Głębokość** ustala jej grubość (w nowym dokumencie 1 jednostka). `[` i `]`
   przesuwają płaszczyznę razem z warstwą przez model. **Dodaj płaszczyznę przekroju** zapamiętuje
   całą warstwę, po obu stronach płaszczyzny. **Potnij na płaszczyzny** dodaje jednym krokiem

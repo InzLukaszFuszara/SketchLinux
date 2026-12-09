@@ -151,6 +151,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     And there should be controls named "Slice forward", "Follow view" and "Isolate"
     And there should be no control named "Select in slab"
     And there should be no control named "Slab"
+    And the ribbon button "Isolate" should stand right after "Cut"
     And the 3D view should announce the section mode "<mode>" and the slab keys
 
     Examples:
@@ -163,7 +164,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "select" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls named "Box select"
+    And there should be no control named "Box select"
     And there should be no control labelled "Outer radius"
     And there should be no control named "Soft selection"
 

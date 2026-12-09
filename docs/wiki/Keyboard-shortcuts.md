@@ -34,7 +34,6 @@ This page lists them for version 0.3. *Ctrl* is the Control key.
 | Ctrl+A | Select all that the filter allows |
 | Ctrl+I | Invert the selection |
 | Ctrl+F | Select by a query |
-| B | Box select on or off |
 | Ctrl+Alt+Z | Undo the last selection step |
 | Ctrl+Alt+Shift+Z | Redo the selection step |
 
