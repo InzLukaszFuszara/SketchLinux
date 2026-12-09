@@ -786,7 +786,8 @@ with constraints*, *two-colour print export*, *write a first extension*.
 4. **Measure, then change defaults**: opt-in, local-only usage statistics (never uploaded
    without explicit consent) and test results decide defaults and tool placement.
 5. **Help in context**: tooltips, context-bar hints, *Learn more* links to Yelp/HTML help pages,
-   short interactive tutorials for each key journey, sample files on the welcome screen.
+   short interactive tutorials for each key journey, the component library on the empty
+   document (it replaced the sample files in M3).
 
 ### 5.7 Distribution as part of the experience
 
@@ -1041,7 +1042,8 @@ both — BDD against the AppImage and the Flatpak, Rust tests, verification and 
       windows; ribbon collapse (Ctrl+F1, double-click a tab) and Alt+letter tabs; adaptive
       breakpoints at 1000 sp and 640 sp (§5.4)
 - [x] **Command palette** (Ctrl+K), keyboard shortcuts window (Ctrl+?), preferences dialog
-      (Ctrl+,), about dialog, toasts, empty state with sample files and a first-run welcome —
+      (Ctrl+,), about dialog, toasts, empty state (sample files, replaced by the component
+      library in M3) and a first-run welcome —
       all built from one command registry
 - [x] **Units** mm, cm, m, in, ft (§3.16) with input in any unit, decimal comma in Polish, unit
       switching in the ribbon, unit-dependent grid; [x] stored per document (M2)

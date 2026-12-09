@@ -44,8 +44,9 @@ obsługą Vulkan 1.2.
   **Biblioteka**.
 
 Przy pierwszym uruchomieniu pojawia się **Przewodnik powitalny**. Pusty dokument proponuje
-przykłady: **Wazon**, **Torus**, **Walec** i **Prostopadłościan**. Później są dostępne w ☰ →
-**Otwórz przykład**.
+**Bibliotekę komponentów**: otwiera stronę **Biblioteka** panelu bocznego, z której gotowe
+części przeciąga się do widoku 3D (tę samą stronę otwiera **Biblioteka** na zakładce
+**Widok**).
 
 ## Oglądanie modelu
 

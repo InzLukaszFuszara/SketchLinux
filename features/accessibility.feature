@@ -53,10 +53,10 @@ Feature: Every control can be used with a screen reader and the keyboard
     And the ribbon tabs should be a menu naming the "View" tab
     And the ribbon should offer the arrow "Scroll the ribbon right" but not "Scroll the ribbon left"
 
-  Scenario: The empty document offers the samples
+  Scenario: The empty document offers the component library
     When the main window opens without a document
     Then every control should have an accessible name
-    And there should be controls named "Vase", "Torus" and "Cylinder"
+    And there should be controls named "Library", "Component library" and "Start on the empty floor plan"
 
   @M2
   Scenario Outline: The outliner, the selection history, the library and the timeline are accessible

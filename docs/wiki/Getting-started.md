@@ -9,11 +9,12 @@ Start SketchLinux (see [[Home]] for installing it). On the first start a short
 **Welcome Tour** explains the window. You can open it again later from the main menu (☰ in the
 top-right corner) → **Welcome Tour**.
 
-A new window holds an empty document. The empty view offers **sample files**: click
-**Vase**, **Torus**, **Cylinder** or **Box** to open one. You can also open a sample later with
-☰ → **Open sample**.
+A new window holds an empty document. The empty view offers the **Component library**: it
+opens the **Library** page of the side panel, from which you drag ready-made parts into the 3D
+view (the same page opens with **Library** on the **View** tab). **Start on the empty floor
+plan** hides the empty view.
 
-![The empty document with the sample files](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m1-empty-state-en.png)
+![The empty document with the component library](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m1-empty-state-en.png)
 
 ## 2. The parts of the window
 

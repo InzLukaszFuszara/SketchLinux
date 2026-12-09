@@ -46,8 +46,6 @@ const CSS: &str = "
 .ribbon-group-title { font-size: 0.8em; opacity: 0.65; }
 .ribbon-field { min-width: 64px; }
 .welcome-symbol { font-size: 72px; opacity: 0.8; }
-.sample-icon { font-size: 34px; }
-.sample-button { padding: 12px 18px; min-width: 88px; }
 .empty-state { background: alpha(@view_bg_color, 0.92); }
 .viewport-hint { background: alpha(@view_bg_color, 0.75); border-radius: 6px; padding: 2px 8px; }
 ";
@@ -119,17 +117,6 @@ fn ribbon_toggle(icon: &str, caption: &str, tooltip: &str) -> gtk::ToggleButton 
     let button = gtk::ToggleButton::builder()
         .child(&ribbon_content(icon, caption))
         .tooltip_text(tooltip)
-        .css_classes(["flat", "ribbon-button"])
-        .build();
-    button.update_property(&[gtk::accessible::Property::Label(caption)]);
-    button
-}
-
-fn ribbon_menu(icon: &str, caption: &str, tooltip: &str, menu: &gio::Menu) -> gtk::MenuButton {
-    let button = gtk::MenuButton::builder()
-        .child(&ribbon_content(icon, caption))
-        .tooltip_text(tooltip)
-        .menu_model(menu)
         .css_classes(["flat", "ribbon-button"])
         .build();
     button.update_property(&[gtk::accessible::Property::Label(caption)]);
@@ -282,16 +269,13 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &format!("{} (Ctrl+N)", t("New empty document")),
     );
     new_button.set_action_name(Some("win.new"));
-    let samples_menu = gio::Menu::new();
-    for (name, label) in [
-        ("vase", "Vase"),
-        ("torus", "Torus"),
-        ("cylinder", "Cylinder"),
-        ("box", "Box"),
-    ] {
-        samples_menu.append(Some(&t(label)), Some(&format!("win.sample-{name}")));
-    }
-    let samples_button = ribbon_menu("⚱", &t("Samples"), &t("Open a sample file"), &samples_menu);
+    // Ready-made objects come from the component library (it replaced the sample files).
+    let library_button = ribbon_button(
+        "⊞",
+        &t("Library"),
+        &t("Open the component library: drag a part into the 3D view"),
+    );
+    library_button.set_action_name(Some("win.show-library"));
 
     let mut view_buttons = Vec::new();
     for (view, icon, key) in [
@@ -376,7 +360,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &[
             group(
                 &t("Document"),
-                &[new_button.upcast_ref(), samples_button.upcast_ref()],
+                &[new_button.upcast_ref(), library_button.upcast_ref()],
             ),
             group(
                 &t("Views"),
@@ -1061,7 +1045,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.refresh();
         })
     };
-    let empty = dialogs::empty_state(&*tt, load_sample.clone(), start_empty.clone());
+    let empty = dialogs::empty_state(&*tt, start_empty.clone());
     overlay.add_overlay(&empty);
 
     // ---------------------------------------------------------------- context bar
@@ -2024,7 +2008,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     file_section.append(Some(&t("Open…")), Some("win.open"));
     let recent_menu = gio::Menu::new();
     file_section.append_submenu(Some(&t("Open recent")), &recent_menu);
-    file_section.append_submenu(Some(&t("Open sample")), &samples_menu);
     file_section.append(Some(&t("Save")), Some("win.save"));
     file_section.append(Some(&t("Save As…")), Some("win.save-as"));
     file_section.append(Some(&t("Export to MuJoCo…")), Some("win.export-mjcf"));
@@ -2279,23 +2262,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         tt.clone(),
         &[undo_button.clone(), redo_button.clone()],
     );
-    for (name, label) in [
-        ("vase", "Vase"),
-        ("torus", "Torus"),
-        ("cylinder", "Cylinder"),
-        ("box", "Box"),
-    ] {
-        let load = load_sample.clone();
-        commands.add(
-            w,
-            &format!("sample-{name}"),
-            format!("{}: {}", t("Open the sample"), t(label)),
-            section("Document"),
-            None,
-            None,
-            move || load(name),
-        );
-    }
     for (view, key) in [
         (StandardView::Front, Some("1")),
         (StandardView::Back, None),
@@ -2725,6 +2691,29 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         move || cb.set_active(!cb.is_active()),
     );
     {
+        let (split, side_stack, dismissed, vp) = (
+            split.clone(),
+            side_stack.clone(),
+            empty_dismissed.clone(),
+            viewport.clone(),
+        );
+        commands.add(
+            w,
+            "show-library",
+            t("Component library"),
+            section("Window"),
+            None,
+            None,
+            move || {
+                // The parts are dragged onto the floor plan, so the empty state steps aside.
+                dismissed.set(true);
+                split.set_show_sidebar(true);
+                side_stack.set_visible_child_name("library");
+                vp.refresh();
+            },
+        );
+    }
+    {
         let (split, narrow, win, tt, vp) = (
             split.clone(),
             narrow.clone(),
@@ -2908,6 +2897,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
 
     // Optional start-up state for screenshots and demos.
     let env = |k: &str| std::env::var(k).ok();
+    // Built-in test documents (box, table, torus…) for screenshots and the window scenarios;
+    // they are not offered in the interface, where the component library replaced them.
     if let Some(name) = env("SKETCHLINUX_SAMPLE") {
         load_sample(&name);
     }

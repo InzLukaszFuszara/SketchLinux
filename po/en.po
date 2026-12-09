@@ -297,12 +297,6 @@ msgstr "New"
 msgid "New empty document"
 msgstr "New empty document"
 
-msgid "Samples"
-msgstr "Samples"
-
-msgid "Open a sample file"
-msgstr "Open a sample file"
-
 msgid "Document"
 msgstr "Document"
 
@@ -333,9 +327,6 @@ msgstr "Drag to orbit, Shift+drag to pan, scroll to zoom, click to select"
 msgid "no Vulkan device"
 msgstr "no Vulkan device"
 
-msgid "Open sample"
-msgstr "Open sample"
-
 msgid "Preferences"
 msgstr "Preferences"
 
@@ -353,9 +344,6 @@ msgstr "Command palette"
 
 msgid "Inspector"
 msgstr "Inspector"
-
-msgid "Open the sample"
-msgstr "Open the sample"
 
 msgid "Orbit left by 15°"
 msgstr "Orbit left by 15°"
@@ -581,9 +569,6 @@ msgstr "Next"
 
 msgid "Get Started"
 msgstr "Get Started"
-
-msgid "Open a sample file to explore the 3D view, or start on the empty floor plan"
-msgstr "Open a sample file to explore the 3D view, or start on the empty floor plan"
 
 msgid "Start on the empty floor plan"
 msgstr "Start on the empty floor plan"
@@ -1019,7 +1004,6 @@ msgstr "History"
 
 msgid "Find in the document"
 msgstr "Find in the document"
-
 
 msgid "Rename"
 msgstr "Rename"
@@ -2235,3 +2219,9 @@ msgstr "angles"
 
 msgid "The autosave could not be removed:"
 msgstr "The autosave could not be removed:"
+
+msgid "Open the component library: drag a part into the 3D view"
+msgstr "Open the component library: drag a part into the 3D view"
+
+msgid "Drag ready-made parts from the component library, or start on the empty floor plan"
+msgstr "Drag ready-made parts from the component library, or start on the empty floor plan"

@@ -297,12 +297,6 @@ msgstr "Nowy"
 msgid "New empty document"
 msgstr "Nowy pusty dokument"
 
-msgid "Samples"
-msgstr "Przykłady"
-
-msgid "Open a sample file"
-msgstr "Otwórz plik przykładowy"
-
 msgid "Document"
 msgstr "Dokument"
 
@@ -333,9 +327,6 @@ msgstr "Przeciągnij, aby obrócić, Shift+przeciągnij, aby przesunąć, przewi
 msgid "no Vulkan device"
 msgstr "brak urządzenia Vulkan"
 
-msgid "Open sample"
-msgstr "Otwórz przykład"
-
 msgid "Preferences"
 msgstr "Preferencje"
 
@@ -353,9 +344,6 @@ msgstr "Paleta poleceń"
 
 msgid "Inspector"
 msgstr "Inspektor"
-
-msgid "Open the sample"
-msgstr "Otwórz przykład"
 
 msgid "Orbit left by 15°"
 msgstr "Obróć w lewo o 15°"
@@ -581,9 +569,6 @@ msgstr "Dalej"
 
 msgid "Get Started"
 msgstr "Zaczynamy"
-
-msgid "Open a sample file to explore the 3D view, or start on the empty floor plan"
-msgstr "Otwórz plik przykładowy, aby poznać widok 3D, albo zacznij na pustym rzucie"
 
 msgid "Start on the empty floor plan"
 msgstr "Zacznij na pustym rzucie"
@@ -1023,7 +1008,6 @@ msgstr "Historia"
 
 msgid "Find in the document"
 msgstr "Znajdź w dokumencie"
-
 
 msgid "Rename"
 msgstr "Zmień nazwę"
@@ -2242,3 +2226,9 @@ msgstr "kąty"
 
 msgid "The autosave could not be removed:"
 msgstr "Nie udało się usunąć autozapisu:"
+
+msgid "Open the component library: drag a part into the 3D view"
+msgstr "Otwórz bibliotekę komponentów: przeciągnij część do widoku 3D"
+
+msgid "Drag ready-made parts from the component library, or start on the empty floor plan"
+msgstr "Przeciągnij gotowe części z biblioteki komponentów albo zacznij na pustym rzucie"
