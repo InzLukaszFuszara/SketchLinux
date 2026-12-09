@@ -611,8 +611,8 @@ tab, Ctrl+M, or `view.section_mode =` in Ruby). The mode decides how the object 
 | **Cut** | hidden | **highlighted** | normal | capped with section fill |
 | **Isolate** (switch, any mode) | hidden | **highlighted** | hidden | both sides capped |
 
-*Isolate* replaced the *Slab* mode in 0.3.4 (isolating with the section Off turns on
-Highlight); a switched-on section plane draws its own slab
+*Isolate* replaced the *Slab* mode in 0.3.4; it is independent of the mode buttons and works
+in every mode, also Off; a switched-on section plane draws its own slab
 (origin, angles, depth) in the chosen mode, or isolated when the mode is Off.
 
 Rules:

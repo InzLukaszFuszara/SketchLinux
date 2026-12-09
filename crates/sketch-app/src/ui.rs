@@ -1774,11 +1774,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                         if !on && s.mode == "slab" {
                             s.mode = "cut".into();
                         }
-                        // Isolating shows the slab alone: a section that is off is shown in
-                        // Highlight, as the section scope does.
-                        if on {
-                            crate::viewport::show_slab(s);
-                        }
                     },
                     false,
                 );

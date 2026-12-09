@@ -44,14 +44,14 @@ impl SectionMode {
         }
     }
 
-    /// The mode drawn for a stored mode name with *isolate* on or off: isolating shows only
-    /// what is inside the slab, as the Slab mode does (ROADMAP §7 M3.5).
+    /// The mode drawn for a stored mode name with *isolate* on or off. *Isolate* works on its
+    /// own, whatever the mode, also Off: it shows only what is inside the slab, as the Slab mode
+    /// does (ROADMAP §3.15); the mode chosen is drawn again once it is off.
     pub fn effective(name: &str, isolate: bool) -> Self {
-        match Self::parse(name).unwrap_or(SectionMode::Off) {
-            SectionMode::Off => SectionMode::Off,
-            _ if isolate => SectionMode::Slab,
-            m => m,
+        if isolate {
+            return SectionMode::Slab;
         }
+        Self::parse(name).unwrap_or(SectionMode::Off)
     }
 
     /// Parses an API name (case-insensitive).

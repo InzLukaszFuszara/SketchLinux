@@ -1025,7 +1025,7 @@ impl DocumentState {
     /// the Cut mode (or under a section plane that cuts in front of it), else everything.
     pub fn shown(&self) -> Shown {
         let mode = self.section.mode.as_str();
-        if mode != "off" {
+        if mode != "off" || self.section.isolate {
             // A switched-on section plane is drawn with its own slab in the mode.
             let plane = self
                 .active_section_plane

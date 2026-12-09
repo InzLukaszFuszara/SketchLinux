@@ -126,7 +126,8 @@ The **Section** tab cuts the model with a horizontal slab so that you can look i
 | **Cut** | Everything above the slab is removed |
 
 **Isolate**, beside **Cut** in the **Section view** group, shows only the slab, whatever the
-mode; with the section **Off** it turns on **Highlight**, so that the slab is shown.
+mode, also **Off**. It works on its own: the mode buttons do not turn it off, and it does not
+change the mode, which is drawn again once **Isolate** is off.
 **Ctrl+M** switches to the next mode. The slab lies on the active sketch plane, centred on
 it, and is drawn as a translucent orange band around the plane. Set the **Slab depth** in the
 tab or type it in the Measurements box, for example `4 mm`; a new document's slab is one of

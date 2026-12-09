@@ -77,7 +77,7 @@ fn same_slab(a: &Slab, b: &Slab) -> bool {
 /// The slab the see-through pass measures against: the section slab while a section is shown
 /// or while the selection history holds slab picks; `None` otherwise.
 pub fn slab_in_use(st: &DocumentState, selection: &Selection) -> Option<Slab> {
-    let shown = st.section.mode != "off";
+    let shown = st.section.mode != "off" || st.section.isolate;
     let picked = selection
         .history()
         .iter()

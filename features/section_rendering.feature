@@ -25,13 +25,19 @@ Feature: Section display modes highlight operations inside the object
       | slab      | hidden      | highlighted | hidden      |
 
   @undoable
-  Scenario: Isolating with the section off shows the slab alone in Highlight
+  Scenario: Isolate works on its own, whatever the section mode
     Given the section display mode is "off"
     When I isolate the slab
-    Then the section should be shown in the mode "highlight"
+    Then the section should be shown in the mode "off"
     And faces above the slab should be drawn hidden
     And faces inside the slab should be drawn highlighted
     And faces below the slab should be drawn hidden
+    When I choose the section display mode "x-ray"
+    Then the slab should be isolated
+    And faces above the slab should be drawn hidden
+    When I stop isolating the slab
+    Then the section should be shown in the mode "x-ray"
+    And faces above the slab should be drawn translucent
 
   @undoable
   Scenario: The section outline follows the cut

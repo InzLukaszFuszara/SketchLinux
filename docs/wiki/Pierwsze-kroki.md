@@ -99,7 +99,8 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 - Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
   wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
   zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie), **Izoluj** obok **Cięcia**
-  pokazuje tylko warstwę (przy trybie Wyłączony włącza Podświetlenie), a pole **Głębokość** ustala jej grubość (w nowym dokumencie 1 jednostka). `[` i `]`
+  pokazuje tylko warstwę w każdym trybie, także Wyłączony (działa niezależnie od
+  przycisków trybów i ich nie zmienia), a pole **Głębokość** ustala jej grubość (w nowym dokumencie 1 jednostka). `[` i `]`
   przesuwają płaszczyznę razem z warstwą przez model. **Dodaj płaszczyznę przekroju** zapamiętuje
   całą warstwę, po obu stronach płaszczyzny. **Potnij na płaszczyzny** dodaje jednym krokiem
   płaszczyzny przekroju przez cały model, równoległe do aktywnej płaszczyzny, co jedną
