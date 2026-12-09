@@ -21,7 +21,7 @@ Feature: Section slabs in the universal selection
     Given the camera looks at the model from "Front"
     And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     When I choose the selection scope "in section"
-    Then the section should be shown in the mode "highlight"
+    Then the section should be shown in the mode "off"
     And the slab should be isolated
     When I select points with a box over the whole view
     Then every selected point should lie between height 48 mm and 52 mm

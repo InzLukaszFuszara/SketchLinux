@@ -4,7 +4,7 @@ SketchLinux has **one selection** for the 3D view, the outliner and scripts. Wha
 select in one place is selected everywhere. Most commands act on the selection, and most of
 the selection tools are on the **Select** tab of the ribbon (Alt+L).
 
-![The Select tab, the selection history and a query, in the dark style](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-dark-select-history-en.png)
+![The Select tab with Faces on, a clicked face inverted and the two steps in the selection history](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-select-history-en.png)
 
 ## Clicking
 
@@ -43,11 +43,11 @@ element. The filter also limits *All*, *Invert* and queries.
 | **All** | Ctrl+A | Selects everything the filter allows |
 | **None** | Esc | Clears the selection |
 | **Invert** | Ctrl+I | Selects everything that is not selected, and deselects the rest |
+| **Query** | Ctrl+F | Selects by properties (see below) |
 
 **Invert** works on the kinds already selected (or the filter's kinds; whole objects when
 nothing is selected) and reaches the whole model, whatever the scope and the section view
 show: select one face and invert, and every other face of the model is selected.
-| **Query** | Ctrl+F | Selects by properties (see below) |
 
 ### Only what you see
 
@@ -168,7 +168,7 @@ The **Scope** group on the Select tab decides where clicks and **All** reach:
 - **In section**: they pick only elements that reach into the section slab on the active
   plane (an element counts when any part of it lies inside, so a box that spans a thin slab
   counts though none of its corners do). Choosing it isolates the slab: only its contents are
-  drawn (in **Highlight** mode if no mode was on), so you see exactly what can be picked. A
+  drawn, whatever the section mode, so you see exactly what can be picked. A
   click on something outside the slab picks nothing.
 
 In section, **All** selects everything in the slab. Switching back to **Anywhere** keeps the

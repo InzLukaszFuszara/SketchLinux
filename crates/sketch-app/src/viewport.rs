@@ -259,11 +259,8 @@ impl ViewState {
         // While the slab is shown, selected vertices outside it get the "selected elsewhere"
         // marker instead of the plain one. A hidden slab marks nothing: diamonds about an
         // invisible slab read as stray copies of the model.
-        let slab =
-            sketch_doc::overlay::slab_in_use(self.doc.state(), &self.doc.selection).filter(|_| {
-                SectionMode::parse(&self.doc.state().section.mode)
-                    .is_some_and(|m| m != SectionMode::Off)
-            });
+        let slab = sketch_doc::overlay::slab_in_use(self.doc.state(), &self.doc.selection)
+            .filter(|_| self.mode != SectionMode::Off);
         self.see_through = sketch_doc::overlay::see_through(
             self.doc.state(),
             &self.doc.selection,
@@ -773,9 +770,9 @@ impl ViewState {
             )?;
         }
         if scope == sketch_doc::Scope::InSection {
+            // Isolating shows the slab alone in any mode; the mode buttons are left as they are.
             self.edit_section(
                 |s| {
-                    show_slab(s);
                     s.isolate = true;
                 },
                 false,

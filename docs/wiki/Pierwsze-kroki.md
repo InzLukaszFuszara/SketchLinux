@@ -13,7 +13,7 @@ Program jest we wczesnej fazie rozwoju. W wersji 0.3 można:
 
 **Narzędzi do rysowania jeszcze nie ma**: krzywe pojawią się w wersji 0.4.
 
-![Okno SketchLinux po polsku, z kartą Zaznaczanie, historią zaznaczenia i zapytaniem](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-select-history-query-pl.png)
+![Okno SketchLinux po polsku, z kartą Zaznaczanie, historią zaznaczenia i zapytaniem, w ciemnym stylu](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-dark-select-query-pl.png)
 
 ## Instalacja
 
@@ -38,7 +38,7 @@ obsługą Vulkan 1.2.
   **Modyfikuj**. Kartę otwiera Alt i podkreślona litera: Alt+W, Alt+P, Alt+R, Alt+Z, Alt+M. Ctrl+F1 zwija wstążkę. Gdy
   karta jest szersza od okna, na jej brzegu pojawia się strzałka: wskaż ją, a wstążka się
   przewinie. W wąskim oknie karty są w menu ☰ pod paskiem nagłówka.
-- Pole **Wymiary** pod wstążką służy do wpisywania wartości.
+- Pole **Wymiary** na dolnym pasku służy do wpisywania wartości.
 - **Widok 3D** z **kostką nawigacyjną** w prawym górnym rogu.
 - **Panel boczny** (F9) ze stronami **Właściwości**, **Struktura**, **Historia** i
   **Biblioteka**.
@@ -99,8 +99,8 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 - Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
   wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M
   zmienia tryb (Wyłączony, Podświetlenie, Prześwietlenie, Cięcie), **Izoluj** obok **Cięcia**
-  pokazuje tylko
-  warstwę, a pole **Głębokość** ustala jej grubość (w nowym dokumencie 1 jednostka). `[` i `]`
+  pokazuje tylko warstwę w każdym trybie, także Wyłączony (działa niezależnie od
+  przycisków trybów i ich nie zmienia), a pole **Głębokość** ustala jej grubość (w nowym dokumencie 1 jednostka). `[` i `]`
   przesuwają płaszczyznę razem z warstwą przez model. **Dodaj płaszczyznę przekroju** zapamiętuje
   całą warstwę, po obu stronach płaszczyzny. **Potnij na płaszczyzny** dodaje jednym krokiem
   płaszczyzny przekroju przez cały model, równoległe do aktywnej płaszczyzny, co jedną

@@ -2631,9 +2631,9 @@ impl Host {
                 Ok(self.selection_json())
             }
             "selection.set_scope" => {
-                // In the section scope the slab is isolated (shown alone, in Highlight when no
-                // mode shows it), so that what pointing can reach is all that is drawn. Going
-                // back from it to the free scope turns the section view off.
+                // In the section scope the slab is isolated (shown alone, in any mode), so that
+                // what pointing can reach is all that is drawn. Going back from it to the free
+                // scope turns the section view off.
                 let text: String = param(p, "scope")?;
                 let scope = sketch_doc::Scope::parse(&text)
                     .ok_or_else(|| invalid_params("scope: free or in_section"))?;
@@ -2649,9 +2649,6 @@ impl Host {
                 }
                 if scope == sketch_doc::Scope::InSection {
                     let mut section = self.st().section.clone();
-                    if section.mode == "off" {
-                        section.mode = "highlight".into();
-                    }
                     section.isolate = true;
                     if section != self.st().section {
                         self.edit(Operation::SetSection { section }, p)?;
