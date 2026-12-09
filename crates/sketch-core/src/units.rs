@@ -138,11 +138,11 @@ pub fn parse_length_or_percent(text: &str, default: Unit, scale: f64) -> Result<
     let Some(number) = text.trim().strip_suffix('%') else {
         return parse_length(text, default);
     };
-    let q: f64 = number
-        .trim()
-        .replace(',', ".")
-        .parse()
-        .map_err(|_| UnitError::NotALength)?;
+    // A plain number or a fraction (`12,5`, `1/3`, `33 1/3`, `½`), without a unit.
+    if number.chars().any(char::is_alphabetic) {
+        return Err(UnitError::NotALength);
+    }
+    let q = parse_length(number, Unit::Millimetre)?;
     if !q.is_finite() {
         return Err(UnitError::NotALength);
     }
@@ -154,6 +154,29 @@ enum Token {
     Unit(Unit),
 }
 
+/// The value of a single-character fraction such as `½` or `⅜`.
+fn vulgar_fraction(c: char) -> Option<f64> {
+    let (n, d) = match c {
+        '½' => (1.0, 2.0),
+        '⅓' => (1.0, 3.0),
+        '⅔' => (2.0, 3.0),
+        '¼' => (1.0, 4.0),
+        '¾' => (3.0, 4.0),
+        '⅕' => (1.0, 5.0),
+        '⅖' => (2.0, 5.0),
+        '⅗' => (3.0, 5.0),
+        '⅘' => (4.0, 5.0),
+        '⅙' => (1.0, 6.0),
+        '⅚' => (5.0, 6.0),
+        '⅛' => (1.0, 8.0),
+        '⅜' => (3.0, 8.0),
+        '⅝' => (5.0, 8.0),
+        '⅞' => (7.0, 8.0),
+        _ => return None,
+    };
+    Some(n / d)
+}
+
 fn tokenize(s: &str) -> Option<Vec<Token>> {
     let chars: Vec<char> = s.chars().collect();
     let mut out = Vec::new();
@@ -161,6 +184,9 @@ fn tokenize(s: &str) -> Option<Vec<Token>> {
     while i < chars.len() {
         let c = chars[i];
         if c.is_whitespace() {
+            i += 1;
+        } else if let Some(value) = vulgar_fraction(c) {
+            out.push(Token::Number(value));
             i += 1;
         } else if c.is_ascii_digit() || c == '.' || c == ',' {
             let start = i;
@@ -248,9 +274,119 @@ pub fn format_length(mm: f64, unit: Unit, decimals: usize, decimal_comma: bool) 
     )
 }
 
+/// The unit angles are typed and shown in: degrees or radians. Angles are stored in degrees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AngleUnit {
+    /// Degrees (`°`), a full turn is 360.
+    #[default]
+    Degree,
+    /// Radians (`rad`), a full turn is 2π.
+    Radian,
+}
+
+impl AngleUnit {
+    /// Both units, in the order the drop-downs offer them.
+    pub const ALL: [AngleUnit; 2] = [AngleUnit::Degree, AngleUnit::Radian];
+
+    /// The symbol shown after a value: `°` or `rad`.
+    pub fn symbol(self) -> &'static str {
+        match self {
+            AngleUnit::Degree => "°",
+            AngleUnit::Radian => "rad",
+        }
+    }
+
+    /// The unit for a stored key or a typed symbol (`deg`, `°`, `rad`).
+    pub fn from_symbol(s: &str) -> Option<Self> {
+        match s.trim().to_lowercase().as_str() {
+            "°" | "º" | "deg" | "degree" | "degrees" => Some(AngleUnit::Degree),
+            "rad" | "radian" | "radians" => Some(AngleUnit::Radian),
+            _ => None,
+        }
+    }
+
+    /// Degrees in one of this unit.
+    pub fn degrees_per_unit(self) -> f64 {
+        match self {
+            AngleUnit::Degree => 1.0,
+            AngleUnit::Radian => 180.0 / std::f64::consts::PI,
+        }
+    }
+}
+
+/// An angle as typed, in degrees: a number in `unit`, or with its own unit (`45°`, `45 deg`,
+/// `1,5 rad`); fractions such as `1/2 rad` are read too.
+pub fn parse_angle_in(text: &str, unit: AngleUnit) -> Option<f64> {
+    let t = text.trim();
+    let (number, unit) = [
+        "°", "º", "degrees", "degree", "deg", "radians", "radian", "rad",
+    ]
+    .iter()
+    .find_map(|suffix| {
+        t.strip_suffix(suffix)
+            .map(|rest| (rest, AngleUnit::from_symbol(suffix).unwrap_or(unit)))
+    })
+    .unwrap_or((t, unit));
+    if number.trim().is_empty() || number.chars().any(char::is_alphabetic) {
+        return None;
+    }
+    let value = parse_length(number, Unit::Millimetre).ok()?;
+    let degrees = value * unit.degrees_per_unit();
+    degrees.is_finite().then_some(degrees)
+}
+
+/// An angle stored in degrees, shown in `unit` with its symbol: `45°`, `0,785 rad`.
+pub fn format_angle(degrees: f64, unit: AngleUnit, decimals: usize, decimal_comma: bool) -> String {
+    let value = degrees / unit.degrees_per_unit();
+    match unit {
+        AngleUnit::Degree => format!("{}°", format_number(value, decimals, decimal_comma)),
+        AngleUnit::Radian => format!(
+            "{} rad",
+            format_number(value, decimals.max(4), decimal_comma)
+        ),
+    }
+}
+
+/// Three angles as typed, in degrees: `0; 45; 0`, `0°; 1 rad; 0` (each in `unit` unless it
+/// carries its own).
+pub fn parse_angles_in(text: &str, unit: AngleUnit) -> Option<[f64; 3]> {
+    let sep = if text.contains(';') { ';' } else { ',' };
+    let v: Vec<f64> = text
+        .split(sep)
+        .map(|p| parse_angle_in(p, unit))
+        .collect::<Option<_>>()?;
+    match v.as_slice() {
+        [x, y, z] => Some([*x, *y, *z]),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn angles_in_degrees_or_radians() {
+        use std::f64::consts::PI;
+        assert_eq!(parse_angle_in("45", AngleUnit::Degree), Some(45.0));
+        assert_eq!(parse_angle_in("45°", AngleUnit::Radian), Some(45.0));
+        let half_pi = parse_angle_in("1/2", AngleUnit::Radian).unwrap() * PI / 180.0;
+        assert!((half_pi - 0.5).abs() < 1e-12);
+        assert!(
+            (parse_angle_in("3,14159265 rad", AngleUnit::Degree).unwrap() - 180.0).abs() < 1e-6
+        );
+        assert_eq!(parse_angle_in("-30 deg", AngleUnit::Radian), Some(-30.0));
+        assert_eq!(parse_angle_in("rad", AngleUnit::Radian), None);
+        assert_eq!(parse_angle_in("x°", AngleUnit::Degree), None);
+        assert_eq!(format_angle(90.0, AngleUnit::Degree, 2, true), "90°");
+        assert_eq!(format_angle(90.0, AngleUnit::Radian, 2, true), "1,5708 rad");
+        assert_eq!(
+            parse_angles_in("0; 90°; 0,5", AngleUnit::Radian).map(|a| a[1]),
+            Some(90.0)
+        );
+        assert!(parse_angles_in("0; 90", AngleUnit::Degree).is_none());
+        assert_eq!(AngleUnit::from_symbol("rad"), Some(AngleUnit::Radian));
+    }
 
     #[test]
     fn percent_lengths_use_the_scale() {
@@ -266,6 +402,16 @@ mod tests {
             parse_length_or_percent("2 m", Unit::Millimetre, 1.0),
             Ok(2000.0)
         );
+        assert_eq!(
+            parse_length_or_percent("1/4 %", Unit::Metre, 2000.0),
+            Ok(5.0)
+        );
+        assert_eq!(
+            parse_length_or_percent("½ m", Unit::Millimetre, 1.0),
+            Ok(500.0)
+        );
+        assert!((parse_length("1 ¾\"", Unit::Millimetre).unwrap() - 44.45).abs() < 1e-9);
+        assert!(parse_length_or_percent("1 m %", Unit::Metre, 2000.0).is_err());
         assert!(parse_length_or_percent("x %", Unit::Metre, 2000.0).is_err());
         assert!(parse_length_or_percent("50 %", Unit::Metre, 0.0).is_err());
     }

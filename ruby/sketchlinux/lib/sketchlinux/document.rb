@@ -581,7 +581,10 @@ module SketchLinux
 
     # Runs `tool` (:move, :rotate, :scale, :mirror, :array) with what the Measurements box
     # would hold, e.g. typed(:move, "0; 0; 50 mm"), typed(:rotate, "u 45"), typed(:array, "6; 360°").
-    def typed(tool, text, **options) = call("transform.#{tool}", { text: text }, options)
+    # A bare angle is in degrees, or in radians with `angle_unit: "rad"`.
+    def typed(tool, text, angle_unit: nil, **options)
+      call("transform.#{tool}", { text: text, angle_unit: angle_unit }.compact, options)
+    end
 
     # Where the transform gizmo of the Modify tab sits: Hash with "origin" (the centre of the
     # selection), the axes "u", "w", "n" and the arrows' "size" (mm).

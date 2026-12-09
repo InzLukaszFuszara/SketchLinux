@@ -175,9 +175,6 @@ msgstr "Hide everything above the slab"
 msgid "Highlight the slab inside the object, dim the rest"
 msgstr "Highlight the slab inside the object, dim the rest"
 
-msgid "Horizontal (floor plan)"
-msgstr "Horizontal (floor plan)"
-
 msgid "Measurements"
 msgstr "Measurements"
 
@@ -226,9 +223,6 @@ msgstr "Show the whole object"
 msgid "Slab depth, e.g. 16 mm or 5/8\""
 msgstr "Slab depth, e.g. 16 mm or 5/8\""
 
-msgid "Tilt"
-msgstr "Tilt"
-
 msgid "Units"
 msgstr "Units"
 
@@ -267,12 +261,6 @@ msgstr "millimetres"
 
 msgid "mouse wheel"
 msgstr "mouse wheel"
-
-msgid "rising towards"
-msgstr "rising towards"
-
-msgid "vertical"
-msgstr "vertical"
 
 # Milestone M1: window, inspector, dialogs, navigation cube and selection.
 
@@ -1137,18 +1125,6 @@ msgstr "Change default scale"
 msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
 msgstr "The scale of 100 % must be a positive length, e.g. 100 mm"
 
-msgid "Scale of 100 %"
-msgstr "Scale of 100 %"
-
-msgid "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
-msgstr "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
-
-msgid "Metre presets of the scale of 100 %"
-msgstr "Metre presets of the scale of 100 %"
-
-msgid "Vector length |V|"
-msgstr "Vector length |V|"
-
 msgid "The three points lie on one line"
 msgstr "The three points lie on one line"
 
@@ -1468,8 +1444,8 @@ msgstr "Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector"
 msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 msgstr "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 
-msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
-msgstr "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
+msgid "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45"
+msgstr "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45"
 
 msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
 msgstr "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
@@ -2264,3 +2240,18 @@ msgstr "Nothing selected reaches into the section"
 
 msgid "{} slice"
 msgstr "{} slice"
+
+msgid "degrees"
+msgstr "degrees"
+
+msgid "radians"
+msgstr "radians"
+
+msgid "Unit of the angles you type and see"
+msgstr "Unit of the angles you type and see"
+
+msgid "Angle unit"
+msgstr "Angle unit"
+
+msgid "Enter three angles, e.g. 0; 45; 0"
+msgstr "Enter three angles, e.g. 0; 45; 0"

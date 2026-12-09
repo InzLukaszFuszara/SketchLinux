@@ -1533,7 +1533,15 @@ fn dragged_transforms_merge() {
 fn typed_transform_values() {
     let mut f = world_frame();
     f.scale = 200.0;
-    let p = |tool, text| TransformKind::parse(tool, text, Unit::Millimetre, &f);
+    let p = |tool, text| {
+        TransformKind::parse(
+            tool,
+            text,
+            Unit::Millimetre,
+            sketch_core::AngleUnit::Degree,
+            &f,
+        )
+    };
     assert_eq!(
         p("move", "1; 2; 3"),
         Ok(TransformKind::Move {

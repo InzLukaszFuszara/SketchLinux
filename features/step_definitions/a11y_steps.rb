@@ -227,3 +227,35 @@ Then("the window should list section planes from {string} on") do |first|
   expect(names.size).to be > 1
   expect(names.first).to eq(first.sub(/\ASection plane/, SketchLinux.t("Section plane")))
 end
+
+Then("there should be no control labelled {string}") do |name|
+  labels = @report["controls"].map { _1["label"] }
+  expect(labels).not_to include(SketchLinux.t(name))
+end
+
+Then("there should be no control named {string}") do |name|
+  texts = @report["controls"].map { _1["text"] }
+  expect(texts).not_to include(SketchLinux.t(name))
+end
+
+When("the main window opens on the {string} tab in {string} with the plane {string} after {string} was chosen as the angle unit") do |tab, locale, plane, unit|
+  open_window(locale: locale, env: { "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_PLANE" => plane },
+              settings: { "angle-unit" => unit })
+  SketchLinux.reset!(locale: locale)
+end
+
+Then("the angle fields of the plane should show {string}, {string} and {string}") do |*texts|
+  fields = %w[X Y Z].map do |axis|
+    label = "#{SketchLinux.t("Angle")} #{axis}"
+    control = @report["controls"].find { _1["label"] == label }
+    expect(control).not_to be_nil, "no control labelled #{label.inspect}"
+    control["value"]
+  end
+  expect(fields).to eq(texts)
+end
+
+Then("the angle unit should be {string}") do |symbol|
+  controls = @report["controls"].select { _1["label"] == SketchLinux.t("Angle unit") }
+  expect(controls).not_to be_empty
+  controls.each { expect(_1["value"]).to start_with("#{symbol} ") }
+end

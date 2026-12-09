@@ -88,12 +88,13 @@ w jednostce wybranej ostatnio. Długości można wpisywać z przecinkiem dziesi�
 
 - Karta **Płaszczyzna** ustawia płaszczyznę szkicu. Pola **X**, **Y**, **Z** to
   położenie jej początku w aktywnej jednostce: wpisz np. `1 cm`, a w dokumencie w milimetrach
-  pole pokaże `10 mm`; `50 %` to połowa skali **100 % =**. Nowy dokument zaczyna się w
+  pole pokaże `10 mm`. Nowy dokument zaczyna się w
   jednostce wybranej ostatnio, a zmiana jednostki nie zmienia modelu (pudło 10 mm staje się
-  pudłem 1 cm). Pola **X °**, **Y °**, **Z °** obracają ją wokół
-  osi świata (najpierw X, potem Y, potem Z). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
+  pudłem 1 cm). Pola **Kąt X**, **Y**, **Z** obracają ją wokół
+  osi świata (najpierw X, potem Y, potem Z), w stopniach albo radianach — jednostkę kąta
+  wybiera się obok nich (i tak samo na karcie **Modyfikuj**). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
   płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
-  i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m` albo `50 %; 50 %`; puste pole
+  i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m`, `1/2 m; 3/4 m` albo `50 %; 50 %`; puste pole
   albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
 - Karta **Przekrój** przecina model warstwą, która leży zawsze na aktywnej płaszczyźnie,
   wyśrodkowana na niej, i jest rysowana jako pomarańczowy pas wokół płaszczyzny. Ctrl+M

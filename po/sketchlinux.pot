@@ -171,9 +171,6 @@ msgstr ""
 msgid "Highlight the slab inside the object, dim the rest"
 msgstr ""
 
-msgid "Horizontal (floor plan)"
-msgstr ""
-
 msgid "Measurements"
 msgstr ""
 
@@ -222,9 +219,6 @@ msgstr ""
 msgid "Slab depth, e.g. 16 mm or 5/8\""
 msgstr ""
 
-msgid "Tilt"
-msgstr ""
-
 msgid "Units"
 msgstr ""
 
@@ -262,12 +256,6 @@ msgid "millimetres"
 msgstr ""
 
 msgid "mouse wheel"
-msgstr ""
-
-msgid "rising towards"
-msgstr ""
-
-msgid "vertical"
 msgstr ""
 
 # Milestone M1: window, inspector, dialogs, navigation cube and selection.
@@ -1133,18 +1121,6 @@ msgstr ""
 msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
 msgstr ""
 
-msgid "Scale of 100 %"
-msgstr ""
-
-msgid "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
-msgstr ""
-
-msgid "Metre presets of the scale of 100 %"
-msgstr ""
-
-msgid "Vector length |V|"
-msgstr ""
-
 msgid "The three points lie on one line"
 msgstr ""
 
@@ -1464,7 +1440,7 @@ msgstr ""
 msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 msgstr ""
 
-msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
+msgid "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45"
 msgstr ""
 
 msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
@@ -2259,4 +2235,19 @@ msgid "Nothing selected reaches into the section"
 msgstr ""
 
 msgid "{} slice"
+msgstr ""
+
+msgid "degrees"
+msgstr ""
+
+msgid "radians"
+msgstr ""
+
+msgid "Unit of the angles you type and see"
+msgstr ""
+
+msgid "Angle unit"
+msgstr ""
+
+msgid "Enter three angles, e.g. 0; 45; 0"
 msgstr ""

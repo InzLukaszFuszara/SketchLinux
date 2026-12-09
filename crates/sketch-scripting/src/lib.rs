@@ -864,10 +864,17 @@ impl Host {
                 .and_then(Value::as_f64)
                 .ok_or_else(|| invalid_params(&format!("{key}: a number")))
         };
-        // `text`: what the Measurements box would hold for the tool.
+        // `text`: what the Measurements box would hold for the tool; `angle_unit` ("deg" or
+        // "rad", default degrees) is the unit of a bare angle.
         if let Some(text) = p.get("text").and_then(Value::as_str) {
             let tool = method.trim_start_matches("transform.");
-            return K::parse(tool, text, self.st().unit, frame).map_err(|m| self.message_error(m));
+            let angles = match p.get("angle_unit").and_then(Value::as_str) {
+                Some(u) => sketch_core::AngleUnit::from_symbol(u)
+                    .ok_or_else(|| invalid_params("angle_unit: \"deg\" or \"rad\""))?,
+                None => sketch_core::AngleUnit::Degree,
+            };
+            return K::parse(tool, text, self.st().unit, angles, frame)
+                .map_err(|m| self.message_error(m));
         }
         Ok(match method {
             "transform.move" => {

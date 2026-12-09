@@ -136,6 +136,8 @@ pub struct ViewState {
     ring_drag: Option<usize>,
     /// Display and input unit.
     pub unit: Unit,
+    /// The unit angles are typed and shown in (stored in degrees).
+    pub angle_unit: sketch_core::AngleUnit,
     /// UI language (for accessible descriptions).
     pub locale: String,
     /// The 3D view's accessible description (the plane and its gizmo).
@@ -1314,6 +1316,7 @@ impl Viewport {
             elsewhere: Vec::new(),
             ring_drag: None,
             unit: Unit::Millimetre,
+            angle_unit: sketch_core::AngleUnit::Degree,
             locale: "en".into(),
             description: String::new(),
             theme: Theme::Light,
@@ -1640,7 +1643,7 @@ impl Viewport {
     }
 
     /// Asks for the value of a gizmo handle in a popover at the pointer: a length along an
-    /// arrow (a factor with the Scale tool), an angle in degrees about a ring.
+    /// arrow (a factor with the Scale tool), an angle about a ring.
     fn ask_gizmo_value(&self, handle: GizmoHandle, x: f64, y: f64) {
         let (prompt, kind, unit, scale) = {
             let st = self.state.borrow();
@@ -1668,7 +1671,7 @@ impl Viewport {
                 t(handle.label())
             };
             let hint = match kind {
-                GizmoValue::Angle => "°".to_owned(),
+                GizmoValue::Angle => st.angle_unit.symbol().to_owned(),
                 GizmoValue::Factor => "×".to_owned(),
                 GizmoValue::Length => st.unit.symbol().to_owned(),
             };
@@ -1677,7 +1680,12 @@ impl Viewport {
             } else {
                 st.plane_scale
             };
-            (format!("{prompt} ({hint})"), kind, st.unit, scale)
+            (
+                format!("{prompt} ({hint})"),
+                kind,
+                (st.unit, st.angle_unit),
+                scale,
+            )
         };
         let label = gtk::Label::builder().label(&prompt).xalign(0.0).build();
         let entry = gtk::Entry::builder().width_chars(14).build();
@@ -1701,7 +1709,7 @@ impl Viewport {
         });
         let (this, pop) = (self.clone(), popover.clone());
         entry.connect_activate(move |e| {
-            let value = parse_gizmo_value(&e.text(), kind, unit, scale);
+            let value = parse_gizmo_value(&e.text(), kind, unit.0, unit.1, scale);
             let r = match value {
                 Some(v) => this.state.borrow_mut().gizmo_value(handle, v).is_ok(),
                 None => false,
@@ -2438,18 +2446,24 @@ fn picked_kind(kind: ElementKind) -> Option<sketch_doc::PickedKind> {
 enum GizmoValue {
     /// A length along an arrow (in the document's unit, or percent of the scale of 100 %).
     Length,
-    /// An angle in degrees about a ring.
+    /// An angle about a ring (in the chosen angle unit unless it carries its own).
     Angle,
     /// A scale factor along an arrow (`1.5`, or `150 %`).
     Factor,
 }
 
 /// Reads a value typed on a gizmo handle; `None` when it is not one.
-fn parse_gizmo_value(text: &str, kind: GizmoValue, unit: Unit, scale: f64) -> Option<f64> {
+fn parse_gizmo_value(
+    text: &str,
+    kind: GizmoValue,
+    unit: Unit,
+    angles: sketch_core::AngleUnit,
+    scale: f64,
+) -> Option<f64> {
     let number = |t: &str| t.trim().replace(',', ".").parse::<f64>().ok();
     let v = match kind {
         GizmoValue::Length => sketch_core::units::parse_length_or_percent(text, unit, scale).ok(),
-        GizmoValue::Angle => number(text.trim().trim_end_matches('°')),
+        GizmoValue::Angle => sketch_core::units::parse_angle_in(text, angles),
         GizmoValue::Factor => match text.trim().strip_suffix('%') {
             Some(p) => number(p).map(|p| p / 100.0),
             None => number(text),

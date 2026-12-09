@@ -64,6 +64,10 @@ When(/^I type "([^"]*)" in the Measurements box with the (\w+) tool$/) do |text,
   doc.transform.typed(tool.to_sym, text)
 end
 
+When(/^I type "([^"]*)" in the Measurements box with the (\w+) tool in (degrees|radians)$/) do |text, tool, unit|
+  doc.transform.typed(tool.to_sym, text, angle_unit: unit == "radians" ? "rad" : "deg")
+end
+
 When(/^I type "([^"]*)" in the Measurements box with the (\w+) tool, it should fail with "([^"]+)"$/) do |text, tool, message|
   expect { doc.transform.typed(tool.to_sym, text) }
     .to raise_error(SketchLinux::ApiError) { expect(_1.message_id).to eq(message) }

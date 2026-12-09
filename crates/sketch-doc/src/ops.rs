@@ -349,13 +349,15 @@ impl TransformKind {
     ///
     /// * move: `u; w; n` (`0; 0; 50 mm`, `50 %; 0; 0`), one length along `N`, or `V` for the
     ///   frame's POV vector `[MATH-1.3]`;
-    /// * rotate: an angle about `N`, or about an axis: `u 45`, `w -90°`;
+    /// * rotate: an angle about `N`, or about an axis: `u 45`, `w -90°` (`angles` is the unit of
+    ///   a bare number);
     /// * scale: one factor, or three for `U; W; N`;
     /// * array: `count; spacing` along `U` (or `w 5; 20 mm`), `count; angle°` about `N`.
     pub fn parse(
         tool: &str,
         text: &str,
         unit: Unit,
+        angles: sketch_core::AngleUnit,
         frame: &ToolFrame,
     ) -> Result<Self, &'static str> {
         let length =
@@ -386,12 +388,14 @@ impl TransformKind {
             }
             "rotate" => {
                 let (axis, rest) = tf::split_axis(text);
-                tf::parse_angle(rest)
+                sketch_core::units::parse_angle_in(rest, angles)
                     .map(|degrees| TransformKind::Rotate {
                         axis: axis.unwrap_or(Axis::N),
                         degrees,
                     })
-                    .ok_or("Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45")
+                    .ok_or(
+                        "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45",
+                    )
             }
             "scale" => match parts
                 .iter()
@@ -414,8 +418,8 @@ impl TransformKind {
                     return Err(MSG);
                 };
                 let count = count.parse::<usize>().map_err(|_| MSG)?;
-                if amount.ends_with('°') || amount.ends_with("deg") {
-                    let angle = tf::parse_angle(amount).ok_or(MSG)?;
+                if amount.ends_with('°') || amount.ends_with("deg") || amount.ends_with("rad") {
+                    let angle = sketch_core::units::parse_angle_in(amount, angles).ok_or(MSG)?;
                     return Ok(TransformKind::CircularArray { count, angle });
                 }
                 let spacing = length(amount).ok_or(MSG)?;

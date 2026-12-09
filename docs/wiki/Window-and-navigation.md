@@ -106,11 +106,12 @@ version 0.4). The default is the **Floor plan**. The presets are **Floor plan**,
 Type the position of the plane's origin as three lengths in the X, Y and Z fields of the tab,
 for example `0 mm`, `0 mm` and `1 cm` (`50 %` in a field is half the scale of 100 %), or as
 three percentages of the scale of 100 % in the Measurements box, for example `0; 0; 100` (100 mm
-up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the X °, Y ° and
-Z ° fields, for example `90; 0; 0` (standing up, facing −Y). Press Enter, or click **Apply**
-or **Turn**. The tab shows how much the plane is tilted.
+up when 100 % = 100 mm), and its angles about the world X, Y and Z axes in the angle fields,
+for example `90; 0; 0` (standing up, facing −Y), in degrees or radians as chosen next to
+them. Press Enter, or click **Apply** or **Turn**. Width and height take fractions too:
+`1/2 m; 3/4 m` or `½ m`.
 
-More about planes, named planes and the scale of 100 %: [[Sketch planes]].
+More about planes and named planes: [[Sketch planes]].
 
 ## Section views
 

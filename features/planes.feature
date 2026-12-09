@@ -260,6 +260,9 @@ Feature: Sketch planes placed in percent and turned by angles
       | 30 cm × 15 cm | 300   | 150    |
       | 50 %; 200 %   | 100   | 400    |
       | 1 m           | 1000  | 1000   |
+      | 1/2 m; 3/4 m  | 500   | 750    |
+      | ½ m × 1 ¼ m   | 500   | 1250   |
+      | 1/4 %; 12,5 % | 0.5   | 25     |
 
   Scenario: A new plane is sized to the model
     Given a new empty document

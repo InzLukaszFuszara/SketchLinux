@@ -44,6 +44,17 @@ Feature: Move, Rotate, Scale, Mirror and Array in the tool frame
     Then the corner of "Block" that was at (10, 0, 0) should be at (5, 7.0711, -5)
     And the corner of "Block" that was at (0, 0, 0) should be at (0, 0, 0)
 
+  Scenario Outline: A typed angle is in the chosen angle unit unless it carries its own
+    When I type "<text>" in the Measurements box with the rotate tool in <unit>
+    Then the corner of "Block" that was at (10, 0, 0) should be at (5, 7.0711, -5)
+
+    Examples:
+      | text       | unit    |
+      | 90         | degrees |
+      | 1,5707963 rad | degrees |
+      | 1,5707963  | radians |
+      | 90°        | radians |
+
   @undoable
   Scenario: A rotation dragged in steps is one undo step
     When I drag a rotation of the selection about U through 30°, 60° and 90°
@@ -124,7 +135,7 @@ Feature: Move, Rotate, Scale, Mirror and Array in the tool frame
     Examples:
       | tool   | text    | message                                                                     |
       | move   | 1; 2    | Enter a move as u; w; n, e.g. 0; 0; 50 mm, or V for the frame's vector      |
-      | rotate | x 45    | Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45       |
+      | rotate | x 45    | Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45 |
       | scale  | 0       | A scale factor cannot be zero                                               |
       | array  | 1; 5 mm | An array needs at least two items                                           |
       | array  | 5       | Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360° |

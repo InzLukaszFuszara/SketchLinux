@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use gtk::glib;
-use sketch_core::{OrbitMode, Unit};
+use sketch_core::{AngleUnit, OrbitMode, Unit};
 
 /// Colour scheme preference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -45,6 +45,8 @@ impl StylePreference {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub unit: Unit,
+    /// The unit angles are typed and shown in on the Plane and Modify tabs.
+    pub angle_unit: AngleUnit,
     pub orbit_mode: OrbitMode,
     pub orbit_about_cursor: bool,
     pub style: StylePreference,
@@ -60,6 +62,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             unit: Unit::Millimetre,
+            angle_unit: AngleUnit::Degree,
             orbit_mode: OrbitMode::Trackball,
             orbit_about_cursor: true,
             style: StylePreference::System,
@@ -98,6 +101,9 @@ impl Settings {
         if let Some(u) = string("unit").and_then(|u| Unit::from_symbol(&u)) {
             s.unit = u;
         }
+        if let Some(u) = string("angle-unit").and_then(|u| AngleUnit::from_symbol(&u)) {
+            s.angle_unit = u;
+        }
         s.orbit_mode = match string("orbit-mode").as_deref() {
             Some("turntable") => OrbitMode::Turntable,
             _ => OrbitMode::Trackball,
@@ -126,6 +132,14 @@ impl Settings {
     fn save_to(&self, p: &std::path::Path) {
         let file = glib::KeyFile::new();
         file.set_string(GROUP, "unit", self.unit.symbol());
+        file.set_string(
+            GROUP,
+            "angle-unit",
+            match self.angle_unit {
+                AngleUnit::Degree => "deg",
+                AngleUnit::Radian => "rad",
+            },
+        );
         file.set_string(
             GROUP,
             "orbit-mode",
@@ -174,6 +188,7 @@ mod tests {
         let file = temp_file("round-trip");
         let s = Settings {
             unit: Unit::Centimetre,
+            angle_unit: AngleUnit::Radian,
             orbit_mode: OrbitMode::Turntable,
             orbit_about_cursor: false,
             style: StylePreference::Dark,

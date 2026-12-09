@@ -5,8 +5,6 @@ horizontal plane through the origin, and you can add as many named planes as you
 plane is **active** at a time. The **Plane** tab of the ribbon (Alt+P) shows and changes the
 active plane.
 
-![The Plane tab with the 100 % = field and its metre presets](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-scale-presets-en.png)
-
 ## Position and angles
 
 A plane is placed by its **origin** and turned by three **angles**.
@@ -20,9 +18,12 @@ lengths in the document's unit, for example `100 mm`; a length in another unit i
 and `x=0 y=0 z=100` work too. With `;` between the numbers you can use a decimal comma:
 `12,5; 0; 0`.
 
-**Angles.** The **X °**, **Y °** and **Z °** fields turn the plane about its origin, starting
+**Angles.** The angle fields **X**, **Y** and **Z** turn the plane about its origin, starting
 from the floor plan: first about the world X axis, then about Y, then about Z. Press Enter or
-click **Turn**. In the Measurements box type `angles 90; 0; 30` (Polish: `kąty 90; 0; 30`).
+click **Turn**. The drop-down next to them chooses the **angle unit**, degrees (`°`) or
+radians (`rad`); the Modify tab offers the same choice, and SketchLinux remembers it. A value
+may carry its own unit: `90°` or `1,5708 rad`. In the Measurements box type
+`angles 90; 0; 30` (Polish: `kąty 90; 0; 30`), in degrees.
 
 | Angles X; Y; Z | Plane |
 |---|---|
@@ -32,7 +33,7 @@ click **Turn**. In the Measurements box type `angles 90; 0; 30` (Polish: `kąty 
 | `0; -45; 0` | Tilted 45°, rising towards +X |
 | `0; 0; 30` | Horizontal, its U axis turned 30° from X |
 
-The **Tilt** readout on the tab says how steep the plane is and which way it rises. The
+The
 presets **Floor plan**, **Front**, **Right** and **45° slope** set the angles; they are on the
 tab and in the command palette (Ctrl+K). The status bar shows the active plane as
 `Plane: Roof (0 %; 0 %; 100 % · 0°; −45°; 0°)`.
@@ -43,15 +44,11 @@ vector: it lies where it did.
 
 ## The scale of 100 %
 
-The percentages have a **length**. The field **100 % =** next to the position fields says
-what length 100 % stands for. A new document uses 100 of its unit, for example 100 mm. The
-scale never turns the plane. It sets how far a percentage of the position reaches, and it
-gives a length to percentages typed in length fields.
+The percentages have a **length**, the plane's scale of 100 %. A new document uses 100 of
+its unit, for example 100 mm. The scale never turns the plane. It sets how far a percentage
+of the position reaches, and it gives a length to percentages typed in length fields. The
+Plane tab has no field for it: type lengths instead.
 
-- Type the scale in any unit and press Enter: `2 m`, `250` (in the document's unit),
-  `3' 6"` or `1 1/2 in`.
-- Click **▾** next to the field for the **metre presets** 0.1 m, 1 m, 10 m and 100 m. The
-  presets are also in the command palette ("Scale of 100 % = 1 m").
 - In the Measurements box, add the scale as a fourth value, `0; 0; 100; 2 m` (the origin
   goes 2 m up), or type it on its own: `100 % = 2 m` or `scale 2 m`.
 - Length fields accept percentages of the scale. With 100 % = 2 m, `50 %` in the slab
@@ -60,8 +57,7 @@ gives a length to percentages typed in length fields.
   a positive length, e.g. 100 mm" and nothing changes.
 - Changing the document's unit does not change the scale: 2 m stays 2 m.
 
-The inspector on the right shows the position and the angles of the plane, its tilt and the
-scale `s`.
+The inspector on the right shows the position and the angles of the plane.
 
 Every plane has its own scale. New planes get the document's default scale, which scripts
 set with `doc.pov_scale = "1 m"`.
@@ -70,7 +66,8 @@ set with `doc.pov_scale = "1 m"`.
 
 A plane is drawn as a rectangle with a grid, centred on its origin. Type its width (along U)
 and height (along W) in the **Size** field of the Plane tab and press Enter: `2 m; 1 m`,
-`30 cm × 15 cm`, or percentages of the scale of 100 %, `50 %; 50 %`. One value makes a square.
+`30 cm × 15 cm`, fractions such as `1/2 m; 3/4 m`, `1 ¼ m` or `½ m`, or percentages of the
+scale of 100 %, `50 %; 50 %` (also `1/4 %`). One value makes a square.
 Leave the field empty, or type `auto`, and the plane is sized to the model again, as new
 planes are. Both lengths must be positive; otherwise SketchLinux says "The size of a plane
 must be two positive lengths, e.g. 2 m; 1 m". The size is one step of undo and is saved with

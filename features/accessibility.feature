@@ -113,6 +113,23 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "plane" tab after "cm" was chosen as the unit
     Then the position fields of the plane should show "0 cm", "0 cm" and "0 cm"
 
+  @M3
+  Scenario: The Plane tab has no scale of 100 % and no tilt readout
+    When the main window opens on the "plane" tab
+    Then there should be no control labelled "Scale of 100 %"
+    And there should be no control named "Tilt"
+
+  @M3
+  Scenario Outline: The angles of the plane are shown in the angle unit chosen last time
+    When the main window opens on the "plane" tab in "<locale>" with the plane "angles 90; 0; 0" after "<unit>" was chosen as the angle unit
+    Then the angle fields of the plane should show "<x>", "<y>" and "<z>"
+    And the angle unit should be "<symbol>"
+
+    Examples:
+      | locale | unit | x          | y   | z   | symbol |
+      | en     | deg  | 90°        | 0°  | 0°  | °      |
+      | pl     | rad  | 1,5708 rad | 0 rad | 0 rad | rad |
+
   Scenario Outline: The section mode and the slab are announced
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"
     Then every control should have an accessible name

@@ -39,9 +39,6 @@ const PIVOT: usize = 5;
 const DISTANCE: usize = 6;
 const ORIENTATION: usize = 7;
 const PLANE: usize = 8;
-const TILT: usize = 9;
-const SCALE: usize = 10;
-const VECTOR_LENGTH: usize = 11;
 
 fn row(title: &str) -> adw::ActionRow {
     let r = adw::ActionRow::builder()
@@ -77,10 +74,7 @@ impl Inspector {
             ("Pivot", &view),
             ("Distance", &view),
             ("Orientation (quaternion)", &view),
-            ("Vector", &plane),
-            ("Tilt", &plane),
-            ("Scale of 100 %", &plane),
-            ("Vector length |V|", &plane),
+            ("Position", &plane),
         ];
         let rows: Vec<adw::ActionRow> = titles
             .iter()
@@ -256,27 +250,19 @@ impl Inspector {
         );
         let plane = st.doc.active_plane();
         let (o, a) = (plane.origin, plane.angles);
+        let deg = |v: f64| sketch_core::units::format_angle(v, st.angle_unit, 2, self.comma);
         set(
             PLANE,
             &format!(
-                "{}; {}; {} · {}°; {}°; {}°",
+                "{}; {}; {} · {}; {}; {}",
                 len(o.x),
                 len(o.y),
                 len(o.z),
-                num(a.x, 2),
-                num(a.y, 2),
-                num(a.z, 2)
+                deg(a.x),
+                deg(a.y),
+                deg(a.z)
             ),
         );
-        let p = plane.pov();
-        let tilt = p
-            .tilt()
-            .map(|tl| format!("{}°", num(tl.angle_deg, 1)))
-            .unwrap_or_default();
-        set(TILT, &tilt);
-        set(SCALE, &format!("s = {}", len(st.plane_scale)));
-        let v = p.vector(st.plane_scale).map(|v| v.length()).ok();
-        set(VECTOR_LENGTH, &v.map(len).unwrap_or_default());
         self.physics.update();
     }
 }

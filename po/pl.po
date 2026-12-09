@@ -175,9 +175,6 @@ msgstr "Ukryj wszystko nad warstwą"
 msgid "Highlight the slab inside the object, dim the rest"
 msgstr "Podświetl warstwę wewnątrz obiektu, przyciemnij resztę"
 
-msgid "Horizontal (floor plan)"
-msgstr "Pozioma (plan podłogi)"
-
 msgid "Measurements"
 msgstr "Wymiary"
 
@@ -226,9 +223,6 @@ msgstr "Pokaż cały obiekt"
 msgid "Slab depth, e.g. 16 mm or 5/8\""
 msgstr "Głębokość warstwy, np. 16 mm albo 5/8\""
 
-msgid "Tilt"
-msgstr "Nachylenie"
-
 msgid "Units"
 msgstr "Jednostki"
 
@@ -267,12 +261,6 @@ msgstr "milimetry"
 
 msgid "mouse wheel"
 msgstr "kółko myszy"
-
-msgid "rising towards"
-msgstr "wznosi się w stronę"
-
-msgid "vertical"
-msgstr "pionowo"
 
 # Milestone M1: window, inspector, dialogs, navigation cube and selection.
 
@@ -1144,18 +1132,6 @@ msgstr "Zmiana domyślnej skali"
 msgid "The scale of 100 % must be a positive length, e.g. 100 mm"
 msgstr "Skala 100 % musi być dodatnią długością, np. 100 mm"
 
-msgid "Scale of 100 %"
-msgstr "Skala 100 %"
-
-msgid "Scale of 100 %: the length that 100 % stands for (any unit, e.g. 2 m)"
-msgstr "Skala 100 %: długość, którą oznacza 100 % (dowolna jednostka, np. 2 m)"
-
-msgid "Metre presets of the scale of 100 %"
-msgstr "Gotowe skale 100 % w metrach"
-
-msgid "Vector length |V|"
-msgstr "Długość wektora |V|"
-
 msgid "The three points lie on one line"
 msgstr "Trzy punkty leżą na jednej prostej"
 
@@ -1475,8 +1451,8 @@ msgstr "Wpisz przesunięcie jako u; w; n, np. 0; 0; 50 mm, albo V dla wektora uk
 msgid "Enter a scale factor, e.g. 2, or three factors u; w; n, e.g. 2; 1; 1"
 msgstr "Wpisz współczynnik skali, np. 2, albo trzy współczynniki u; w; n, np. 2; 1; 1"
 
-msgid "Enter an angle in degrees, e.g. 90, or an axis and an angle, e.g. u 45"
-msgstr "Wpisz kąt w stopniach, np. 90, albo oś i kąt, np. u 45"
+msgid "Enter an angle, e.g. 90° or 1.57 rad, or an axis and an angle, e.g. u 45"
+msgstr "Wpisz kąt, np. 90° albo 1,57 rad, albo oś i kąt, np. u 45"
 
 msgid "Enter an array as count; spacing, e.g. 5; 20 mm, or count; angle, e.g. 6; 360°"
 msgstr "Wpisz szyk jako liczbę; odstęp, np. 5; 20 mm, albo liczbę; kąt, np. 6; 360°"
@@ -2271,3 +2247,18 @@ msgstr "Nic z zaznaczenia nie sięga do przekroju"
 
 msgid "{} slice"
 msgstr "{} – wycinek"
+
+msgid "degrees"
+msgstr "stopnie"
+
+msgid "radians"
+msgstr "radiany"
+
+msgid "Unit of the angles you type and see"
+msgstr "Jednostka wpisywanych i wyświetlanych kątów"
+
+msgid "Angle unit"
+msgstr "Jednostka kąta"
+
+msgid "Enter three angles, e.g. 0; 45; 0"
+msgstr "Wpisz trzy kąty, np. 0; 45; 0"
