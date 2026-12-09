@@ -533,6 +533,22 @@ pub struct SectionPlane {
     pub pov: Pov,
     /// The scale of 100 % for its percentages (mm).
     pub scale: f64,
+    /// The full turn of the plane it was made on: angles about the world X, Y and Z axes in
+    /// degrees `[MATH-2.9]`, so that it can be put back exactly; its normal is the one of
+    /// `pov` (format version 4; unset, NaN, only while an older file is read).
+    #[serde(default = "unset_angles")]
+    pub angles: DVec3,
+    /// Width and height of the plane it was made on (mm); `None`: sized to the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<DVec2>,
+    /// Depth of the section slab when it was made (mm; format version 4, unset as `angles`).
+    #[serde(default = "unset_scale")]
+    pub depth: f64,
+}
+
+/// Placeholder for angles missing from older files (filled in by the migration).
+fn unset_angles() -> DVec3 {
+    DVec3::NAN
 }
 
 impl SectionPlane {
@@ -759,6 +775,14 @@ impl DocumentState {
             ElementRef::Tag(id) => self.tags.contains_key(&id),
             ElementRef::Set(id) => self.sets.contains_key(&id),
             ElementRef::Feature(_) => true,
+        }
+    }
+
+    /// An index that answers [`DocumentState::exists`] for many elements at once.
+    pub fn existence(&self) -> Existence<'_> {
+        Existence {
+            st: self,
+            meshes: BTreeMap::new(),
         }
     }
 
@@ -1057,3 +1081,44 @@ impl DocumentState {
 
 #[cfg(test)]
 mod checks;
+
+/// Answers [`DocumentState::exists`] for many elements: each mesh's vertex, edge and face ids
+/// are gathered once, on first use. Asking element by element would rebuild a mesh's edge set
+/// for every edge, so checking a selection of all edges took time quadratic in its size.
+pub struct Existence<'a> {
+    st: &'a DocumentState,
+    meshes: BTreeMap<Id, Option<MeshIds>>,
+}
+
+/// The ids of one mesh's elements.
+struct MeshIds {
+    vertices: BTreeSet<u32>,
+    edges: BTreeSet<EdgeKey>,
+    faces: BTreeSet<u32>,
+}
+
+impl Existence<'_> {
+    /// Whether the element exists, like [`DocumentState::exists`].
+    pub fn exists(&mut self, e: &ElementRef) -> bool {
+        let Some(body) = e.body() else {
+            return self.st.exists(e);
+        };
+        let st = self.st;
+        let ids = self.meshes.entry(body).or_insert_with(|| {
+            st.mesh(body).map(|m| MeshIds {
+                vertices: m.vertices.iter().map(|v| v.id).collect(),
+                edges: m.edges(),
+                faces: m.faces.iter().map(|f| f.id).collect(),
+            })
+        });
+        let Some(ids) = ids else {
+            return false;
+        };
+        match *e {
+            ElementRef::Vertex { v, .. } => ids.vertices.contains(&v),
+            ElementRef::Edge { a, b, .. } => ids.edges.contains(&(a, b)),
+            ElementRef::Face { f, .. } => ids.faces.contains(&f),
+            _ => self.st.exists(e),
+        }
+    }
+}

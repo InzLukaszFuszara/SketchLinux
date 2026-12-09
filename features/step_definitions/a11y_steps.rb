@@ -221,3 +221,9 @@ Then("the units should be {string}") do |symbol|
   expect(control).not_to be_nil
   expect(control["value"]).to start_with("#{symbol} ")
 end
+
+Then("the window should list section planes from {string} on") do |first|
+  names = @report["planes"]["section_planes"].map { _1["name"] }
+  expect(names.size).to be > 1
+  expect(names.first).to eq(first.sub(/\ASection plane/, SketchLinux.t("Section plane")))
+end

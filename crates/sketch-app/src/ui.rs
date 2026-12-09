@@ -690,6 +690,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         ),
     );
     add_section_plane.set_action_name(Some("win.add-section-plane"));
+    let section_series = ribbon_button(
+        "≣",
+        &t("Slice into planes"),
+        &t(
+            "Add section planes through the whole model, parallel to the active plane and one section depth apart",
+        ),
+    );
+    section_series.set_action_name(Some("win.section-plane-series"));
     let section_page = page(
         &t,
         &[
@@ -710,7 +718,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 ],
             ),
             group(&t("Pick"), &[select_slab.upcast_ref()]),
-            group(&t("Section planes"), &[add_section_plane.upcast_ref()]),
+            group(
+                &t("Section planes"),
+                &[add_section_plane.upcast_ref(), section_series.upcast_ref()],
+            ),
         ],
     );
 
@@ -846,6 +857,12 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             "Query",
             "Select by a query, e.g. face.area < 1 mm² (Ctrl+F)",
             "select-query",
+        ),
+        (
+            "✕",
+            "Delete",
+            "Delete the selected vertices, edges, faces and objects (Delete)",
+            "delete",
         ),
     ] {
         let b = ribbon_button(icon, &t(label), &t(tip));
@@ -2531,6 +2548,34 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 let name = tt("Section plane");
                 if let Err(e) = vp.state.borrow_mut().add_section_plane(&name) {
                     return show_error(tt(e.message_id()));
+                }
+                sync();
+                vp.refresh();
+                vp.notify_document();
+            },
+        );
+    }
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        commands.add(
+            w,
+            "section-plane-series",
+            t("Slice into planes"),
+            section("Section"),
+            None,
+            None,
+            move || {
+                let name = tt("Section plane");
+                let result = vp.state.borrow_mut().add_section_series(&name);
+                match result {
+                    Ok(0) => show_error(tt("No section plane fits in the model at this depth")),
+                    Ok(_) => {}
+                    Err(e) => return show_error(tt(e.message_id())),
                 }
                 sync();
                 vp.refresh();

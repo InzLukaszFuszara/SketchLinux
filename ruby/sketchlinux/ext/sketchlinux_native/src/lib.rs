@@ -143,6 +143,26 @@ fn falloff_soft_distance(
     ))
 }
 
+/// `Falloff.ring_in_plane(centre, pov, radii, r, plane_point)` — `[MATH-8.3]`: the ring's
+/// centre on the plane and its radius in the first axis' units, or nil when the plane misses.
+fn falloff_ring_in_plane(
+    ruby: &Ruby,
+    centre: Vec<f64>,
+    p: Vec<f64>,
+    radii: Vec<f64>,
+    r: f64,
+    plane_point: Vec<f64>,
+) -> Result<Option<(Vec<f64>, f64)>, Error> {
+    let frame = Frame::new(vec3(ruby, centre)?, pov(ruby, p)?)
+        .map_err(|e| arg_error(ruby, e.to_string()))?;
+    let radii = vec3(ruby, radii)?;
+    let ring = sketch_core::soft_ring_in_plane(&frame, radii, r, vec3(ruby, plane_point)?, 4);
+    Ok(ring.map(|pts| {
+        let c = pts[..4].iter().copied().sum::<DVec3>() / 4.0;
+        (c.to_array().to_vec(), (pts[0] - c).length() / radii.x)
+    }))
+}
+
 fn bezier(ruby: &Ruby, points: RArray) -> Result<CubicBezier, Error> {
     let pts: Vec<Vec<f64>> = points.to_vec()?;
     if pts.len() != 4 || pts.iter().any(|p| p.len() != 2) {
@@ -262,6 +282,11 @@ fn section_plane(
         .into_iter()
         .map(|l| l.into_iter().map(|p| p.to_array().to_vec()).collect())
         .collect())
+}
+
+/// `Section.series_offsets(lo, hi, depth) → [t, …]` or nil — `[MATH-15.3]`.
+fn section_series_offsets(lo: f64, hi: f64, depth: f64) -> Option<Vec<f64>> {
+    sketch_core::section::series_offsets(lo, hi, depth)
 }
 
 /// `Section.clip_distances(origin, pov, depth, centred, point) → [top, bottom]` — `[MATH-15.2]`.
@@ -530,6 +555,12 @@ fn gizmo_ring_angle(
     ))
 }
 
+/// `Gizmo.scale_factor(size, distance) → k | nil` — `[MATH-3.4]`: the factor an arrow of the
+/// transform gizmo scales by when dragged `distance` along its axis.
+fn gizmo_scale_factor(size: f64, distance: f64) -> Option<f64> {
+    sketch_core::construction::arrow_scale_factor(size, distance)
+}
+
 /// `Camera.look_at_plane(pov, back_now) → [w, x, y, z]` — `[MATH-14.9]`: the view onto the
 /// plane from the side of the camera's current back axis `back_now`.
 fn camera_look_at_plane(ruby: &Ruby, p: Vec<f64>, back_now: Vec<f64>) -> Result<Vec<f64>, Error> {
@@ -605,6 +636,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     let falloff = native.define_module("Falloff")?;
     falloff.define_singleton_method("weight", function!(falloff_weight, 4))?;
     falloff.define_singleton_method("soft_distance", function!(falloff_soft_distance, 4))?;
+    falloff.define_singleton_method("ring_in_plane", function!(falloff_ring_in_plane, 5))?;
     let bez = native.define_module("Bezier")?;
     bez.define_singleton_method("eval", function!(bezier_eval, 2))?;
     bez.define_singleton_method("split", function!(bezier_split, 2))?;
@@ -629,11 +661,13 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     let gizmo = native.define_module("Gizmo")?;
     gizmo.define_singleton_method("axis_parameter", function!(gizmo_axis_parameter, 4))?;
     gizmo.define_singleton_method("ring_angle", function!(gizmo_ring_angle, 4))?;
+    gizmo.define_singleton_method("scale_factor", function!(gizmo_scale_factor, 2))?;
     let units = native.define_module("Units")?;
     units.define_singleton_method("parse", function!(units_parse, 2))?;
     units.define_singleton_method("mm_per_unit", function!(units_factor, 1))?;
     units.define_singleton_method("format", function!(units_format, 4))?;
     let sec = native.define_module("Section")?;
+    sec.define_singleton_method("series_offsets", function!(section_series_offsets, 3))?;
     sec.define_singleton_method("plane_section", function!(section_plane, 4))?;
     sec.define_singleton_method("clip_distances", function!(section_clip, 5))?;
     sec.define_singleton_method("total_length_packed", function!(section_total_length, 4))?;

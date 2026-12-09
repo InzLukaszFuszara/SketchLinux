@@ -47,6 +47,48 @@ RSpec.describe "[MATH-8.1] falloff weight" do
   end
 end
 
+RSpec.describe "[MATH-8.3] soft-selection ring on the section plane" do
+  floor = Oracle::Plane.frame_from_angles([0, 0, 0])
+
+  it "is the circle where the plane cuts the sphere, about the centre's foot on the plane" do
+    centre, rho = Oracle::Falloff.ring_in_plane([20, 0, 50], floor, [1, 1, 1], 5, [0, 0, 47])
+    expect(centre).to eq([20, 0, 47])
+    expect(rho).to eq(4)
+  end
+
+  it "is missing where the plane does not cut the ellipsoid" do
+    expect(Oracle::Falloff.ring_in_plane([0, 0, 0], floor, [1, 1, 1], 10, [0, 0, 10])).to be_nil
+    expect(Oracle::Falloff.ring_in_plane([0, 0, 0], floor, [1, 1, 2], 10, [0, 0, 19])).not_to be_nil
+  end
+
+  it "keeps every point of the ring at soft distance r (metamorphic)" do
+    property_of { [range(1, 40), range(-60, 60), Array.new(3) { range(1, 4) }] }.check(200) do |r, h, radii|
+      ring = Oracle::Falloff.ring_in_plane([0, 0, 0], floor, radii, r, [0, 0, h])
+      next if ring.nil?
+
+      c, rho = ring
+      point = Oracle::Vec.add(c, [rho * radii[0], 0, 0])
+      d = Oracle::Falloff.soft_distance_in([0, 0, 0], floor, radii, point)
+      expect((d - r).abs).to be < BigDecimal("1e-25")
+    end
+  end
+
+  it "matches native" do
+    native!
+    property_of { [range(1, 40), range(-60, 60), Array.new(3) { range(1, 4) }] }.check(300) do |r, h, radii|
+      oracle = Oracle::Falloff.ring_in_plane([1, -2, 3], Oracle::Plane.frame([0, 0, 100]), radii, r, [5, 5, h])
+      native = SketchLinux::Native::Falloff.ring_in_plane([1.0, -2.0, 3.0], [0.0, 0.0, 100.0],
+                                                          radii.map(&:to_f), r.to_f, [5.0, 5.0, h.to_f])
+      if oracle.nil? || (oracle[1]**2) < BigDecimal("1e-9")
+        expect(native.nil? || native[1] < 1e-4).to be(true)
+      else
+        native[0].zip(oracle[0]) { |a, b| expect((a - b).abs).to be <= 1e-9 }
+        expect((native[1] - oracle[1]).abs).to be <= 1e-9
+      end
+    end
+  end
+end
+
 RSpec.describe "[MATH-8.2] soft-selection distance in the POV frame" do
   it "is Euclidean with unit radii and scales each frame axis by its radius" do
     expect(Oracle::Falloff.soft_distance([1, 2, 3], [0, 0, 0], [1, 1, 1], [4, 6, 3])).to eq(5)

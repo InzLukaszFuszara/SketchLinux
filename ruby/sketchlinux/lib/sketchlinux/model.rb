@@ -170,6 +170,11 @@ module SketchLinux
     def axes = state&.values_at("u", "w", "n")
     def radii = state&.fetch("radii")
 
+    # @return [Array<Hash, nil>, nil] the drawn inner and outer rings, each "centre" and
+    #   "radius" (in the first axis' units): through the centre, or while a section is shown
+    #   where the falloff cuts the active plane (nil where the plane misses it)
+    def rings = state&.fetch("rings")
+
     # Weights of the vertices of the bodies holding the selection (every body when nothing is
     # selected, or with all: true), zero weights included.
     # @return [Hash{Hash => Float}] vertex reference → weight

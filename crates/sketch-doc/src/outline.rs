@@ -107,6 +107,9 @@ mod tests {
             origin: DVec3::new(0.0, 0.0, z),
             pov,
             scale: 100.0,
+            angles: DVec3::ZERO,
+            size: None,
+            depth: 4.0,
         }
     }
 

@@ -245,6 +245,9 @@ pub struct SoftOverlay<'a> {
     pub radii: [f64; 2],
     /// Ellipsoid factors along `U`, `W`, `N`.
     pub axes: DVec3,
+    /// While a section is shown, a point of the section plane (the active plane, with the
+    /// frame's normal): the rings are drawn where the falloff cuts it (`[MATH-8.3]`).
+    pub section: Option<DVec3>,
 }
 
 /// The see-through items of the selection and the active tool (ROADMAP §3.15 *Rules*).
@@ -283,6 +286,10 @@ pub struct Scene<'a> {
     pub gizmo: bool,
     /// Where the gizmo is drawn instead of the plane (the section slab's frame).
     pub gizmo_frame: Option<Frame>,
+    /// The gizmo also has a ring about `N` (the transform gizmo of the Modify tab).
+    pub gizmo_turn: bool,
+    /// The gizmo handle under the pointer, drawn highlighted.
+    pub gizmo_hover: Option<sketch_core::construction::GizmoHandle>,
     /// Curves as world-space polylines.
     pub curves: &'a [Vec<DVec3>],
     /// Selected elements (outline + tint).
@@ -322,6 +329,8 @@ impl<'a> Scene<'a> {
             plane_size: None,
             gizmo: false,
             gizmo_frame: None,
+            gizmo_turn: false,
+            gizmo_hover: None,
             curves: &[],
             selected: &[],
             dimmed: &[],

@@ -163,6 +163,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "view.see_through",
     "section_plane.add",
     "section_plane.list",
+    "section_plane.series",
     "section_plane.edit",
     "section_plane.set_active",
     "section_plane.remove",
@@ -178,6 +179,8 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "transform.scale",
     "transform.mirror",
     "transform.array",
+    "transform.gizmo",
+    "transform.drag_gizmo",
 ];
 
 /// JSON-RPC error code for domain errors (invalid geometry, nothing to undo, …).
@@ -385,10 +388,27 @@ fn soft_json(st: &sketch_doc::DocumentState, s: &SoftSelection) -> Value {
     // The falloff frame is the active plane's: its turn as angles and its axes.
     let plane = &st.planes[&st.active_plane];
     let f = plane.frame();
+    // The drawn radius rings: through the centre, or while a section is shown where the
+    // falloff cuts the active plane ([MATH-8.3]); each as its centre and radius in the
+    // ellipsoid's units (null where the plane misses it).
+    let shown = sketch_render::SectionMode::effective(&st.section.mode, st.section.isolate)
+        != sketch_render::SectionMode::Off;
+    let frame = s.frame_on(plane);
+    let ring = |r: f64| {
+        let points = if shown {
+            sketch_core::soft_ring_in_plane(&frame, s.radii, r, plane.origin, 4)
+        } else {
+            Some(sketch_core::soft_ring(&frame, s.radii, r, 4))
+        }?;
+        let centre = points[..4].iter().copied().sum::<DVec3>() / 4.0;
+        let a_u = if s.radii.x > 0.0 { s.radii.x } else { 1.0 };
+        Some(json!({"centre": centre.to_array(), "radius": (points[0] - centre).length() / a_u}))
+    };
     json!({
         "centre": s.centre.to_array(), "r_in": s.r_in, "r_out": s.r_out,
         "profile": profile, "radii": s.radii.to_array(), "angles": plane.angles.to_array(),
         "u": f.u.to_array(), "w": f.w.to_array(), "n": f.n.to_array(),
+        "rings": [ring(s.r_in), ring(s.r_out)],
     })
 }
 
@@ -782,6 +802,33 @@ impl Host {
         }
     }
 
+    /// The transform gizmo's frame: the tool frame's axes at the centre of `elements` (default:
+    /// the selection), and those elements.
+    fn transform_gizmo(
+        &self,
+        frame: &ToolFrame,
+        p: &Value,
+    ) -> Result<(sketch_core::Frame, Vec<ElementRef>), Value> {
+        let elements: Vec<ElementRef> = match p.get("elements") {
+            Some(_) => param(p, "elements")?,
+            None => self.document.selection.items().iter().copied().collect(),
+        };
+        let centre = self
+            .st()
+            .centre_of(&elements)
+            .ok_or_else(|| self.message_error("Select something to transform"))?;
+        let f = frame
+            .frame()
+            .ok_or_else(|| self.domain(&DocError::WrongKind))?;
+        Ok((
+            sketch_core::Frame {
+                origin: centre,
+                ..f
+            },
+            elements,
+        ))
+    }
+
     /// A length in mm: a number, or a text in any unit or in percent of the frame's scale.
     fn frame_length(&self, v: Option<&Value>, frame: &ToolFrame, what: &str) -> Result<f64, Value> {
         match v {
@@ -960,6 +1007,8 @@ impl Host {
         json!({
             "id": id, "name": sp.name, "origin": sp.origin.to_array(),
             "pov": [sp.pov.x, sp.pov.y, sp.pov.z], "scale": sp.scale,
+            "angles": sp.angles.to_array(), "size": sp.size.map(|s| s.to_array()),
+            "depth": sp.depth,
             "normal": sp.frame().map(|f| f.n.to_array()),
             "active": self.st().active_section_plane == Some(id),
         })
@@ -1713,9 +1762,15 @@ impl Host {
                         _ => return Err(invalid_params("origin: a point")),
                     },
                 };
-                let pov = match p.get("pov") {
-                    None => active.pov(),
-                    Some(_) => parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
+                // On the active plane it records that plane's turn and size; with a vector of
+                // its own, the turn of the vector.
+                let (pov, angles, size) = match p.get("pov") {
+                    None => (active.pov(), Some(active.angles), active.size),
+                    Some(_) => (
+                        parse_pov(p).ok_or_else(|| invalid_params("pov [x, y, z]"))?,
+                        None,
+                        None,
+                    ),
                 };
                 let n = self.st().section_planes.len() + 1;
                 let name = p
@@ -1736,10 +1791,53 @@ impl Host {
                         origin,
                         pov,
                         scale,
+                        angles,
+                        size,
+                        depth: None,
                     },
                     p,
                 )?;
                 Ok(self.section_plane_json(id))
+            }
+            "section_plane.series" => {
+                // Section planes through the whole model, parallel to the active plane and
+                // `depth` apart (mm or text; default: the section's depth), in one step.
+                let unit = self.st().unit;
+                let depth = match p.get("depth") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(text)) => Some(
+                        sketch_core::units::parse_length(text, unit)
+                            .map_err(|_| invalid_params("depth: a length, e.g. 4 mm"))?,
+                    ),
+                    Some(v) => Some(v.as_f64().ok_or_else(|| invalid_params("depth: mm"))?),
+                };
+                let name = p
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map_or_else(
+                        || (self.translate)(&self.locale, "Section plane"),
+                        str::to_owned,
+                    );
+                let op = self
+                    .document
+                    .plan_section_series(&name, depth)
+                    .map_err(|e| self.domain(&e))?;
+                let ids: Vec<Id> = match &op {
+                    Operation::AddSectionPlanes { planes } => {
+                        planes.iter().map(|(id, _)| *id).collect()
+                    }
+                    _ => Vec::new(),
+                };
+                if !ids.is_empty() {
+                    self.edit(op, p)?;
+                }
+                Ok(json!(
+                    ids.iter()
+                        .map(|id| self.section_plane_json(*id))
+                        .collect::<Vec<_>>()
+                ))
             }
             "section_plane.list" => Ok(json!(
                 self.st()
@@ -1838,6 +1936,65 @@ impl Host {
                     return Ok(self.see_through_json());
                 }
                 self.transform(frame, kind, p)
+            }
+            "transform.gizmo" => {
+                // Where the transform gizmo of the Modify tab sits: the centre of the selection
+                // (or of `elements`), with the tool frame's axes, and its arrows' length.
+                let frame = self.transform_frame(p)?;
+                let (gizmo, _) = self.transform_gizmo(&frame, p)?;
+                self.view.sync(&self.document);
+                Ok(json!({
+                    "origin": gizmo.origin.to_array(),
+                    "u": gizmo.u.to_array(), "w": gizmo.w.to_array(), "n": gizmo.n.to_array(),
+                    "size": sketch_core::construction::gizmo_size(self.view.camera.distance),
+                }))
+            }
+            "transform.drag_gizmo" => {
+                // A drag on the transform gizmo along `path` ([x, y] pixels in `viewport`), as
+                // the window does with Move, Rotate or Scale chosen: one undo step.
+                let tool = p
+                    .get("tool")
+                    .and_then(Value::as_str)
+                    .unwrap_or("move")
+                    .to_owned();
+                let handle = p
+                    .get("handle")
+                    .and_then(Value::as_str)
+                    .and_then(GizmoHandle::parse)
+                    .ok_or_else(|| {
+                        invalid_params("handle must be u, w, n, tilt_u, tilt_w or turn_n")
+                    })?;
+                let points: Vec<Vec<f64>> = p
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(vec).collect())
+                    .unwrap_or_default();
+                if points.len() < 2 || points.iter().any(|q| q.len() != 2) {
+                    return Err(invalid_params("path must hold at least two [x, y] points"));
+                }
+                let mut frame = self.transform_frame(p)?;
+                let (gizmo, _) = self.transform_gizmo(&frame, p)?;
+                frame.origin = gizmo.origin;
+                let vp = viewport_param(p);
+                self.view.sync(&self.document);
+                let cam = &self.view.camera;
+                let press = cam.ray(points[0][0], points[0][1], vp[0], vp[1]);
+                let last = &points[points.len() - 1];
+                let now = cam.ray(last[0], last[1], vp[0], vp[1]);
+                let size = sketch_core::construction::gizmo_size(cam.distance);
+                let kind = sketch_doc::TransformKind::from_gizmo(
+                    &tool, &gizmo, size, handle, press, now,
+                )
+                .ok_or_else(|| {
+                    invalid_params(
+                        "tool must be move, rotate or scale, and the path must cross the handle",
+                    )
+                })?;
+                let mut out = self.transform(frame, kind, p)?;
+                let (after, _) = self.transform_gizmo(&self.transform_frame(p)?, &json!({}))?;
+                out["gizmo"] = json!(after.origin.to_array());
+                out["kind"] = serde_json::to_value(kind).unwrap_or(Value::Null);
+                Ok(out)
             }
             "tool_frame.get" => Ok(tool_frame_json(&self.st().tool_frame())),
             "tool_frame.set" => {

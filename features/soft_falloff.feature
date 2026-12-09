@@ -75,3 +75,12 @@ Feature: Soft-selection falloff
     Then there should be no soft selection
     When I undo
     Then the soft selection should have outer radius 30 mm
+
+  Scenario: While a section is shown the radius rings are drawn on the active plane
+    Given a soft selection centred at (20, 0, 50) with inner radius "10 mm" and outer radius "30 mm"
+    When I move the sketch plane to height 40 mm
+    And I choose the section display mode "cut"
+    Then the outer ring should be drawn about (20, 0, 40) where the falloff cuts the plane
+    And the inner ring should not be drawn, for the plane only touches it
+    When I choose the section display mode "off"
+    Then the outer ring should be drawn about (20, 0, 50) with radius 30 mm

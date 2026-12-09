@@ -190,6 +190,24 @@ RSpec.describe "[MATH-3.3] gizmo ring drag" do
   end
 end
 
+RSpec.describe "[MATH-3.4] gizmo arrow scale" do
+  it "lets the arrow's tip follow the pointer and never turns the selection inside out" do
+    expect(Oracle::Gizmo.scale_factor(20, 10)).to eq(BigDecimal("1.5"))
+    expect(Oracle::Gizmo.scale_factor(20, -10)).to eq(BigDecimal("0.5"))
+    expect(Oracle::Gizmo.scale_factor(20, -40)).to eq(BigDecimal("0.01"))
+    expect(Oracle::Gizmo.scale_factor(0, 5)).to be_nil
+  end
+
+  it "matches native" do
+    native!
+    property_of { [range(1, 1000) + rand.round(3), range(-2000, 2000) + rand.round(3)] }.check(300) do |g, d|
+      expected = Oracle::Gizmo.scale_factor(g, d)
+      actual = SketchLinux::Native::Gizmo.scale_factor(g, d)
+      expect((Oracle::Vec.big(actual) - expected).abs).to be <= BigDecimal("1e-12") * expected
+    end
+  end
+end
+
 RSpec.describe "[MATH-14.9] look at plane" do
   it "looks from the camera's side: back axis ±normal, W up, U to the right in front" do
     native!

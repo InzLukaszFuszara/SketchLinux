@@ -113,6 +113,52 @@ pub fn ring_radius_on_ray(frame: &Frame, radii: DVec3, origin: DVec3, dir: DVec3
     (s >= 0.0).then(|| ring_radius_at(frame, radii, origin + dir * s))
 }
 
+/// A radius ring where the section plane through `plane_point` (with `frame`'s normal) cuts
+/// the soft-selection ellipsoid `d = r`: with the plane `h = (p − c)·N` from the centre, the
+/// ellipse `(x_u/a_u)² + (x_w/a_w)² = r² − (h/a_n)²` on the plane — `[MATH-8.3]`. `None` when
+/// the plane misses the ellipsoid.
+pub fn soft_ring_in_plane(
+    frame: &Frame,
+    radii: DVec3,
+    r: f64,
+    plane_point: DVec3,
+    segments: usize,
+) -> Option<Vec<DVec3>> {
+    let a_n = if radii.z.is_finite() && radii.z > 0.0 {
+        radii.z
+    } else {
+        1.0
+    };
+    let h = (plane_point - frame.origin).dot(frame.n);
+    let q = r * r - (h / a_n) * (h / a_n);
+    if !(q > 0.0 && q.is_finite()) {
+        return None;
+    }
+    let on_plane = Frame {
+        origin: frame.origin + frame.n * h,
+        ..*frame
+    };
+    Some(soft_ring(&on_plane, radii, q.sqrt(), segments))
+}
+
+/// The radius whose ring on the section plane through `plane_point` passes where the pointer
+/// ray `origin + s·dir` meets that plane: the soft distance of that point (`[MATH-8.2]`,
+/// `[MATH-8.3]`). `None` when the ray runs along the plane or points away from it.
+pub fn ring_radius_in_plane(
+    frame: &Frame,
+    radii: DVec3,
+    plane_point: DVec3,
+    origin: DVec3,
+    dir: DVec3,
+) -> Option<f64> {
+    let denom = dir.dot(frame.n);
+    if denom.abs() < 1e-12 {
+        return None;
+    }
+    let s = (plane_point - origin).dot(frame.n) / denom;
+    (s >= 0.0).then(|| soft_distance(frame, radii, origin + dir * s))
+}
+
 #[cfg(test)]
 mod checks;
 

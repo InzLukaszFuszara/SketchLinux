@@ -51,6 +51,16 @@ Feature: Section display modes highlight operations inside the object
     Then the points selected at height 50 mm should be drawn with the "selected elsewhere" marker
     And the slab at height 50 mm should be shown as a ghost
 
+  Scenario: An isolated slab shows no ghosts of earlier slab positions
+    Given I select all points in the slab
+    And I isolate the slab
+    When I move the sketch plane to height 80 mm
+    Then the points selected at height 50 mm should be drawn with the "selected elsewhere" marker
+    And no earlier slab should be shown as a ghost
+    When I choose the section display mode "highlight"
+    And I stop isolating the slab
+    Then the slab at height 50 mm should be shown as a ghost
+
   @render
   Scenario: The see-through pass draws the moved soft selection
     Given the section display mode is "x-ray"

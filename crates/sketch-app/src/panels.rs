@@ -6,6 +6,7 @@
 //! disabled; the selection is recomputed) and the Fusion-style timeline along the bottom.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -87,7 +88,13 @@ pub struct Outliner {
     tr: Tr,
     changed: Changed,
     updating: Rc<std::cell::Cell<bool>>,
+    /// Groups whose contents are shown (the arrow left of their row points down).
+    expanded: Rc<RefCell<BTreeSet<Id>>>,
 }
+
+/// One row of the outliner: indent, element, title, subtitle, and for a group whether it is
+/// expanded.
+type OutlineItem = (usize, ElementRef, String, String, Option<bool>);
 
 impl Outliner {
     pub fn new(vp: &Viewport, tr: Tr, changed: Changed) -> Self {
@@ -139,6 +146,7 @@ impl Outliner {
             tr,
             changed,
             updating: Rc::default(),
+            expanded: Rc::default(),
         };
         o.connect();
         o
@@ -152,6 +160,46 @@ impl Outliner {
         self.list.connect_selected_rows_changed(move |list| {
             if this.updating.get() {
                 return;
+            }
+            // One click on a plane makes it the active plane; on a selection set, selects
+            // what the set holds — so the rows can be clicked from one to the next.
+            let single = match list.selected_rows().as_slice() {
+                [row] => this
+                    .rows
+                    .borrow()
+                    .iter()
+                    .find(|(r, _)| r == row)
+                    .map(|(_, e)| *e),
+                _ => None,
+            };
+            match single {
+                Some(ElementRef::Plane(plane)) => {
+                    if this.vp.state.borrow().doc.state().active_plane != plane {
+                        this.edit(Operation::SetActivePlane { plane });
+                        this.vp.announce_plane();
+                    }
+                    return;
+                }
+                Some(ElementRef::Set(set)) => {
+                    let elements = {
+                        let st = this.vp.state.borrow();
+                        sketch_doc::selection::set_elements(st.doc.state(), set)
+                    };
+                    if let Ok(elements) = elements {
+                        this.vp.state.borrow_mut().select(
+                            PickMethod::Elements {
+                                elements: elements.into_iter().collect(),
+                                how: "outliner".into(),
+                            },
+                            Some(Operator::Replace),
+                        );
+                        this.vp.refresh();
+                        let changed = this.changed.clone();
+                        glib::idle_add_local_once(move || changed());
+                    }
+                    return;
+                }
+                _ => {}
             }
             let chosen: Vec<ElementRef> = this
                 .rows
@@ -271,6 +319,14 @@ impl Outliner {
                 return glib::Propagation::Proceed;
             };
             match key {
+                // Right opens a group's contents, Left closes them.
+                gdk::Key::Right | gdk::Key::Left => match e {
+                    ElementRef::Object(id) if this.is_group(id) => {
+                        this.set_expanded(id, key == gdk::Key::Right);
+                        glib::Propagation::Stop
+                    }
+                    _ => glib::Propagation::Proceed,
+                },
                 gdk::Key::F2 => {
                     this.rename(e);
                     glib::Propagation::Stop
@@ -311,6 +367,37 @@ impl Outliner {
             }
         });
         self.list.add_controller(keys);
+    }
+
+    fn is_group(&self, id: Id) -> bool {
+        self.vp
+            .state
+            .borrow()
+            .doc
+            .state()
+            .objects
+            .get(&id)
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Group))
+    }
+
+    /// Shows or hides the contents of a group, keeping the keyboard on its row.
+    fn set_expanded(&self, id: Id, open: bool) {
+        let changed = if open {
+            self.expanded.borrow_mut().insert(id)
+        } else {
+            self.expanded.borrow_mut().remove(&id)
+        };
+        if changed {
+            self.update();
+            if let Some((row, _)) = self
+                .rows
+                .borrow()
+                .iter()
+                .find(|(_, e)| *e == ElementRef::Object(id))
+            {
+                row.grab_focus();
+            }
+        }
     }
 
     /// Makes a section plane the active one, or switches it off when it already is.
@@ -376,13 +463,26 @@ impl Outliner {
         let query = self.search.text().to_lowercase();
         let st = self.vp.state.borrow();
         let doc = st.doc.state();
-        let mut items: Vec<(usize, ElementRef, String, String)> = Vec::new();
+        let mut items: Vec<OutlineItem> = Vec::new();
+        // The groups holding a selected object open, so that its row can be seen; while
+        // searching, every group is open.
+        {
+            let mut expanded = self.expanded.borrow_mut();
+            for e in st.doc.selection.items() {
+                if let ElementRef::Object(id) = e {
+                    expanded.extend(doc.ancestors(*id));
+                }
+            }
+        }
+        let expanded = self.expanded.borrow().clone();
+        let open = |id: Id| !query.is_empty() || expanded.contains(&id);
         fn walk(
             doc: &sketch_doc::DocumentState,
             parent: Option<Id>,
             depth: usize,
-            out: &mut Vec<(usize, ElementRef, String, String)>,
+            out: &mut Vec<OutlineItem>,
             t: &dyn Fn(&str) -> String,
+            open: &dyn Fn(Id) -> bool,
         ) {
             for id in doc.children(parent) {
                 let Some(o) = doc.objects.get(&id) else {
@@ -411,13 +511,21 @@ impl Outliner {
                 if doc.is_locked(id) {
                     subtitle = format!("{subtitle} · {}", t("locked"));
                 }
-                out.push((depth, ElementRef::Object(id), o.name.clone(), subtitle));
-                if matches!(o.kind, ObjectKind::Group) {
-                    walk(doc, Some(id), depth + 1, out, t);
+                let group = matches!(o.kind, ObjectKind::Group);
+                let expanded = group.then(|| open(id));
+                out.push((
+                    depth,
+                    ElementRef::Object(id),
+                    o.name.clone(),
+                    subtitle,
+                    expanded,
+                ));
+                if expanded == Some(true) {
+                    walk(doc, Some(id), depth + 1, out, t, open);
                 }
             }
         }
-        walk(doc, None, 0, &mut items, &t);
+        walk(doc, None, 0, &mut items, &t, &open);
         for (id, p) in &doc.planes {
             let mut sub = match &p.construction {
                 Some(c) => format!("{} · {}", t("Construction plane"), t(c.label())),
@@ -429,12 +537,41 @@ impl Outliner {
             if let Some(why) = &p.broken {
                 sub = format!("{sub} · {}", t(why));
             }
-            items.push((0, ElementRef::Plane(*id), t(&p.name), sub));
+            items.push((0, ElementRef::Plane(*id), t(&p.name), sub, None));
         }
-        let sections: Vec<(Id, String, bool)> = doc
+        // Where each section plane lies and what it was made with, for its tooltip.
+        let comma = t("Floor plan") == crate::i18n::tr("pl", "Floor plan");
+        let len = |mm: f64| sketch_core::units::format_length(mm, doc.unit, 2, comma);
+        let num = |v: f64| sketch_core::units::format_number(v, 2, comma);
+        let sections: Vec<(Id, String, bool, String)> = doc
             .section_planes
             .iter()
-            .map(|(id, p)| (*id, p.name.clone(), doc.active_section_plane == Some(*id)))
+            .map(|(id, p)| {
+                let o = p.origin;
+                let a = p.angles;
+                let mut place = format!(
+                    "{}: {}; {}; {} · {}: {}°; {}°; {}° · {}: {}",
+                    t("Origin"),
+                    len(o.x),
+                    len(o.y),
+                    len(o.z),
+                    t("Angles"),
+                    num(a.x),
+                    num(a.y),
+                    num(a.z),
+                    t("Depth"),
+                    len(p.depth)
+                );
+                if let Some(s) = p.size {
+                    place = format!("{place} · {}: {}; {}", t("Size"), len(s.x), len(s.y));
+                }
+                (
+                    *id,
+                    p.name.clone(),
+                    doc.active_section_plane == Some(*id),
+                    place,
+                )
+            })
             .collect();
         for (id, tag) in &doc.tags {
             let mut sub = t("Tag");
@@ -445,7 +582,7 @@ impl Outliner {
             if tag.locked {
                 sub = format!("{sub} · {}", t("locked"));
             }
-            items.push((0, ElementRef::Tag(*id), tag.name.clone(), sub));
+            items.push((0, ElementRef::Tag(*id), tag.name.clone(), sub, None));
         }
         for (id, set) in &doc.sets {
             let sub = format!(
@@ -457,7 +594,7 @@ impl Outliner {
                     "static"
                 })
             );
-            items.push((0, ElementRef::Set(*id), set.name.clone(), sub));
+            items.push((0, ElementRef::Set(*id), set.name.clone(), sub, None));
         }
         let selected = st.doc.selection.items().clone();
         drop(st);
@@ -467,7 +604,7 @@ impl Outliner {
             self.list.remove(&child);
         }
         let mut rows = Vec::new();
-        for (depth, e, title, subtitle) in items {
+        for (depth, e, title, subtitle, expanded) in items {
             if !query.is_empty() && !title.to_lowercase().contains(&query) {
                 continue;
             }
@@ -477,6 +614,42 @@ impl Outliner {
                 .margin_start((depth * 16) as i32)
                 .activatable(true)
                 .build();
+            // Groups have an arrow on the left that shows or hides their contents; other
+            // rows keep the same indent so that the titles line up.
+            let arrow = gtk::Button::builder()
+                .icon_name(if expanded == Some(true) {
+                    "pan-down-symbolic"
+                } else {
+                    "pan-end-symbolic"
+                })
+                .css_classes(["flat", "circular"])
+                .valign(gtk::Align::Center)
+                .build();
+            if let (Some(open), ElementRef::Object(id)) = (expanded, e) {
+                let label = format!(
+                    "{}: {title}",
+                    t(if open {
+                        "Hide the contents"
+                    } else {
+                        "Show the contents"
+                    })
+                );
+                arrow.set_tooltip_text(Some(&label));
+                crate::a11y::name(&arrow, &label);
+                let this = self.clone();
+                arrow.connect_clicked(move |_| {
+                    let this = this.clone();
+                    // The rows are rebuilt, the button with them: not from its own handler.
+                    glib::idle_add_local_once(move || this.set_expanded(id, !open));
+                });
+            } else {
+                arrow.set_opacity(0.0);
+                arrow.set_can_target(false);
+                arrow.set_can_focus(false);
+                arrow.set_focusable(false);
+                arrow.set_accessible_role(gtk::AccessibleRole::Presentation);
+            }
+            row.add_prefix(&arrow);
             row.update_property(&[gtk::accessible::Property::Description(&subtitle)]);
             self.list.append(&row);
             let r: gtk::ListBoxRow = row.upcast();
@@ -486,7 +659,7 @@ impl Outliner {
             rows.push((r, e));
         }
         let mut section_rows = Vec::new();
-        for (id, title, active) in sections {
+        for (id, title, active, place) in sections {
             if !query.is_empty() && !title.to_lowercase().contains(&query) {
                 continue;
             }
@@ -498,6 +671,7 @@ impl Outliner {
             let row = adw::ActionRow::builder()
                 .title(glib::markup_escape_text(&title))
                 .subtitle(glib::markup_escape_text(&subtitle))
+                .tooltip_text(&place)
                 .activatable(true)
                 .build();
             let switch = gtk::Switch::builder()
@@ -518,7 +692,9 @@ impl Outliner {
                 glib::Propagation::Proceed
             });
             row.add_suffix(&switch);
-            row.update_property(&[gtk::accessible::Property::Description(&subtitle)]);
+            row.update_property(&[gtk::accessible::Property::Description(&format!(
+                "{subtitle} · {place}"
+            ))]);
             self.list.append(&row);
             section_rows.push((row.upcast::<gtk::ListBoxRow>(), id));
         }

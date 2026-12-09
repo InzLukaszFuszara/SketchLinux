@@ -284,3 +284,67 @@ fn a_planned_transform_hands_out_ids_for_every_copied_object() {
     assert!(tops.is_empty());
     assert!(matches!(op, Operation::Transform { ref ids, copy: false, .. } if ids.is_empty()));
 }
+
+#[test]
+fn a_section_plane_series_spans_the_model_in_one_undoable_step() {
+    // The box sample is 20 mm high; the floor plan at height 0, 5 mm apart: 0, 5, 10, 15, 20.
+    let mut doc = crate::samples::document("box").unwrap();
+    let op = doc.plan_section_series("Slice", Some(5.0)).unwrap();
+    doc.apply(op).unwrap();
+    let heights: Vec<f64> = doc
+        .state()
+        .section_planes
+        .values()
+        .map(|p| p.origin.z)
+        .collect();
+    assert_eq!(heights, [0.0, 5.0, 10.0, 15.0, 20.0]);
+    assert!(doc.state().section_planes.values().all(|p| p.depth == 5.0));
+    assert_eq!(doc.state().active_section_plane, None);
+    let names: Vec<&str> = doc
+        .state()
+        .section_planes
+        .values()
+        .map(|p| p.name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["Slice 1", "Slice 2", "Slice 3", "Slice 4", "Slice 5"]
+    );
+    doc.undo().unwrap();
+    assert!(doc.state().section_planes.is_empty());
+    // Bad depths, too many planes and an empty model are refused.
+    assert_eq!(
+        doc.plan_section_series("S", Some(0.0)).err(),
+        Some(DocError::SectionDepth)
+    );
+    assert_eq!(
+        doc.plan_section_series("S", Some(0.001)).err(),
+        Some(DocError::TooManySectionPlanes)
+    );
+    let mut empty = Document::default();
+    assert_eq!(
+        empty.plan_section_series("S", None).err(),
+        Some(DocError::NothingToCut)
+    );
+}
+
+#[test]
+fn a_series_refuses_ids_in_use_and_bad_planes() {
+    let mut doc = crate::samples::document("box").unwrap();
+    let Operation::AddSectionPlanes { mut planes } =
+        doc.plan_section_series("S", Some(10.0)).unwrap()
+    else {
+        panic!("a series adds section planes");
+    };
+    let mut bad = planes.clone();
+    bad[0].1.depth = -1.0;
+    assert_eq!(
+        doc.apply(Operation::AddSectionPlanes { planes: bad }).err(),
+        Some(DocError::SectionDepth)
+    );
+    planes[1].0 = planes[0].0;
+    assert_eq!(
+        doc.apply(Operation::AddSectionPlanes { planes }).err(),
+        Some(DocError::WrongKind)
+    );
+}

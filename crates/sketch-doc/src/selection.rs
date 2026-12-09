@@ -358,6 +358,22 @@ impl Selection {
         {
             p.retain(|e| st.reaches_into(&slab, e));
         }
+        // All and Invert reach the slab too: Invert flips what lies in the slab and keeps the
+        // rest of the selection as it is, so switching back to the free scope finds it intact.
+        if self.scope == Scope::InSection
+            && matches!(method, PickMethod::All | PickMethod::Invert)
+            && let Some(slab) = st.section_slab()
+        {
+            p.retain(|e| st.reaches_into(&slab, e));
+            if matches!(method, PickMethod::Invert) {
+                p.extend(
+                    self.items
+                        .iter()
+                        .filter(|e| !st.reaches_into(&slab, e))
+                        .copied(),
+                );
+            }
+        }
         self.save_undo();
         self.items = operator.combine(&self.items, &p);
         self.history.push(Step {
@@ -464,10 +480,11 @@ impl Selection {
 
     /// Drops elements that no longer exist (after model undo) and reports them.
     pub fn prune(&mut self, st: &DocumentState) -> Vec<ElementRef> {
+        let mut index = st.existence();
         let gone: Vec<ElementRef> = self
             .items
             .iter()
-            .filter(|e| !st.exists(e))
+            .filter(|e| !index.exists(e))
             .copied()
             .collect();
         for e in &gone {

@@ -156,7 +156,7 @@ you see directly:
 - **selected elsewhere**: once you work with the slab, selected points outside it are marked
   with a blue **diamond** instead of a square, so the points you picked at earlier slab
   positions stay visible;
-- **ghosts**: earlier slab positions you selected in are drawn as grey dashed outlines.
+- **ghosts**: earlier slab positions you selected in are drawn as grey dashed outlines, except while the slab is isolated, when nothing outside it is drawn.
 
 ![The selection from an earlier slab position with diamonds, and the ghost of that slab](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-selected-elsewhere-en.png)
 
@@ -167,6 +167,14 @@ A **section plane** keeps a cut through the model so you can come back to it. On
 **Plane** tab, and switches it on; the slab lies on the same plane. While a section plane is
 on and the section mode is **Off**, everything in front of the plane is hidden and the cut is filled with the blue hatched section
 fill, as in the **Cut** mode.
+
+**Slice into planes** cuts the whole model into section planes in one step, like the slices of
+a scan: parallel to the active plane, one section **Depth** apart and in step with the plane,
+from one end of the model to the other (at most 1000). None of them is switched on; switch the
+one you want in the outliner. One Ctrl+Z removes the whole series.
+
+Every section plane remembers where it was made: its origin, the turn (angles) and size of the
+plane it lay on, and the section depth. Hover over its row in the outliner to see them.
 
 Section planes are listed in the **Outliner**. The switch next to each one turns it on or off;
 only one is on at a time. With its row focused, **Space** switches it and **Delete** removes it.

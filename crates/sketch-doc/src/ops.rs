@@ -20,7 +20,7 @@ use crate::model::{
     Definition, DocumentState, ElementRef, FLOOR_PLAN, Id, Object, ObjectKind, Plane, Section,
     SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
 };
-use crate::polymesh::PolyMesh;
+use crate::polymesh::{EdgeKey, PolyMesh, edge_key};
 use crate::selection::SetRecipe;
 
 /// Errors of document operations.
@@ -54,6 +54,12 @@ pub enum DocError {
     Mjcf(crate::mjcf::MjcfError),
     /// A plane's size is not two positive lengths.
     PlaneSize,
+    /// A section depth is not a positive length.
+    SectionDepth,
+    /// A section plane series needs a model to cut.
+    NothingToCut,
+    /// A section plane series would hold more than `sketch_core::section::MAX_SERIES` planes.
+    TooManySectionPlanes,
 }
 
 impl From<crate::mjcf::MjcfError> for DocError {
@@ -90,6 +96,11 @@ impl DocError {
             DocError::Mjcf(e) => e.message_id(),
             DocError::PlaneSize => {
                 "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+            }
+            DocError::SectionDepth => "The section depth must be a positive length, e.g. 4 mm",
+            DocError::NothingToCut => "There is no model to cut into section planes",
+            DocError::TooManySectionPlanes => {
+                "That would be more than 1000 section planes: make the section deeper"
             }
         }
     }
@@ -158,6 +169,74 @@ pub enum TransformKind {
 }
 
 impl TransformKind {
+    /// What a drag on the transform gizmo does with the tool `tool` (ROADMAP §3.13): rings
+    /// rotate about their axis by the ring angle (`[MATH-3.3]`); arrows move along their axis by
+    /// the drag distance (`[MATH-3.2]`), or with the Scale tool scale along it so that the
+    /// arrow's tip follows the pointer (`[MATH-3.4]`). `frame` is the gizmo's frame, `size` its
+    /// arrows' length. `None` while the rays give no answer, and for tools without a gizmo.
+    pub fn from_gizmo(
+        tool: &str,
+        frame: &sketch_core::Frame,
+        size: f64,
+        handle: sketch_core::construction::GizmoHandle,
+        press: sketch_core::construction::Ray,
+        now: sketch_core::construction::Ray,
+    ) -> Option<Self> {
+        use sketch_core::construction as c;
+        if !matches!(tool, "move" | "rotate" | "scale") {
+            return None;
+        }
+        let value = if handle.is_ring() {
+            c::ring_angle(frame.origin, handle.axis(frame), press, now)?
+        } else {
+            let d = c::arrow_distance(frame, handle, press, now)?;
+            if tool == "scale" {
+                c::arrow_scale_factor(size, d)?
+            } else {
+                d
+            }
+        };
+        Self::from_gizmo_value(tool, handle, value)
+    }
+
+    /// The transform a value typed on a gizmo handle makes: degrees about a ring's axis, a
+    /// length along an arrow, or with the Scale tool a factor along it.
+    pub fn from_gizmo_value(
+        tool: &str,
+        handle: sketch_core::construction::GizmoHandle,
+        value: f64,
+    ) -> Option<Self> {
+        use sketch_core::construction::GizmoHandle as H;
+        if !value.is_finite() || !matches!(tool, "move" | "rotate" | "scale") {
+            return None;
+        }
+        let axis = match handle {
+            H::U | H::TiltU => Axis::U,
+            H::W | H::TiltW => Axis::W,
+            H::N | H::TurnN => Axis::N,
+        };
+        let along = match axis {
+            Axis::U => DVec3::X,
+            Axis::W => DVec3::Y,
+            Axis::N => DVec3::Z,
+        };
+        Some(if handle.is_ring() {
+            TransformKind::Rotate {
+                axis,
+                degrees: value,
+            }
+        } else if tool == "scale" {
+            if value <= 0.0 {
+                return None;
+            }
+            TransformKind::Scale {
+                factors: DVec3::ONE + along * (value - 1.0),
+            }
+        } else {
+            TransformKind::Move { by: along * value }
+        })
+    }
+
     /// Parses what is typed in the Measurements box for a transform tool (`move`, `rotate`,
     /// `scale`, `mirror`, `array`) in `frame`; lengths without a unit are in `unit`, percent is
     /// of the frame's scale. On failure, the English message id of the expected form.
@@ -588,6 +667,22 @@ pub enum Operation {
         pov: Pov,
         /// Scale of 100 % (mm).
         scale: f64,
+        /// The full turn of the plane it is made on (degrees, `[MATH-2.9]`); `None`, as in
+        /// files of format version 3: the turn of `pov`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        angles: Option<DVec3>,
+        /// Width and height of the plane it is made on (mm).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        size: Option<DVec2>,
+        /// Depth of the section slab (mm); `None`: the section's depth when it is added.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        depth: Option<f64>,
+    },
+    /// Adds a series of section planes in one step (ROADMAP §3.15 *Section plane series*):
+    /// none of them becomes the active one.
+    AddSectionPlanes {
+        /// The new section planes by id, as they are stored.
+        planes: Vec<(Id, SectionPlane)>,
     },
     /// Moves or turns a section plane.
     EditSectionPlane {
@@ -692,6 +787,7 @@ impl Operation {
             Operation::SetMjcfModel { .. } => "Change simulation settings",
             Operation::Transform { kind, .. } => kind.label(),
             Operation::AddSectionPlane { .. } => "Add section plane",
+            Operation::AddSectionPlanes { .. } => "Add section planes",
             Operation::EditSectionPlane { .. } => "Move section plane",
             Operation::SetActiveSectionPlane { .. } => "Switch section plane",
             Operation::RemoveSectionPlane { .. } => "Remove section plane",
@@ -851,44 +947,81 @@ impl Operation {
             }
             Operation::Delete { elements } => {
                 let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                // Objects there before: an element of one deleted earlier in this list (a
+                // group and its members, an object and its faces) goes with it.
+                let existed: BTreeSet<Id> = st.objects.keys().copied().collect();
+                // Planes and objects first, then mesh elements of the bodies that are left.
                 for e in elements {
-                    if let ElementRef::Plane(id) = *e {
-                        if id == FLOOR_PLAN {
-                            return Err(DocError::FloorPlan);
-                        }
-                        st.planes.remove(&id).ok_or(DocError::NoSuchElement)?;
-                        if st.active_plane == id {
-                            st.active_plane = FLOOR_PLAN;
-                        }
-                        lineage.removed.push(*e);
-                        continue;
-                    }
-                    check_editable(st, e)?;
                     match *e {
-                        ElementRef::Object(id) => lineage.extend(delete_object(st, id)),
-                        ElementRef::Face { body, f } => {
-                            faces.entry(body).or_default().insert(f);
+                        ElementRef::Plane(id) => {
+                            if id == FLOOR_PLAN {
+                                return Err(DocError::FloorPlan);
+                            }
+                            st.planes.remove(&id).ok_or(DocError::NoSuchElement)?;
+                            if st.active_plane == id {
+                                st.active_plane = FLOOR_PLAN;
+                            }
+                            lineage.removed.push(*e);
                         }
-                        ElementRef::Edge { body, a, b } => {
-                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                            faces.entry(body).or_default().extend(
-                                m.faces
-                                    .iter()
-                                    .filter(|f| f.verts.contains(&a) && f.verts.contains(&b))
-                                    .map(|f| f.id),
-                            );
+                        ElementRef::Object(id) => {
+                            if existed.contains(&id) && !st.objects.contains_key(&id) {
+                                continue;
+                            }
+                            check_editable(st, e)?;
+                            lineage.extend(delete_object(st, id));
                         }
-                        ElementRef::Vertex { body, v } => {
-                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                            faces.entry(body).or_default().extend(
-                                m.faces
-                                    .iter()
-                                    .filter(|f| f.verts.contains(&v))
-                                    .map(|f| f.id),
-                            );
-                        }
-                        _ => return Err(DocError::WrongKind),
+                        _ => {}
                     }
+                }
+                // Vertices and edges per body, matched against the faces in one pass: a face
+                // goes when it has a selected corner or both ends of a selected edge.
+                let mut corners: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                let mut sides: BTreeMap<Id, BTreeSet<EdgeKey>> = BTreeMap::new();
+                {
+                    let mut index = st.existence();
+                    for e in elements {
+                        let Some(body) = e.body() else {
+                            if !matches!(e, ElementRef::Plane(_) | ElementRef::Object(_)) {
+                                return Err(DocError::WrongKind);
+                            }
+                            continue;
+                        };
+                        if existed.contains(&body) && !st.objects.contains_key(&body) {
+                            continue;
+                        }
+                        check_editable_in(st, &mut index, e)?;
+                        match *e {
+                            ElementRef::Face { body, f } => {
+                                faces.entry(body).or_default().insert(f);
+                            }
+                            ElementRef::Edge { body, a, b } => {
+                                sides.entry(body).or_default().insert((a, b));
+                            }
+                            ElementRef::Vertex { body, v } => {
+                                corners.entry(body).or_default().insert(v);
+                            }
+                            _ => return Err(DocError::WrongKind),
+                        }
+                    }
+                }
+                for body in corners
+                    .keys()
+                    .chain(sides.keys())
+                    .copied()
+                    .collect::<BTreeSet<_>>()
+                {
+                    let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                    let (no_corners, no_sides) = (BTreeSet::new(), BTreeSet::new());
+                    let vs = corners.get(&body).unwrap_or(&no_corners);
+                    let es = sides.get(&body).unwrap_or(&no_sides);
+                    let hit = m.faces.iter().filter(|f| {
+                        let n = f.verts.len();
+                        f.verts.iter().any(|v| vs.contains(v))
+                            || (0..n)
+                                .any(|k| es.contains(&edge_key(f.verts[k], f.verts[(k + 1) % n])))
+                    });
+                    let ids: Vec<u32> = hit.map(|f| f.id).collect();
+                    faces.entry(body).or_default().extend(ids);
                 }
                 for (body, ids) in faces {
                     let Some(mesh) = st.mesh_mut(body) else {
@@ -920,28 +1053,42 @@ impl Operation {
                 via,
             } => {
                 let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
-                for e in elements {
-                    check_editable(st, e)?;
-                    match *e {
-                        ElementRef::Object(id) => {
-                            // A world delta in the parent's frame.
-                            let local = st.parent_transform_via(id, via).matrix3.inverse() * *delta;
-                            let o = st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?;
-                            o.transform.translation += local;
+                let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+                let mut objects = Vec::new();
+                {
+                    let mut index = st.existence();
+                    for e in elements {
+                        check_editable_in(st, &mut index, e)?;
+                        match *e {
+                            ElementRef::Object(id) => objects.push(id),
+                            ElementRef::Vertex { body, v } => {
+                                verts.entry(body).or_default().insert(v);
+                            }
+                            ElementRef::Edge { body, a, b } => {
+                                verts.entry(body).or_default().extend([a, b]);
+                            }
+                            ElementRef::Face { body, f } => {
+                                faces.entry(body).or_default().insert(f);
+                            }
+                            _ => return Err(DocError::WrongKind),
                         }
-                        ElementRef::Vertex { body, v } => {
-                            verts.entry(body).or_default().insert(v);
-                        }
-                        ElementRef::Edge { body, a, b } => {
-                            verts.entry(body).or_default().extend([a, b]);
-                        }
-                        ElementRef::Face { body, f } => {
-                            let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                            let face = m.face(f).ok_or(DocError::NoSuchElement)?;
-                            verts.entry(body).or_default().extend(face.verts.iter());
-                        }
-                        _ => return Err(DocError::WrongKind),
                     }
+                }
+                for id in objects {
+                    // A world delta in the parent's frame.
+                    let local = st.parent_transform_via(id, via).matrix3.inverse() * *delta;
+                    let o = st.objects.get_mut(&id).ok_or(DocError::NoSuchElement)?;
+                    o.transform.translation += local;
+                }
+                for (body, ids) in faces {
+                    let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+                    let corners: Vec<u32> = m
+                        .faces
+                        .iter()
+                        .filter(|f| ids.contains(&f.id))
+                        .flat_map(|f| f.verts.iter().copied())
+                        .collect();
+                    verts.entry(body).or_default().extend(corners);
                 }
                 for (body, ids) in verts {
                     let local = st.world_transform_via(body, via).matrix3.inverse() * *delta;
@@ -1458,23 +1605,36 @@ impl Operation {
                 origin,
                 pov,
                 scale,
+                angles,
+                size,
+                depth,
             } => {
-                pov.plane_normal()?;
-                check_scale(*scale)?;
-                if !origin.is_finite() {
-                    return Err(DocError::NotFinite);
-                }
-                st.reserve(*id);
-                st.section_planes.insert(
-                    *id,
-                    SectionPlane {
-                        name: name.clone(),
-                        origin: *origin,
-                        pov: *pov,
-                        scale: *scale,
+                let plane = SectionPlane {
+                    name: name.clone(),
+                    origin: *origin,
+                    pov: *pov,
+                    scale: *scale,
+                    angles: match angles {
+                        Some(a) => *a,
+                        None => crate::Plane::angles_of_pov(*pov)?,
                     },
-                );
+                    size: *size,
+                    depth: depth.unwrap_or(st.section.depth),
+                };
+                check_section_plane(&plane)?;
+                st.reserve(*id);
+                st.section_planes.insert(*id, plane);
                 st.active_section_plane = Some(*id);
+            }
+            Operation::AddSectionPlanes { planes } => {
+                for (id, plane) in planes {
+                    check_section_plane(plane)?;
+                    if st.section_planes.contains_key(id) || st.objects.contains_key(id) {
+                        return Err(DocError::WrongKind);
+                    }
+                    st.reserve(*id);
+                    st.section_planes.insert(*id, plane.clone());
+                }
             }
             Operation::EditSectionPlane { plane, origin, pov } => {
                 pov.plane_normal()?;
@@ -1485,6 +1645,10 @@ impl Operation {
                     .section_planes
                     .get_mut(plane)
                     .ok_or(DocError::NoSuchElement)?;
+                // A new direction turns the recorded turn with it.
+                if p.pov != *pov {
+                    p.angles = crate::Plane::angles_of_pov(*pov)?;
+                }
                 p.origin = *origin;
                 p.pov = *pov;
             }
@@ -1510,6 +1674,24 @@ impl Operation {
     }
 }
 
+/// Checks a section plane's values: a direction, finite numbers, a scale and a depth.
+fn check_section_plane(p: &SectionPlane) -> Result<(), DocError> {
+    p.pov.plane_normal()?;
+    check_scale(p.scale)?;
+    if !(p.origin.is_finite() && p.angles.is_finite()) {
+        return Err(DocError::NotFinite);
+    }
+    if !(p.depth > 0.0 && p.depth.is_finite()) {
+        return Err(DocError::SectionDepth);
+    }
+    if p.size
+        .is_some_and(|s| !(s.x > 0.0 && s.y > 0.0 && s.is_finite()))
+    {
+        return Err(DocError::PlaneSize);
+    }
+    Ok(())
+}
+
 fn check_parent(st: &DocumentState, parent: Option<Id>) -> Result<(), DocError> {
     match parent {
         None => Ok(()),
@@ -1524,6 +1706,15 @@ fn check_parent(st: &DocumentState, parent: Option<Id>) -> Result<(), DocError> 
 
 /// Elements of a locked body or object cannot change.
 fn check_editable(st: &DocumentState, e: &ElementRef) -> Result<(), DocError> {
+    check_editable_in(st, &mut st.existence(), e)
+}
+
+/// Like [`check_editable`], with an index shared over a list of elements.
+fn check_editable_in(
+    st: &DocumentState,
+    index: &mut crate::model::Existence<'_>,
+    e: &ElementRef,
+) -> Result<(), DocError> {
     let object = match e {
         ElementRef::Object(id) => *id,
         other => other.body().ok_or(DocError::WrongKind)?,
@@ -1534,7 +1725,7 @@ fn check_editable(st: &DocumentState, e: &ElementRef) -> Result<(), DocError> {
     if st.is_locked(object) {
         return Err(DocError::Locked);
     }
-    if !matches!(e, ElementRef::Object(_)) && !st.exists(e) {
+    if !matches!(e, ElementRef::Object(_)) && !index.exists(e) {
         return Err(DocError::NoSuchElement);
     }
     Ok(())
@@ -1560,23 +1751,40 @@ fn transform_in_place(
     via: &[Id],
 ) -> Result<(), DocError> {
     let mut verts: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
-    for e in elements {
-        check_editable(st, e)?;
-        match *e {
-            ElementRef::Object(id) => transform_object(st, id, t, via),
-            ElementRef::Vertex { body, v } => {
-                verts.entry(body).or_default().insert(v);
+    let mut faces: BTreeMap<Id, BTreeSet<u32>> = BTreeMap::new();
+    let mut objects = Vec::new();
+    {
+        // One index for the whole list: checking element by element is quadratic.
+        let mut index = st.existence();
+        for e in elements {
+            check_editable_in(st, &mut index, e)?;
+            match *e {
+                ElementRef::Object(id) => objects.push(id),
+                ElementRef::Vertex { body, v } => {
+                    verts.entry(body).or_default().insert(v);
+                }
+                ElementRef::Edge { body, a, b } => {
+                    verts.entry(body).or_default().extend([a, b]);
+                }
+                ElementRef::Face { body, f } => {
+                    faces.entry(body).or_default().insert(f);
+                }
+                _ => return Err(DocError::WrongKind),
             }
-            ElementRef::Edge { body, a, b } => {
-                verts.entry(body).or_default().extend([a, b]);
-            }
-            ElementRef::Face { body, f } => {
-                let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
-                let face = m.face(f).ok_or(DocError::NoSuchElement)?;
-                verts.entry(body).or_default().extend(face.verts.iter());
-            }
-            _ => return Err(DocError::WrongKind),
         }
+    }
+    for id in objects {
+        transform_object(st, id, t, via);
+    }
+    // The corners of the faces, in one pass over each mesh.
+    for (body, ids) in faces {
+        let m = st.mesh(body).ok_or(DocError::NoSuchElement)?;
+        let corners = m
+            .faces
+            .iter()
+            .filter(|f| ids.contains(&f.id))
+            .flat_map(|f| f.verts.iter().copied());
+        verts.entry(body).or_default().extend(corners);
     }
     for (body, ids) in verts {
         let world = st.world_transform_via(body, via);

@@ -21,6 +21,35 @@ pub fn clip_distances(slab: &Slab, x: DVec3) -> (f64, f64) {
     }
 }
 
+/// The most section planes one series may add (a thin slab through a large model would
+/// otherwise add millions).
+pub const MAX_SERIES: usize = 1000;
+
+/// Offsets along the normal of the planes of a series through a model that spans `lo ..= hi`
+/// along it, `depth` apart and in step with the plane at offset 0 — `[MATH-15.3]`:
+/// `t_k = k·D` for every whole `k` with `lo ≤ k·D ≤ hi` (a relative tolerance of 1e-9 keeps
+/// planes that touch the ends). `None` when `depth` is not a positive finite length, the span
+/// is not finite or the series would hold more than [`MAX_SERIES`] planes.
+pub fn series_offsets(lo: f64, hi: f64, depth: f64) -> Option<Vec<f64>> {
+    if !(depth > 0.0 && depth.is_finite() && lo.is_finite() && hi.is_finite()) || lo > hi {
+        return None;
+    }
+    let eps = 1e-9;
+    let first = (lo / depth - eps).ceil();
+    let last = (hi / depth + eps).floor();
+    if last < first {
+        return Some(Vec::new());
+    }
+    if last - first + 1.0 > MAX_SERIES as f64 {
+        return None;
+    }
+    Some(
+        (first as i64..=last as i64)
+            .map(|k| k as f64 * depth)
+            .collect(),
+    )
+}
+
 /// Closed or open polylines where the plane `n·x = offset` cuts the mesh — `[MATH-15.1]`.
 ///
 /// Intersections are computed per edge (shared edges give identical points) and chained via
@@ -101,6 +130,23 @@ pub fn polyline_length(points: &[DVec3]) -> f64 {
 mod tests {
     use super::*;
     use crate::pov::Pov;
+
+    #[test]
+    fn a_series_keeps_step_with_the_plane_and_spans_the_model() {
+        // Cylinder 0..100 mm, plane at 50, depth 4: offsets -48 … 48.
+        let t = series_offsets(-50.0, 50.0, 4.0).unwrap();
+        assert_eq!(t.len(), 25);
+        assert_eq!((t[0], t[12], t[24]), (-48.0, 0.0, 48.0));
+        // Planes that touch the ends are kept.
+        assert_eq!(series_offsets(-8.0, 8.0, 4.0).unwrap().len(), 5);
+        // A span between two planes holds none.
+        assert!(series_offsets(1.0, 3.0, 4.0).unwrap().is_empty());
+        assert_eq!(series_offsets(0.0, 1.0, 0.0), None);
+        assert_eq!(series_offsets(0.0, 1.0, f64::NAN), None);
+        assert_eq!(series_offsets(2.0, 1.0, 1.0), None);
+        assert_eq!(series_offsets(0.0, 1e6, 1.0), None);
+        assert_eq!(series_offsets(0.0, 999.0, 1.0).unwrap().len(), MAX_SERIES);
+    }
 
     #[test]
     fn cylinder_cut_gives_two_circles_of_the_right_length() {

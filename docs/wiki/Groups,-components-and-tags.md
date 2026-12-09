@@ -9,10 +9,14 @@ groups, components, bodies, planes, tags and selection sets.
 
 ![The outliner in the dark style, in Polish](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m2-dark-outliner-pl.png)
 
+- **Groups are folded**: click the arrow on the left of a group, or press **Right** and
+  **Left** on its row, to show or hide what is inside. A group opens by itself when you select
+  something in it in the 3D view, and every group is open while you search.
 - **Search**: type in the field at the top to show only the rows whose names match.
 - **Selection** works both ways: select rows to select those objects in the 3D view, and
   objects you select in the view are highlighted in the outliner. A click selects a row, so
-  you can click from row to row; **Enter** or a double click opens a group or component.
+  you can click from row to row; **Enter** or a double click opens a group or component. A
+  click on a plane makes it the active plane, and a click on a selection set selects it.
 - **F2** renames the chosen row.
 - **Space** shows or hides a tag.
 - **Delete** deletes the chosen objects. Like every edit, this can be undone with Ctrl+Z.

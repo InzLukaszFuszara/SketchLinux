@@ -98,6 +98,17 @@ which operator and filter, and how many elements were selected after it.
   steps only. They are separate from model undo (Ctrl+Z), so you can try selections without
   touching your edits, and undo an edit without losing your selection.
 
+## Deleting what is selected
+
+**Delete** on the Select and Modify tabs, or the Delete key in the 3D view, deletes whatever is
+selected in one step you can undo:
+
+- a **vertex** takes the faces around it, an **edge** the faces on both sides, and a **face**
+  itself; vertices and edges no face uses any more go too;
+- an **object**, a group or a component instance goes whole, with what is selected inside it.
+
+Scripts call `doc.delete` (the selection) or `doc.delete([refs])`.
+
 ## The selection follows your edits
 
 - When an edge is split, both halves stay selected.
@@ -163,6 +174,11 @@ The **Scope** group on the Select tab decides where clicks and the box reach:
   section in **Highlight** mode if no mode was on, so you see what can be picked. A click on
   something outside the slab picks nothing.
 
+In section, **All** selects everything in the slab, and **Invert** flips only what lies in the
+slab: the rest of the selection stays as it is. Switching the scope keeps the selection, so
+you can select all in the section, switch to **Anywhere** and press **Invert** to select
+everything except the section.
+
 The scope does not change **Select in slab**, queries or the other pick methods. Scripts use
 `doc.selection.scope = :in_section` (or `:free`).
 
@@ -193,7 +209,9 @@ lighter as the weight grows, so they read the same with every kind of colour bli
 greyscale; the legend next to the profile list shows the scale. The points are seen through
 the model, so you can judge the back side too.
 
-The inner ring is drawn **solid** and the outer ring **dashed**. Drag a ring in the 3D view to
+The inner ring is drawn **solid** and the outer ring **dashed**. While a section is shown the
+rings are drawn where the falloff meets the active plane, so they show the reach on the
+section; a ring the plane does not cut is not drawn. Drag a ring in the 3D view to
 change its radius; the inner radius never grows past the outer one. Every change, typed or
 dragged, is one step of undo, appears on the timeline and is saved with the document.
 

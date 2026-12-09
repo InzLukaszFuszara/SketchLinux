@@ -1003,6 +1003,9 @@ fn add_section_plane(st: &mut DocumentState, id: Id, z: f64) -> Result<Lineage, 
         origin: DVec3::new(0.0, 0.0, z),
         pov: Pov::FLOOR_PLAN,
         scale: 100.0,
+        angles: None,
+        size: None,
+        depth: None,
     }
     .apply(st)
 }
@@ -1082,6 +1085,9 @@ fn section_plane_inputs_are_checked() {
         origin,
         pov,
         scale,
+        angles: None,
+        size: None,
+        depth: None,
     };
     let before = st.clone();
     assert!(
@@ -1119,6 +1125,9 @@ fn section_plane_edits_merge_and_have_labels() {
                 origin: DVec3::ZERO,
                 pov: Pov::FLOOR_PLAN,
                 scale: 1.0,
+                angles: None,
+                size: None,
+                depth: None,
             },
             "Add section plane",
             "add_section_plane",

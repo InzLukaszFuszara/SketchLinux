@@ -27,8 +27,8 @@ pub use document::{Document, EditReport, Feature, Timeline, state_hash};
 pub use file::FileError;
 pub use library::{LibraryItem, LibraryPart};
 pub use model::{
-    Definition, DocumentState, ElementRef, FLOOR_PLAN, FrameSource, Id, Kind, Object, ObjectKind,
-    Plane, Section, SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
+    Definition, DocumentState, ElementRef, Existence, FLOOR_PLAN, FrameSource, Id, Kind, Object,
+    ObjectKind, Plane, Section, SectionPlane, SelectionSet, SoftSelection, Tag, ToolFrame,
 };
 pub use ops::{DocError, LibraryBody, Lineage, Operation, TransformKind};
 pub use pick::Region;

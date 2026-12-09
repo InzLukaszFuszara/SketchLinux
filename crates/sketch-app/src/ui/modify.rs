@@ -13,7 +13,7 @@ use sketch_core::units::{format_length, format_number, parse_length};
 use sketch_core::{Pov, PovParseError};
 use sketch_doc::{ElementRef, FrameSource, Input, ToolFrame};
 
-use super::{group, labelled_entry, ribbon_toggle, strings};
+use super::{group, labelled_entry, ribbon_button, ribbon_toggle, strings};
 use crate::viewport::Viewport;
 
 type Tr = Rc<dyn Fn(&str) -> String>;
@@ -400,10 +400,22 @@ pub(super) fn tools_group(
         &t("Copy"),
         &t("Keep the original and transform a copy with new ids"),
     );
+    {
+        // The gizmo copies too while the toggle is on.
+        let vp = viewport.clone();
+        copy.connect_toggled(move |b| vp.state.borrow_mut().copy = b.is_active());
+    }
+    // Deletes what is selected: vertices, edges, faces and objects (one undoable step).
+    let delete = ribbon_button(
+        "✕",
+        &t("Delete"),
+        &t("Delete the selected vertices, edges, faces and objects (Delete)"),
+    );
+    delete.set_action_name(Some("win.delete"));
     let widgets: Vec<&gtk::Widget> = buttons
         .iter()
         .map(|b| b.upcast_ref())
-        .chain(std::iter::once(copy.upcast_ref()))
+        .chain([copy.upcast_ref(), delete.upcast_ref()])
         .collect();
     (group(&t("Tools"), &widgets), copy)
 }

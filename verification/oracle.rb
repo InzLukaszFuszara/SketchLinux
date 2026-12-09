@@ -185,6 +185,18 @@ module Oracle
       local = %w[u w n].map { |k| Vec.dot(v, f[k]) }
       Vec.sqrt(local.zip(radii.map(&:to_r)).sum { |c, a| (c / a)**2 })
     end
+
+    # [MATH-8.3] The ring d = r on the section plane through p (normal N): h = (p − c)·N,
+    # ρ² = r² − (h/a_n)²; the ellipse (x_u/a_u)² + (x_w/a_w)² = ρ² centred at c + h·N.
+    # @return [Array(Array, BigDecimal), nil] [centre on the plane, ρ], nil when it misses
+    def ring_in_plane(centre, f, radii, r, plane_point)
+      c = Pov.exact(centre)
+      h = Vec.dot(Vec.sub(Pov.exact(plane_point), c), f["n"])
+      q = r.to_r**2 - (h / radii[2].to_r)**2
+      return nil unless q.positive?
+
+      [Vec.add(c, Vec.scale(f["n"], h)), Vec.sqrt(q)]
+    end
   end
 
   module Bezier
@@ -358,6 +370,13 @@ module Oracle
       depth = depth.to_r
       centred ? [depth / 2 - d, d + depth / 2] : [depth - d, d]
     end
+
+    # [MATH-15.3] offsets t_k = k·D of a series of section planes through a model spanning
+    # lo ..= hi along the normal, in step with the plane at 0 (exact: whole k with lo ≤ kD ≤ hi)
+    def series_offsets(lo, hi, depth)
+      lo, hi, depth = [lo, hi, depth].map(&:to_r)
+      ((lo / depth).ceil..(hi / depth).floor).map { |k| k * depth }
+    end
   end
 end
 
@@ -507,6 +526,15 @@ module Oracle
       y = Vec.dot(a, Vec.cross(v0, v1))
       x = Vec.dot(v0, v1)
       Math.atan2(y.to_f, x.to_f) * 180 / Math::PI
+    end
+
+    # [MATH-3.4] scale factor of a transform-gizmo arrow of length g dragged Δt along its axis:
+    # k = max((g + Δt) / g, 0.01); nil unless g > 0
+    def scale_factor(size, distance)
+      g = Vec.big(size)
+      return nil unless g.positive?
+
+      [(g + Vec.big(distance)) / g, BigDecimal("0.01")].max
     end
   end
 

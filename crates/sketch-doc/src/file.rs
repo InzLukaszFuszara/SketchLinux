@@ -27,7 +27,7 @@ use crate::model::DocumentState;
 use crate::polymesh::PolyMesh;
 
 /// The format version written by this build.
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 /// Largest uncompressed entry accepted (guards against zip bombs).
 const MAX_ENTRY: u64 = 2 * 1024 * 1024 * 1024;
@@ -224,7 +224,7 @@ type Migration = fn(&mut DocumentFile) -> Result<(), FileError>;
 
 /// Migrations, indexed by the version they upgrade from. Every format change appends a step
 /// here and a golden file to `features/reference/files/` (`v<version>-*.skl`).
-const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3];
+const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3, v3_to_v4];
 
 /// Version 1 adds the scale of 100 % (ROADMAP §3.1): old files get 100 of their unit (the one
 /// the document shows, after the active timeline), for the document default and every plane.
@@ -270,6 +270,22 @@ fn v1_to_v2(file: &mut DocumentFile) -> Result<(), FileError> {
 fn v2_to_v3(file: &mut DocumentFile) -> Result<(), FileError> {
     for plane in file.base.planes.values_mut() {
         plane.size = None;
+    }
+    Ok(())
+}
+
+/// Version 4 records with each section plane the full turn (angles) and size of the plane it
+/// was made on and the section depth. Section planes of older files get the turn of their
+/// vector `[MATH-2.2]`, no size (sized to the model) and the file's section depth; added in the
+/// timeline, they get the same when the timeline is replayed. The version is raised so that
+/// older builds refuse files with series of section planes instead of dropping them.
+fn v3_to_v4(file: &mut DocumentFile) -> Result<(), FileError> {
+    let depth = file.base.section.depth;
+    for plane in file.base.section_planes.values_mut() {
+        plane.angles = crate::Plane::angles_of_pov(plane.pov)
+            .map_err(|e| FileError::Damaged(format!("section plane {:?}: {e}", plane.name)))?;
+        plane.size = None;
+        plane.depth = depth;
     }
     Ok(())
 }
@@ -332,6 +348,17 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, FileError> {
         step(&mut file)?;
     }
     check_scales(&file)?;
+    // A version 4 file whose section plane lacks its turn or depth is damaged.
+    if file
+        .base
+        .section_planes
+        .values()
+        .any(|p| !(p.angles.is_finite() && p.depth > 0.0 && p.depth.is_finite()))
+    {
+        return Err(FileError::Damaged(
+            "a section plane without its angles or depth".into(),
+        ));
+    }
     if !file.base.planes.contains_key(&file.base.active_plane) {
         return Err(FileError::Damaged("no active plane".into()));
     }

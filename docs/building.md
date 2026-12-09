@@ -84,8 +84,10 @@ selection elements that vanished.
   (mm, `"2 cm"` or `"50 %"`), `profile` (`smoothstep`, `cosine`, `gaussian`, `linear`,
   `constant`) and `radii` (ellipsoid factors along the active plane's `U`, `W`, `N`; `pov` is
   refused: the falloff turns with the plane); unset values keep their current setting.
-  `selection.soft` returns the settings, with the plane's `angles` and axes `u`, `w`, `n`, or
-  `null`;
+  `selection.soft` returns the settings, with the plane's `angles` and axes `u`, `w`, `n`
+  and the drawn `rings` (inner, outer: `{centre, radius}`, through the centre, or while a
+  section is shown where the falloff cuts the active plane, `[MATH-8.3]`; `null` where the
+  plane misses it), or `null`;
   `selection.soft_weights` (`all`) returns `[{element, weight}]` for the vertices of the
   selection's bodies (every body when nothing is selected or with `all: true`).
   `view.set_style` takes `heat_map` to show or hide the heat map and the radius rings
@@ -97,7 +99,11 @@ selection elements that vanished.
   `normal`, `range`) and `preview`
 - **Section planes** (ROADMAP §7 M3.8): `section_plane.add` (`name`, `origin` as a point or
   text, `pov`; defaults from the active plane) adds one and makes it active, returning `id`,
-  `name`, `origin`, `pov`, `scale`, `normal`, `active`; `section_plane.list`,
+  `name`, `origin`, `pov`, `scale`, `normal`, `active` and what it was made with: `angles`
+  (the full turn of the plane it lay on), `size` (that plane's, or `null`) and `depth` (the
+  section depth); `section_plane.series` (`depth`, mm or text, default the section's; `name`)
+  adds section planes through the whole model in one step, parallel to the active plane and
+  `depth` apart (`[MATH-15.3]`, at most 1000) and returns them; `section_plane.list`,
   `section_plane.edit` (`plane`, `origin`, `pov`), `section_plane.set_active` (`plane` or
   `null`), `section_plane.remove`; `section_plane.outline` (`plane`, default the active one)
   returns polylines with `points`, `plane_points` (U, W in mm), `closed` and `length`;
@@ -120,7 +126,13 @@ selection elements that vanished.
   Measurements box would hold for the tool), `elements` (default: the selection), `copy`,
   `frame` (default: the tool frame), `at_ms` (steps of a drag within 500 ms merge into one undo
   step) and `preview` (sets the see-through preview without changing the model). Each returns
-  `copies` (new object ids), `selection` and `revision`
+  `copies` (new object ids), `selection` and `revision`.
+  `transform.gizmo` (`tool`, default `move`) returns the transform gizmo of the selection:
+  `origin` (the middle of the selection), the tool frame's axes `u`, `w`, `n` and its `size`,
+  or `null` with nothing selected. `transform.drag_gizmo` (`tool`, `handle` — `u`, `w`, `n` for
+  the arrows, `tilt_u`, `tilt_w`, `turn_n` for the rings —, `path` of pointer positions,
+  `viewport`, `copy`, `elements`) drags it as the window does and returns the transform result
+  with the `kind` it made and the `gizmo` afterwards
 - **View**: `view.section_style`,
   `view.section_outline`, `view.set_style` (`theme`, `horizon`, `reduced_motion`),
   `view.set_tool`, `view.pick` (GPU picking: `kind`, `element`, `object`, `point` or `null`),

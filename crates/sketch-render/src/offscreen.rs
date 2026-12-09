@@ -59,6 +59,8 @@ const SELECTED: [f32; 4] = [0.21, 0.52, 0.89, 1.0];
 const SECTION_BAND_FILL: [f32; 4] = [0.96, 0.55, 0.10, 0.07];
 /// Edges of the section slab's band.
 const SECTION_BAND_EDGE: [f32; 4] = [0.93, 0.45, 0.05, 0.9];
+/// The gizmo handle under the pointer: amber, apart from the red, green and blue axes.
+const GIZMO_HOVER: [f32; 4] = [1.0, 0.76, 0.03, 1.0];
 const HOVERED: [f32; 4] = [0.38, 0.63, 0.96, 0.85];
 
 /// An RGBA8 image, rows top to bottom.
@@ -960,12 +962,25 @@ impl OffscreenRenderer {
         if scene.gizmo
             && let Some(frame) = scene.gizmo_frame.or(scene.plane)
         {
-            use sketch_core::construction::{GizmoHandle, gizmo_shapes, gizmo_size};
-            for (handle, line) in gizmo_shapes(&frame, gizmo_size(camera.distance)) {
-                let colour = match handle {
-                    GizmoHandle::U | GizmoHandle::TiltU => [0.88, 0.11, 0.14, 1.0],
-                    GizmoHandle::W | GizmoHandle::TiltW => [0.15, 0.64, 0.41, 1.0],
-                    GizmoHandle::N => [0.21, 0.52, 0.89, 1.0],
+            use sketch_core::construction::{
+                GizmoHandle, gizmo_shapes, gizmo_size, transform_gizmo_shapes,
+            };
+            let size = gizmo_size(camera.distance);
+            let shapes = if scene.gizmo_turn {
+                transform_gizmo_shapes(&frame, size)
+            } else {
+                gizmo_shapes(&frame, size)
+            };
+            for (handle, line) in shapes {
+                let hovered = scene.gizmo_hover == Some(handle);
+                let colour = if hovered {
+                    GIZMO_HOVER
+                } else {
+                    match handle {
+                        GizmoHandle::U | GizmoHandle::TiltU => [0.88, 0.11, 0.14, 1.0],
+                        GizmoHandle::W | GizmoHandle::TiltW => [0.15, 0.64, 0.41, 1.0],
+                        GizmoHandle::N | GizmoHandle::TurnN => [0.21, 0.52, 0.89, 1.0],
+                    }
                 };
                 let seg: Vec<DVec3> = line.windows(2).flat_map(|w| [w[0], w[1]]).collect();
                 // The slab's gizmo usually sits inside the model: draw it on top.
@@ -1112,7 +1127,11 @@ impl OffscreenRenderer {
                     [r, g, bl, 0.45],
                 );
             }
-            let ring = |r: f64| sketch_core::soft_ring(&soft.frame, soft.axes, r, 96);
+            let ring = |r: f64| match soft.section {
+                Some(p) => sketch_core::soft_ring_in_plane(&soft.frame, soft.axes, r, p, 96)
+                    .unwrap_or_default(),
+                None => sketch_core::soft_ring(&soft.frame, soft.axes, r, 96),
+            };
             let solid: Vec<DVec3> = ring(soft.radii[0])
                 .windows(2)
                 .flat_map(|w| [w[0], w[1]])

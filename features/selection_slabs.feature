@@ -28,6 +28,23 @@ Feature: Section slabs in the universal selection
     And I select points with a box over the whole view
     Then the selected points should not all lie in the slab
 
+  Scenario: Switching the scope keeps the selection, and Invert then reaches everywhere
+    Given the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
+    When I choose the selection scope "in section"
+    And I select all points the scope reaches
+    Then no point outside the slab should be selected
+    When I choose the selection scope "free"
+    Then no point outside the slab should be selected
+    When I invert the selection
+    Then exactly the points outside the slab should be selected
+
+  Scenario: In the section scope Invert flips only what lies in the slab
+    Given all points of the cylinder are selected
+    And the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
+    When I choose the selection scope "in section"
+    And I invert the selection
+    Then exactly the points outside the slab should be selected
+
   Scenario: Selecting points in a slab of given depth
     When I place the sketch plane at height 50 mm with vector 0 % X, 0 % Y, 0 % Z and a section slab of depth 4 mm
     And I select all points in the slab

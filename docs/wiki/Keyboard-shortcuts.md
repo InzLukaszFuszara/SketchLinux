@@ -19,7 +19,7 @@ This page lists them for version 0.3. *Ctrl* is the Control key.
 |---|---|
 | Ctrl+Z | Undo |
 | Ctrl+Shift+Z | Redo |
-| Delete | Delete the selection |
+| Delete | Delete the selected vertices, edges, faces and objects |
 
 ## Selection
 

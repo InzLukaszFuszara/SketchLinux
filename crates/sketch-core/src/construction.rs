@@ -251,10 +251,12 @@ pub enum GizmoHandle {
     TiltU,
     /// The ring about `w`: tilts the plane about its W axis.
     TiltW,
+    /// The ring about `n` of the transform gizmo (Modify tab): turns the selection about N.
+    TurnN,
 }
 
 impl GizmoHandle {
-    /// Parses a script name (`u`, `w`, `n`, `tilt_u`, `tilt_w`).
+    /// Parses a script name (`u`, `w`, `n`, `tilt_u`, `tilt_w`, `turn_n`).
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s.trim().to_ascii_lowercase().as_str() {
             "u" => Self::U,
@@ -262,6 +264,7 @@ impl GizmoHandle {
             "n" => Self::N,
             "tilt_u" | "ring_u" => Self::TiltU,
             "tilt_w" | "ring_w" => Self::TiltW,
+            "turn_n" | "ring_n" => Self::TurnN,
             _ => return None,
         })
     }
@@ -279,7 +282,22 @@ impl GizmoHandle {
             Self::N => "Move origin along the normal",
             Self::TiltU => "Tilt about U",
             Self::TiltW => "Tilt about W",
+            Self::TurnN => "Turn about the normal",
         }
+    }
+
+    /// The frame axis of the handle (its arrow, or the axis its ring turns about).
+    pub fn axis(self, frame: &crate::Frame) -> DVec3 {
+        match self {
+            Self::U | Self::TiltU => frame.u,
+            Self::W | Self::TiltW => frame.w,
+            Self::N | Self::TurnN => frame.n,
+        }
+    }
+
+    /// Whether the handle is a ring (it turns) rather than an arrow (it moves).
+    pub fn is_ring(self) -> bool {
+        matches!(self, Self::TiltU | Self::TiltW | Self::TurnN)
     }
 }
 
@@ -307,6 +325,47 @@ pub fn gizmo_shapes(frame: &crate::Frame, size: f64) -> Vec<(GizmoHandle, Vec<DV
         (GizmoHandle::TiltU, ring(frame.w, frame.n)),
         (GizmoHandle::TiltW, ring(frame.n, frame.u)),
     ]
+}
+
+/// The transform gizmo of the Modify tab: the plane gizmo's arrows and rings, and a ring about
+/// `N` of the same radius.
+pub fn transform_gizmo_shapes(frame: &crate::Frame, size: f64) -> Vec<(GizmoHandle, Vec<DVec3>)> {
+    let mut shapes = gizmo_shapes(frame, size);
+    let o = frame.origin;
+    shapes.push((
+        GizmoHandle::TurnN,
+        (0..=48)
+            .map(|k| {
+                let t = std::f64::consts::TAU * f64::from(k) / 48.0;
+                o + (frame.u * t.cos() + frame.w * t.sin()) * size * 0.7
+            })
+            .collect(),
+    ));
+    shapes
+}
+
+/// How far an arrow drag from the `press` ray to the `now` ray goes along the handle's axis:
+/// `t(now) − t(press)` (`[MATH-3.2]`).
+pub fn arrow_distance(
+    frame: &crate::Frame,
+    handle: GizmoHandle,
+    press: Ray,
+    now: Ray,
+) -> Option<f64> {
+    let axis = handle.axis(frame);
+    let t0 = axis_parameter(frame.origin, axis, press)?;
+    let t1 = axis_parameter(frame.origin, axis, now)?;
+    Some(t1 - t0)
+}
+
+/// The factor an arrow of the transform gizmo scales by when dragged `distance` along its axis:
+/// the arrow's tip follows the pointer, `k = max((g + Δt) / g, 0.01)` for an arrow of length
+/// `g` — `[MATH-3.4]`. `None` for a length that is not positive and finite.
+pub fn arrow_scale_factor(size: f64, distance: f64) -> Option<f64> {
+    if !(size.is_finite() && size > 0.0 && distance.is_finite()) {
+        return None;
+    }
+    Some(((size + distance) / size).max(0.01))
 }
 
 /// The gizmo handle within `tolerance` pixels of `(px, py)`, nearest first, using `project`
@@ -357,21 +416,14 @@ pub fn gizmo_drag(
     press: Ray,
     now: Ray,
 ) -> Option<GizmoChange> {
-    let axis = match handle {
-        GizmoHandle::U | GizmoHandle::TiltU => frame.u,
-        GizmoHandle::W | GizmoHandle::TiltW => frame.w,
-        GizmoHandle::N => frame.n,
-    };
-    match handle {
-        GizmoHandle::U | GizmoHandle::W | GizmoHandle::N => {
-            let t0 = axis_parameter(frame.origin, axis, press)?;
-            let t1 = axis_parameter(frame.origin, axis, now)?;
-            Some(GizmoChange::Origin(frame.origin + axis * (t1 - t0)))
-        }
-        GizmoHandle::TiltU | GizmoHandle::TiltW => {
-            let angle = ring_angle(frame.origin, axis, press, now)?;
-            Some(GizmoChange::Normal(tilt_normal(frame.n, axis, angle)))
-        }
+    let axis = handle.axis(frame);
+    if handle.is_ring() {
+        let angle = ring_angle(frame.origin, axis, press, now)?;
+        Some(GizmoChange::Normal(tilt_normal(frame.n, axis, angle)))
+    } else {
+        Some(GizmoChange::Origin(
+            frame.origin + axis * arrow_distance(frame, handle, press, now)?,
+        ))
     }
 }
 

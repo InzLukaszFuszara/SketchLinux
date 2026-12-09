@@ -1,14 +1,14 @@
 # The `.skl` file format
 
 SketchLinux documents are `.skl` files with the media type `application/x-sketchlinux`. A
-`.skl` file is a zip archive. This page describes **format version 3**, which SketchLinux 0.3.1
-writes (version 2 was written by its development builds, version 1 was written by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
+`.skl` file is a zip archive. This page describes **format version 4**, which SketchLinux 0.3.1
+writes (versions 2 and 3 were written by its development builds, version 1 was written by SketchLinux 0.3.0, version 0 by SketchLinux 0.2). The code is in `crates/sketch-doc/src/file.rs`.
 
 ## Contents
 
 | Entry | Compression | What it holds |
 |---|---|---|
-| `manifest.ron` | deflate | `Manifest(format_version: 3, generator: "SketchLinux 0.3.1")` |
+| `manifest.ron` | deflate | `Manifest(format_version: 4, generator: "SketchLinux 0.3.1")` |
 | `document.ron` | deflate | the base state, the timeline and the document settings |
 | `meshes/<hash>.cbor` | deflate | one polygon mesh in CBOR, stored once per distinct content |
 | `thumbnail.png` | stored | optional preview |
@@ -36,7 +36,8 @@ DocumentFile(
             profile: Smoothstep, radii: (1.0, 1.0, 1.0))),   // along the active plane
         section_planes: {       // saved cuts; left out when there are none
             Id(120): SectionPlane(name: "Middle", origin: (0.0, 0.0, 50.0),
-                pov: (0.0, 0.0, 0.0), scale: 100.0),
+                pov: (0.0, 0.0, 0.0), scale: 100.0, angles: (0.0, 0.0, 0.0),
+                size: Some((800.0, 500.0)), depth: 16.0),
         },
         active_section_plane: Some(Id(120)),
     ),
@@ -49,6 +50,14 @@ DocumentFile(
 )
 ```
 
+- **Section planes record their plane** (version 4): every section plane stores `angles`,
+  the full turn of the plane it was made on (degrees about X, Y and Z, `[MATH-2.9]`; its normal
+  is the one of `pov`), that plane's `size` (left out: sized to the model) and `depth`, the
+  section depth when it was made (mm, positive). A version 4 file whose section plane lacks
+  `angles` or `depth` is *damaged*. In the timeline `add_section_plane` may carry `angles`,
+  `size` and `depth` (when `angles` is left out, as in older files, the turn of `pov` is used;
+  without `depth`, the section's depth), and `add_section_planes` adds a whole series of
+  section planes, stored as they are, in one feature (ROADMAP §3.15, `[MATH-15.3]`).
 - **Section** (version 3): `section` keeps the display `mode`, the slab's `depth` and
   `isolate`. The slab is always centred on the active plane, so the reference plane a section
   had of its own in older versions (`height`, `origin`, `pov`, `placement`) is no longer
@@ -150,11 +159,12 @@ coordinates must be finite. A mesh that fails a check makes the file *damaged*.
   | 0 → 1 | Adds the scale of 100 %: the document default and every plane get 100 of the unit the document shows (e.g. `1000.0` mm for a document in cm). |
   | 1 → 2 | Turns planes by angles: each plane of the base state gets the angles of the frame its `pov` gave (ROADMAP `[MATH-2.2]`), so it lies exactly where it did. |
   | 2 → 3 | Adds the plane size: every plane is sized to the model (`size` left out), so it is drawn as before. The section's own reference plane and the soft selection's `pov` are dropped: both follow the active plane. |
+  | 3 → 4 | Section planes record their plane: each section plane of the base state gets the angles of the frame its `pov` gives (`[MATH-2.2]`), no size and the file's section depth. Section planes added by the timeline get the same when it is replayed. |
 
 - `sketchlinux --migrate in.skl [out.skl]` rewrites a file in the current version. Scripts can
   do the same with `SketchLinux.migrate`. Without `out.skl` the file is replaced in place.
 - `features/reference/files/` keeps a reference file for every version (`v0-table.skl`,
-  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
+  `v1-roof.skl`, `v2-wall.skl`, `v3-panel.skl`, `v3-cut.skl`, `v4-slices.skl`, written by `scripts/make-reference-files.rb`, which never rewrites an
   existing one), plus `future.skl`
   with `format_version: 99`. `features/files.feature` opens each of them in CI, so a change
   that breaks an older file fails the build.

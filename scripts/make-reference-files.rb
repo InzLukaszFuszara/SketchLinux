@@ -44,6 +44,25 @@ REFERENCE_FILES = {
     panel = doc.planes.add(name: "Panel", origin: [0, 0, 500])
     panel.activate
     panel.size = [1200, 800]
+  end,
+  # Format 3 with a section plane on a 45° vector, added in the timeline with a 50 mm section
+  # (a version 3 build wrote it; version 4 gives it the angles of its vector and that depth).
+  "v3-cut.skl" => lambda do |doc|
+    doc.add_box(size: [600, 400, 300], name: "Crate")
+    doc.view.section_mode = "cut"
+    doc.view.slab.depth = 50
+    doc.add_section_plane(name: "Lid cut", origin: [0, 0, 250], pov: [0, 100, 0])
+  end,
+  # Format 4 records with each section plane its plane's angles and size and the depth: a
+  # series of five vertical cuts 100 mm apart through a crate, on a plane 800 × 500 mm.
+  "v4-slices.skl" => lambda do |doc|
+    doc.add_box(size: [600, 400, 300], name: "Crate")
+    plane = doc.active_plane
+    plane.origin = [300, 200, 150]
+    plane.angles = [90, 0, 0]
+    plane.size = [800, 500]
+    doc.view.slab.depth = 100
+    doc.slice_into_section_planes(name: "Slice")
   end
 }.freeze
 
