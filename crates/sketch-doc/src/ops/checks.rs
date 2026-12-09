@@ -715,6 +715,33 @@ fn planes_check_their_inputs() {
     .apply(&mut st)
     .unwrap();
     assert_eq!(st.planes[&Id(10)].scale, 250.0);
+    let size = |s| Operation::SetPlaneSize {
+        plane: Id(10),
+        size: s,
+    };
+    for bad in [
+        DVec2::new(0.0, 1.0),
+        DVec2::new(1.0, -1.0),
+        DVec2::new(f64::NAN, 1.0),
+    ] {
+        assert_eq!(size(Some(bad)).apply(&mut st), Err(DocError::PlaneSize));
+    }
+    size(Some(DVec2::new(300.0, 200.0))).apply(&mut st).unwrap();
+    assert_eq!(st.planes[&Id(10)].size, Some(DVec2::new(300.0, 200.0)));
+    assert_eq!(
+        size(None).merge_after(&size(Some(DVec2::ONE))),
+        Some(size(None))
+    );
+    size(None).apply(&mut st).unwrap();
+    assert_eq!(st.planes[&Id(10)].size, None);
+    assert_eq!(
+        Operation::SetPlaneSize {
+            plane: Id(99),
+            size: None
+        }
+        .apply(&mut st),
+        Err(DocError::NoSuchElement)
+    );
     Operation::SetDefaultScale { scale: 40.0 }
         .apply(&mut st)
         .unwrap();

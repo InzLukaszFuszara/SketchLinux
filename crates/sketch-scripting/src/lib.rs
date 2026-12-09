@@ -121,6 +121,7 @@ pub const PUBLIC_METHODS: &[&str] = &[
     "plane.set_active",
     "plane.set_origin",
     "plane.set_scale",
+    "plane.set_size",
     "plane.scale_presets",
     "plane.set_pov",
     "plane.set_angles",
@@ -1074,6 +1075,7 @@ impl Host {
             "angles": plane.angles.to_array(),
             "pov": [pov.x, pov.y, pov.z],
             "scale": plane.scale,
+            "size": plane.size.map(|s| s.to_array()),
             "vector": plane.vector().to_array(),
             "vector_length": plane.vector().length(),
             "normal": frame.n.to_array(),
@@ -1502,6 +1504,35 @@ impl Host {
                 let plane = self.plane_param(p)?;
                 let scale = self.scale_input(p)?;
                 self.edit(Operation::SetPlaneScale { plane, scale }, p)?;
+                Ok(self.plane_json(plane))
+            }
+            "plane.set_size" => {
+                // {"size": [width, height]} in mm, {"size": null} to size it to the model, or
+                // {"text": "2 m; 1 m"} (also "50 %; 50 %", "auto").
+                let plane = self.plane_param(p)?;
+                let size = match p.get("text").and_then(Value::as_str) {
+                    Some(text) => {
+                        let scale = self.st().planes.get(&plane).map_or(100.0, |pl| pl.scale);
+                        sketch_doc::Plane::parse_size(text, self.st().unit, scale)
+                            .map_err(|_| self.message_error(DocError::PlaneSize.message_id()))?
+                    }
+                    None => match p.get("size") {
+                        Some(Value::Null) => None,
+                        Some(v) => {
+                            let [w, h]: [f64; 2] =
+                                serde_json::from_value(v.clone()).map_err(|_| {
+                                    invalid_params("size: [width, height] in mm or null")
+                                })?;
+                            Some(glam::DVec2::new(w, h))
+                        }
+                        None => {
+                            return Err(invalid_params(
+                                "expected {\"size\": [w, h]}, {\"size\": null} or {\"text\": \"2 m; 1 m\"}",
+                            ));
+                        }
+                    },
+                };
+                self.edit(Operation::SetPlaneSize { plane, size }, p)?;
                 Ok(self.plane_json(plane))
             }
             "pov.parse" => {

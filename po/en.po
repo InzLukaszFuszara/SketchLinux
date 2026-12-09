@@ -2225,3 +2225,24 @@ msgstr "Open the component library: drag a part into the 3D view"
 
 msgid "Drag ready-made parts from the component library, or start on the empty floor plan"
 msgstr "Drag ready-made parts from the component library, or start on the empty floor plan"
+
+msgid "auto"
+msgstr "auto"
+
+msgid "Plane size"
+msgstr "Plane size"
+
+msgid "Width; height"
+msgstr "Width; height"
+
+msgid "Size"
+msgstr "Size"
+
+msgid "Change plane size"
+msgstr "Change plane size"
+
+msgid "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+msgstr "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+
+msgid "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"
+msgstr "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"

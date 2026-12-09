@@ -748,7 +748,10 @@ impl OffscreenRenderer {
         // The floor plan at height 0 lies on the floor grid; any other plane gets its own grid,
         // centred at its origin.
         let plane_frame = scene.plane.filter(|f| {
-            scene.plane_grid && (f.n.dot(DVec3::Z) < 1.0 - 1e-12 || f.origin.z.abs() > 1e-9)
+            scene.plane_grid
+                && (scene.plane_size.is_some()
+                    || f.n.dot(DVec3::Z) < 1.0 - 1e-12
+                    || f.origin.z.abs() > 1e-9)
         });
 
         // Opaque surfaces and woven edges come right after the grid.
@@ -835,9 +838,13 @@ impl OffscreenRenderer {
             add(&mut vertices, &mut draws, &seg, p.lines, 5.0, colour);
         }
         if let Some(frame) = plane_frame {
-            // Active sketch plane: translucent fill, its own grid in the plane frame and a border.
-            let extent = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
-            let corner = |a: f64, b: f64| frame.to_world(DVec3::new(a * extent, b * extent, 0.0));
+            // Active sketch plane: translucent fill, its own grid in the plane frame and a border,
+            // at the size the user gave it or sized to the model.
+            let auto = ((radius * 1.2 / spacing).ceil() * spacing).max(5.0 * spacing);
+            let (half_u, half_w) = scene
+                .plane_size
+                .map_or((auto, auto), |s| (s.x / 2.0, s.y / 2.0));
+            let corner = |a: f64, b: f64| frame.to_world(DVec3::new(a * half_u, b * half_w, 0.0));
             let fill = [
                 corner(-1.0, -1.0),
                 corner(1.0, -1.0),
@@ -854,18 +861,20 @@ impl OffscreenRenderer {
                 5.0,
                 [0.21, 0.52, 0.89, 0.07],
             );
+            // Grid lines through the origin and every `step` from it, at most 200 to a side.
+            let step = spacing.max(half_u.max(half_w) / 100.0);
             let mut lines = Vec::new();
-            let mut v = -extent;
-            while v <= extent + 1e-9 {
-                lines.extend([
-                    frame.to_world(DVec3::new(v, -extent, 0.0)),
-                    frame.to_world(DVec3::new(v, extent, 0.0)),
-                ]);
-                lines.extend([
-                    frame.to_world(DVec3::new(-extent, v, 0.0)),
-                    frame.to_world(DVec3::new(extent, v, 0.0)),
-                ]);
-                v += spacing;
+            for (half, across, along) in [(half_u, half_w, true), (half_w, half_u, false)] {
+                let k = (half / step + 1e-9).floor() as i64;
+                for i in -k..=k {
+                    let v = i as f64 * step;
+                    let (a, b) = if along {
+                        (DVec3::new(v, -across, 0.0), DVec3::new(v, across, 0.0))
+                    } else {
+                        (DVec3::new(-across, v, 0.0), DVec3::new(across, v, 0.0))
+                    };
+                    lines.extend([frame.to_world(a), frame.to_world(b)]);
+                }
             }
             add(
                 &mut vertices,

@@ -84,7 +84,9 @@ przecinkiem dziesiętnym, np. `2,5 cm`.
   położenie jej początku w procentach skali **100 % =** (przy 100 % = 100 mm `0; 0; 100` to
   punkt 100 mm nad początkiem układu), a pola **X °**, **Y °**, **Z °** obracają ją wokół
   osi świata (najpierw X, potem Y, potem Z). Kąty `0; 0; 0` to plan podłogi, `90; 0; 0` to
-  płaszczyzna przednia. Więcej: [[Sketch planes]].
+  płaszczyzna przednia. Pole **Rozmiar** w grupie **Rozmiar** ustala szerokość (wzdłuż U)
+  i wysokość (wzdłuż W) aktywnej płaszczyzny, np. `2 m; 1 m` albo `50 %; 50 %`; puste pole
+  albo `auto` dopasowuje ją do modelu. Więcej: [[Sketch planes]].
 - Karta **Przekrój** przecina model warstwą. Ctrl+M zmienia tryb (Wyłączony, Podświetlenie,
   Prześwietlenie, Cięcie, Warstwa). **Zaznacz w warstwie** (Shift+S) dodaje to, co leży w
   środku, a `[` i `]` przesuwają warstwę przez model.

@@ -27,7 +27,7 @@ use crate::model::DocumentState;
 use crate::polymesh::PolyMesh;
 
 /// The format version written by this build.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 /// Largest uncompressed entry accepted (guards against zip bombs).
 const MAX_ENTRY: u64 = 2 * 1024 * 1024 * 1024;
@@ -224,7 +224,7 @@ type Migration = fn(&mut DocumentFile) -> Result<(), FileError>;
 
 /// Migrations, indexed by the version they upgrade from. Every format change appends a step
 /// here and a golden file to `features/reference/files/` (`v<version>-*.skl`).
-const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2];
+const MIGRATIONS: &[Migration] = &[v0_to_v1, v1_to_v2, v2_to_v3];
 
 /// Version 1 adds the scale of 100 % (ROADMAP §3.1): old files get 100 of their unit (the one
 /// the document shows, after the active timeline), for the document default and every plane.
@@ -256,6 +256,16 @@ fn v1_to_v2(file: &mut DocumentFile) -> Result<(), FileError> {
             plane.angles = crate::Plane::angles_of_pov(pov)
                 .map_err(|e| FileError::Damaged(format!("plane {:?}: {e}", plane.name)))?;
         }
+    }
+    Ok(())
+}
+
+/// Version 3 lets a plane have a drawn size (width × height, ROADMAP §5.3 *Plane tab*). Planes
+/// of older files keep being sized to the model (`size: None`), so nothing changes; the
+/// version is raised so that older builds refuse files with sizes instead of dropping them.
+fn v2_to_v3(file: &mut DocumentFile) -> Result<(), FileError> {
+    for plane in file.base.planes.values_mut() {
+        plane.size = None;
     }
     Ok(())
 }

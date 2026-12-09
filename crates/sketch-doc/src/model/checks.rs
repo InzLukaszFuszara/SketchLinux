@@ -259,3 +259,20 @@ fn soft_selection_validity_and_weight() {
     assert_eq!(back.radii, DVec3::ONE);
     assert_eq!(back.profile, Falloff::Smoothstep);
 }
+
+#[test]
+fn plane_sizes_are_read_in_any_unit_or_percent() {
+    let mm = |w: f64, h: f64| Ok(Some(DVec2::new(w, h)));
+    let read = |t: &str| Plane::parse_size(t, Unit::Millimetre, 200.0);
+    assert_eq!(read("2 m; 1 m"), mm(2000.0, 1000.0));
+    assert_eq!(read("300 × 150"), mm(300.0, 150.0));
+    assert_eq!(read("30 cm x 15 cm"), mm(300.0, 150.0));
+    // Percent of the plane's scale of 100 % (200 mm here); one length gives a square.
+    assert_eq!(read("50 %; 200 %"), mm(100.0, 400.0));
+    assert_eq!(read("1 m"), mm(1000.0, 1000.0));
+    // Empty or "auto": sized to the model.
+    assert_eq!(read(""), Ok(None));
+    assert_eq!(read(" Auto "), Ok(None));
+    assert!(read("big").is_err());
+    assert!(read("1; 2; 3").is_err());
+}

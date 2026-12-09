@@ -567,6 +567,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let _ = b.activate_action("win.delete-plane", None);
     });
     let origin_box = labelled_entry(&t("Origin"), &origin_entry);
+    // Size of the active plane: width; height in any unit or in percent of its scale.
+    let size_entry = gtk::Entry::builder()
+        .width_chars(14)
+        .css_classes(["ribbon-field"])
+        .placeholder_text(t("auto"))
+        .tooltip_text(t(
+            "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)",
+        ))
+        .build();
+    size_entry.update_property(&[gtk::accessible::Property::Label(&t("Plane size"))]);
+    let size_box = labelled_entry(&t("Width; height"), &size_entry);
     let planes_box = gtk::Box::builder().spacing(2).build();
     planes_box.append(&planes_drop);
     planes_box.append(&labelled_entry(&t("Name"), &plane_name_entry));
@@ -590,6 +601,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 &t("View"),
                 &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
             ),
+            group(&t("Size"), &[size_box.upcast_ref()]),
             group(
                 &t("Named planes"),
                 &[
@@ -1208,6 +1220,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let sync = {
         let vp = viewport.clone();
         let scale_entry = scale_entry.clone();
+        let size_entry = size_entry.clone();
         let angle_fields = angle_fields.clone();
         let (fields, tilt_label, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
@@ -1299,6 +1312,16 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
             scale_entry.set_text(&format_length(st.plane_scale, st.unit, 3, comma));
             scale_entry.remove_css_class("error");
+            if !size_entry.has_focus() {
+                size_entry.set_text(&plane.size.map_or(String::new(), |s| {
+                    format!(
+                        "{}; {}",
+                        format_length(s.x, st.unit, 2, comma),
+                        format_length(s.y, st.unit, 2, comma)
+                    )
+                }));
+            }
+            size_entry.remove_css_class("error");
             let pct = |v: f64| format!("{} %", format_number(v, 2, comma));
             let tilt_text = match plane.pov().tilt().ok() {
                 Some(t) if t.angle_deg.abs() < 1e-9 => tt("Horizontal (floor plan)"),
@@ -1637,6 +1660,30 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         save_plane.connect_clicked(move |_| f());
         let f = save_active_plane.clone();
         plane_name_entry.connect_activate(move |_| f());
+    }
+
+    // Size of the active plane: "2 m; 1 m", "50 %; 50 %", "1 m" (a square) or "auto".
+    {
+        let (vp, sync, show_error, tt) = (
+            viewport.clone(),
+            sync.clone(),
+            show_error.clone(),
+            tt.clone(),
+        );
+        size_entry.connect_activate(move |e| {
+            let result = vp.state.borrow_mut().set_plane_size_text(&e.text());
+            match result {
+                Ok(()) => {
+                    sync();
+                    vp.refresh();
+                    vp.notify_document();
+                }
+                Err(err) => {
+                    e.add_css_class("error");
+                    show_error(tt(err.message_id()));
+                }
+            }
+        });
     }
 
     // Scale of 100 %: "2 m", "3' 6\"", "100 % = 2 m" or "scale 2 m".

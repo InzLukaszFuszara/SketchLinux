@@ -1134,6 +1134,11 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
       plane-aligned grid (can be switched off); *look at plane* `[MATH-14.9]`; named planes
       (save the active plane, list them on the Plane tab and in the outliner, activate);
       scenarios in `plane_tools.feature`
+- [x] **Plane size**: the user sets the width (along U) × height (along W) of the active plane
+      on the Plane tab, in any unit or in % of its scale; the plane is drawn as a rectangle
+      with a grid centred on its origin, or sized to the model when no size is set; `.skl`
+      format version 3 with a migration (older planes are sized to the model); Ruby
+      `Plane#size=`; scenarios in `planes.feature`
 - [x] **Construction planes** `[MATH-2.4]`–`[MATH-2.8]`: three points, tangent, angle to edge,
       mid-plane, offset (length or percent) — each converted to a POV `[MATH-13.1]`, editable
       like any plane; timeline features that reference their inputs, follow them and are

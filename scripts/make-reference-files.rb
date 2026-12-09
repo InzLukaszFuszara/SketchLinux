@@ -37,6 +37,13 @@ REFERENCE_FILES = {
     doc.add_box(size: [2000, 2000, 2000], name: "Block")
     wall = doc.planes.add(name: "Wall", origin: [0, 0, 1000], angles: [90, 0, 30])
     wall.activate
+  end,
+  # Format 3 gives planes a size: a panel plane 0.5 m up, 1.2 m wide and 0.8 m high.
+  "v3-panel.skl" => lambda do |doc|
+    doc.add_box(size: [2000, 2000, 1000], name: "Cabinet")
+    panel = doc.planes.add(name: "Panel", origin: [0, 0, 500])
+    panel.activate
+    panel.size = [1200, 800]
   end
 }.freeze
 

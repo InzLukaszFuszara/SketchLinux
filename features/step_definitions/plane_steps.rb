@@ -193,3 +193,21 @@ Then("the metre presets should be labelled in the UI language") do
   labels = doc.pov_scale_presets.keys
   expect(labels).to eq(LOCALE == "pl" ? ["0,1 m", "1 m", "10 m", "100 m"] : ["0.1 m", "1 m", "10 m", "100 m"])
 end
+
+# Size of the active plane
+
+When("I set the size of the active plane to {string}") do |text|
+  @error = capture_api_error { doc.active_plane.size = text }
+end
+
+Given("the size of the active plane is {string}") do |text|
+  doc.active_plane.size = text
+end
+
+Then("the active plane should be {float} mm wide and {float} mm high") do |width, height|
+  expect(doc.active_plane.size).to be_close_to_vector([width, height], 1e-9)
+end
+
+Then("the active plane should be sized to the model") do
+  expect(doc.active_plane.size).to be_nil
+end

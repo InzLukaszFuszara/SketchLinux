@@ -42,7 +42,7 @@ Feature: Documents are saved as .skl files
     And the default scale of 100 % should be 1000 mm
     And the scale of 100 % of the active plane should be 1000 mm
     When I migrate the reference file "v0-table.skl" to a new file
-    Then the migrated file should be at format version 2
+    Then the migrated file should be at format version 3
     And the migrated file should open with the same state hash
 
   Scenario: The format version 1 reference file keeps its scales and its plane's place
@@ -59,3 +59,9 @@ Feature: Documents are saved as .skl files
     Then the active sketch plane should be "Wall" with its origin at (0, 0, 1000)
     And the active plane should be turned by 90° X, 0° Y, 30° Z
     And the plane axis u should be approximately (0.8660, 0.5, 0.0)
+    And the active plane should be sized to the model
+
+  Scenario: The format version 3 reference file keeps its plane's size
+    When I open the reference file "v3-panel.skl"
+    Then the active sketch plane should be "Panel" with its origin at (0, 0, 500)
+    And the active plane should be 1200.0 mm wide and 800.0 mm high

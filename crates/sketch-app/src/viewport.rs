@@ -333,6 +333,20 @@ impl ViewState {
             .map(|_| ())
     }
 
+    /// Sets the size of the active plane from typed text (`Plane::parse_size`): `2 m; 1 m`,
+    /// `50 %; 50 %`, one length for a square, or empty / `auto` to size it to the model.
+    pub fn set_plane_size_text(&mut self, text: &str) -> Result<(), DocError> {
+        let plane = self.doc.active_plane();
+        let size = sketch_doc::Plane::parse_size(text, self.unit, plane.scale)
+            .map_err(|_| DocError::PlaneSize)?;
+        if size == plane.size {
+            return Ok(());
+        }
+        let plane = self.doc.state().active_plane;
+        self.edit(Operation::SetPlaneSize { plane, size })
+            .map(|_| ())
+    }
+
     /// Applies what was typed for the plane: three percentages place its origin (of the scale
     /// of 100 %, which a fourth value sets first), `origin …` places it in lengths, `angles …`
     /// turns it, `100 % = …` sets the scale.
@@ -662,6 +676,12 @@ impl ViewState {
             scale: p.scale,
             angles: Some(p.angles),
         })?;
+        if p.size.is_some() {
+            self.edit(Operation::SetPlaneSize {
+                plane: id,
+                size: p.size,
+            })?;
+        }
         self.edit(Operation::SetActivePlane { plane: id })?;
         Ok(id)
     }
@@ -927,6 +947,7 @@ impl ViewState {
         scene.grid_spacing = self.unit.grid_spacing_mm();
         scene.plane = Some(self.doc.active_plane().frame());
         scene.plane_grid = self.plane_grid;
+        scene.plane_size = self.doc.active_plane().size;
         scene.gizmo = self.gizmo;
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
         scene.selected = &self.selected;

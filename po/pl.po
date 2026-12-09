@@ -2232,3 +2232,24 @@ msgstr "Otwórz bibliotekę komponentów: przeciągnij część do widoku 3D"
 
 msgid "Drag ready-made parts from the component library, or start on the empty floor plan"
 msgstr "Przeciągnij gotowe części z biblioteki komponentów albo zacznij na pustym rzucie"
+
+msgid "auto"
+msgstr "auto"
+
+msgid "Plane size"
+msgstr "Rozmiar płaszczyzny"
+
+msgid "Width; height"
+msgstr "Szerokość; wysokość"
+
+msgid "Size"
+msgstr "Rozmiar"
+
+msgid "Change plane size"
+msgstr "Zmiana rozmiaru płaszczyzny"
+
+msgid "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+msgstr "Rozmiar płaszczyzny to dwie dodatnie długości, np. 2 m; 1 m"
+
+msgid "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"
+msgstr "Rozmiar aktywnej płaszczyzny: szerokość; wysokość, np. 2 m; 1 m albo 50 %; 50 %; puste lub auto dopasowuje ją do modelu (Enter)"

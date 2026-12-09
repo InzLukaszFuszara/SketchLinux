@@ -2221,3 +2221,24 @@ msgstr ""
 
 msgid "Drag ready-made parts from the component library, or start on the empty floor plan"
 msgstr ""
+
+msgid "auto"
+msgstr ""
+
+msgid "Plane size"
+msgstr ""
+
+msgid "Width; height"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Change plane size"
+msgstr ""
+
+msgid "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+msgstr ""
+
+msgid "Size of the active plane: width; height, e.g. 2 m; 1 m or 50 %; 50 %; empty or auto sizes it to the model (Enter)"
+msgstr ""

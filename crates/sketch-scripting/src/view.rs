@@ -36,6 +36,8 @@ pub(crate) struct View {
     selected: Vec<Element>,
     /// The active sketch plane, drawn with its own grid.
     plane: Option<sketch_core::Frame>,
+    /// Drawn size of the active plane (`None`: sized to the model).
+    plane_size: Option<glam::DVec2>,
     plane_grid: bool,
     gizmo: bool,
     /// Soft selection of the document and the weighted points of the selection's bodies.
@@ -68,6 +70,7 @@ impl Default for View {
             section_plane: None,
             selected: Vec::new(),
             plane: None,
+            plane_size: None,
             plane_grid: true,
             gizmo: false,
             soft: None,
@@ -123,6 +126,7 @@ impl View {
             .and_then(|id| st.section_planes.get(&id))
             .cloned();
         self.plane = Some(doc.active_plane().frame());
+        self.plane_size = doc.active_plane().size;
         self.soft = doc.state().soft.clone();
         self.soft_points = if self.soft.is_some() {
             let items: Vec<_> = doc.selection.items().iter().copied().collect();
@@ -213,6 +217,7 @@ impl View {
         scene.dimmed = &self.dimmed;
         scene.revision = self.revision;
         scene.plane = self.plane;
+        scene.plane_size = self.plane_size;
         scene.plane_grid = self.plane_grid;
         scene.gizmo = self.gizmo;
         scene.see_through = sketch_render::SeeThroughOverlay {

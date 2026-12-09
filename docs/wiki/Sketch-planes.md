@@ -64,6 +64,17 @@ scale `s`.
 Every plane has its own scale. New planes get the document's default scale, which scripts
 set with `doc.pov_scale = "1 m"`.
 
+## The size of a plane
+
+A plane is drawn as a rectangle with a grid, centred on its origin. Type its width (along U)
+and height (along W) in the **Size** field of the Plane tab and press Enter: `2 m; 1 m`,
+`30 cm × 15 cm`, or percentages of the scale of 100 %, `50 %; 50 %`. One value makes a square.
+Leave the field empty, or type `auto`, and the plane is sized to the model again, as new
+planes are. Both lengths must be positive; otherwise SketchLinux says "The size of a plane
+must be two positive lengths, e.g. 2 m; 1 m". The size is one step of undo and is saved with
+the document. In scripts: `doc.active_plane.size = "2 m; 1 m"`, `= [2000, 1000]` (mm) or
+`= nil`.
+
 ## The origin and the gizmo
 
 ![The Plane tab with the gizmo, the plane list and the outliner](https://raw.githubusercontent.com/InzLukaszFuszara/SketchLinux/main/design/screenshots/m3-plane-gizmo-en.png)
@@ -160,4 +171,5 @@ missing". Moving or tilting a construction plane by hand turns it into an ordina
 ## Files
 
 Documents saved by SketchLinux 0.3 use file format version 1, which stores the scales. Files
-from version 0.2 open as before: they get a scale of 100 of their unit.
+from version 0.2 open as before: they get a scale of 100 of their unit. Format version 3 also
+stores the size of each plane; planes from older files are sized to the model.

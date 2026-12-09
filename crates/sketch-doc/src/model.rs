@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use sketch_core::{Falloff, Frame, Pov, Slab, SlabMode, Unit, default_scale, soft_distance};
 
@@ -247,6 +247,10 @@ pub struct Plane {
     /// Why a construction plane could not be recomputed (message id); it keeps its last place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub broken: Option<String>,
+    /// Width (along `U`) and height (along `W`) of the plane as drawn, in mm, centred on its
+    /// origin (format version 3); `None`: sized to the model, as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<DVec2>,
 }
 
 /// Reads the bare POV of a version 1 plane (RON writes no `Some(…)` around it).
@@ -276,6 +280,7 @@ impl Plane {
             scale: default_scale(Unit::default()),
             construction: None,
             broken: None,
+            size: None,
         }
     }
 
@@ -289,6 +294,7 @@ impl Plane {
             scale,
             construction: None,
             broken: None,
+            size: None,
         }
     }
 
@@ -320,6 +326,28 @@ impl Plane {
     /// 100 mm above the world origin when 100 % = 100 mm.
     pub fn origin_percent(&self) -> DVec3 {
         self.origin * (100.0 / self.scale)
+    }
+
+    /// Reads a typed plane size: `width; height` (or `width × height`, `width x height`),
+    /// each a length in any unit or a percentage of the plane's scale of 100 %; one length
+    /// gives a square; empty or `auto` sizes the plane to the model (`None`). Whether the
+    /// lengths are positive is checked when the size is set.
+    pub fn parse_size(
+        text: &str,
+        unit: Unit,
+        scale: f64,
+    ) -> Result<Option<DVec2>, sketch_core::units::UnitError> {
+        let text = text.trim();
+        if text.is_empty() || ["auto", "automatic"].contains(&text.to_lowercase().as_str()) {
+            return Ok(None);
+        }
+        let parts: Vec<&str> = text.split([';', '×', 'x', 'X']).map(str::trim).collect();
+        let one = |t: &str| sketch_core::units::parse_length_or_percent(t, unit, scale);
+        match parts.as_slice() {
+            [side] => one(side).map(|a| Some(DVec2::splat(a))),
+            [w, h] => Ok(Some(DVec2::new(one(w)?, one(h)?))),
+            _ => Err(sketch_core::units::UnitError::NotALength),
+        }
     }
 }
 

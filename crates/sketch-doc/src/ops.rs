@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use sketch_core::construction::ConstructionError;
 use sketch_core::toolframe::{self as tf, Axis, TransformError};
@@ -52,6 +52,8 @@ pub enum DocError {
     NotInContext,
     /// Physics tags or MuJoCo settings are invalid.
     Mjcf(crate::mjcf::MjcfError),
+    /// A plane's size is not two positive lengths.
+    PlaneSize,
 }
 
 impl From<crate::mjcf::MjcfError> for DocError {
@@ -86,6 +88,9 @@ impl DocError {
             DocError::CopyNeedsObjects => "Only whole objects can be copied",
             DocError::NotInContext => "Open the group or component that holds the element first",
             DocError::Mjcf(e) => e.message_id(),
+            DocError::PlaneSize => {
+                "The size of a plane must be two positive lengths, e.g. 2 m; 1 m"
+            }
         }
     }
 }
@@ -522,6 +527,14 @@ pub enum Operation {
         /// New scale (mm).
         scale: f64,
     },
+    /// Sets the drawn size of a plane: width along `U` and height along `W` (mm), or `None`
+    /// to size it to the model.
+    SetPlaneSize {
+        /// The plane.
+        plane: Id,
+        /// New size (mm).
+        size: Option<DVec2>,
+    },
     /// Sets the document's default scale of 100 % (for new planes and tool frames).
     SetDefaultScale {
         /// New scale (mm).
@@ -664,6 +677,7 @@ impl Operation {
             Operation::AddConstructionPlane { .. } => "Add construction plane",
             Operation::SetConstruction { .. } => "Edit construction plane",
             Operation::SetPlaneScale { .. } => "Change plane scale",
+            Operation::SetPlaneSize { .. } => "Change plane size",
             Operation::SetDefaultScale { .. } => "Change default scale",
             Operation::SetPlaneOrigin { .. } => "Move plane origin",
             Operation::SetActivePlane { .. } => "Activate plane",
@@ -723,6 +737,10 @@ impl Operation {
             (
                 Operation::SetPlaneScale { plane: p0, .. },
                 Operation::SetPlaneScale { plane: p1, .. },
+            ) if p0 == p1 => Some(self.clone()),
+            (
+                Operation::SetPlaneSize { plane: p0, .. },
+                Operation::SetPlaneSize { plane: p1, .. },
             ) if p0 == p1 => Some(self.clone()),
             (Operation::SetDefaultScale { .. }, Operation::SetDefaultScale { .. }) => {
                 Some(self.clone())
@@ -1296,6 +1314,15 @@ impl Operation {
                     .get_mut(plane)
                     .ok_or(DocError::NoSuchElement)?
                     .scale = *scale;
+            }
+            Operation::SetPlaneSize { plane, size } => {
+                if size.is_some_and(|s| !(s.is_finite() && s.x > 0.0 && s.y > 0.0)) {
+                    return Err(DocError::PlaneSize);
+                }
+                st.planes
+                    .get_mut(plane)
+                    .ok_or(DocError::NoSuchElement)?
+                    .size = *size;
             }
             Operation::SetDefaultScale { scale } => st.pov_scale = check_scale(*scale)?,
             Operation::SetPlaneOrigin { plane, origin } => {
