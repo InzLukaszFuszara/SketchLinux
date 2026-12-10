@@ -1,0 +1,516 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/modify_tab.feature",
+  "feature": "The Modify tab changes the selection as the BDD suite says",
+  "scenarios": [
+    {
+      "name": "The gizmo sits at the centre of the selection",
+      "location": "visual/features/modify_tab.feature:14",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: The gizmo sits at the centre of the selection\n    Translated from features/transform_gizmo.feature: The gizmo sits at the centre of the selection\n    Translated from features/section_transforms.feature: The transform gizmo sits in the middle of what lies in the section\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    Then the screen should show \"the box highlighted as selected, with the transform gizmo in its middle\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "expect",
+          "text": "the box highlighted as selected, with the transform gizmo in its middle",
+          "step": "the screen should show \"the box highlighted as selected, with the transform gizmo in its middle\""
+        }
+      ]
+    },
+    {
+      "name": "The tool buttons choose a tool",
+      "location": "visual/features/modify_tab.feature:22",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: The tool buttons choose a tool\n    Translated from features/accessibility.feature: The tool buttons of the Modify tab choose a tool without stopping the program\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Move button\"\n    Then the screen should show \"the Move button pressed and the gizmo with arrows\"\n    When I click \"the Scale button\"\n    Then the screen should show \"the Scale button pressed instead of Move, and the window still working\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Move button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            137,
+            114
+          ],
+          "step": "I click \"the Move button\""
+        },
+        {
+          "op": "expect",
+          "text": "the Move button pressed and the gizmo with arrows",
+          "step": "the screen should show \"the Move button pressed and the gizmo with arrows\""
+        },
+        {
+          "op": "click",
+          "target": "the Scale button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            207,
+            114
+          ],
+          "step": "I click \"the Scale button\""
+        },
+        {
+          "op": "expect",
+          "text": "the Scale button pressed instead of Move, and the window still working",
+          "step": "the screen should show \"the Scale button pressed instead of Move, and the window still working\""
+        }
+      ]
+    },
+    {
+      "name": "A typed distance moves the box along N",
+      "location": "visual/features/modify_tab.feature:32",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: A typed distance moves the box along N\n    Translated from features/transform_tools.feature: Values typed in the Measurements box for each tool\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Move button\"\n    And I type \"0; 0; 10 mm\" into \"the Measurements box\"\n    Then the screen should show \"the box moved straight up by 10 mm, still one box with 8 vertices\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Move button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            137,
+            114
+          ],
+          "step": "I click \"the Move button\""
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"0; 0; 10 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "0; 0; 10 mm",
+          "step": "I type \"0; 0; 10 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"0; 0; 10 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the box moved straight up by 10 mm, still one box with 8 vertices",
+          "step": "the screen should show \"the box moved straight up by 10 mm, still one box with 8 vertices\""
+        }
+      ]
+    },
+    {
+      "name": "Moving a copy keeps the original",
+      "location": "visual/features/modify_tab.feature:41",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: Moving a copy keeps the original\n    Translated from features/transform_tools.feature: Moving a copy keeps the original\n    Translated from features/transform_gizmo.feature: Moving a copy with the gizmo keeps the original\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Copy button\"\n    And I click \"the Move button\"\n    And I type \"0; 0; 30 mm\" into \"the Measurements box\"\n    Then the screen should show \"two boxes: the original where it was and a copy 30 mm above it\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Copy button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            487,
+            114
+          ],
+          "step": "I click \"the Copy button\""
+        },
+        {
+          "op": "click",
+          "target": "the Move button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            137,
+            114
+          ],
+          "step": "I click \"the Move button\""
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"0; 0; 30 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "0; 0; 30 mm",
+          "step": "I type \"0; 0; 30 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"0; 0; 30 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "two boxes: the original where it was and a copy 30 mm above it",
+          "step": "the screen should show \"two boxes: the original where it was and a copy 30 mm above it\""
+        }
+      ]
+    },
+    {
+      "name": "Mirroring across the plane of the tool frame",
+      "location": "visual/features/modify_tab.feature:52",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: Mirroring across the plane of the tool frame\n    Translated from features/transform_tools.feature: Mirroring without a copy\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Mirror button\"\n    Then the screen should show \"the box mirrored to the other side of the tool frame's mirror plane, still one box\"\n    When I click \"the Undo button\"\n    Then the screen should show \"the box back where it was\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Mirror button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            277,
+            114
+          ],
+          "step": "I click \"the Mirror button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box mirrored to the other side of the tool frame's mirror plane, still one box",
+          "step": "the screen should show \"the box mirrored to the other side of the tool frame's mirror plane, still one box\""
+        },
+        {
+          "op": "click",
+          "target": "the Undo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            103,
+            23
+          ],
+          "step": "I click \"the Undo button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box back where it was",
+          "step": "the screen should show \"the box back where it was\""
+        }
+      ]
+    },
+    {
+      "name": "An array of the box",
+      "location": "visual/features/modify_tab.feature:62",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: An array of the box\n    Translated from features/transform_tools.feature: A linear array along W\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Array button\"\n    Then the screen should show \"five boxes in a row, 100 mm apart, as the Array button says (5; 100 mm)\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Array button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            347,
+            114
+          ],
+          "step": "I click \"the Array button\""
+        },
+        {
+          "op": "expect",
+          "text": "five boxes in a row, 100 mm apart, as the Array button says (5; 100 mm)",
+          "step": "the screen should show \"five boxes in a row, 100 mm apart, as the Array button says (5; 100 mm)\""
+        }
+      ]
+    },
+    {
+      "name": "Deleting the selected box, and undoing it",
+      "location": "visual/features/modify_tab.feature:70",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: Deleting the selected box, and undoing it\n    Translated from features/delete_selection.feature: Objects and faces of other objects go in one undoable step\n    Translated from features/undo.feature: Undo names what it undid, and redo brings it back\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Delete button\"\n    Then the screen should show \"the box gone from the 3D view and Nothing selected\"\n    When I click \"the Undo button\"\n    Then the screen should show \"the box back\"\n    When I click \"the Redo button\"\n    Then the screen should show \"the box gone again\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Delete button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            557,
+            114
+          ],
+          "step": "I click \"the Delete button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box gone from the 3D view and Nothing selected",
+          "step": "the screen should show \"the box gone from the 3D view and Nothing selected\""
+        },
+        {
+          "op": "click",
+          "target": "the Undo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            103,
+            23
+          ],
+          "step": "I click \"the Undo button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box back",
+          "step": "the screen should show \"the box back\""
+        },
+        {
+          "op": "click",
+          "target": "the Redo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            143,
+            23
+          ],
+          "step": "I click \"the Redo button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box gone again",
+          "step": "the screen should show \"the box gone again\""
+        }
+      ]
+    },
+    {
+      "name": "Without the section there is nothing to cut out",
+      "location": "visual/features/modify_tab.feature:83",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: Without the section there is nothing to cut out\n    Translated from features/cut_out.feature: Without the section there is nothing to cut with\n    Translated from features/cut_out.feature: Cut is on the Modify tab\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected\n    When I click \"the Cut out button\"\n    Then the screen should show \"a message that there is nothing to cut with because the section is off, and the box unchanged with 8 vertices\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected"
+        },
+        {
+          "op": "click",
+          "target": "the Cut out button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            417,
+            114
+          ],
+          "step": "I click \"the Cut out button\""
+        },
+        {
+          "op": "expect",
+          "text": "a message that there is nothing to cut with because the section is off, and the box unchanged with 8 vertices",
+          "step": "the screen should show \"a message that there is nothing to cut with because the section is off, and the box unchanged with 8 vertices\""
+        }
+      ]
+    },
+    {
+      "name": "Cutting out the slab of the selected box",
+      "location": "visual/features/modify_tab.feature:92",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: Cutting out the slab of the selected box\n    Translated from features/cut_out.feature: Cutting a selected object closes both the rest and the slice\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected, with the section mode \"Cut\"\n    When I click \"the Cut out button\"\n    Then the screen should show \"the box cut into the rest and the slice inside the slab, both closed, and more vertices and faces than 8 and 6\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101",
+            "SKETCHLINUX_SECTION_MODE": "Cut"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected, with the section mode \"Cut\""
+        },
+        {
+          "op": "click",
+          "target": "the Cut out button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            417,
+            114
+          ],
+          "step": "I click \"the Cut out button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box cut into the rest and the slice inside the slab, both closed, and more vertices and faces than 8 and 6",
+          "step": "the screen should show \"the box cut into the rest and the slice inside the slab, both closed, and more vertices and faces than 8 and 6\""
+        }
+      ]
+    },
+    {
+      "name": "Moving in the section moves only the slice",
+      "location": "visual/features/modify_tab.feature:100",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Modify tab changes the selection as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/transform_tools.feature,\n  features/transform_gizmo.feature, features/tool_frame.feature, features/cut_out.feature,\n  features/delete_selection.feature, features/section_transforms.feature, features/undo.feature,\n  features/accessibility.feature): the same behaviour, clicked and typed in the window. Each\n  scenario starts with the box selected and names the BDD scenario it was translated from.\n\n  Where the box and its copies end up is seen (@visual); the inspector states the selection,\n  the counts of vertices, edges and faces, and every message (@text).\n\nScenario: Moving in the section moves only the slice\n    Translated from features/section_transforms.feature: Moving in the section cuts the slice out of the box and moves it\n\n    Given SketchLinux shows the sample \"box\" on the \"modify\" tab, selected, with the section mode \"Highlight\"\n    When I click \"the Move button\"\n    And I type \"0; 0; 30 mm\" into \"the Measurements box\"\n    Then the screen should show \"only the slice of the box inside the slab moved up, the rest of the box where it was\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "modify",
+            "SKETCHLINUX_SELECT": "101",
+            "SKETCHLINUX_SECTION_MODE": "Highlight"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"modify\" tab, selected, with the section mode \"Highlight\""
+        },
+        {
+          "op": "click",
+          "target": "the Move button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            137,
+            114
+          ],
+          "step": "I click \"the Move button\""
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"0; 0; 30 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "0; 0; 30 mm",
+          "step": "I type \"0; 0; 30 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"0; 0; 30 mm\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "only the slice of the box inside the slab moved up, the rest of the box where it was",
+          "step": "the screen should show \"only the slice of the box inside the slab moved up, the rest of the box where it was\""
+        }
+      ]
+    }
+  ]
+}

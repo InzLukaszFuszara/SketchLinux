@@ -313,6 +313,19 @@ Then("every toggle in the report should say whether it is on") do
   expect(others.map { |c| c["active"] }).to all(be_nil)
 end
 
+Then("every control of the ribbon should have its place inside the window") do
+  # The visual tests point at controls by these places (visual/targets.yml).
+  ribbon = @report["controls"].select { |c| c["bounds"] && c["bounds"][1].between?(90, 140) }
+  expect(ribbon.size).to be >= 5
+  ribbon.each do |c|
+    x, y, w, h = c["bounds"]
+    expect([x, y, w, h]).to all(be >= 0), describe_control(c)
+    expect(x + w).to be <= 1280
+    expect(y + h).to be <= 860
+    expect(w * h).to be > 0
+  end
+end
+
 Then("the texts of the report should include {string} and {string}") do |*texts|
   expect(@report["texts"]).to include(*texts)
 end

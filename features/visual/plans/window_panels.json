@@ -1,0 +1,228 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/window_panels.feature",
+  "feature": "The side panels, the header bar and the units behave as the BDD suite says",
+  "scenarios": [
+    {
+      "name": "Typed lengths are shown in the document's unit",
+      "location": "visual/features/window_panels.feature:13",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The side panels, the header bar and the units behave as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/accessibility.feature,\n  features/units.feature, features/undo.feature, features/component_library.feature,\n  features/timeline.feature, features/delete_selection.feature): the same behaviour, clicked in\n  the window. Each scenario names the BDD scenario it was translated from.\n\n  Panels, buttons and their texts are read as text (@text); a part placed from the library is\n  also seen (@visual @text).\n\nScenario: Typed lengths are shown in the document's unit\n    Translated from features/units.feature: Lengths are shown in the chosen unit and language\n    Translated from features/accessibility.feature: The position of the plane is shown in the document's unit\n\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab, in \"cm\"\n    When I type \"12\" into \"the X field of the Position group\"\n    Then the screen should show \"the X field showing 12 cm, and the lengths in the window in centimetres\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane",
+            "SKETCHLINUX_UNIT": "cm"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab, in \"cm\""
+        },
+        {
+          "op": "click",
+          "target": "the X field of the Position group",
+          "button": "left",
+          "count": 3,
+          "at": [
+            132,
+            122
+          ],
+          "step": "I type \"12\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "type",
+          "text": "12",
+          "step": "I type \"12\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"12\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "expect",
+          "text": "the X field showing 12 cm, and the lengths in the window in centimetres",
+          "step": "the screen should show \"the X field showing 12 cm, and the lengths in the window in centimetres\""
+        }
+      ]
+    },
+    {
+      "name": "Nothing to undo at the start",
+      "location": "visual/features/window_panels.feature:22",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The side panels, the header bar and the units behave as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/accessibility.feature,\n  features/units.feature, features/undo.feature, features/component_library.feature,\n  features/timeline.feature, features/delete_selection.feature): the same behaviour, clicked in\n  the window. Each scenario names the BDD scenario it was translated from.\n\n  Panels, buttons and their texts are read as text (@text); a part placed from the library is\n  also seen (@visual @text).\n\nScenario: Nothing to undo at the start\n    Translated from features/undo.feature: Nothing to undo\n\n    Given SketchLinux shows the sample \"box\" on the \"view\" tab\n    When I click \"the Undo button\"\n    Then the screen should show \"the box unchanged with 8 vertices, 12 edges and 12 faces, and no error message\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "view"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"view\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Undo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            103,
+            23
+          ],
+          "step": "I click \"the Undo button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box unchanged with 8 vertices, 12 edges and 12 faces, and no error message",
+          "step": "the screen should show \"the box unchanged with 8 vertices, 12 edges and 12 faces, and no error message\""
+        }
+      ]
+    },
+    {
+      "name": "The outliner, the history and the library panels",
+      "location": "visual/features/window_panels.feature:30",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The side panels, the header bar and the units behave as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/accessibility.feature,\n  features/units.feature, features/undo.feature, features/component_library.feature,\n  features/timeline.feature, features/delete_selection.feature): the same behaviour, clicked in\n  the window. Each scenario names the BDD scenario it was translated from.\n\n  Panels, buttons and their texts are read as text (@text); a part placed from the library is\n  also seen (@visual @text).\n\nScenario: The outliner, the history and the library panels\n    Translated from features/accessibility.feature: The outliner, the selection history, the library and the timeline are accessible\n\n    Given SketchLinux shows the sample \"box\" on the \"view\" tab\n    When I click \"the Outliner panel tab\"\n    Then the screen should show \"the Outliner listing the object Box\"\n    When I click \"the History panel tab\"\n    Then the screen should show \"the History panel, with no selection step yet\"\n    When I click \"the Library panel tab\"\n    Then the screen should show \"the Library panel with categories of parts and a search field\"\n    When I click \"the Properties panel tab\"\n    Then the screen should show \"the Properties panel again, with Nothing selected\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "view"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"view\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Outliner panel tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1219,
+            185
+          ],
+          "step": "I click \"the Outliner panel tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the Outliner listing the object Box",
+          "step": "the screen should show \"the Outliner listing the object Box\""
+        },
+        {
+          "op": "click",
+          "target": "the History panel tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1302,
+            185
+          ],
+          "step": "I click \"the History panel tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the History panel, with no selection step yet",
+          "step": "the screen should show \"the History panel, with no selection step yet\""
+        },
+        {
+          "op": "click",
+          "target": "the Library panel tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1384,
+            185
+          ],
+          "step": "I click \"the Library panel tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the Library panel with categories of parts and a search field",
+          "step": "the screen should show \"the Library panel with categories of parts and a search field\""
+        },
+        {
+          "op": "click",
+          "target": "the Properties panel tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1136,
+            185
+          ],
+          "step": "I click \"the Properties panel tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the Properties panel again, with Nothing selected",
+          "step": "the screen should show \"the Properties panel again, with Nothing selected\""
+        }
+      ]
+    },
+    {
+      "name": "The Delete tool is only on the Modify tab",
+      "location": "visual/features/window_panels.feature:44",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The side panels, the header bar and the units behave as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/accessibility.feature,\n  features/units.feature, features/undo.feature, features/component_library.feature,\n  features/timeline.feature, features/delete_selection.feature): the same behaviour, clicked in\n  the window. Each scenario names the BDD scenario it was translated from.\n\n  Panels, buttons and their texts are read as text (@text); a part placed from the library is\n  also seen (@visual @text).\n\nScenario: The Delete tool is only on the Modify tab\n    Translated from features/delete_selection.feature: The Delete tool is on the Modify tab only\n\n    Given SketchLinux shows the sample \"box\" on the \"view\" tab\n    When I click \"the Select tab\"\n    Then the screen should show \"the Select tab without a Delete button\"\n    When I click \"the Modify tab\"\n    Then the screen should show \"the Modify tab with a Delete button\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "view"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"view\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Select tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            854,
+            68
+          ],
+          "step": "I click \"the Select tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the Select tab without a Delete button",
+          "step": "the screen should show \"the Select tab without a Delete button\""
+        },
+        {
+          "op": "click",
+          "target": "the Modify tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            986,
+            68
+          ],
+          "step": "I click \"the Modify tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the Modify tab with a Delete button",
+          "step": "the screen should show \"the Modify tab with a Delete button\""
+        }
+      ]
+    }
+  ]
+}

@@ -9,6 +9,10 @@ require "visualbdd_ai"
 
 module SketchLinuxVisual
   ROOT = File.expand_path("..", __dir__)
+  # The id of the object of every sample (sketch_doc::samples::BODY).
+  SAMPLE_BODY = 101
+  START = Regexp.new('\ASketchLinux shows the sample "([^"]*)" on the "([^"]*)" tab(, selected)?' \
+                     '(?:, in "([^"]*)")?(?:, with the section mode "([^"]*)")?\z')
 
   module_function
 
@@ -70,7 +74,12 @@ VisualBDD_AI.configure do |c|
   c.behaviours = File.join(root, "visual/preferred-behaviours.md")
   c.output = File.join(root, "artifacts/visual")
   c.text_probe = ->(app) { SketchLinuxVisual.text_snapshot(app) }
-  c.start_step(/\ASketchLinux shows the sample "([^"]*)" on the "([^"]*)" tab\z/) do |sample, tab|
-    { "SKETCHLINUX_SAMPLE" => sample, "SKETCHLINUX_TAB" => tab }
+  # The start-up state, e.g. `SketchLinux shows the sample "box" on the "modify" tab`, with
+  # optional parts in this order: `, selected`, `, in "cm"`, `, with the section mode "Cut"`.
+  # Every part is an environment variable of the program (docs/building.md).
+  c.start_step(SketchLinuxVisual::START) do |sample, tab, selected, unit, mode|
+    { "SKETCHLINUX_SAMPLE" => sample, "SKETCHLINUX_TAB" => tab,
+      "SKETCHLINUX_SELECT" => selected && SketchLinuxVisual::SAMPLE_BODY.to_s,
+      "SKETCHLINUX_UNIT" => unit, "SKETCHLINUX_SECTION_MODE" => mode }.compact
   end
 end

@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Why the scenarios of the BDD suite (features/) that have no visual version are not
+# translated. A visual scenario names its source with a line "Translated from FILE: SCENARIO"
+# in its description; every other BDD scenario needs a reason here, for its feature file
+# (`reason`) or for itself (`scenarios`). `rake visual:convert` writes the result to
+# features/visual/plans/translation.log; `rake` fails when a BDD scenario has neither.
+#
+# Visual scenarios use only the mouse and typed values, start from a sample in a known state
+# (visual/visualbdd_ai.rb) and point at measured places of the window (visual/targets.yml).
+
+features/accessibility.feature:
+  reason: >-
+    checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in
+    other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+  scenarios:
+    The angle unit chosen last time is on the View tab: needs a second start that remembers the first
+    A new document starts in the unit chosen last time: needs a second start that remembers the first
+    A running window writes the report whenever it is asked: tests the report the visual suite reads, not a behaviour of the window
+features/component_library.feature:
+  reason: >-
+    checks the library's contents and the placed parts by count, name and coordinates, and folders
+    prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+features/components.feature:
+  reason: components, groups and open instances are made from scripts; the window has no tools to make them yet
+features/constraints_parameters.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/construction_planes.feature:
+  reason: construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+features/crash_recovery.feature:
+  reason: needs a crash of the program and a second start
+features/curve_preparation.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/cut_out.feature:
+  reason: needs a selection of single faces at exact places of the model, which have no measured targets
+features/delete_selection.feature:
+  reason: needs vertices, edges and faces picked at exact places of the model, which have no measured targets
+features/files.feature:
+  reason: files and their format versions are checked by their contents; opening and saving go through file dialogs
+features/mjcf.feature:
+  reason: physics tags and MJCF export are checked as data, not on screen
+features/modelling_pov.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/node_editing.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/path_operations.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/physics_simulation.feature:
+  reason: runs in the physics runner without a window
+features/pick_methods.feature:
+  reason: >-
+    rubber bands, lassos and loops need modifier keys or element targets at exact places of the
+    model; the visual suite has neither
+features/plane_tools.feature:
+  reason: picks corners and faces at exact places, or moves the origin with arrow keys, which visual scenarios cannot press
+  scenarios:
+    Activating a saved plane: choosing from the plane drop-down needs the place of an item in an open list, which is not measured
+    Looking at a plane from behind keeps the camera behind it: needs a plane turned away from the camera first and a precise camera check
+features/planes.feature:
+  reason: >-
+    checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a
+    setting the window shows only in a drop-down list
+features/print_export.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/section_planes.feature:
+  reason: >-
+    works with several section planes chosen in the outliner, exports files or checks outlines
+    as numbers
+features/section_rendering.feature:
+  reason: compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+features/section_transforms.feature:
+  reason: needs a selection of single elements at exact places, or checks the cut pieces as numbers
+features/selection_queries.feature:
+  reason: queries and selection sets are typed in a dialog the visual targets do not cover yet, and checked against an oracle
+features/selection_rules.feature:
+  reason: >-
+    splits, merges and history edits are made from scripts, or need modifier keys to add to a
+    selection
+features/selection_slabs.feature:
+  reason: picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+features/solids_timeline.feature:
+  reason: "@pending: the behaviour is not built yet"
+features/tags.feature:
+  reason: tags are made and assigned from scripts; the window has no tag panel yet
+features/timeline.feature:
+  reason: the timeline is edited from scripts; its panel shows only direct modelling steps
+features/tool_frame.feature:
+  reason: >-
+    the frame's source is chosen in a drop-down list and its picks need exact places; its numbers
+    are checked through the Ruby API
+features/transform_gizmo.feature:
+  reason: >-
+    drags the gizmo of a selection whose place on screen is not measured; the gizmo of the plane
+    is covered by visual/features/plane_gizmo.feature
+features/transform_tools.feature:
+  reason: >-
+    checks exact coordinates of corners after turned frames, POV vectors and snapping, through the
+    Ruby API
+features/undo.feature:
+  reason: counts undo steps of scripted drags and pauses
+features/units.feature:
+  reason: converts and formats numbers; the window only shows the result in the chosen unit
+features/viewport_navigation.feature:
+  reason: >-
+    checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube
+    views) that a screenshot cannot show exactly
+features/weaving.feature:
+  reason: "@pending: the behaviour is not built yet"

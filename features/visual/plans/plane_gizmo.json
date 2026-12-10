@@ -43,7 +43,7 @@
       ],
       "mode": "visual+text",
       "replayable": true,
-      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging an arrow moves the plane along it\n    When I drag \"the red arrow of the gizmo\" 120 pixels to the right with the left button\n    Then the screen should show \"the gizmo and the sketch plane moved along the red axis; the box did not move\"",
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging an arrow moves the plane along it\n    Translated from features/plane_tools.feature: Dragging the U arrow of the gizmo moves the origin\n\n    When I drag \"the red arrow of the gizmo\" 120 pixels to the right with the left button\n    Then the screen should show \"the gizmo and the sketch plane moved along the red axis; the box did not move\"",
       "steps": [
         {
           "op": "start",
@@ -80,14 +80,14 @@
     },
     {
       "name": "Dragging a ring turns the plane",
-      "location": "visual/features/plane_gizmo.feature:23",
+      "location": "visual/features/plane_gizmo.feature:25",
       "tags": [
         "@visual",
         "@text"
       ],
       "mode": "visual+text",
       "replayable": true,
-      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging a ring turns the plane\n    When I drag from \"the right side of the blue ring of the gizmo\" to \"the lower left of the blue ring of the gizmo\" with the left button\n    Then the screen should show \"the sketch plane and its gizmo turned about the blue axis; the box did not move\"",
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging a ring turns the plane\n    Translated from features/plane_tools.feature: Dragging the ring of the gizmo tilts the plane and updates its angles\n\n    When I drag from \"the right side of the blue ring of the gizmo\" to \"the lower left of the blue ring of the gizmo\" with the left button\n    Then the screen should show \"the sketch plane and its gizmo turned about the blue axis; the box did not move\"",
       "steps": [
         {
           "op": "start",
@@ -121,13 +121,13 @@
     },
     {
       "name": "The plane position can be typed",
-      "location": "visual/features/plane_gizmo.feature:28",
+      "location": "visual/features/plane_gizmo.feature:32",
       "tags": [
         "@text"
       ],
       "mode": "text",
       "replayable": true,
-      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The plane position can be typed\n    When I type \"25\" into \"the X field of the Position group\"\n    Then the screen should show \"the X field showing 25 mm, and the active plane's origin at 25 mm; 0 mm; 0 mm\"\n    And the sequence should follow the preferred behaviours",
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The plane position can be typed\n    Translated from features/accessibility.feature: The Plane tab sets the position; the gizmo turns the plane\n\n    When I type \"25\" into \"the X field of the Position group\"\n    Then the screen should show \"the X field showing 25 mm, and the active plane's origin at 25 mm; 0 mm; 0 mm\"\n    And the sequence should follow the preferred behaviours",
       "steps": [
         {
           "op": "start",

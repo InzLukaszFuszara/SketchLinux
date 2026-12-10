@@ -13,7 +13,7 @@
       ],
       "mode": "visual",
       "replayable": true,
-      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging with the left button orbits the view\n    When I drag \"the middle of the 3D view\" 200 pixels to the right with the left button\n    Then the screen should show \"the box seen from another side than in the image before; the box stays whole\"\n    And the sequence should follow the preferred behaviours",
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging with the left button orbits the view\n    Translated from features/viewport_navigation.feature: A drag on the trackball rotates by the angle between the sphere points\n\n    When I drag \"the middle of the 3D view\" 200 pixels to the right with the left button\n    Then the screen should show \"the box seen from another side than in the image before; the box stays whole\"\n    And the sequence should follow the preferred behaviours",
       "steps": [
         {
           "op": "start",
@@ -54,7 +54,7 @@
     },
     {
       "name": "Dragging with the middle button orbits the view too",
-      "location": "visual/features/viewport_mouse.feature:21",
+      "location": "visual/features/viewport_mouse.feature:23",
       "tags": [
         "@visual"
       ],
@@ -97,7 +97,7 @@
     },
     {
       "name": "Dragging with the right button pans the view",
-      "location": "visual/features/viewport_mouse.feature:26",
+      "location": "visual/features/viewport_mouse.feature:28",
       "tags": [
         "@visual"
       ],
@@ -137,13 +137,13 @@
     },
     {
       "name": "Turning the wheel up zooms in at the pointer, turning it down zooms out",
-      "location": "visual/features/viewport_mouse.feature:31",
+      "location": "visual/features/viewport_mouse.feature:33",
       "tags": [
         "@visual"
       ],
       "mode": "visual",
       "replayable": true,
-      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Turning the wheel up zooms in at the pointer, turning it down zooms out\n    When I turn the wheel up 5 times over \"the box\"\n    Then the screen should show \"the box drawn larger, still under the place the pointer was\"\n    When I turn the wheel down 5 times over \"the box\"\n    Then the screen should show \"the box drawn about as large as at the start\"",
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Turning the wheel up zooms in at the pointer, turning it down zooms out\n    Translated from features/viewport_navigation.feature: Zooming keeps the point under the cursor\n\n    When I turn the wheel up 5 times over \"the box\"\n    Then the screen should show \"the box drawn larger, still under the place the pointer was\"\n    When I turn the wheel down 5 times over \"the box\"\n    Then the screen should show \"the box drawn about as large as at the start\"",
       "steps": [
         {
           "op": "start",
@@ -189,7 +189,7 @@
     },
     {
       "name": "A long press on a gizmo arrow asks for a typed distance",
-      "location": "visual/features/viewport_mouse.feature:38",
+      "location": "visual/features/viewport_mouse.feature:42",
       "tags": [
         "@visual",
         "@text"
@@ -230,7 +230,7 @@
     },
     {
       "name": "A long press on empty space neither selects nor orbits",
-      "location": "visual/features/viewport_mouse.feature:44",
+      "location": "visual/features/viewport_mouse.feature:48",
       "tags": [
         "@visual",
         "@text"

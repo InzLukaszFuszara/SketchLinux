@@ -32,8 +32,9 @@ are the reviewer.
    - Read every image file it names, in order from `#0`, with the Read tool, and look at each
      one. Compare each image with the one before it.
    - Text snapshots are in `prompt.md` itself: #0 in full, later ones as the lines that
-     changed (`- ` removed, `+ ` added). Read them in order like the images; the `.txt` files
-     hold each snapshot in full if you need one.
+     changed, in order (`- ` removed, `+ ` added, each after the unchanged line before it).
+     Read them in order like the images; the `.txt` files hold each snapshot in full if you
+     need one.
    - Write your answer to `review.txt` in the same folder. The file holds only lines that start
      with `[INFO]`, `[WARNING]` or `[ERROR]`, each beginning with the images it is about
      (`#2:` or `#3-#5:`). No other text.

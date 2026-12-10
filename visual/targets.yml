@@ -3,7 +3,9 @@
 #
 # Named points of the SketchLinux window for the visual scenarios, in window pixels, for a
 # 1440 x 860 window that starts with the "box" sample in the default view (visual/features).
-# Measured on a screenshot; measure again when the layout or the default view changes.
+# The ribbon, header and side panel points are the centres of the controls in the accessibility
+# report (its "bounds"); the 3D view points were measured on a screenshot. Measure again when
+# the layout or the default view changes.
 
 # Ribbon
 the View tab: [450, 68]
@@ -12,7 +14,73 @@ the Section tab: [718, 68]
 the Select tab: [854, 68]
 the Modify tab: [986, 68]
 the ribbon: [700, 110]
+
+# Header bar
+the Undo button: [103, 23]
+the Redo button: [143, 23]
+
+# View tab
+the Front button: [334, 114]
+the Right button: [404, 114]
+the Top button: [474, 114]
+the Iso button: [544, 114]
+the Zoom in button: [629, 114]
+the Zoom out button: [700, 114]
+the Zoom extents button: [784, 114]
+the Turntable button: [883, 114]
+the Parallel button: [954, 114]
+
+# Plane tab
 the X field of the Position group: [132, 122]
+the Y field of the Position group: [299, 119]
+the Z field of the Position group: [469, 119]
+the Look at plane button: [616, 114]
+the Plane grid button: [700, 114]
+the Size field: [838, 119]
+the plane Name field: [1131, 119]
+the Save plane button: [1256, 114]
+the Delete plane button: [1341, 114]
+
+# Section tab
+the Off button: [226, 114]
+the Highlight button: [296, 114]
+the X-ray button: [366, 114]
+the Cut button: [436, 114]
+the Isolate button: [506, 114]
+the Depth field: [641, 119]
+the Slice back button: [779, 114]
+the Slice forward button: [864, 114]
+the Follow view button: [953, 114]
+the Add section plane button: [1070, 114]
+the Slice into planes button: [1184, 114]
+
+# Select tab
+the Vertices filter: [325, 114]
+the Edges filter: [395, 114]
+the Faces filter: [465, 114]
+the Objects filter: [535, 114]
+the Anywhere button: [734, 114]
+the In section button: [808, 114]
+the All button: [894, 114]
+the None button: [964, 114]
+the Invert button: [1034, 114]
+
+# Modify tab
+the Move button: [137, 114]
+the Scale button: [207, 114]
+the Mirror button: [277, 114]
+the Array button: [347, 114]
+the Cut out button: [417, 114]
+the Copy button: [487, 114]
+the Delete button: [557, 114]
+the Lock button: [768, 114]
+
+# Side panel and status bar
+the Properties panel tab: [1136, 185]
+the Outliner panel tab: [1219, 185]
+the History panel tab: [1302, 185]
+the Library panel tab: [1384, 185]
+the Measurements box: [208, 827]
 
 # 3D view
 the middle of the 3D view: [550, 490]

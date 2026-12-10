@@ -174,6 +174,7 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
             "tooltip": w.tooltip_text().map(|t| t.to_string()),
             "keyboard": reaches_keyboard(w),
             "active": active_of(w),
+            "bounds": bounds_of(w),
         }));
         // The parts of a control (a drop-down's button, an entry's text) belong to it.
         return;
@@ -183,6 +184,17 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
         walk(&c, out);
         child = c.next_sibling();
     }
+}
+
+/// Where a shown control is in the window, `[x, y, width, height]` in window pixels, so that
+/// test tools can point at it; `None` for a control that is not shown.
+fn bounds_of(w: &gtk::Widget) -> Option<[f64; 4]> {
+    if !w.is_mapped() {
+        return None;
+    }
+    let root = w.root()?;
+    let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
+    Some([b.x(), b.y(), b.width(), b.height()].map(|v| (f64::from(v) * 10.0).round() / 10.0))
 }
 
 /// Whether a toggle, check button or switch is on; `None` for other controls.

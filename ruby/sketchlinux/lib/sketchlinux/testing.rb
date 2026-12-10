@@ -29,9 +29,10 @@ module SketchLinux
 
     # Opens the real window and reports every control it shows (ROADMAP §5.5): Hash with
     # "controls", each with "type", "role", "name_source" ("label", "labelled-by", "content",
-    # "placeholder", "tooltip" or "none"), "text", "value" (what an entry holds or a drop-down shows), "tooltip",
-    # "keyboard" (reachable with Tab) and "active" (whether a toggle is on; nil for other controls),
-    # and "texts", every text the window shows.
+    # "placeholder", "tooltip" or "none"), "text", "value" (what an entry holds or a drop-down
+    # shows), "tooltip", "keyboard" (reachable with Tab), "active" (whether a toggle is on; nil
+    # for other controls) and "bounds" ([x, y, width, height] in window pixels; nil when not
+    # shown), and "texts", every text the window shows.
     # Needs a display; without one it runs under `xvfb-run`.
     # @param env [Hash] start-up state, e.g. "SKETCHLINUX_ACTION" => "win.preferences"
     # @param settings [Hash] preferences saved by an earlier run, e.g. "unit" => "cm"

@@ -1,0 +1,366 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/section_tab.feature",
+  "feature": "The Section tab cuts and slices the model as the BDD suite says",
+  "scenarios": [
+    {
+      "name": "Each section mode draws the box its own way",
+      "location": "visual/features/section_tab.feature:16",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: Each section mode draws the box its own way\n    Translated from features/section_rendering.feature: How each section mode draws the object\n    Translated from features/accessibility.feature: The section mode and the slab are announced\n\n    When I click \"the Highlight button\"\n    Then the screen should show \"the slab around the sketch plane highlighted on the box, the Highlight button pressed, and the 3D view announcing the section mode Highlight\"\n    When I click \"the X-ray button\"\n    Then the screen should show \"the box drawn see-through outside the slab, the X-ray button pressed\"\n    When I click \"the Cut button\"\n    Then the screen should show \"the box cut at the slab, with a cap on the cut, the Cut button pressed\"\n    When I click \"the Off button\"\n    Then the screen should show \"the whole box drawn as at the start, the Off button pressed\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Highlight button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            296,
+            114
+          ],
+          "step": "I click \"the Highlight button\""
+        },
+        {
+          "op": "expect",
+          "text": "the slab around the sketch plane highlighted on the box, the Highlight button pressed, and the 3D view announcing the section mode Highlight",
+          "step": "the screen should show \"the slab around the sketch plane highlighted on the box, the Highlight button pressed, and the 3D view announcing the section mode Highlight\""
+        },
+        {
+          "op": "click",
+          "target": "the X-ray button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            366,
+            114
+          ],
+          "step": "I click \"the X-ray button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box drawn see-through outside the slab, the X-ray button pressed",
+          "step": "the screen should show \"the box drawn see-through outside the slab, the X-ray button pressed\""
+        },
+        {
+          "op": "click",
+          "target": "the Cut button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            436,
+            114
+          ],
+          "step": "I click \"the Cut button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box cut at the slab, with a cap on the cut, the Cut button pressed",
+          "step": "the screen should show \"the box cut at the slab, with a cap on the cut, the Cut button pressed\""
+        },
+        {
+          "op": "click",
+          "target": "the Off button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            226,
+            114
+          ],
+          "step": "I click \"the Off button\""
+        },
+        {
+          "op": "expect",
+          "text": "the whole box drawn as at the start, the Off button pressed",
+          "step": "the screen should show \"the whole box drawn as at the start, the Off button pressed\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "Isolate works on its own, also with the section off",
+      "location": "visual/features/section_tab.feature:31",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: Isolate works on its own, also with the section off\n    Translated from features/section_rendering.feature: Isolate works on its own, whatever the section mode\n\n    When I click \"the Isolate button\"\n    Then the screen should show \"only the slab of the box around the sketch plane drawn, the Isolate button pressed and the Off button still pressed\"\n    When I click \"the Isolate button\"\n    Then the screen should show \"the whole box drawn again, the Isolate button released\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Isolate button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            506,
+            114
+          ],
+          "step": "I click \"the Isolate button\""
+        },
+        {
+          "op": "expect",
+          "text": "only the slab of the box around the sketch plane drawn, the Isolate button pressed and the Off button still pressed",
+          "step": "the screen should show \"only the slab of the box around the sketch plane drawn, the Isolate button pressed and the Off button still pressed\""
+        },
+        {
+          "op": "click",
+          "target": "the Isolate button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            506,
+            114
+          ],
+          "step": "I click \"the Isolate button\""
+        },
+        {
+          "op": "expect",
+          "text": "the whole box drawn again, the Isolate button released",
+          "step": "the screen should show \"the whole box drawn again, the Isolate button released\""
+        }
+      ]
+    },
+    {
+      "name": "Cut mode caps the section",
+      "location": "visual/features/section_tab.feature:40",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: Cut mode caps the section\n    Translated from features/section_rendering.feature: Cut mode caps the section\n\n    When I click \"the Cut button\"\n    Then the screen should show \"the box cut open at the slab, the cut face closed by a cap of its own colour, no hole into the box\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Cut button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            436,
+            114
+          ],
+          "step": "I click \"the Cut button\""
+        },
+        {
+          "op": "expect",
+          "text": "the box cut open at the slab, the cut face closed by a cap of its own colour, no hole into the box",
+          "step": "the screen should show \"the box cut open at the slab, the cut face closed by a cap of its own colour, no hole into the box\""
+        }
+      ]
+    },
+    {
+      "name": "Slicing forward and back moves the slab",
+      "location": "visual/features/section_tab.feature:47",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: Slicing forward and back moves the slab\n    Translated from features/selection_slabs.feature: Slicing through the model adds slice after slice\n    Translated from features/selection_slabs.feature: The section slab is centred on the sketch plane and moves with it\n\n    When I click \"the Highlight button\"\n    And I click \"the Slice forward button\"\n    Then the screen should show \"the highlighted slab moved up the box by one section depth\"\n    When I click \"the Slice back button\"\n    Then the screen should show \"the highlighted slab back where it was\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Highlight button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            296,
+            114
+          ],
+          "step": "I click \"the Highlight button\""
+        },
+        {
+          "op": "click",
+          "target": "the Slice forward button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            864,
+            114
+          ],
+          "step": "I click \"the Slice forward button\""
+        },
+        {
+          "op": "expect",
+          "text": "the highlighted slab moved up the box by one section depth",
+          "step": "the screen should show \"the highlighted slab moved up the box by one section depth\""
+        },
+        {
+          "op": "click",
+          "target": "the Slice back button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            779,
+            114
+          ],
+          "step": "I click \"the Slice back button\""
+        },
+        {
+          "op": "expect",
+          "text": "the highlighted slab back where it was",
+          "step": "the screen should show \"the highlighted slab back where it was\""
+        }
+      ]
+    },
+    {
+      "name": "Adding a section plane shows its whole slab",
+      "location": "visual/features/section_tab.feature:58",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: Adding a section plane shows its whole slab\n    Translated from features/section_planes.feature: Adding a section plane shows its whole slab, on both sides of it\n    Translated from features/accessibility.feature: A section plane is added on the plane chosen on the Plane tab\n\n    When I click \"the Add section plane button\"\n    Then the screen should show \"a section plane added on the floor plan, its slab shown on both sides of it, and the new section plane named in the window\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Add section plane button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1070,
+            114
+          ],
+          "step": "I click \"the Add section plane button\""
+        },
+        {
+          "op": "expect",
+          "text": "a section plane added on the floor plan, its slab shown on both sides of it, and the new section plane named in the window",
+          "step": "the screen should show \"a section plane added on the floor plan, its slab shown on both sides of it, and the new section plane named in the window\""
+        }
+      ]
+    },
+    {
+      "name": "Slicing the model into section planes",
+      "location": "visual/features/section_tab.feature:66",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: Slicing the model into section planes\n    Translated from features/section_planes.feature: Slicing the model into section planes one section depth apart\n    Translated from features/accessibility.feature: The Section tab slices the model into section planes\n\n    When I click \"the Slice into planes button\"\n    Then the screen should show \"a series of section planes through the box, one section depth (1 mm) apart, and no error message\"\n    When I click \"the Undo button\"\n    Then the screen should show \"the section planes gone again in one step\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Slice into planes button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1184,
+            114
+          ],
+          "step": "I click \"the Slice into planes button\""
+        },
+        {
+          "op": "expect",
+          "text": "a series of section planes through the box, one section depth (1 mm) apart, and no error message",
+          "step": "the screen should show \"a series of section planes through the box, one section depth (1 mm) apart, and no error message\""
+        },
+        {
+          "op": "click",
+          "target": "the Undo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            103,
+            23
+          ],
+          "step": "I click \"the Undo button\""
+        },
+        {
+          "op": "expect",
+          "text": "the section planes gone again in one step",
+          "step": "the screen should show \"the section planes gone again in one step\""
+        }
+      ]
+    },
+    {
+      "name": "A new document's section is one of its unit deep",
+      "location": "visual/features/section_tab.feature:76",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Section tab cuts and slices the model as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/section_rendering.feature,\n  features/section_planes.feature, features/selection_slabs.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  How a section mode draws the model can only be seen (@visual); which mode is on, what the 3D\n  view announces and which section planes exist can also be read as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"section\" tab\n\nScenario: A new document's section is one of its unit deep\n    Translated from features/section_planes.feature: A new document's section is one of its unit deep\n\n    Then the screen should show \"the Depth field showing 1 mm\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "section"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"section\" tab"
+        },
+        {
+          "op": "expect",
+          "text": "the Depth field showing 1 mm",
+          "step": "the screen should show \"the Depth field showing 1 mm\""
+        }
+      ]
+    }
+  ]
+}

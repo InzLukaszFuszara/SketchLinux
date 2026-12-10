@@ -971,11 +971,14 @@ The work is done by the **VisualBDD_AI** gem (`ruby/VisualBDD_AI`). It is indepe
 SketchLinux and can move to its own repository. By default the review happens in the Claude
 Code chat (skill `visual-review`); the Claude API is an option (`VISUALBDD_AI_JUDGE=api`).
 
-- The feature files are converted to JSON plans (`rake visual:convert`, `visual/plans/`):
+- Most visual scenarios are translations of BDD scenarios (a line "Translated from …");
+  `visual/translation.yml` says why the others have none, and
+  `features/visual/plans/translation.log` lists both.
+- The feature files are converted to JSON plans (`rake visual:convert`, `features/visual/plans/`):
   every scenario's mode and mouse and keyboard operations, which `visualbdd_ai replay` runs
-  again without Cucumber; problems go to `visual/plans/conversion.log`.
+  again without Cucumber; problems go to `features/visual/plans/conversion.log`.
 - The gem's offline unit tests (`rake spec:visual`) are part of `rake`, and so is the check
-  that the plans match the feature files (`rake visual:plans`).
+  that the plans and the translation log match the feature files (`rake visual:plans`).
 - The suite itself (`rake visual`) is opt-in: it needs a display.
 - It complements `@render` and `@ui`. It is a tool for the design review of §5.6, not a gate.
 

@@ -24,7 +24,9 @@ describes every step and option. The SketchLinux part is in `visual/`:
 | `visual/features/*.feature` | the scenarios |
 | `visual/visualbdd_ai.rb` | the settings: how to start SketchLinux (window 1440 × 860, fresh preferences), the text snapshot, and the step `Given SketchLinux shows the sample "box" on the "plane" tab` |
 | `visual/features/support/env.rb` | loads the settings and the gem's steps for Cucumber |
-| `visual/plans/*.json`, `visual/plans/conversion.log` | the scenarios converted to JSON plans, and the log of the conversion |
+| `visual/translation.yml`, `visual/translation.rb` | why a scenario of the BDD suite has no visual version, and the check that every one has a version or a reason |
+| `features/visual/plans/*.json` | the visual scenarios converted to JSON plans, next to the BDD suite |
+| `features/visual/plans/conversion.log`, `translation.log` | the log of the conversion, and which BDD scenarios were translated |
 | `visual/targets.yml` | named points of the window, e.g. *the Modify tab*, *the red arrow of the gizmo* |
 | `visual/preferred-behaviours.md` | the preferred behaviours, with IDs such as `PB-10` |
 
@@ -45,8 +47,35 @@ active plane, the controls with their values and states, and the visible texts. 
 timing is left out, as it changes on its own. Snapshot #0 goes to the reviewer in full; each
 later one as the lines that changed.
 
-The current scenarios: 3 `text`, 6 `visual`, 6 `visual+text`. Each scenario's description
-explains why it has its mode.
+The current scenarios: 24 `text`, 9 `visual`, 29 `visual+text` (62). Each feature's
+description explains why its scenarios have their modes.
+
+## Translated from the BDD suite
+
+Most visual scenarios are translations of scenarios of the BDD suite (`features/`): the same
+behaviour, done with the mouse and typed values in the window instead of through the Ruby API.
+Each names its source in its description:
+
+```gherkin
+@text
+Scenario: Incomplete angles are refused
+  Translated from features/planes.feature: Incomplete angles are refused
+
+  When I type "angles 90; 0" into "the Measurements box"
+  Then the screen should show "the message Enter three angles in degrees, e.g. 0; 45; 0, and the plane still at 0°; 0°; 0°"
+```
+
+A BDD scenario has no visual version when it needs what a visual scenario cannot do: a
+modifier key or shortcut, an element picked at an exact place of the model, a file dialog, a
+second start of the program, or a check of exact numbers. `visual/translation.yml` gives the
+reason for every such feature file or scenario. `features/visual/plans/translation.log` lists
+each BDD scenario as `TRANSLATED` (with its visual versions) or `SKIPPED` (with the reason):
+68 of the 305 scenarios (outlines counted once) are translated into 53 visual scenarios. A new
+BDD scenario needs a visual version or a reason, or `rake` fails.
+
+The targets of the ribbon, the header bar, the side panel and the Measurements box are the
+centres of the controls in the accessibility report, which gives the place of every control
+(`bounds`).
 
 ## Plans: the scenarios as JSON
 
@@ -54,18 +83,18 @@ explains why it has its mode.
 bundle exec rake visual:convert
 ```
 
-converts `visual/features/` into `visual/plans/<feature>.json` with `visualbdd_ai convert`:
+converts `visual/features/` into `features/visual/plans/<feature>.json` with `visualbdd_ai convert`:
 for every scenario its mode and every mouse and keyboard operation with its window pixels. The
-problems found go to `visual/plans/conversion.log`: errors (a step the gem does not know, an
+problems found go to `features/visual/plans/conversion.log`: errors (a step the gem does not know, an
 unknown target, a keyboard shortcut; the scenario cannot be replayed), warnings (no mode tag,
-nothing to review) and one line per converted scenario. `rake` checks that `visual/plans`
+nothing to review) and one line per converted scenario. `rake` checks that `features/visual/plans`
 matches the feature files (`rake visual:plans`): change a scenario, then run
 `rake visual:convert` and commit the plans with it.
 
 A plan runs again without Cucumber:
 
 ```bash
-DISPLAY=:99 bundle exec visualbdd_ai replay visual/plans/window_controls.json --scenario "right click" --config visual/visualbdd_ai.rb
+DISPLAY=:99 bundle exec visualbdd_ai replay features/visual/plans/window_controls.json --scenario "right click" --config visual/visualbdd_ai.rb
 ```
 
 Every recorded `sequence.json` holds the same steps, so one recorded run can be repeated too.

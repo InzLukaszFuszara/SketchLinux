@@ -120,9 +120,19 @@ RSpec.describe VisualBDD_AI::Prompt do
                                                 "No other text", "text snapshot")
   end
 
-  it "shows the lines of a text snapshot that changed" do
-    expect(described_class.diff("a\nb\nc", "a\nB\nc\nd")).to eq("- b\n+ B\n+ d")
+  it "shows the lines of a text snapshot that changed, in order, each after the line before it" do
+    expect(described_class.diff("a\nb\nc", "a\nB\nc\nd")).to eq("  a\n- b\n+ B\n  c\n+ d")
     expect(described_class.diff("a", "a")).to eq("(no change in the text)")
+  end
+
+  it "keeps a changed line that is the same as another line of the window" do
+    before = "Front\nRight\nDirection\nTop Front Right\nPivot"
+    after = "Front\nRight\nDirection\nFront\nPivot"
+    expect(described_class.diff(before, after)).to eq("  Direction\n- Top Front Right\n+ Front")
+  end
+
+  it "marks the unchanged lines it leaves out between two changes" do
+    expect(described_class.diff("a\nb\nc\nd\ne", "A\nb\nc\nd\nE")).to eq("- a\n+ A\n  …\n  d\n- e\n+ E")
   end
 end
 

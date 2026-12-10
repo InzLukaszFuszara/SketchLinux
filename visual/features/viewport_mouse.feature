@@ -13,6 +13,8 @@ Feature: The 3D view answers the mouse as a person expects
 
   @visual
   Scenario: Dragging with the left button orbits the view
+    Translated from features/viewport_navigation.feature: A drag on the trackball rotates by the angle between the sphere points
+
     When I drag "the middle of the 3D view" 200 pixels to the right with the left button
     Then the screen should show "the box seen from another side than in the image before; the box stays whole"
     And the sequence should follow the preferred behaviours
@@ -29,6 +31,8 @@ Feature: The 3D view answers the mouse as a person expects
 
   @visual
   Scenario: Turning the wheel up zooms in at the pointer, turning it down zooms out
+    Translated from features/viewport_navigation.feature: Zooming keeps the point under the cursor
+
     When I turn the wheel up 5 times over "the box"
     Then the screen should show "the box drawn larger, still under the place the pointer was"
     When I turn the wheel down 5 times over "the box"

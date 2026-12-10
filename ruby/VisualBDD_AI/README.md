@@ -143,8 +143,10 @@ expected result: if every word of the `Then` step can be checked in the text sna
 is enough and cheaper; if it speaks of how something looks, it needs `@visual`.
 
 In the text modes the first text snapshot (#0) goes to the reviewer in full and each later one
-as the lines that changed (`- ` removed, `+ ` added), so the effect of every operation stands
-out.
+as the lines that changed, in order (`- ` removed, `+ ` added, each after the unchanged line
+before it, and `  …` for unchanged lines left out), so the effect of every operation stands
+out. The diff follows the order of the lines, so a changed line is shown even when the same
+text appears elsewhere in the window (a caption and a value, for example).
 
 ### Targets
 

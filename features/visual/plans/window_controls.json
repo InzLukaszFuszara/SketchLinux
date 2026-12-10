@@ -14,7 +14,7 @@
       ],
       "mode": "visual+text",
       "replayable": true,
-      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Clicking a tab shows its groups\n    When I click \"the Modify tab\"\n    Then the screen should show \"the Modify tab selected, with its tools and a Position group with X, Y and Z fields\"\n    When I click \"the View tab\"\n    Then the screen should show \"the View tab selected, with a caption under or next to every symbol\"\n    And the sequence should follow the preferred behaviours",
+      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Clicking a tab shows its groups\n    Translated from features/accessibility.feature: Every tab of the ribbon has accessible controls\n\n    When I click \"the Modify tab\"\n    Then the screen should show \"the Modify tab selected, with its tools and a Position group with X, Y and Z fields\"\n    When I click \"the View tab\"\n    Then the screen should show \"the View tab selected, with a caption under or next to every symbol\"\n    And the sequence should follow the preferred behaviours",
       "steps": [
         {
           "op": "start",
@@ -64,7 +64,7 @@
     },
     {
       "name": "A right click on a gizmo arrow asks for a typed distance",
-      "location": "visual/features/window_controls.feature:20",
+      "location": "visual/features/window_controls.feature:22",
       "tags": [
         "@visual",
         "@text"
@@ -120,7 +120,7 @@
     },
     {
       "name": "A right click on the model does nothing surprising",
-      "location": "visual/features/window_controls.feature:28",
+      "location": "visual/features/window_controls.feature:30",
       "tags": [
         "@text"
       ],
@@ -156,7 +156,7 @@
     },
     {
       "name": "A middle click does not change the model",
-      "location": "visual/features/window_controls.feature:33",
+      "location": "visual/features/window_controls.feature:35",
       "tags": [
         "@text"
       ],
@@ -192,7 +192,7 @@
     },
     {
       "name": "The wheel over the ribbon does not change the model",
-      "location": "visual/features/window_controls.feature:38",
+      "location": "visual/features/window_controls.feature:40",
       "tags": [
         "@visual"
       ],

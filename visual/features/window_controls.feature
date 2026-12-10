@@ -10,6 +10,8 @@ Feature: The window's controls are clear to a person who uses the mouse
 
   @visual @text
   Scenario: Clicking a tab shows its groups
+    Translated from features/accessibility.feature: Every tab of the ribbon has accessible controls
+
     When I click "the Modify tab"
     Then the screen should show "the Modify tab selected, with its tools and a Position group with X, Y and Z fields"
     When I click "the View tab"

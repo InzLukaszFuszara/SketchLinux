@@ -1,0 +1,638 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/plane_tab.feature",
+  "feature": "The Plane tab and the Measurements box set the sketch plane as the BDD suite says",
+  "scenarios": [
+    {
+      "name": "The default plane is the floor plan",
+      "location": "visual/features/plane_tab.feature:16",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The default plane is the floor plan\n    Translated from features/planes.feature: The default plane is the floor plan\n    Translated from features/accessibility.feature: The Plane tab has no scale of 100 % and no tilt readout\n\n    Then the screen should show \"the plane Floor plan chosen, the X, Y and Z fields at 0 mm, and no field for a scale of 100 % or a tilt\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "expect",
+          "text": "the plane Floor plan chosen, the X, Y and Z fields at 0 mm, and no field for a scale of 100 % or a tilt",
+          "step": "the screen should show \"the plane Floor plan chosen, the X, Y and Z fields at 0 mm, and no field for a scale of 100 % or a tilt\""
+        }
+      ]
+    },
+    {
+      "name": "Typed angles turn the plane",
+      "location": "visual/features/plane_tab.feature:23",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Typed angles turn the plane\n    Translated from features/planes.feature: Typing the angles with the keyboard\n\n    When I type \"angles 90; 0; 30\" into \"the Measurements box\"\n    Then the screen should show \"the plane and its grid standing upright and turned, and the plane's angles 90°; 0°; 30°\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"angles 90; 0; 30\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "angles 90; 0; 30",
+          "step": "I type \"angles 90; 0; 30\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"angles 90; 0; 30\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the plane and its grid standing upright and turned, and the plane's angles 90°; 0°; 30°",
+          "step": "the screen should show \"the plane and its grid standing upright and turned, and the plane's angles 90°; 0°; 30°\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "Incomplete angles are refused",
+      "location": "visual/features/plane_tab.feature:31",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Incomplete angles are refused\n    Translated from features/planes.feature: Incomplete angles are refused\n\n    When I type \"angles 90; 0\" into \"the Measurements box\"\n    Then the screen should show \"the message Enter three angles in degrees, e.g. 0; 45; 0, and the plane still at 0°; 0°; 0°\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"angles 90; 0\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "angles 90; 0",
+          "step": "I type \"angles 90; 0\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"angles 90; 0\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the message Enter three angles in degrees, e.g. 0; 45; 0, and the plane still at 0°; 0°; 0°",
+          "step": "the screen should show \"the message Enter three angles in degrees, e.g. 0; 45; 0, and the plane still at 0°; 0°; 0°\""
+        }
+      ]
+    },
+    {
+      "name": "A typed vector tilts the plane",
+      "location": "visual/features/plane_tab.feature:38",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A typed vector tilts the plane\n    Translated from features/planes.feature: Typing the vector with the keyboard\n    Translated from features/planes.feature: Tilting the floor plan by 100 % Z\n\n    When I type \"0; 0; 100\" into \"the Measurements box\"\n    Then the screen should show \"the plane and its grid tilted by 45°, rising towards +X\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"0; 0; 100\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "0; 0; 100",
+          "step": "I type \"0; 0; 100\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"0; 0; 100\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the plane and its grid tilted by 45°, rising towards +X",
+          "step": "the screen should show \"the plane and its grid tilted by 45°, rising towards +X\""
+        }
+      ]
+    },
+    {
+      "name": "An incomplete vector is refused",
+      "location": "visual/features/plane_tab.feature:46",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: An incomplete vector is refused\n    Translated from features/planes.feature: An incomplete typed vector is refused\n\n    When I type \"0; 100\" into \"the Measurements box\"\n    Then the screen should show \"the message Enter three percentages, e.g. 0; 0; 100, and the plane unchanged\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"0; 100\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "0; 100",
+          "step": "I type \"0; 100\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"0; 100\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the message Enter three percentages, e.g. 0; 0; 100, and the plane unchanged",
+          "step": "the screen should show \"the message Enter three percentages, e.g. 0; 0; 100, and the plane unchanged\""
+        }
+      ]
+    },
+    {
+      "name": "A typed origin moves the plane",
+      "location": "visual/features/plane_tab.feature:53",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A typed origin moves the plane\n    Translated from features/plane_tools.feature: Typing the origin of the plane\n\n    When I type \"origin 100; 200; 3 m\" into \"the Measurements box\"\n    Then the screen should show \"the X, Y and Z fields at 100 mm, 200 mm and 3000 mm, and the plane and the gizmo moved away from the box\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"origin 100; 200; 3 m\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "origin 100; 200; 3 m",
+          "step": "I type \"origin 100; 200; 3 m\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"origin 100; 200; 3 m\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the X, Y and Z fields at 100 mm, 200 mm and 3000 mm, and the plane and the gizmo moved away from the box",
+          "step": "the screen should show \"the X, Y and Z fields at 100 mm, 200 mm and 3000 mm, and the plane and the gizmo moved away from the box\""
+        }
+      ]
+    },
+    {
+      "name": "An incomplete origin is refused",
+      "location": "visual/features/plane_tab.feature:60",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: An incomplete origin is refused\n    Translated from features/plane_tools.feature: An incomplete origin is refused\n\n    When I type \"origin 100; 200\" into \"the Measurements box\"\n    Then the screen should show \"the message Enter the origin as three lengths, e.g. origin 0; 0; 3 m, and the X, Y and Z fields still at 0 mm\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Measurements box",
+          "button": "left",
+          "count": 3,
+          "at": [
+            208,
+            827
+          ],
+          "step": "I type \"origin 100; 200\" into \"the Measurements box\""
+        },
+        {
+          "op": "type",
+          "text": "origin 100; 200",
+          "step": "I type \"origin 100; 200\" into \"the Measurements box\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"origin 100; 200\" into \"the Measurements box\""
+        },
+        {
+          "op": "expect",
+          "text": "the message Enter the origin as three lengths, e.g. origin 0; 0; 3 m, and the X, Y and Z fields still at 0 mm",
+          "step": "the screen should show \"the message Enter the origin as three lengths, e.g. origin 0; 0; 3 m, and the X, Y and Z fields still at 0 mm\""
+        }
+      ]
+    },
+    {
+      "name": "Text that is not a length is refused",
+      "location": "visual/features/plane_tab.feature:67",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Text that is not a length is refused\n    Translated from features/units.feature: Text that is not a length is refused\n\n    When I type \"two metres\" into \"the X field of the Position group\"\n    Then the screen should show \"the message Not a length, and the plane still at 0 mm; 0 mm; 0 mm\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the X field of the Position group",
+          "button": "left",
+          "count": 3,
+          "at": [
+            132,
+            122
+          ],
+          "step": "I type \"two metres\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "type",
+          "text": "two metres",
+          "step": "I type \"two metres\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"two metres\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "expect",
+          "text": "the message Not a length, and the plane still at 0 mm; 0 mm; 0 mm",
+          "step": "the screen should show \"the message Not a length, and the plane still at 0 mm; 0 mm; 0 mm\""
+        }
+      ]
+    },
+    {
+      "name": "A new size of the plane is typed",
+      "location": "visual/features/plane_tab.feature:74",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A new size of the plane is typed\n    Translated from features/planes.feature: The user sets the size of the active plane\n\n    When I type \"2 m; 1 m\" into \"the Size field\"\n    Then the screen should show \"the Size field showing a width of 2 m (2000 mm) and a height of 1 m (1000 mm)\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Size field",
+          "button": "left",
+          "count": 3,
+          "at": [
+            838,
+            119
+          ],
+          "step": "I type \"2 m; 1 m\" into \"the Size field\""
+        },
+        {
+          "op": "type",
+          "text": "2 m; 1 m",
+          "step": "I type \"2 m; 1 m\" into \"the Size field\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"2 m; 1 m\" into \"the Size field\""
+        },
+        {
+          "op": "expect",
+          "text": "the Size field showing a width of 2 m (2000 mm) and a height of 1 m (1000 mm)",
+          "step": "the screen should show \"the Size field showing a width of 2 m (2000 mm) and a height of 1 m (1000 mm)\""
+        }
+      ]
+    },
+    {
+      "name": "A size that is not two positive lengths is refused",
+      "location": "visual/features/plane_tab.feature:81",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A size that is not two positive lengths is refused\n    Translated from features/planes.feature: A size that is not two positive lengths is refused\n\n    When I type \"-5 mm; 1 m\" into \"the Size field\"\n    Then the screen should show \"a message that the size is not two positive lengths, and the size unchanged\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Size field",
+          "button": "left",
+          "count": 3,
+          "at": [
+            838,
+            119
+          ],
+          "step": "I type \"-5 mm; 1 m\" into \"the Size field\""
+        },
+        {
+          "op": "type",
+          "text": "-5 mm; 1 m",
+          "step": "I type \"-5 mm; 1 m\" into \"the Size field\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"-5 mm; 1 m\" into \"the Size field\""
+        },
+        {
+          "op": "expect",
+          "text": "a message that the size is not two positive lengths, and the size unchanged",
+          "step": "the screen should show \"a message that the size is not two positive lengths, and the size unchanged\""
+        }
+      ]
+    },
+    {
+      "name": "The plane grid can be switched off",
+      "location": "visual/features/plane_tab.feature:88",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The plane grid can be switched off\n    Translated from features/plane_tools.feature: The grid follows the active plane and can be switched off\n\n    When I click \"the Plane grid button\"\n    Then the screen should show \"the Plane grid button released and no grid drawn on the plane\"\n    When I click \"the Plane grid button\"\n    Then the screen should show \"the Plane grid button pressed and the grid drawn again\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Plane grid button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            700,
+            114
+          ],
+          "step": "I click \"the Plane grid button\""
+        },
+        {
+          "op": "expect",
+          "text": "the Plane grid button released and no grid drawn on the plane",
+          "step": "the screen should show \"the Plane grid button released and no grid drawn on the plane\""
+        },
+        {
+          "op": "click",
+          "target": "the Plane grid button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            700,
+            114
+          ],
+          "step": "I click \"the Plane grid button\""
+        },
+        {
+          "op": "expect",
+          "text": "the Plane grid button pressed and the grid drawn again",
+          "step": "the screen should show \"the Plane grid button pressed and the grid drawn again\""
+        }
+      ]
+    },
+    {
+      "name": "Looking at the plane",
+      "location": "visual/features/plane_tab.feature:97",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Looking at the plane\n    Translated from features/plane_tools.feature: Looking at a plane\n\n    When I click \"the Look at plane button\"\n    Then the screen should show \"the view looking straight down on the floor plan, the box seen from above, and the direction Top in the inspector\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Look at plane button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            616,
+            114
+          ],
+          "step": "I click \"the Look at plane button\""
+        },
+        {
+          "op": "expect",
+          "text": "the view looking straight down on the floor plan, the box seen from above, and the direction Top in the inspector",
+          "step": "the screen should show \"the view looking straight down on the floor plan, the box seen from above, and the direction Top in the inspector\""
+        }
+      ]
+    },
+    {
+      "name": "Saving the plane under a name",
+      "location": "visual/features/plane_tab.feature:104",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Saving the plane under a name\n    Translated from features/plane_tools.feature: Saving the active plane under a name\n    Translated from features/planes.feature: Adding a named plane and making it active\n\n    When I type \"Wall\" into \"the plane Name field\"\n    And I click \"the Save plane button\"\n    Then the screen should show \"a plane named Wall chosen as the active plane\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the plane Name field",
+          "button": "left",
+          "count": 3,
+          "at": [
+            1131,
+            119
+          ],
+          "step": "I type \"Wall\" into \"the plane Name field\""
+        },
+        {
+          "op": "type",
+          "text": "Wall",
+          "step": "I type \"Wall\" into \"the plane Name field\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"Wall\" into \"the plane Name field\""
+        },
+        {
+          "op": "click",
+          "target": "the Save plane button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1256,
+            114
+          ],
+          "step": "I click \"the Save plane button\""
+        },
+        {
+          "op": "expect",
+          "text": "a plane named Wall chosen as the active plane",
+          "step": "the screen should show \"a plane named Wall chosen as the active plane\""
+        }
+      ]
+    },
+    {
+      "name": "The floor plan cannot be deleted",
+      "location": "visual/features/plane_tab.feature:113",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Plane tab and the Measurements box set the sketch plane as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/planes.feature,\n  features/plane_tools.feature, features/units.feature, features/accessibility.feature): the\n  same behaviour, typed and clicked in the window. Each scenario names the BDD scenario it was\n  translated from.\n\n  The plane's position, angles, name and every message can be read in the window as text\n  (@text). Where the plane and its grid are drawn can only be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The floor plan cannot be deleted\n    Translated from features/planes.feature: The floor plan cannot be deleted\n\n    When I click \"the Delete plane button\"\n    Then the screen should show \"the Floor plan still the active plane, with a message or a greyed-out Delete plane button instead of deleting it\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Delete plane button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1341,
+            114
+          ],
+          "step": "I click \"the Delete plane button\""
+        },
+        {
+          "op": "expect",
+          "text": "the Floor plan still the active plane, with a message or a greyed-out Delete plane button instead of deleting it",
+          "step": "the screen should show \"the Floor plan still the active plane, with a message or a greyed-out Delete plane button instead of deleting it\""
+        }
+      ]
+    }
+  ]
+}

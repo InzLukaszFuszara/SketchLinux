@@ -9,8 +9,9 @@ module VisualBDD_AI
       scenario drove it as a person would. Snapshot #0 shows the application after it started,
       and every next snapshot was taken right after one mouse or keyboard operation, which is
       named next to it. A snapshot is a screenshot, a text snapshot (the texts and controls the
-      window shows, as text; after #0 only the lines that changed, "+" added and "-" removed), or
-      both. Judge the sequence as a careful person watching the screen would, against the
+      window shows, as text; after #0 only the lines that changed, in order: "+" added, "-"
+      removed, each after the unchanged line before it, and "…" for unchanged lines left out),
+      or both. Judge the sequence as a careful person watching the screen would, against the
       behaviour the scenario describes, the expected results listed after particular snapshots,
       and the preferred behaviours of the interface when they are given. Judge only what the
       snapshots show; never assume what they do not show.
@@ -72,15 +73,13 @@ module VisualBDD_AI
       text.strip
     end
 
-    # The lines that changed from `before` to `after`: "- " removed, "+ " added.
+    # The lines that changed from `before` to `after`, in order: "- " removed, "+ " added, each
+    # change after the unchanged line before it ("  "), and "  …" for unchanged lines left out.
     def diff(before, after)
-      old = before.lines(chomp: true)
-      new = after.lines(chomp: true)
-      removed = old - new
-      added = new - old
-      return "(no change in the text)" if removed.empty? && added.empty?
+      edits = Diff.edits(before.lines(chomp: true), after.lines(chomp: true))
+      return "(no change in the text)" if edits.all? { |op, _| op == " " }
 
-      (removed.map { |l| "- #{l}" } + added.map { |l| "+ #{l}" }).join("\n")
+      Diff.hunks(edits).join("\n")
     end
 
     # The request written out for a reviewer in the Claude Code chat.
