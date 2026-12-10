@@ -48,18 +48,26 @@ namespace :spec do
     sh "bundle exec rspec --default-path ruby/sketchlinux/spec -I ruby/sketchlinux/spec"
   end
 
-  desc "Unit tests of the perception gem against a fake mouse backend and a fake AI judge (offline)"
-  task :perception do
-    sh "bundle exec rspec --default-path ruby/sketchlinux-perception/spec -I ruby/sketchlinux-perception/spec"
+  desc "Unit tests of the VisualBDD_AI gem (offline: a fake mouse backend and a fake Claude)"
+  task :visual do
+    Dir.chdir("ruby/VisualBDD_AI") { sh "bundle exec rspec" }
   end
 end
 
-# Opt-in: drives the real window with the mouse and has Claude judge the screenshots. Needs a
-# display (DISPLAY, e.g. Xvfb), xdotool, ImageMagick and API credentials (`ant auth login` or
-# ANTHROPIC_API_KEY); every run uses the API unless SKETCHLINUX_PERCEPTION_REPLAY=1.
-desc "Perceptual tests: mouse-driven scenarios judged by AI from screenshots (opt-in, uses the API)"
-task perception: :program do
-  sh "bundle exec cucumber --profile perception"
+# Opt-in: drives the real window with the mouse, takes a screenshot after every operation and
+# leaves each sequence for review in the Claude Code chat (skill visual-review), or reviews it
+# through the Claude API with VISUALBDD_AI_JUDGE=api. Needs a display (e.g. Xvfb), xdotool
+# and ImageMagick.
+desc "Visual BDD scenarios (VisualBDD_AI): screenshot sequences reviewed by Claude (opt-in)"
+task visual: :program do
+  sh "bundle exec cucumber --profile visual"
+  sh "bundle exec visualbdd_ai verdict artifacts/visual" do |ok, status|
+    next if ok
+
+    abort "visual review failed" unless status.exitstatus == 2
+
+    puts "Sequences wait for a review: ask Claude Code to review them (skill visual-review)."
+  end
 end
 
 namespace :verify do
@@ -105,4 +113,4 @@ rescue LoadError
   task(:rubocop) { abort "RuboCop is not installed: run bundle install" }
 end
 
-task default: %i[rubocop spec:gem spec:perception i18n:check bdd verify:math]
+task default: %i[rubocop spec:gem spec:visual i18n:check bdd verify:math]

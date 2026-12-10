@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+@visual
+Feature: The gizmo of the sketch plane looks and moves as a person expects
+  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on
+  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,
+  and the position can be typed.
+
+  Background:
+    Given SketchLinux shows the sample "box" on the "plane" tab
+
+  Scenario: The gizmo is visible over the model
+    Then the screen should show "a gizmo with red, green and blue arrows and three rings, drawn over the model"
+    And the sequence should follow the preferred behaviours
+
+  Scenario: Dragging an arrow moves the plane along it
+    When I drag "the red arrow of the gizmo" 120 pixels to the right with the left button
+    Then the screen should show "the gizmo and the sketch plane moved along the red axis; the box did not move"
+
+  Scenario: Dragging a ring turns the plane
+    When I drag from "the right side of the blue ring of the gizmo" to "the lower left of the blue ring of the gizmo" with the left button
+    Then the screen should show "the sketch plane and its gizmo turned about the blue axis; the box did not move"
+
+  Scenario: The plane position can be typed
+    When I type "25" into "the X field of the Position group"
+    Then the screen should show "the X field showing 25 with a unit, and the gizmo moved along the red axis"
+    And the sequence should follow the preferred behaviours

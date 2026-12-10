@@ -1,0 +1,6 @@
+#!/usr/bin/env ruby
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+require_relative "../lib/visualbdd_ai/cli"
+
+exit VisualBDD_AI::CLI.new.run(ARGV)

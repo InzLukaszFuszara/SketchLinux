@@ -1,8 +1,7 @@
 PATH
-  remote: ruby/sketchlinux-perception
+  remote: ruby/VisualBDD_AI
   specs:
-    sketchlinux-perception (0.3.5)
-      anthropic (~> 2.19)
+    VisualBDD_AI (0.1.0)
 
 PATH
   remote: ruby/sketchlinux
@@ -152,6 +151,8 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
+  VisualBDD_AI!
+  anthropic (~> 2.19)
   benchmark-ips (~> 2.14)
   bigdecimal
   chunky_png (~> 1.4)
@@ -165,10 +166,10 @@ DEPENDENCIES
   rubocop (~> 1.81)
   rubocop-rake (~> 0.7)
   sketchlinux!
-  sketchlinux-perception!
   tomlrb (~> 2.0)
 
 CHECKSUMS
+  VisualBDD_AI (0.1.0)
   anthropic (2.19.0) sha256=7e17a6b4bc1f92e9484f032522beb4168e0408bf4be069384d96ed52fca39859
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
@@ -235,7 +236,6 @@ CHECKSUMS
   rubocop-rake (0.7.1) sha256=3797f2b6810c3e9df7376c26d5f44f3475eda59eb1adc38e6f62ecf027cbae4d
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   sketchlinux (0.3.5)
-  sketchlinux-perception (0.3.5)
   standardwebhooks (1.4.2) sha256=f20a2f7abeeecc1f7c8a7aa96a2f5874e4b3526376fd4f8f293307fe37f771e4
   sys-uname (1.5.1) sha256=784d7e6491b0393c25cbbe5ac38324ac7be9fda083a6094832648af669386d7b
   tomlrb (2.0.5) sha256=6e9a5e70a94a723842e770fcd14c49867703500d07cd03ebb6c343138a7b4477

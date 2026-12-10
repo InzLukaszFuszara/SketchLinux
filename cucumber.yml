@@ -2,5 +2,5 @@
 # Features tagged @mujoco run in the Rust physics runner (crates/sketch-doc/tests/physics.rs).
 default: --strict --format progress --publish-quiet --tags "not @pending and not @mujoco"
 pl: --strict --format progress --publish-quiet --tags "@i18n and not @pending"
-# Perceptual scenarios (opt-in, `rake perception`): the real window judged by AI from screenshots.
-perception: --strict --format progress --publish-quiet --require perception/features perception/features
+# Visual scenarios (opt-in, `rake visual`): screenshot sequences reviewed by Claude (VisualBDD_AI).
+visual: --strict --format progress --publish-quiet --require visual/features visual/features

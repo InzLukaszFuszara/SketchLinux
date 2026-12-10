@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+# The gem's own style settings, so that it can move to its own repository as it is.
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+Layout/LineLength:
+  Max: 120
+  AllowedPatterns:
+    - '\A\s*(Given|When|Then)\('
+Style/Documentation:
+  Enabled: false
+Style/FrozenStringLiteralComment:
+  Enabled: false
+Naming/MethodParameterName:
+  MinNameLength: 1
+# The gem is named VisualBDD_AI.
+Naming/ClassAndModuleCamelCase:
+  Enabled: false
+Naming/FileName:
+  Exclude:
+    - "VisualBDD_AI.gemspec"
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "*.gemspec"
+    - "lib/visualbdd_ai/cucumber.rb"
+Metrics:
+  Exclude:
+    - "spec/**/*"
+Metrics/AbcSize:
+  Max: 30
+Metrics/MethodLength:
+  Max: 20
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+# Formulas follow the usual precedence of * over +.
+Lint/AmbiguousOperatorPrecedence:
+  Enabled: false
+# Test doubles live next to the helpers that use them.
+Style/OneClassPerFile:
+  Exclude:
+    - "spec/**/*"

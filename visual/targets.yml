@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 SketchLinux contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Named points of the SketchLinux window for the visual scenarios, in window pixels, for a
+# 1440 x 860 window that starts with the "box" sample in the default view (visual/features).
+# Measured on a screenshot; measure again when the layout or the default view changes.
+
+# Ribbon
+the View tab: [450, 68]
+the Plane tab: [584, 68]
+the Section tab: [718, 68]
+the Select tab: [854, 68]
+the Modify tab: [986, 68]
+the ribbon: [700, 110]
+the X field of the Position group: [132, 122]
+
+# 3D view
+the middle of the 3D view: [550, 490]
+the box: [600, 470]
+an empty part of the 3D view: [120, 300]
+the top-left part of the 3D view: [200, 230]
+
+# Gizmo at the origin (Plane and Modify tabs)
+the red arrow of the gizmo: [352, 575]
+the green arrow of the gizmo: [366, 518]
+the blue arrow of the gizmo: [306, 495]
+the right side of the blue ring of the gizmo: [413, 545]
+the lower left of the blue ring of the gizmo: [265, 609]

@@ -11,7 +11,7 @@
 - [[Simulation in MuJoCo]]
 - [[Keyboard shortcuts]]
 - [[Scripting with Ruby]]
-- [[Perceptual tests]]
+- [[Visual tests]]
 - [[Troubleshooting]]
 - [[Release history]]
 
