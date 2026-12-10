@@ -336,6 +336,9 @@ app.stop
 
 ## Developing
 
+The plan and the assumptions of the project are in [ROADMAP.md](ROADMAP.md), the notes for
+maintaining the gem with Claude Code in [KNOWLEDGE.md](KNOWLEDGE.md).
+
 ```bash
 bundle install
 bundle exec rake   # rubocop and the unit tests (offline: a fake display and a fake Claude)
