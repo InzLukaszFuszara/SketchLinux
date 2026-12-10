@@ -2,8 +2,9 @@
 
 Visual tests check the window the way a person does. A scenario drives SketchLinux **with the
 mouse**: clicks, long presses, drags with the left, right and middle button, and the wheel. The
-keyboard only types values into fields. **After every operation a screenshot is taken**, and
-Claude reviews the whole sequence of screenshots against the scenario and the
+keyboard only types values into fields. **After every operation a snapshot is taken**: a
+screenshot, a text snapshot of the window or both (see [Review modes](#review-modes)). Claude
+reviews the whole sequence of snapshots against the scenario and the
 [preferred behaviours of the interface](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/visual/preferred-behaviours.md).
 
 The visual tests add to the ordinary BDD suite and do not replace it. The BDD suite checks the
@@ -21,10 +22,53 @@ describes every step and option. The SketchLinux part is in `visual/`:
 | File | Contents |
 |---|---|
 | `visual/features/*.feature` | the scenarios |
-| `visual/features/support/env.rb` | how to start SketchLinux (window 1440 × 860, fresh preferences) |
-| `visual/features/step_definitions/sketchlinux_steps.rb` | `Given SketchLinux shows the sample "box" on the "plane" tab` |
+| `visual/visualbdd_ai.rb` | the settings: how to start SketchLinux (window 1440 × 860, fresh preferences), the text snapshot, and the step `Given SketchLinux shows the sample "box" on the "plane" tab` |
+| `visual/features/support/env.rb` | loads the settings and the gem's steps for Cucumber |
+| `visual/plans/*.json`, `visual/plans/conversion.log` | the scenarios converted to JSON plans, and the log of the conversion |
 | `visual/targets.yml` | named points of the window, e.g. *the Modify tab*, *the red arrow of the gizmo* |
 | `visual/preferred-behaviours.md` | the preferred behaviours, with IDs such as `PB-10` |
+
+## Review modes
+
+Every scenario says with tags what is kept after each operation; the choice is part of writing
+the scenario:
+
+| Tags | Mode | Kept after every operation | Used for |
+|---|---|---|---|
+| `@visual` | `visual` | a screenshot | how things look: the orbit, pan and zoom of the view, the gizmo drawn over the model |
+| `@text` | `text` | a text snapshot | values and states: a typed position, no menu or error after a click |
+| `@visual @text` | `visual+text` | both | gestures whose result is seen and stated: dragging a gizmo arrow moves the plane and changes its origin |
+
+The text snapshot is SketchLinux's accessibility report, asked for after every operation
+(`SKETCHLINUX_A11Y_WATCH`, see `docs/building.md`): the window title, the view, the
+active plane, the controls with their values and states, and the visible texts. The renderer's
+timing is left out, as it changes on its own. Snapshot #0 goes to the reviewer in full; each
+later one as the lines that changed.
+
+The current scenarios: 3 `text`, 6 `visual`, 6 `visual+text`. Each scenario's description
+explains why it has its mode.
+
+## Plans: the scenarios as JSON
+
+```bash
+bundle exec rake visual:convert
+```
+
+converts `visual/features/` into `visual/plans/<feature>.json` with `visualbdd_ai convert`:
+for every scenario its mode and every mouse and keyboard operation with its window pixels. The
+problems found go to `visual/plans/conversion.log`: errors (a step the gem does not know, an
+unknown target, a keyboard shortcut; the scenario cannot be replayed), warnings (no mode tag,
+nothing to review) and one line per converted scenario. `rake` checks that `visual/plans`
+matches the feature files (`rake visual:plans`): change a scenario, then run
+`rake visual:convert` and commit the plans with it.
+
+A plan runs again without Cucumber:
+
+```bash
+DISPLAY=:99 bundle exec visualbdd_ai replay visual/plans/window_controls.json --scenario "right click" --config visual/visualbdd_ai.rb
+```
+
+Every recorded `sequence.json` holds the same steps, so one recorded run can be repeated too.
 
 ## Running them
 
@@ -45,7 +89,8 @@ No API key is needed. In Claude Code, in this repository, ask: *review the visua
 `visual-review` skill (`.claude/skills/visual-review/SKILL.md`) tells Claude what to do:
 
 1. List the waiting sequences.
-2. For each one, read `prompt.md` and every screenshot in order, and write `review.txt`.
+2. For each one, read `prompt.md` (with the text snapshots) and every screenshot in order, and
+   write `review.txt`.
 3. Run `bundle exec visualbdd_ai verdict`.
 
 ### Review through the Claude API (an option)
@@ -62,7 +107,7 @@ costs money.
 ## The review
 
 The reviewer answers only with lines that start with `[INFO]`, `[WARNING]` or `[ERROR]`. Each
-line names the screenshots it is about:
+line names the snapshots it is about:
 
 ```text
 [INFO] #1: after the right click a box "Move origin along W (mm)" appears next to the green arrow.
@@ -76,12 +121,16 @@ A sequence fails on an `[ERROR]` line. With `VISUALBDD_AI_STRICT=1` it also fail
 ## Writing a scenario
 
 ```gherkin
+@text
 Scenario: The plane position can be typed
   Given SketchLinux shows the sample "box" on the "plane" tab
   When I type "25" into "the X field of the Position group"
-  Then the screen should show "the X field showing 25 with a unit, and the gizmo moved along the red axis"
+  Then the screen should show "the X field showing 25 mm, and the active plane's origin at 25 mm; 0 mm; 0 mm"
   And the sequence should follow the preferred behaviours
 ```
+
+- **Choose the mode.** `@text` when every word of the expected result can be read in the text
+  snapshot; `@visual` when it is about how something looks; both when it is both.
 
 - **Say what a person should see, in words.** The review is a judgement, not a measurement.
 - **Point at the window by name.** A new name goes into `visual/targets.yml`, measured on a

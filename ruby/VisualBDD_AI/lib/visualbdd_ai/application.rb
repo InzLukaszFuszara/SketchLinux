@@ -7,10 +7,11 @@ module VisualBDD_AI
   # Starts a desktop application on an X11 display (Xvfb in CI) and gives the mouse, the
   # keyboard and the screen of its window. Nothing here knows which application it is.
   class Application
-    attr_reader :mouse, :keyboard, :screen, :backend, :pid
+    attr_reader :mouse, :keyboard, :screen, :backend, :pid, :home
 
     # @param command [Array<String>, String] the command that starts the application
-    # @param env [Hash] its environment
+    # @param env [Hash] its environment; "{home}" in a value becomes the start's own empty
+    #   folder (removed when the application stops), e.g. for files a text probe reads
     # @param fresh_dirs [Array<String>] variables to point at a new empty folder for every start,
     #   e.g. XDG_CONFIG_HOME, so that no preferences are left from an earlier run
     # @param size [Array(Integer, Integer), nil] the window's size; nil reads it from the window
@@ -59,7 +60,8 @@ module VisualBDD_AI
 
     def variables
       fresh = @fresh_dirs.to_h { |name| [name, @home] }
-      { "DISPLAY" => @backend.display }.merge(fresh).merge(@env)
+      env = @env.transform_values { |v| v.to_s.gsub("{home}", @home.to_s) }
+      { "DISPLAY" => @backend.display }.merge(fresh).merge(env)
     end
   end
 end

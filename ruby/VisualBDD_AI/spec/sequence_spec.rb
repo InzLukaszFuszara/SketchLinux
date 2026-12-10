@@ -3,19 +3,26 @@
 RSpec.describe VisualBDD_AI::Sequence, :tmpdir do
   let(:dir) { File.join(@tmp, "gizmo") }
   let(:app) { Helpers::FakeApp.new(png_of(8, 6)) }
-  let(:sequence) { described_class.new(dir: dir, title: "Dragging a ring", scenario: "Scenario: Dragging a ring") }
-  let(:recorder) do
-    VisualBDD_AI::Recorder.new(app, sequence, targets: VisualBDD_AI::Targets.new("the ring" => [40, 50]), settle: 0.5)
+  let(:targets) { VisualBDD_AI::Targets.new("the ring" => [40, 50]) }
+
+  def sequence(mode = "visual")
+    @sequence ||= described_class.new(dir: dir, title: "Dragging a ring", scenario: "Scenario: Dragging a ring",
+                                      mode: mode, behaviours: "- PB-11: the handle turns amber")
+  end
+
+  def recorder(mode = "visual", probe: nil)
+    VisualBDD_AI::Recorder.new(app, sequence(mode), targets: targets, settle: 0.5, text_probe: probe)
   end
 
   it "takes a screenshot after every mouse and keyboard operation" do
-    recorder.start
-    recorder.drag("the ring", { dx: 30, dy: 0 }, button: :middle)
-    recorder.click("10, 20", count: 3)
-    recorder.type("25")
-    recorder.press("Return")
-    recorder.long_press("the ring", button: :right)
-    recorder.scroll("the ring", notches: 2, direction: :up)
+    r = recorder
+    r.start(env: { "A" => "1" })
+    r.perform({ "op" => "drag", "from" => "the ring", "offset" => [30, 0], "button" => "middle" })
+    r.perform({ "op" => "click", "target" => "10, 20", "button" => "left", "count" => 3 })
+    r.perform({ "op" => "type", "text" => "25" })
+    r.perform({ "op" => "press", "key" => "Return" })
+    r.perform({ "op" => "long_press", "target" => "the ring", "button" => "right", "seconds" => 1.5 })
+    r.perform({ "op" => "scroll", "target" => "the ring", "direction" => "up", "notches" => 2 })
     expect(sequence.frames.map(&:action)).to eq([
                                                   "the application after it started",
                                                   "middle-button drag from \"the ring\" (40, 50) to (70, 50)",
@@ -27,34 +34,74 @@ RSpec.describe VisualBDD_AI::Sequence, :tmpdir do
                                                 ])
     expect(app.backend.events.count { |e| e[0] == :capture }).to eq(7)
     expect(app.settled).to eq([0.5] * 6)
+    expect(sequence.frames.map(&:text_file)).to all(be_nil)
     expect(Dir.children(dir).grep(/\.png\z/).min(2))
       .to eq(%w[00-the-application-after-it-started.png 01-middle-button-drag-from-the-ring-40-50-to-70-50.png])
   end
 
-  it "keeps expected results with the image they start from" do
-    recorder.start
-    recorder.click("the ring")
-    sequence.expect("the ring is amber")
-    expect(sequence.expectations.first.after).to eq(1)
+  it "keeps the operations with their pixels so that the run can be replayed" do
+    r = recorder
+    r.start(env: { "A" => "1" }, step: "the application is started")
+    r.perform({ "op" => "click", "target" => "the ring", "button" => "left", "count" => 1 }, step: 'I click "the ring"')
+    r.perform({ "op" => "expect", "text" => "the ring is amber" })
+    expect(sequence.steps).to eq([
+                                   { "op" => "start", "env" => { "A" => "1" }, "step" => "the application is started" },
+                                   { "op" => "click", "target" => "the ring", "button" => "left", "count" => 1,
+                                     "at" => [40, 50], "step" => 'I click "the ring"' },
+                                   { "op" => "expect", "text" => "the ring is amber" }
+                                 ])
   end
 
-  it "needs a screenshot before an expected result" do
+  it "keeps only a text snapshot in text mode, and both in visual+text mode" do
+    texts = ["window: start", "window: clicked"]
+    r = recorder("text", probe: ->(_app) { texts.shift })
+    r.start
+    r.perform({ "op" => "click", "target" => "the ring", "button" => "left", "count" => 1 })
+    expect(sequence.frames.map(&:file)).to all(be_nil)
+    expect(sequence.text(sequence.frames.last)).to eq("window: clicked\n")
+    expect(app.backend.events.none? { |e| e[0] == :capture }).to be(true)
+
+    @sequence = nil
+    both = recorder("visual+text", probe: ->(_app) { "window" })
+    both.start
+    expect(sequence.frames.first.file).to end_with(".png")
+    expect(sequence.frames.first.text_file).to end_with(".txt")
+  end
+
+  it "needs a text probe for the text modes" do
+    expect { recorder("text") }.to raise_error(VisualBDD_AI::Error, /text probe/)
+  end
+
+  it "keeps expected results with the snapshot they start from, and the behaviours flag" do
+    r = recorder
+    r.start
+    r.perform({ "op" => "click", "target" => "the ring", "button" => "left", "count" => 1 })
+    r.perform({ "op" => "expect", "text" => "the ring is amber" })
+    r.perform({ "op" => "behaviours" })
+    expect(sequence.expectations.first.after).to eq(1)
+    expect(sequence.check_behaviours).to be(true)
+  end
+
+  it "needs a snapshot before an expected result" do
     expect { sequence.expect("anything") }.to raise_error(VisualBDD_AI::Error)
   end
 
   it "writes a manifest and a review request that it can load again" do
-    recorder.start
-    recorder.click("the ring")
-    sequence.expect("the ring is amber")
-    sequence.behaviours = "- PB-11: the handle under the pointer turns amber"
+    r = recorder("visual+text", probe: ->(_app) { "Position X = 0 mm" })
+    r.start
+    r.perform({ "op" => "click", "target" => "the ring", "button" => "left", "count" => 1 })
+    r.perform({ "op" => "expect", "text" => "the ring is amber" })
+    r.perform({ "op" => "behaviours" })
     sequence.save
     loaded = described_class.load(dir)
     expect(loaded.frames).to eq(sequence.frames)
     expect(loaded.expectations).to eq(sequence.expectations)
+    expect(loaded.steps).to eq(sequence.steps)
+    expect(loaded.mode).to eq("visual+text")
     prompt = File.read(File.join(dir, "prompt.md"))
-    expect(prompt).to include(VisualBDD_AI::Prompt::INITIAL.lines.first.strip, "Image #1: left-button click",
-                              "01-left-button-click-on-the-ring-40-50.png", "from image #1: the ring is amber",
-                              "PB-11", "review.txt")
+    expect(prompt).to include(VisualBDD_AI::Prompt::INITIAL.lines.first.strip, "Snapshot #1: left-button click",
+                              "01-left-button-click-on-the-ring-40-50.png", "from snapshot #1: the ring is amber",
+                              "PB-11", "review.txt", "Position X = 0 mm", "(no change in the text)")
   end
 
   it "starts empty, removing what an earlier run left" do
@@ -70,6 +117,24 @@ end
 RSpec.describe VisualBDD_AI::Prompt do
   it "defines the answer as [INFO], [WARNING] and [ERROR] lines, one message per line" do
     expect(described_class::INITIAL).to include("[INFO]", "[WARNING]", "[ERROR]", "one message per line",
-                                                "No other text")
+                                                "No other text", "text snapshot")
+  end
+
+  it "shows the lines of a text snapshot that changed" do
+    expect(described_class.diff("a\nb\nc", "a\nB\nc\nd")).to eq("- b\n+ B\n+ d")
+    expect(described_class.diff("a", "a")).to eq("(no change in the text)")
+  end
+end
+
+RSpec.describe VisualBDD_AI::Modes do
+  it "reads the mode from the tags" do
+    expect(described_class.from_tags(%w[@visual])).to eq("visual")
+    expect(described_class.from_tags(%w[@text @slow])).to eq("text")
+    expect(described_class.from_tags(%w[@text @visual])).to eq("visual+text")
+    expect(described_class.from_tags(%w[@slow])).to be_nil
+  end
+
+  it "refuses an unknown mode" do
+    expect { described_class.check("audio") }.to raise_error(VisualBDD_AI::Error)
   end
 end

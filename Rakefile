@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 require "fileutils"
 require "rbconfig"
+require "tmpdir"
 
 NATIVE_DIR = "ruby/sketchlinux/lib/sketchlinux".freeze
 
@@ -70,6 +71,30 @@ task visual: :program do
   end
 end
 
+# The JSON plans of the visual scenarios: the mouse and keyboard operations of every scenario and
+# its review mode (text, visual or visual+text), for `visualbdd_ai replay`. Problems go to
+# visual/plans/conversion.log.
+VISUAL_CONVERT = "bundle exec visualbdd_ai convert visual/features --config visual/visualbdd_ai.rb --out".freeze
+
+namespace :visual do
+  desc "Convert the visual feature files to JSON plans (visual/plans, log in conversion.log)"
+  task :convert do
+    sh "#{VISUAL_CONVERT} visual/plans"
+  end
+
+  desc "Check that visual/plans matches the visual feature files (no display needed)"
+  task :plans do
+    Dir.mktmpdir do |dir|
+      sh "#{VISUAL_CONVERT} #{dir}"
+      stale = (Dir.children(dir) | Dir.children("visual/plans")).reject do |f|
+        File.exist?(File.join("visual/plans", f)) && File.exist?(File.join(dir, f)) &&
+          FileUtils.identical?(File.join(dir, f), File.join("visual/plans", f))
+      end
+      abort "visual/plans is out of date (#{stale.join(", ")}): run `rake visual:convert`" unless stale.empty?
+    end
+  end
+end
+
 namespace :verify do
   desc "Independent mathematical verification (oracle, properties, differential tests)"
   task math: :native do
@@ -113,4 +138,4 @@ rescue LoadError
   task(:rubocop) { abort "RuboCop is not installed: run bundle install" }
 end
 
-task default: %i[rubocop spec:gem spec:visual i18n:check bdd verify:math]
+task default: %i[rubocop spec:gem spec:visual visual:plans i18n:check bdd verify:math]

@@ -957,12 +957,13 @@ Then("the sketch plane normal should be approximately {vector}") do |expected|
 end
 ```
 
-#### Visual tests (AI review of screenshot sequences)
+#### Visual tests (AI review of snapshot sequences)
 
 Scenarios in [`visual/features/`](visual/features/) drive the real window **with the mouse**:
 clicks, long presses, drags with the left, right and middle button, and the wheel. The keyboard
-only types values into fields the window shows. A screenshot is taken **after every operation**.
-Claude reviews the whole sequence against the scenario and the IDs in
+only types values into fields the window shows. A snapshot is taken **after every operation**:
+a screenshot, a text snapshot (the accessibility report) or both, as the scenario's tags say
+(`@visual`, `@text`, both). Claude reviews the whole sequence against the scenario and the IDs in
 [`visual/preferred-behaviours.md`](visual/preferred-behaviours.md), and answers in `[INFO]`,
 `[WARNING]` and `[ERROR]` lines. An `[ERROR]` line fails the sequence.
 
@@ -970,7 +971,11 @@ The work is done by the **VisualBDD_AI** gem (`ruby/VisualBDD_AI`). It is indepe
 SketchLinux and can move to its own repository. By default the review happens in the Claude
 Code chat (skill `visual-review`); the Claude API is an option (`VISUALBDD_AI_JUDGE=api`).
 
-- The gem's offline unit tests (`rake spec:visual`) are part of `rake`.
+- The feature files are converted to JSON plans (`rake visual:convert`, `visual/plans/`):
+  every scenario's mode and mouse and keyboard operations, which `visualbdd_ai replay` runs
+  again without Cucumber; problems go to `visual/plans/conversion.log`.
+- The gem's offline unit tests (`rake spec:visual`) are part of `rake`, and so is the check
+  that the plans match the feature files (`rake visual:plans`).
 - The suite itself (`rake visual`) is opt-in: it needs a display.
 - It complements `@render` and `@ui`. It is a tool for the design review of §5.6, not a gate.
 

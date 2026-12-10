@@ -1,6 +1,6 @@
 ---
 name: visual-review
-description: Review the screenshot sequences that VisualBDD_AI recorded (visual BDD scenarios) and write each review as [INFO], [WARNING] and [ERROR] lines. Use when the user asks to review visual tests, when a test run says sequences wait for a review, or after running the visual scenarios.
+description: Review the snapshot sequences (screenshots and text snapshots) that VisualBDD_AI recorded (visual BDD scenarios) and write each review as [INFO], [WARNING] and [ERROR] lines. Use when the user asks to review visual tests, when a test run says sequences wait for a review, or after running the visual scenarios.
 ---
 
 <!--
@@ -10,9 +10,11 @@ SPDX-License-Identifier: LGPL-3.0-or-later
 
 # Review visual BDD sequences
 
-VisualBDD_AI ran BDD scenarios against a desktop window with the mouse and took a screenshot
-after every operation. Each scenario left a folder (by default under `artifacts/visual/`) with
-numbered PNG files, `sequence.json` and `prompt.md`. You are the reviewer.
+VisualBDD_AI ran BDD scenarios against a desktop window with the mouse and took a snapshot
+after every operation: a screenshot, a text snapshot or both, as the scenario's mode says
+(`visual`, `text` or `visual+text`). Each scenario left a folder (by default under
+`artifacts/visual/`) with numbered PNG and/or TXT files, `sequence.json` and `prompt.md`. You
+are the reviewer.
 
 1. List the folders that wait for a review:
 
@@ -29,10 +31,13 @@ numbered PNG files, `sequence.json` and `prompt.md`. You are the reviewer.
      exactly.
    - Read every image file it names, in order from `#0`, with the Read tool, and look at each
      one. Compare each image with the one before it.
+   - Text snapshots are in `prompt.md` itself: #0 in full, later ones as the lines that
+     changed (`- ` removed, `+ ` added). Read them in order like the images; the `.txt` files
+     hold each snapshot in full if you need one.
    - Write your answer to `review.txt` in the same folder. The file holds only lines that start
      with `[INFO]`, `[WARNING]` or `[ERROR]`, each beginning with the images it is about
      (`#2:` or `#3-#5:`). No other text.
-   - Judge only what the images show. If an expected result cannot be seen, that is an
+   - Judge only what the snapshots show. If an expected result cannot be seen or read, that is an
      `[ERROR]`; if it is unclear, a `[WARNING]`.
 
 3. Give the result:
@@ -45,5 +50,5 @@ numbered PNG files, `sequence.json` and `prompt.md`. You are the reviewer.
    review is still missing. Tell the user the outcome and quote the `[ERROR]` and `[WARNING]`
    lines.
 
-Do not change the screenshots, `sequence.json` or `prompt.md`, and do not rerun a scenario
+Do not change the snapshots, `sequence.json` or `prompt.md`, and do not rerun a scenario
 just to get a different picture. Review what was recorded.

@@ -2,6 +2,7 @@ PATH
   remote: ruby/VisualBDD_AI
   specs:
     VisualBDD_AI (0.1.0)
+      cucumber-gherkin (>= 26, < 40)
 
 PATH
   remote: ruby/sketchlinux

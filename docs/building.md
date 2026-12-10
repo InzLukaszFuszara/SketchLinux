@@ -165,6 +165,7 @@ a localised `message` and the English `data.message_id`.
 | `SKETCHLINUX_NO_WELCOME=1` | skip the first-run welcome |
 | `SKETCHLINUX_INSPECTOR=0` | start with the inspector hidden |
 | `SKETCHLINUX_A11Y_REPORT=file.json` with `GTK_A11Y=test` | write the accessibility report and quit (`@a11y` scenarios) |
+| `SKETCHLINUX_A11Y_WATCH=file.json` with `GTK_A11Y=test` | keep running; whenever `file.json.request` appears, delete it and write the accessibility report to `file.json` (the text snapshots of the visual tests) |
 
 The renderer shares frames with GTK through dma-buf when the Vulkan driver can export memory, and
 falls back to a CPU copy otherwise; Preferences → Diagnostics shows which path is in use and why.

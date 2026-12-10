@@ -10,6 +10,7 @@ module VisualBDD_AI
     # @return [nil] the review is pending until the chat writes it
     def review(sequence)
       sequence.save
+      sequence.discard_review
       nil
     end
   end
@@ -66,6 +67,7 @@ module VisualBDD_AI
     # @return [Report]
     def review(sequence)
       sequence.save
+      sequence.discard_review
       params = request(sequence)
       reply = @cache ? @cache.fetch(params) { @transport.call(params) } : @transport.call(params)
       case reply["stop_reason"]
@@ -79,9 +81,13 @@ module VisualBDD_AI
 
     # The parameters of the request; public so tests and the cache can see them.
     def request(sequence)
-      count = sequence.frames.size
-      content = Prompt.parts(sequence).map do |kind, value|
-        kind == :image ? sequence.screenshot(value).to_content(images: count) : { type: "text", text: value }
+      count = sequence.frames.count(&:file)
+      content = Prompt.parts(sequence).map do |kind, value, text|
+        case kind
+        when :image then sequence.screenshot(value).to_content(images: count)
+        when :snapshot then { type: "text", text: "Text snapshot:\n#{text}" }
+        else { type: "text", text: value }
+        end
       end
       {
         model: model,

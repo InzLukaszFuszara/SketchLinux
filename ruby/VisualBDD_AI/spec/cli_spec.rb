@@ -54,6 +54,43 @@ RSpec.describe VisualBDD_AI::CLI, :tmpdir do
     expect(skill).to include("visualbdd_ai pending", "review.txt", "visualbdd_ai verdict")
   end
 
+  it "converts feature files and returns 1 when the log has errors" do
+    features = File.join(@tmp, "features")
+    FileUtils.mkdir_p(features)
+    File.write(File.join(features, "a.feature"), <<~FEATURE)
+      Feature: A
+        @visual
+        Scenario: Fine
+          Given the application is started
+          When I click "1, 2"
+          Then the screen should show "x"
+    FEATURE
+    expect(cli.run(["convert", features, "--out", File.join(@tmp, "plans")])).to eq(0)
+    expect(File).to exist(File.join(@tmp, "plans", "a.json"))
+    expect(File.read(File.join(@tmp, "plans", "conversion.log"))).to include("0 error(s)")
+    File.write(File.join(features, "b.feature"), "Feature: B\n  Scenario: Bad\n    When I fly\n")
+    expect(cli.run(["convert", features, "--out", File.join(@tmp, "plans"), "--log", File.join(@tmp, "c.log")]))
+      .to eq(1)
+    expect(err.string).to include("no VisualBDD_AI step matches")
+  end
+
+  it "loads the suite's settings from --config" do
+    path = File.join(@tmp, "settings.rb")
+    File.write(path, "VisualBDD_AI.configure { |c| c.output = #{File.join(@tmp, "out").inspect} }\n")
+    record_dir = File.join(@tmp, "out")
+    FileUtils.mkdir_p(record_dir)
+    fresh = described_class.new(out: out, err: err)
+    expect(fresh.run(["verdict", "--config", path])).to eq(2)
+    expect(err.string).to include("no sequences in #{record_dir}")
+  ensure
+    VisualBDD_AI.reset_config!
+  end
+
+  it "reports a missing option value" do
+    expect(cli.run(["convert", "--out"])).to eq(1)
+    expect(err.string).to include("--out needs a value")
+  end
+
   it "prints the usage for an unknown command" do
     expect(cli.run(["frobnicate"])).to eq(64)
     expect(err.string).to include("Usage: visualbdd_ai")

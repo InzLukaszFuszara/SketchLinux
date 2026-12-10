@@ -2678,33 +2678,62 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
         let vp = viewport.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-            let (view, tool, planes) = {
-                let st = vp.state.borrow();
-                let doc = st.doc.state();
-                let named = |name: &str, origin: glam::DVec3, pov: sketch_core::Pov| {
-                    serde_json::json!({
-                        "name": name,
-                        "origin": [origin.x, origin.y, origin.z],
-                        "pov": [pov.x, pov.y, pov.z],
-                    })
-                };
-                let planes = serde_json::json!({
-                    "active": doc.planes.get(&doc.active_plane).map(|p| p.name.clone()),
-                    "planes": doc.planes.values()
-                        .map(|p| {
-                            let mut v = named(&p.name, p.origin, p.pov());
-                            v["angles"] = serde_json::json!([p.angles.x, p.angles.y, p.angles.z]);
-                            v
-                        }).collect::<Vec<_>>(),
-                    "section_planes": doc.section_planes.values()
-                        .map(|p| named(&p.name, p.origin, p.pov)).collect::<Vec<_>>(),
-                });
-                (st.description.clone(), st.tool.to_string(), planes)
-            };
-            crate::a11y::write_report(&win, &path, &locale, &view, &tool, planes);
+            write_a11y_report(&win, &vp, &path, &locale);
             app.quit();
         });
     }
+    if let Some(path) = env("SKETCHLINUX_A11Y_WATCH") {
+        // Test tools ask for a report while the window keeps running: they create
+        // `<path>.request`, the window writes `<path>` (through a temporary file, so that a
+        // reader never sees half a report) and removes the request.
+        let (win, locale) = (window.clone(), locale_owned.clone());
+        let vp = viewport.clone();
+        gtk::glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+            let request = format!("{path}.request");
+            if std::fs::remove_file(&request).is_ok() {
+                let partial = format!("{path}.partial");
+                write_a11y_report(&win, &vp, &partial, &locale);
+                if let Err(e) = std::fs::rename(&partial, &path) {
+                    eprintln!("sketchlinux: cannot write the accessibility report {path}: {e}");
+                }
+            }
+            gtk::glib::ControlFlow::Continue
+        });
+    }
+}
+
+/// Writes the accessibility report (`crate::a11y::write_report`) with the view's state: its
+/// description, the Modify tool and the document's planes.
+fn write_a11y_report(
+    win: &adw::ApplicationWindow,
+    vp: &crate::viewport::Viewport,
+    path: &str,
+    locale: &str,
+) {
+    let (view, tool, planes) = {
+        let st = vp.state.borrow();
+        let doc = st.doc.state();
+        let named = |name: &str, origin: glam::DVec3, pov: sketch_core::Pov| {
+            serde_json::json!({
+                "name": name,
+                "origin": [origin.x, origin.y, origin.z],
+                "pov": [pov.x, pov.y, pov.z],
+            })
+        };
+        let planes = serde_json::json!({
+            "active": doc.planes.get(&doc.active_plane).map(|p| p.name.clone()),
+            "planes": doc.planes.values()
+                .map(|p| {
+                    let mut v = named(&p.name, p.origin, p.pov());
+                    v["angles"] = serde_json::json!([p.angles.x, p.angles.y, p.angles.z]);
+                    v
+                }).collect::<Vec<_>>(),
+            "section_planes": doc.section_planes.values()
+                .map(|p| named(&p.name, p.origin, p.pov)).collect::<Vec<_>>(),
+        });
+        (st.description.clone(), st.tool.to_string(), planes)
+    };
+    crate::a11y::write_report(win, path, locale, &view, &tool, planes);
 }
 
 /// The section modes offered on the Section tab: *Slab* is the same as *Isolate*, which the

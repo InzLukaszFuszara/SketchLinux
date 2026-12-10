@@ -1,0 +1,173 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/plane_gizmo.feature",
+  "feature": "The gizmo of the sketch plane looks and moves as a person expects",
+  "scenarios": [
+    {
+      "name": "The gizmo is visible over the model",
+      "location": "visual/features/plane_gizmo.feature:13",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The gizmo is visible over the model\n    Then the screen should show \"a gizmo with red, green and blue arrows and three rings, drawn over the model\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "expect",
+          "text": "a gizmo with red, green and blue arrows and three rings, drawn over the model",
+          "step": "the screen should show \"a gizmo with red, green and blue arrows and three rings, drawn over the model\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "Dragging an arrow moves the plane along it",
+      "location": "visual/features/plane_gizmo.feature:18",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging an arrow moves the plane along it\n    When I drag \"the red arrow of the gizmo\" 120 pixels to the right with the left button\n    Then the screen should show \"the gizmo and the sketch plane moved along the red axis; the box did not move\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "drag",
+          "from": "the red arrow of the gizmo",
+          "offset": [
+            120,
+            0
+          ],
+          "button": "left",
+          "from_at": [
+            352,
+            575
+          ],
+          "to_at": [
+            472,
+            575
+          ],
+          "step": "I drag \"the red arrow of the gizmo\" 120 pixels to the right with the left button"
+        },
+        {
+          "op": "expect",
+          "text": "the gizmo and the sketch plane moved along the red axis; the box did not move",
+          "step": "the screen should show \"the gizmo and the sketch plane moved along the red axis; the box did not move\""
+        }
+      ]
+    },
+    {
+      "name": "Dragging a ring turns the plane",
+      "location": "visual/features/plane_gizmo.feature:23",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging a ring turns the plane\n    When I drag from \"the right side of the blue ring of the gizmo\" to \"the lower left of the blue ring of the gizmo\" with the left button\n    Then the screen should show \"the sketch plane and its gizmo turned about the blue axis; the box did not move\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "drag",
+          "from": "the right side of the blue ring of the gizmo",
+          "to": "the lower left of the blue ring of the gizmo",
+          "button": "left",
+          "from_at": [
+            413,
+            545
+          ],
+          "to_at": [
+            265,
+            609
+          ],
+          "step": "I drag from \"the right side of the blue ring of the gizmo\" to \"the lower left of the blue ring of the gizmo\" with the left button"
+        },
+        {
+          "op": "expect",
+          "text": "the sketch plane and its gizmo turned about the blue axis; the box did not move",
+          "step": "the screen should show \"the sketch plane and its gizmo turned about the blue axis; the box did not move\""
+        }
+      ]
+    },
+    {
+      "name": "The plane position can be typed",
+      "location": "visual/features/plane_gizmo.feature:28",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The gizmo of the sketch plane looks and moves as a person expects\n  On the Plane tab the gizmo is drawn over the model with three arrows and three rings, as on\n  the Modify tab (Sketch planes). Dragging an arrow moves the plane, dragging a ring turns it,\n  and the position can be typed. Where the gizmo is drawn can only be seen (@visual); the plane's\n  position and angles can also be read from the window as text (@text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The plane position can be typed\n    When I type \"25\" into \"the X field of the Position group\"\n    Then the screen should show \"the X field showing 25 mm, and the active plane's origin at 25 mm; 0 mm; 0 mm\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the X field of the Position group",
+          "button": "left",
+          "count": 3,
+          "at": [
+            132,
+            122
+          ],
+          "step": "I type \"25\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "type",
+          "text": "25",
+          "step": "I type \"25\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"25\" into \"the X field of the Position group\""
+        },
+        {
+          "op": "expect",
+          "text": "the X field showing 25 mm, and the active plane's origin at 25 mm; 0 mm; 0 mm",
+          "step": "the screen should show \"the X field showing 25 mm, and the active plane's origin at 25 mm; 0 mm; 0 mm\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    }
+  ]
+}

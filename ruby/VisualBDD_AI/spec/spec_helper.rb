@@ -31,6 +31,18 @@ module Helpers
 
     def settle(seconds) = @settled << seconds
   end
+
+  # An application double that can be started and stopped.
+  class StartableApp < FakeApp
+    attr_reader :started, :stopped
+
+    def start
+      @started = true
+      self
+    end
+
+    def stop = @stopped = true
+  end
 end
 
 # Stands in for Claude: records the requests and answers with prepared texts.

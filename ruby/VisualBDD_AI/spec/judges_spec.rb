@@ -6,8 +6,8 @@ RSpec.describe "the judges", :tmpdir do
     VisualBDD_AI::Sequence.new(dir: File.join(@tmp, "s"), title: "Orbit", scenario: "Scenario: Orbit").tap do |s|
       recorder = VisualBDD_AI::Recorder.new(app, s, settle: 0)
       recorder.start
-      recorder.drag("10, 10", "50, 10")
-      s.expect("the box seen from another side")
+      recorder.perform({ "op" => "drag", "from" => "10, 10", "to" => "50, 10", "button" => "left" })
+      recorder.perform({ "op" => "expect", "text" => "the box seen from another side" })
     end
   end
 
@@ -28,9 +28,9 @@ RSpec.describe "the judges", :tmpdir do
       described_class.new(transport: transport).review(sequence)
       content = transport.requests.first[:messages].first[:content]
       expect(content.map { |c| c[:type] }).to eq(%w[text text image text image text])
-      expect(content[1][:text]).to eq("Image #0: the application after it started")
-      expect(content[3][:text]).to start_with("Image #1: left-button drag")
-      expect(content.last[:text]).to include("from image #1: the box seen from another side")
+      expect(content[1][:text]).to eq("Snapshot #0: the application after it started")
+      expect(content[3][:text]).to start_with("Snapshot #1: left-button drag")
+      expect(content.last[:text]).to include("from snapshot #1: the box seen from another side")
     end
 
     it "uses the initial prompt as the cached system prompt, the default model and effort, and no JSON format" do
@@ -48,6 +48,20 @@ RSpec.describe "the judges", :tmpdir do
       report = described_class.new(transport: FakeTransport.new(answer)).review(sequence)
       expect(report).not_to be_passed
       expect(sequence.report.errors.size).to eq(1)
+    end
+
+    it "sends text snapshots as text, without images, in text mode" do
+      texts = ["Position X = 0 mm", "Position X = 25 mm"]
+      seq = VisualBDD_AI::Sequence.new(dir: File.join(@tmp, "t"), title: "Typed", mode: "text")
+      recorder = VisualBDD_AI::Recorder.new(app, seq, settle: 0, text_probe: ->(_a) { texts.shift })
+      recorder.start
+      recorder.perform({ "op" => "type", "text" => "25" })
+      transport = FakeTransport.new(answer)
+      described_class.new(transport: transport).review(seq)
+      content = transport.requests.first[:messages].first[:content]
+      expect(content.map { |c| c[:type] }.uniq).to eq(["text"])
+      expect(content.map { |c| c[:text] }).to include("Text snapshot:\nPosition X = 0 mm",
+                                                      "Text snapshot:\n- Position X = 0 mm\n+ Position X = 25 mm")
     end
 
     it "raises when the model declines or the answer is cut off" do

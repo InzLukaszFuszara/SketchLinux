@@ -303,3 +303,61 @@ Then("the angle unit should be {string}") do |symbol|
   expect(controls).not_to be_empty
   controls.each { expect(_1["value"]).to start_with("#{symbol} ") }
 end
+
+Then("every toggle in the report should say whether it is on") do
+  toggles = @report["controls"].select { |c| c["type"].match?(/ToggleButton|CheckButton|Switch/) }
+  expect(toggles).not_to be_empty
+  states = toggles.map { |c| c["active"] }
+  expect(states).to all(be(true).or(be(false))), toggles.map { |c| describe_control(c) }.join("\n")
+  others = @report["controls"] - toggles
+  expect(others.map { |c| c["active"] }).to all(be_nil)
+end
+
+Then("the texts of the report should include {string} and {string}") do |*texts|
+  expect(@report["texts"]).to include(*texts)
+end
+
+# The visual tests ask a running window for its report after every operation
+# (SKETCHLINUX_A11Y_WATCH): the window deletes FILE.request and writes FILE.
+When("the main window runs on the {string} tab and writes the report on request") do |tab|
+  @watch_dir = Dir.mktmpdir("sketchlinux-watch")
+  @watch = File.join(@watch_dir, "report.json")
+  vars = { "GTK_A11Y" => "test", "SKETCHLINUX_A11Y_WATCH" => @watch, "SKETCHLINUX_NO_WELCOME" => "1",
+           "SKETCHLINUX_SIZE" => "1280x860", "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_SAMPLE" => "torus",
+           "GSK_RENDERER" => "cairo", "XDG_CONFIG_HOME" => @watch_dir, "XDG_STATE_HOME" => @watch_dir,
+           "XDG_DATA_HOME" => @watch_dir }
+  command = [*SKETCHLINUX_BIN.split, "--locale=en"]
+  command = ["xvfb-run", "-a", *command] unless ENV["DISPLAY"] || ENV["WAYLAND_DISPLAY"]
+  @watch_pid = Process.spawn(vars, *command, out: File::NULL, err: File::NULL, pgroup: true)
+end
+
+When("the report is asked for twice") do
+  @answers = Array.new(2) do
+    FileUtils.rm_f(@watch)
+    FileUtils.touch("#{@watch}.request")
+    deadline = Time.now + 30
+    sleep 0.1 until File.exist?(@watch) || Time.now > deadline
+    raise "the window wrote no report within 30 s" unless File.exist?(@watch)
+
+    expect(File).not_to exist("#{@watch}.request")
+    JSON.parse(File.read(@watch))
+  end
+end
+
+Then("each answer should be a complete report of the window") do
+  @answers.each do |report|
+    expect(report["at_context"]).to eq("test")
+    expect(report["controls"]).not_to be_empty
+    expect(report["texts"]).to include("Position")
+  end
+end
+
+After do
+  next unless @watch_pid
+
+  Process.kill("TERM", -@watch_pid)
+  Process.wait(@watch_pid)
+  FileUtils.rm_rf(@watch_dir)
+rescue Errno::ESRCH, Errno::ECHILD
+  FileUtils.rm_rf(@watch_dir)
+end

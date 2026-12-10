@@ -10,6 +10,8 @@ require_relative "visualbdd_ai/screen"
 require_relative "visualbdd_ai/targets"
 require_relative "visualbdd_ai/behaviours"
 require_relative "visualbdd_ai/scenario_text"
+require_relative "visualbdd_ai/modes"
+require_relative "visualbdd_ai/steps"
 require_relative "visualbdd_ai/report"
 require_relative "visualbdd_ai/prompt"
 require_relative "visualbdd_ai/sequence"
@@ -18,6 +20,8 @@ require_relative "visualbdd_ai/response_cache"
 require_relative "visualbdd_ai/judges"
 require_relative "visualbdd_ai/application"
 require_relative "visualbdd_ai/configuration"
+require_relative "visualbdd_ai/converter"
+require_relative "visualbdd_ai/runner"
 
 # Visual BDD with an AI reviewer. A scenario drives a desktop window with the mouse (and types
 # values only where the window asks for them); a screenshot is taken after every operation; the

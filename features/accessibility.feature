@@ -278,3 +278,13 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale |
       | en     |
       | pl     |
+
+  Scenario: The report says which toggles are on and lists the texts the window shows
+    When the main window opens on the "plane" tab
+    Then every toggle in the report should say whether it is on
+    And the texts of the report should include "Position" and "Plane"
+
+  Scenario: A running window writes the report whenever it is asked
+    When the main window runs on the "plane" tab and writes the report on request
+    And the report is asked for twice
+    Then each answer should be a complete report of the window

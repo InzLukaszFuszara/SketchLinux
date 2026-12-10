@@ -5,11 +5,17 @@ Visual BDD with an AI reviewer, for any desktop application on X11.
 A Cucumber scenario drives the application's window the way a person does: clicks, long
 presses, drags with the left, right and middle button, and the mouse wheel. The keyboard only
 types values where the window asks for them. **After every mouse or keyboard operation the gem
-takes a screenshot.** Claude then reviews the whole **sequence** of screenshots against the
-behaviour the scenario describes and the preferred behaviours of the interface. The review is a
-series of lines, each starting with `[INFO]`, `[WARNING]` or `[ERROR]`.
+takes a snapshot**: a screenshot, a text snapshot (what the window says: its controls, values
+and texts) or both, as the scenario's [review mode](#review-modes) asks. Claude then reviews the
+whole **sequence** of snapshots against the behaviour the scenario describes and the preferred
+behaviours of the interface. The review is a series of lines, each starting with `[INFO]`,
+`[WARNING]` or `[ERROR]`.
 
-- **By default the review happens in the Claude Code chat.** The run writes the screenshots and
+Feature files also convert to **JSON plans** (`visualbdd_ai convert`): every scenario's mouse
+and keyboard operations, with the window pixels of each, and its review mode. `visualbdd_ai
+replay` runs a plan again without Cucumber. Problems found while converting go to a log file.
+
+- **By default the review happens in the Claude Code chat.** The run writes the snapshots and
   a review request; Claude Code reads them and writes the review. No API key is needed.
 - **The Claude API is an option** (`VISUALBDD_AI_JUDGE=api`), for runs without a chat, e.g. in
   CI.
@@ -43,30 +49,48 @@ It writes `.claude/skills/visual-review/SKILL.md`.
 
 ## Setting up a suite
 
-`features/support/env.rb` of a visual suite:
+The settings live in one Ruby file, e.g. `visual/visualbdd_ai.rb`, which both Cucumber and the
+`visualbdd_ai` command load (`--config FILE`, `$VISUALBDD_AI_CONFIG`, or `visualbdd_ai.rb` in
+the current folder):
 
 ```ruby
-require "visualbdd_ai/cucumber"
+require "visualbdd_ai"
 
 VisualBDD_AI.configure do |c|
   c.command = ["my-app", "--no-splash"]            # what starts the application
-  c.env = { "MY_APP_THEME" => "light" }            # its environment
+  c.env = { "MY_APP_THEME" => "light",             # its environment; "{home}" is the folder
+            "MY_APP_REPORT" => "{home}/report" }   # made for every start
   c.fresh_dirs = %w[XDG_CONFIG_HOME XDG_STATE_HOME] # empty folders for every start
   c.size = [1440, 860]                             # window size; omit to read it from the window
   c.targets = "visual/targets.yml"                 # named points of the window
   c.behaviours = "visual/preferred-behaviours.md"  # preferred behaviours of the interface
   c.output = "artifacts/visual"                    # where sequences are written
+  c.default_mode = "visual"                        # review mode of scenarios without a tag
+  c.text_probe = ->(app) { MyApp.describe_window(app) } # the text snapshot (text modes only)
+
+  # A project step that starts the application in a particular state. Its environment is
+  # kept in the plans, so `replay` starts the application the same way.
+  c.start_step(/\Athe editor shows the file "([^"]*)"\z/) do |name|
+    { "MY_APP_OPEN" => name }
+  end
 end
 ```
 
-Steps that put the application in a particular state belong to your project and call
-`start_application(env: { … })`:
+`features/support/env.rb` of a visual suite loads the settings before the steps:
 
 ```ruby
-Given("the editor shows the file {string}") do |name|
-  start_application(env: { "MY_APP_OPEN" => name })
-end
+load File.expand_path("../../visualbdd_ai.rb", __dir__)
+require "visualbdd_ai/cucumber"
 ```
+
+The steps are registered from the settings, so a scenario has no step definitions of its own.
+
+### The text probe
+
+The text probe is a callable that receives the running application and returns a String: what
+the window shows, in words. Only the application can know that, e.g. from its accessibility
+tree. Keep it stable: leave out timings, clocks and other values that change on their own, or
+every snapshot differs from the one before. A suite without text scenarios needs no probe.
 
 ## Writing scenarios
 
@@ -82,7 +106,7 @@ Feature: The gizmo moves the sketch plane
 
 | Step | What it does |
 |---|---|
-| `Given the application is started` | Starts the application and takes screenshot #0 |
+| `Given the application is started` | Starts the application and takes snapshot #0 |
 | `Given the application is started with:` + a table of variables | The same, with extra environment variables |
 | `When I click "…"`, `When I double-click "…"` | Left-button click(s) |
 | `When I right-click "…"`, `When I middle-click "…"` | Right or middle (wheel) button click |
@@ -93,15 +117,34 @@ Feature: The gizmo moves the sketch plane
 | `When I turn the wheel up 5 times over "…"` | One notch per time; also `down` |
 | `When I type "25" into "…"` | Triple-click the field to select its text, type, press Enter |
 | `When I type "10" and press Enter` | Type into the field that has the focus, e.g. one the window opened |
-| `Then the screen should show "…"` | An expected result, from the latest screenshot on |
+| `Then the screen should show "…"` | An expected result, from the latest snapshot on |
 | `Then the sequence should follow the preferred behaviours` | Adds the preferred behaviours to the review |
 
-Every `When` operation adds a screenshot named after it, e.g.
-`03-left-button-drag-from-the-red-arrow-of-the-gizmo-352-575-to-472-575.png`. `I type … into …`
-adds three: after the triple click, after typing and after Enter.
+Every `When` operation adds a snapshot named after it, e.g.
+`03-left-button-drag-from-the-red-arrow-of-the-gizmo-352-575-to-472-575.png` (and `.txt` for
+the text). `I type … into …` adds three: after the triple click, after typing and after Enter.
 
 **No keyboard shortcuts.** The keyboard only types printable text and presses Return or
 BackSpace; any other key (Ctrl+A, Escape, Tab, F1…) raises `VisualBDD_AI::ForbiddenKey`.
+
+### Review modes
+
+Each scenario says with tags what the reviewer gets after every operation:
+
+| Tags | Mode | Snapshots | Fits |
+|---|---|---|---|
+| `@visual` | `visual` | screenshots | how things look: drawing, colours, position, motion in the view |
+| `@text` | `text` | text snapshots | values, states and messages: a field, a toggle, an error, a menu that must not open |
+| `@visual @text` | `visual+text` | both | a gesture whose result is both seen and stated, e.g. a drag that moves a part and changes its coordinates |
+
+A tag on the feature applies to all its scenarios. A scenario without either tag is reviewed
+in `default_mode` (`visual`), and the converter logs a warning for it. Choose the mode by the
+expected result: if every word of the `Then` step can be checked in the text snapshot, `@text`
+is enough and cheaper; if it speaks of how something looks, it needs `@visual`.
+
+In the text modes the first text snapshot (#0) goes to the reviewer in full and each later one
+as the lines that changed (`- ` removed, `+ ` added), so the effect of every operation stands
+out.
 
 ### Targets
 
@@ -153,9 +196,10 @@ Every scenario leaves a folder in the output folder:
 
 | File | Contents |
 |---|---|
-| `00-….png`, `01-….png` … | the screenshots, in order |
-| `sequence.json` | the scenario, the operations, the expected results |
-| `prompt.md` | the review request: the initial prompt, the scenario and the images in order |
+| `00-….png`, `01-….png` … | the screenshots, in order (`visual` and `visual+text`) |
+| `00-….txt`, `01-….txt` … | the text snapshots, in order (`text` and `visual+text`) |
+| `sequence.json` | the scenario, its mode, the expected results and the `steps`: every mouse and keyboard operation, replayable |
+| `prompt.md` | the review request: the initial prompt, the scenario and the snapshots in order |
 | `review.txt` | the review, once it is written |
 
 ### In the Claude Code chat (default)
@@ -177,7 +221,7 @@ bundle exec visualbdd_ai judge artifacts/visual  # or review recorded sequences 
 ```
 
 The whole sequence goes in one request: the initial prompt as the (cached) system prompt, then
-each operation followed by its screenshot. Screens larger than the API's image limits are scaled
+each operation followed by its snapshot. Screens larger than the API's image limits are scaled
 down. Server-side fallbacks are on: when the model is overloaded, the API may answer with
 another model instead of failing. Every review uses the API and costs money.
 
@@ -190,14 +234,78 @@ another model instead of failing. Every review uses the API and costs money.
 | `VISUALBDD_AI_CACHE` | A folder that keeps the API's answers, keyed by a SHA-256 of each request |
 | `VISUALBDD_AI_REPLAY=1` | Use only kept answers; a missing one fails (no API calls) |
 
+## Plans: feature files as JSON
+
+```bash
+bundle exec visualbdd_ai convert visual/features --config visual/visualbdd_ai.rb --out visual/plans
+```
+
+writes one plan per feature file (`visual/plans/<feature>.json`) and the log
+`visual/plans/conversion.log` (`--log FILE` for another place). The command fails (exit 1) when
+the log has errors. Conversion needs no display and no AI: it uses the same step list as
+Cucumber, with backgrounds, outlines and tags expanded as Cucumber expands them.
+
+```json
+{
+  "format": "visualbdd_ai-plan", "version": 1, "source": "visual/features/gizmo.feature",
+  "feature": "The gizmo moves the sketch plane",
+  "scenarios": [{
+    "name": "Dragging an arrow moves the plane along it",
+    "location": "visual/features/gizmo.feature:3", "tags": ["@visual", "@text"],
+    "mode": "visual+text", "replayable": true, "text": "Scenario: …",
+    "steps": [
+      { "op": "start", "env": {}, "step": "the application is started" },
+      { "op": "drag", "from": "the red arrow of the gizmo", "offset": [120, 0], "button": "left",
+        "from_at": [352, 575], "to_at": [472, 575],
+        "step": "I drag \"the red arrow of the gizmo\" 120 pixels to the right with the left button" },
+      { "op": "expect", "text": "the gizmo and the plane moved along the red axis", "step": "…" },
+      { "op": "behaviours", "step": "the sequence should follow the preferred behaviours" }
+    ]
+  }]
+}
+```
+
+The operations are `start`, `click`, `long_press`, `drag`, `scroll`, `type`, `press`, `expect`
+and `behaviours`; `at`, `from_at` and `to_at` are window pixels from the targets file. Every
+recorded `sequence.json` carries the same `steps`, so a run can be repeated from it as well.
+
+The log has one line per finding, `LEVEL file:line [scenario] message`, and a summary:
+
+```text
+# VisualBDD_AI conversion log
+WARNING visual/features/menu.feature:12 [Opening the menu] no @visual or @text tag: reviewed as visual (the default)
+ERROR   visual/features/menu.feature:20 [Copying] "I press Ctrl+C": no VisualBDD_AI step matches it (no keyboard shortcuts: only typed values, Enter and Backspace)
+INFO    visual/features/menu.feature:20 [Copying] not replayable: mode visual, 1 mouse and keyboard operation(s)
+2 feature file(s), 9 scenario(s) (text: 2, visual: 4, visual+text: 3); 1 error(s), 1 warning(s)
+```
+
+- `ERROR`: the scenario cannot be replayed (`"replayable": false`): a Gherkin syntax error, a
+  step no VisualBDD_AI step matches, an unknown target, a forbidden key, a scenario that does
+  not start the application first or starts it twice.
+- `WARNING`: it replays, but something is likely wrong: no mode tag, nothing to review (no
+  expected result and no preferred behaviours), a text mode without a text probe, a file
+  without scenarios.
+- `INFO`: each converted scenario, its mode and the number of operations.
+
+`replay` runs the scenarios of a plan (or one `sequence.json`) again, records their sequences
+in the output folder and leaves them for a review like Cucumber does:
+
+```bash
+bundle exec visualbdd_ai replay visual/plans/gizmo.json --scenario "arrow" --config visual/visualbdd_ai.rb
+```
+
 ## The command
 
 ```text
+visualbdd_ai convert FEATURE... --out DIR [--log FILE]   feature files to JSON plans and a log
+visualbdd_ai replay PLAN.json [--scenario TEXT]          run a plan or a sequence.json again
 visualbdd_ai pending [FOLDER]            list the sequences that wait for a review
 visualbdd_ai verdict [FOLDER] [--strict] read the reviews: exit 0 passed, 1 failed, 2 missing
 visualbdd_ai judge [FOLDER] [--all]      review the waiting sequences (or all) through the API
 visualbdd_ai install-claude [PROJECT]    add the visual-review skill to PROJECT/.claude/skills
 ```
+
+Every command takes `--config FILE`.
 
 ## Ruby API
 
@@ -207,9 +315,9 @@ require "visualbdd_ai"
 app = VisualBDD_AI::Application.new(command: ["my-app"], size: [1440, 860]).start
 sequence = VisualBDD_AI::Sequence.new(dir: "artifacts/visual/demo", title: "Orbit")
 recorder = VisualBDD_AI::Recorder.new(app, sequence, targets: VisualBDD_AI::Targets.new("view" => [550, 490]))
-recorder.start                                         # screenshot #0
-recorder.drag("view", { dx: 200, dy: 0 }, button: :left)
-sequence.expect("the model seen from another side")
+recorder.start                                         # snapshot #0
+recorder.perform({ "op" => "drag", "from" => "view", "offset" => [200, 0], "button" => "left" })
+recorder.perform({ "op" => "expect", "text" => "the model seen from another side" })
 VisualBDD_AI::ChatJudge.new.review(sequence)           # writes prompt.md for the chat
 app.stop
 ```

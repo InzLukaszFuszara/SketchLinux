@@ -1,21 +1,31 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 #
-# Cucumber steps and hooks of VisualBDD_AI. In a support file:
+# Cucumber steps and hooks of VisualBDD_AI. Load the suite's settings first, then this file;
+# in a support file:
 #
+#   load "visual/visualbdd_ai.rb"   # calls VisualBDD_AI.configure
 #   require "visualbdd_ai/cucumber"
-#   VisualBDD_AI.configure do |c|
-#     c.command = ["my-app", "--some-option"]
-#     c.targets = "visual/targets.yml"
-#     c.behaviours = "visual/preferred-behaviours.md"
-#   end
+#
+# The steps are the ones the converter knows (VisualBDD_AI::Steps and the configured start
+# steps), so a scenario runs the same way under Cucumber and from its JSON plan.
 require_relative "../visualbdd_ai"
 
 module VisualBDD_AI
   module Cucumber
+    # The captures of a step, as a step's builder reads them (m[1], m.captures).
+    Captures = Struct.new(:captures) do
+      def [](index) = index.zero? ? nil : captures[index - 1]
+    end
+
+    class << self
+      attr_accessor :waiting, :current_step
+    end
+    self.waiting = 0
+
     # Helpers the steps share; mixed into the Cucumber world.
     module World
-      # Starts the application (again) and begins the scenario's sequence with a screenshot.
+      # Starts the application (again) and begins the scenario's sequence with a snapshot.
       # @param env [Hash] variables added to the configured environment for this start
       def start_application(env: {})
         config = VisualBDD_AI.config
@@ -26,37 +36,53 @@ module VisualBDD_AI
                                       fresh_dirs: config.fresh_dirs, size: config.size,
                                       startup_wait: config.startup_wait).start
         @visual_sequence = Sequence.new(dir: File.join(config.output, @visual_slug), title: @visual_title,
-                                        scenario: @visual_scenario)
-        @visual = Recorder.new(@visual_app, @visual_sequence, targets: config.targets, settle: config.settle)
-        @visual.start
+                                        scenario: @visual_scenario, mode: @visual_mode, location: @visual_location,
+                                        behaviours: config.behaviours&.to_prompt)
+        @visual = Recorder.new(@visual_app, @visual_sequence, targets: config.targets, settle: config.settle,
+                                                              text_probe: config.text_probe)
+        @visual.start(env: env, step: Cucumber.current_step)
       end
 
       def visual = @visual || raise(Error, "start the application first (Given the application is started)")
-    end
 
-    class << self
-      attr_accessor :waiting
-
-      def slug(text) = Sequence.slug(text)[0, 80]
+      # Runs the operations of one step.
+      def visual_step(ops)
+        ops.each do |op|
+          if op["op"] == "start"
+            start_application(env: op["env"])
+          else
+            visual.perform(op, step: Cucumber.current_step)
+          end
+        end
+      end
     end
-    self.waiting = 0
   end
 end
 
 World(VisualBDD_AI::Cucumber::World)
 
-ParameterType(name: "button", regexp: /left|right|middle/, type: Symbol, transformer: ->(b) { b.downcase.to_sym })
-ParameterType(name: "direction", regexp: /to the right|to the left|up|down/, type: Array,
-              transformer: lambda { |d|
-                { "to the right" => [1, 0], "to the left" => [-1, 0], "up" => [0, -1], "down" => [0, 1] }.fetch(d)
-              })
-ParameterType(name: "wheel", regexp: /up|down/, type: Symbol, transformer: ->(d) { d.downcase.to_sym })
+InstallPlugin do |config, _registry|
+  config.on_event(:test_step_started) do |event|
+    step = event.test_step
+    VisualBDD_AI::Cucumber.current_step = step.respond_to?(:text) ? step.text : nil
+  end
+end
+
+VisualBDD_AI.config.steps.each do |entry|
+  Given(entry.pattern) do |*args|
+    table = args.last.respond_to?(:raw) ? args.pop.raw : nil
+    visual_step(entry.builder.call(VisualBDD_AI::Cucumber::Captures.new(args), table))
+  end
+end
 
 Before do |scenario|
   file, line = scenario.location.to_s.split(":")
+  config = VisualBDD_AI.config
   @visual_scenario = VisualBDD_AI::ScenarioText.extract(File.read(file, encoding: "UTF-8"), line.to_i)
   @visual_title = scenario.name
-  @visual_slug = VisualBDD_AI::Cucumber.slug("#{File.basename(file, ".feature")}-#{scenario.name}")
+  @visual_location = "#{file}:#{line}"
+  @visual_slug = VisualBDD_AI::Sequence.slug("#{File.basename(file, ".feature")}-#{scenario.name}")[0, 80]
+  @visual_mode = VisualBDD_AI::Modes.from_tags(scenario.source_tag_names) || config.default_mode
 end
 
 After do |scenario|
@@ -86,72 +112,4 @@ at_exit do
     warn "\nVisualBDD_AI: #{waiting} sequence(s) in #{VisualBDD_AI.config.output} wait for a review. In Claude " \
          "Code, ask Claude to review them (skill visual-review), then run: visualbdd_ai verdict"
   end
-end
-
-Given("the application is started") do
-  start_application
-end
-
-Given("the application is started with:") do |table|
-  start_application(env: table.rows_hash)
-end
-
-When("I click {string}") do |target|
-  visual.click(target)
-end
-
-When("I double-click {string}") do |target|
-  visual.click(target, count: 2)
-end
-
-When("I right-click {string}") do |target|
-  visual.click(target, button: :right)
-end
-
-When("I middle-click {string}") do |target|
-  visual.click(target, button: :middle)
-end
-
-When("I long-press {string} with the {button} button") do |target, button|
-  visual.long_press(target, button: button)
-end
-
-When("I long-press {string} with the {button} button for {float} seconds") do |target, button, seconds|
-  visual.long_press(target, button: button, seconds: seconds)
-end
-
-When("I drag from {string} to {string} with the {button} button") do |from, to, button|
-  visual.drag(from, to, button: button)
-end
-
-When("I drag {string} {int} pixels {direction} with the {button} button") do |target, pixels, direction, button|
-  dx, dy = direction
-  visual.drag(target, { dx: dx * pixels, dy: dy * pixels }, button: button)
-end
-
-When("I turn the wheel {wheel} {int} time(s) over {string}") do |direction, notches, target|
-  visual.scroll(target, notches: notches, direction: direction)
-end
-
-# Replaces the text of a field: a triple click selects it (no Ctrl+A), then the value is typed
-# and confirmed with Enter. Every operation adds a screenshot.
-When("I type {string} into {string}") do |value, field|
-  visual.click(field, count: 3)
-  visual.type(value)
-  visual.press("Return")
-end
-
-# Types into the field that has the focus, e.g. one the window opened to ask for a value.
-When("I type {string} and press Enter") do |value|
-  visual.type(value)
-  visual.press("Return")
-end
-
-Then("the screen should show {string}") do |expectation|
-  visual.sequence.expect(expectation)
-end
-
-Then("the sequence should follow the preferred behaviours") do
-  behaviours = VisualBDD_AI.config.behaviours or raise VisualBDD_AI::Error, "no preferred behaviours configured"
-  visual.sequence.behaviours = behaviours.to_prompt
 end
