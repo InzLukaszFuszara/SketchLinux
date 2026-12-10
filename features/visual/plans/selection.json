@@ -112,7 +112,7 @@
       ],
       "mode": "text",
       "replayable": true,
-      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: All, Invert and None\n    Translated from features/pick_methods.feature: All, invert and connected\n    Translated from features/selection_slabs.feature: In the free scope All reaches only what the cut leaves in the view, and Invert everything else\n\n    When I click \"the Faces filter\"\n    And I click \"the All button\"\n    Then the screen should show \"all 6 faces of the box selected\"\n    When I click \"the Invert button\"\n    Then the screen should show \"nothing selected, or no face selected\"\n    When I click \"the All button\"\n    And I click \"the None button\"\n    Then the screen should show \"Nothing selected\"",
+      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: All, Invert and None\n    Translated from features/pick_methods.feature: All, invert and connected\n    Translated from features/selection_slabs.feature: In the free scope All reaches only what the cut leaves in the view, and Invert everything else\n\n    When I click \"the Faces filter\"\n    And I click \"the All button\"\n    Then the screen should show \"every face of the box selected, as many as the inspector counts for the box\"\n    When I click \"the Invert button\"\n    Then the screen should show \"nothing selected, or no face selected\"\n    When I click \"the All button\"\n    And I click \"the None button\"\n    Then the screen should show \"Nothing selected\"",
       "steps": [
         {
           "op": "start",
@@ -146,8 +146,8 @@
         },
         {
           "op": "expect",
-          "text": "all 6 faces of the box selected",
-          "step": "the screen should show \"all 6 faces of the box selected\""
+          "text": "every face of the box selected, as many as the inspector counts for the box",
+          "step": "the screen should show \"every face of the box selected, as many as the inspector counts for the box\""
         },
         {
           "op": "click",

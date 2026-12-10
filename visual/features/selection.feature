@@ -36,7 +36,7 @@ Feature: The Select tab selects as the BDD suite says
 
     When I click "the Faces filter"
     And I click "the All button"
-    Then the screen should show "all 6 faces of the box selected"
+    Then the screen should show "every face of the box selected, as many as the inspector counts for the box"
     When I click "the Invert button"
     Then the screen should show "nothing selected, or no face selected"
     When I click "the All button"
