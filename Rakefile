@@ -47,6 +47,19 @@ namespace :spec do
   task :gem do
     sh "bundle exec rspec --default-path ruby/sketchlinux/spec -I ruby/sketchlinux/spec"
   end
+
+  desc "Unit tests of the perception gem against a fake mouse backend and a fake AI judge (offline)"
+  task :perception do
+    sh "bundle exec rspec --default-path ruby/sketchlinux-perception/spec -I ruby/sketchlinux-perception/spec"
+  end
+end
+
+# Opt-in: drives the real window with the mouse and has Claude judge the screenshots. Needs a
+# display (DISPLAY, e.g. Xvfb), xdotool, ImageMagick and API credentials (`ant auth login` or
+# ANTHROPIC_API_KEY); every run uses the API unless SKETCHLINUX_PERCEPTION_REPLAY=1.
+desc "Perceptual tests: mouse-driven scenarios judged by AI from screenshots (opt-in, uses the API)"
+task perception: :program do
+  sh "bundle exec cucumber --profile perception"
 end
 
 namespace :verify do
@@ -92,4 +105,4 @@ rescue LoadError
   task(:rubocop) { abort "RuboCop is not installed: run bundle install" }
 end
 
-task default: %i[rubocop spec:gem i18n:check bdd verify:math]
+task default: %i[rubocop spec:gem spec:perception i18n:check bdd verify:math]

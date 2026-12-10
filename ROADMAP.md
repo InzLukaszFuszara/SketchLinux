@@ -957,6 +957,18 @@ Then("the sketch plane normal should be approximately {vector}") do |expected|
 end
 ```
 
+#### Perceptual tests (AI judge of screenshots)
+
+Scenarios in [`perception/features/`](perception/features/) drive the real window **with the
+mouse only** — clicks, long presses, drags with the left, right and middle button and the wheel;
+the keyboard only types values into fields the window shows — and Claude judges PNG screenshots
+against the scenario's text and the IDs in
+[`perception/preferred-behaviours.md`](perception/preferred-behaviours.md). The second gem,
+`sketchlinux-perception`, holds the mouse, the key policy, the window session, the judge and the
+steps. Its unit tests (`rake spec:perception`, fake backend and judge) are part of `rake`; the
+live suite (`rake perception`) is opt-in because it needs a display and API credentials. It
+complements `@render` and `@ui` and is a tool for the design review of §5.6, not a gate.
+
 ### 6.2 Independent mathematical verification
 
 BDD proves behaviour; this proves the **geometry**. It runs without GTK, Vulkan or the program

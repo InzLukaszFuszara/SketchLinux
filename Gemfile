@@ -3,6 +3,7 @@
 source "https://rubygems.org"
 
 gem "sketchlinux", path: "ruby/sketchlinux"
+gem "sketchlinux-perception", path: "ruby/sketchlinux-perception"
 
 group :development do
   gem "rake-compiler", "~> 1.2"

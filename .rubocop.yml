@@ -42,6 +42,9 @@ Naming/MethodParameterName:
 Metrics/BlockLength:
   Exclude:
     - "features/**/*"
+    - "perception/**/*"
+    - "ruby/sketchlinux-perception/spec/**/*"
+    - "ruby/sketchlinux-perception/lib/sketchlinux/perception/cucumber.rb"
     - "verification/**/*"
     - "**/Rakefile"
     - "**/*.gemspec"
@@ -53,6 +56,7 @@ Metrics:
   Exclude:
     - "features/**/*"
     - "ruby/sketchlinux/spec/**/*"
+    - "ruby/sketchlinux-perception/spec/**/*"
     - "scripts/spec/**/*"
     - "verification/**/*"
     - "benchmarks/**/*"
