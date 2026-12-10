@@ -177,6 +177,13 @@ Then("the 3D view should announce the section mode {string} and the slab keys") 
   expect(description).to include(t.call(gizmo_keys))
 end
 
+Then("the 3D view should announce the section mode {string} with the slab isolated") do |mode|
+  t = ->(id) { SketchLinux.t(id) }
+  description = @report["view_description"]
+  expect(description).to start_with("#{t.call("Section view")}: #{t.call(mode)} — ")
+  expect(description).to include(", #{t.call("isolated")}.")
+end
+
 Then("there should be controls labelled {string}, {string}, {string} and {string}") do |*names|
   labels = @report["controls"].map { _1["label"] }
   names.each do |n|
@@ -327,34 +334,46 @@ Then("every control of the ribbon should have its place inside the window") do
 end
 
 Then("the texts of the report should include {string} and {string}") do |*texts|
-  expect(@report["texts"]).to include(*texts)
+  expect(@report["texts"]).to include(*texts), @report["texts"].join(" | ")
 end
 
 # The visual tests ask a running window for its report after every operation
 # (SKETCHLINUX_A11Y_WATCH): the window deletes FILE.request and writes FILE.
-When("the main window runs on the {string} tab and writes the report on request") do |tab|
+def watch_window(env)
   @watch_dir = Dir.mktmpdir("sketchlinux-watch")
   @watch = File.join(@watch_dir, "report.json")
   vars = { "GTK_A11Y" => "test", "SKETCHLINUX_A11Y_WATCH" => @watch, "SKETCHLINUX_NO_WELCOME" => "1",
-           "SKETCHLINUX_SIZE" => "1280x860", "SKETCHLINUX_TAB" => tab, "SKETCHLINUX_SAMPLE" => "torus",
+           "SKETCHLINUX_SIZE" => "1280x860", "SKETCHLINUX_SAMPLE" => "torus",
            "GSK_RENDERER" => "cairo", "XDG_CONFIG_HOME" => @watch_dir, "XDG_STATE_HOME" => @watch_dir,
-           "XDG_DATA_HOME" => @watch_dir }
+           "XDG_DATA_HOME" => @watch_dir }.merge(env)
   command = [*SKETCHLINUX_BIN.split, "--locale=en"]
   command = ["xvfb-run", "-a", *command] unless ENV["DISPLAY"] || ENV["WAYLAND_DISPLAY"]
   @watch_pid = Process.spawn(vars, *command, out: File::NULL, err: File::NULL, pgroup: true)
 end
 
-When("the report is asked for twice") do
-  @answers = Array.new(2) do
-    FileUtils.rm_f(@watch)
-    FileUtils.touch("#{@watch}.request")
-    deadline = Time.now + 30
-    sleep 0.1 until File.exist?(@watch) || Time.now > deadline
-    raise "the window wrote no report within 30 s" unless File.exist?(@watch)
+def ask_for_report
+  FileUtils.rm_f(@watch)
+  FileUtils.touch("#{@watch}.request")
+  deadline = Time.now + 30
+  sleep 0.1 until File.exist?(@watch) || Time.now > deadline
+  raise "the window wrote no report within 30 s" unless File.exist?(@watch)
 
-    expect(File).not_to exist("#{@watch}.request")
-    JSON.parse(File.read(@watch))
-  end
+  expect(File).not_to exist("#{@watch}.request")
+  JSON.parse(File.read(@watch))
+end
+
+When("the main window runs on the {string} tab and writes the report on request") do |tab|
+  watch_window("SKETCHLINUX_TAB" => tab)
+end
+
+# The inspector fills its rows once the window is up, so these checks ask a running window.
+When("the main window shows the {string} sample and is asked for its report") do |sample|
+  watch_window("SKETCHLINUX_SAMPLE" => sample)
+  @report = ask_for_report
+end
+
+When("the report is asked for twice") do
+  @answers = Array.new(2) { ask_for_report }
 end
 
 Then("each answer should be a complete report of the window") do

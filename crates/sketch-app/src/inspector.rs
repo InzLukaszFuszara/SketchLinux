@@ -10,6 +10,7 @@ use adw::prelude::*;
 use sketch_core::units::{format_length, format_number};
 use sketch_core::{CubeView, OrbitMode};
 use sketch_doc::Kind;
+use sketch_doc::scene::PickedKind;
 use sketch_render::{Element, ElementKind};
 
 use crate::physics::Physics;
@@ -143,15 +144,22 @@ impl Inspector {
                     (format!("{} {}", t("Edge"), e.index), text)
                 }
                 ElementKind::Face => {
-                    let text = mesh
-                        .triangles
-                        .get(i)
-                        .map(|tri| {
-                            let [a, b, c] = tri.map(|k| mesh.positions[k as usize]);
-                            let n = (b - a).cross(c - a);
-                            let area = n.length() / 2.0;
+                    // A face is drawn as triangles; describe the whole face a person sees.
+                    let triangles = st.doc_scene.face_triangles(i);
+                    let corners = |k: usize| mesh.triangles[k].map(|v| mesh.positions[v as usize]);
+                    let area: f64 = triangles
+                        .iter()
+                        .map(|k| {
+                            let [a, b, c] = corners(*k);
+                            (b - a).cross(c - a).length() / 2.0
+                        })
+                        .sum();
+                    let text = triangles
+                        .first()
+                        .map(|k| {
+                            let [a, b, c] = corners(*k);
+                            let nn = (b - a).cross(c - a).normalize_or_zero();
                             let factor = st.unit.mm_per_unit();
-                            let nn = n.normalize_or_zero();
                             format!(
                                 "{}: {} {}²\n{}: {}; {}; {}",
                                 t("Area"),
@@ -164,7 +172,11 @@ impl Inspector {
                             )
                         })
                         .unwrap_or_default();
-                    (format!("{} {}", t("Face"), e.index), text)
+                    let number = match st.doc_scene.element_at(PickedKind::Face, i) {
+                        Some((sketch_doc::ElementRef::Face { f, .. }, _)) => f,
+                        _ => e.index,
+                    };
+                    (format!("{} {}", t("Face"), number), text)
                 }
                 ElementKind::Curve => (format!("{} {}", t("Curve"), e.index), String::new()),
             }
@@ -200,14 +212,29 @@ impl Inspector {
         } else if st.selected.is_empty() {
             new_rows.push(row(&t("Nothing selected")));
         } else {
-            for e in st.selected.iter().take(8) {
+            // The triangles of one face are listed once, as that face.
+            let mut seen = std::collections::HashSet::new();
+            let shown: Vec<&Element> = st
+                .selected
+                .iter()
+                .filter(|e| {
+                    e.kind != ElementKind::Face
+                        || seen.insert(
+                            st.doc_scene
+                                .face_triangles(e.index as usize)
+                                .first()
+                                .copied(),
+                        )
+                })
+                .collect();
+            for e in shown.iter().take(8) {
                 let (title, subtitle) = describe(e);
                 let r = row(&title);
                 r.set_subtitle(&subtitle);
                 new_rows.push(r);
             }
-            if st.selected.len() > 8 {
-                new_rows.push(row(&format!("… +{}", st.selected.len() - 8)));
+            if shown.len() > 8 {
+                new_rows.push(row(&format!("… +{}", shown.len() - 8)));
             }
         }
         if let Some(h) = st.hovered {
@@ -236,7 +263,7 @@ impl Inspector {
                 "{}, {}, {}",
                 mesh.positions.len(),
                 mesh.edges.len(),
-                mesh.triangles.len()
+                st.doc_scene.face_count()
             ),
         );
         let cam = &st.camera;

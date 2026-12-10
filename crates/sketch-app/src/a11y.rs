@@ -88,6 +88,58 @@ pub fn name(w: &impl IsA<gtk::Widget>, label: &str) {
 }
 
 thread_local! {
+    /// The name of a message's close button, in the language of the window.
+    static CLOSE_MESSAGE: std::cell::RefCell<String> = std::cell::RefCell::new("Close message".into());
+}
+
+/// Sets the name of a message's close button (see [`show_message`]) in the window's language.
+pub fn set_close_message_name(name: &str) {
+    CLOSE_MESSAGE.with(|c| *c.borrow_mut() = name.to_owned());
+}
+
+/// Names the close buttons of the messages shown inside `host`: libadwaita gives a toast's
+/// close button an icon only, which a screen reader announces as a nameless button.
+fn name_message_buttons(w: &gtk::Widget, in_toast: bool) {
+    let in_toast = in_toast || w.type_().name() == "AdwToastWidget";
+    if in_toast
+        && let Some(b) = w.downcast_ref::<gtk::Button>()
+        && b.label().is_none()
+        && b.tooltip_text().is_none_or(|t| t.trim().is_empty())
+    {
+        let label = CLOSE_MESSAGE.with(|c| c.borrow().clone());
+        b.set_tooltip_text(Some(&label));
+        name(b, &label);
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        name_message_buttons(&c, in_toast);
+        child = c.next_sibling();
+    }
+}
+
+/// Names the close button of `toast` once it shows in `host`, and that of the next queued
+/// message once this one goes. Call it before handing the toast to `host`.
+pub fn watch_message(host: &impl IsA<gtk::Widget>, toast: &adw::Toast) {
+    let host = host.upcast_ref::<gtk::Widget>().downgrade();
+    let name_soon = move || {
+        let host = host.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(h) = host.upgrade() {
+                name_message_buttons(&h, false);
+            }
+        });
+    };
+    name_soon();
+    toast.connect_dismissed(move |_| name_soon());
+}
+
+/// Shows a message in the window's message overlay, its close button named.
+pub fn show_message(overlay: &adw::ToastOverlay, toast: adw::Toast) {
+    watch_message(overlay, &toast);
+    overlay.add_toast(toast);
+}
+
+thread_local! {
     /// Accessible descriptions given through [`describe`], for the report.
     static DESCRIPTIONS: std::cell::RefCell<Vec<(glib::WeakRef<gtk::Widget>, String)>> =
         const { std::cell::RefCell::new(Vec::new()) };

@@ -70,7 +70,7 @@ modifier key or shortcut, an element picked at an exact place of the model, a fi
 second start of the program, or a check of exact numbers. `visual/translation.yml` gives the
 reason for every such feature file or scenario. `features/visual/plans/translation.log` lists
 each BDD scenario as `TRANSLATED` (with its visual versions) or `SKIPPED` (with the reason):
-68 of the 305 scenarios (outlines counted once) are translated into 53 visual scenarios. A new
+68 of the 308 scenarios (outlines counted once) are translated into 53 visual scenarios. A new
 BDD scenario needs a visual version or a reason, or `rake` fails.
 
 The targets of the ribbon, the header bar, the side panel and the Measurements box are the

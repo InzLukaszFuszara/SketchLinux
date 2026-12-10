@@ -248,6 +248,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .borrow_mut()
         .set_document(blank_document(unit), "", None);
     let toasts = adw::ToastOverlay::new();
+    crate::a11y::set_close_message_name(&t("Close message"));
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
     let syncing = Rc::new(Cell::new(false));
@@ -790,7 +791,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let (frame_groups, frame_label, tools_group, copy_toggle) = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            crate::a11y::show_message(
+                &toasts,
+                adw::Toast::builder().title(message).timeout(4).build(),
+            );
         });
         let (frames, label) = modify::frame_groups(&viewport, &tt, comma, error.clone());
         let (tools, copy) = modify::tools_group(&viewport, &tt, error);
@@ -1022,7 +1026,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let library = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            crate::a11y::show_message(
+                &toasts,
+                adw::Toast::builder().title(message).timeout(4).build(),
+            );
         });
         crate::library_panel::LibraryPanel::new(
             &viewport,
@@ -1188,7 +1195,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 deg(a.y),
                 deg(a.z)
             ));
-            section_label.set_label(&format!("{}: {}", tt("Section"), tt(st.mode.name())));
+            section_label.set_label(&crate::viewport::section_status(&st.locale, st.doc.state()));
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
             let section = &st.doc.state().section;
@@ -1244,7 +1251,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let show_error = {
         let toasts = toasts.clone();
         move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build())
+            crate::a11y::show_message(
+                &toasts,
+                adw::Toast::builder().title(message).timeout(4).build(),
+            )
         }
     };
 
@@ -2583,12 +2593,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(name) = env("SKETCHLINUX_SAMPLE") {
         load_sample(&name);
     }
-    if let Some(mode) = env("SKETCHLINUX_SECTION_MODE")
-        && let Some(i) = SECTION_MODES
-            .iter()
-            .position(|m| m.name().eq_ignore_ascii_case(&mode))
-    {
-        mode_buttons[i].set_active(true);
+    if let Some(modes) = env("SKETCHLINUX_SECTION_MODE") {
+        // A mode, with `+Isolate` also pressing Isolate: `Off+Isolate`.
+        for mode in modes.split('+').map(str::trim) {
+            if mode.eq_ignore_ascii_case("isolate") {
+                isolate_toggle.set_active(true);
+            } else if let Some(i) = SECTION_MODES
+                .iter()
+                .position(|m| m.name().eq_ignore_ascii_case(mode))
+            {
+                mode_buttons[i].set_active(true);
+            }
+        }
     }
     if let Some(u) = env("SKETCHLINUX_UNIT").and_then(|u| Unit::from_symbol(&u)) {
         unit_drop.set_selected(Unit::ALL.iter().position(|x| *x == u).unwrap_or(0) as u32);
@@ -2856,7 +2872,8 @@ fn add_document_actions(
                 };
                 if let Some(label) = done {
                     let verb = if redo { tt("Redone") } else { tt("Undone") };
-                    toasts.add_toast(
+                    crate::a11y::show_message(
+                        &toasts,
                         adw::Toast::builder()
                             .title(format!("{verb}: {}", tt(label)))
                             .timeout(2)
@@ -2998,7 +3015,7 @@ fn add_document_actions(
                     st.edit(sketch_doc::Operation::Delete { elements })
                 };
                 if let Err(e) = r {
-                    toasts.add_toast(adw::Toast::new(&tt(e.message_id())));
+                    crate::a11y::show_message(&toasts, adw::Toast::new(&tt(e.message_id())));
                 }
                 vp.refresh();
                 vp.notify_document();

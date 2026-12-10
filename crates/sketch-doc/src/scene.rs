@@ -163,6 +163,31 @@ impl Scene {
         }
     }
 
+    /// The triangles drawn for the face of triangle `index`: those of the same face of the
+    /// same placed object, `index` included. A quad face is drawn as two triangles, but a
+    /// person sees, picks and measures the whole face. Empty for an index out of range.
+    pub fn face_triangles(&self, index: usize) -> Vec<usize> {
+        let (Some(face), Some(object)) = (
+            self.triangle_faces.get(index),
+            self.triangle_objects.get(index),
+        ) else {
+            return Vec::new();
+        };
+        (0..self.triangle_faces.len())
+            .filter(|i| self.triangle_faces[*i] == *face && self.triangle_objects[*i] == *object)
+            .collect()
+    }
+
+    /// How many faces are drawn: each face of each placed object once, however many
+    /// triangles it takes.
+    pub fn face_count(&self) -> usize {
+        self.triangle_faces
+            .iter()
+            .zip(&self.triangle_objects)
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+    }
+
     /// The stable element of a picked buffer element and its object in the open context.
     pub fn element_at(&self, kind: PickedKind, index: usize) -> Option<(ElementRef, Id)> {
         Some(match kind {
@@ -361,6 +386,24 @@ mod tests {
     use super::*;
     use crate::ops::Operation;
     use crate::polymesh::PolyMesh;
+
+    #[test]
+    fn a_box_has_six_faces_of_two_triangles() {
+        let st = crate::samples::document("box").unwrap().state().clone();
+        let scene = Scene::build(&st, &[]);
+        assert_eq!(scene.mesh.triangles.len(), 12);
+        assert_eq!(scene.face_count(), 6);
+        for t in 0..12 {
+            let face = scene.face_triangles(t);
+            assert_eq!(face.len(), 2, "triangle {t}");
+            assert!(face.contains(&t));
+            assert!(
+                face.iter()
+                    .all(|i| scene.triangle_faces[*i] == scene.triangle_faces[t])
+            );
+        }
+        assert!(scene.face_triangles(12).is_empty());
+    }
 
     #[test]
     fn instances_repeat_their_definition() {

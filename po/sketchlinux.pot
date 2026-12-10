@@ -2122,3 +2122,6 @@ msgstr ""
 
 msgid "Clicks pick only what reaches into the section slab on the active plane; shows the section"
 msgstr ""
+
+msgid "Close message"
+msgstr ""

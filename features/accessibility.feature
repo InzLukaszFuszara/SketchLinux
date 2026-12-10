@@ -44,6 +44,11 @@ Feature: Every control can be used with a screen reader and the keyboard
       | win.appearance      |
       | win.welcome         |
 
+  Scenario: A message can be closed with a named button
+    When the main window opens with the action "win.select-all,win.delete,win.undo"
+    Then the texts of the report should include "Undone: Delete" and "Units: mm"
+    And every control should have an accessible name
+
   Scenario Outline: The size of the floor grid is set in the preferences
     When the main window opens with the action "win.appearance" in "<locale>"
     Then there should be controls named "Grid and axes", "Floor grid spacing" and "Floor grid size"
@@ -176,6 +181,11 @@ Feature: Every control can be used with a screen reader and the keyboard
       | en     | Cut   |
       | pl     | X-ray |
 
+  Scenario: Isolating the slab with the section off is announced as the mode Off, isolated
+    When the main window opens on the "section" tab in "en" with the section mode "Off+Isolate"
+    Then the 3D view should announce the section mode "Off" with the slab isolated
+    And the texts of the report should include "Section: Off, isolated" and "Units: mm"
+
   @M3
   Scenario Outline: The Select tab is reachable with a screen reader and has no soft selection
     When the main window opens on the "select" tab in "<locale>"
@@ -289,3 +299,7 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window runs on the "plane" tab and writes the report on request
     And the report is asked for twice
     Then each answer should be a complete report of the window
+
+  Scenario: The inspector counts the faces of the box as a person sees them
+    When the main window shows the "box" sample and is asked for its report
+    Then the texts of the report should include "Vertices, edges, faces" and "8, 12, 6"

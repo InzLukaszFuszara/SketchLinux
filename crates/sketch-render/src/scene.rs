@@ -280,8 +280,9 @@ pub struct Scene<'a> {
     /// Triangles outside an open group or component (ROADMAP §7 M3.12), faded towards the
     /// background.
     pub dimmed: &'a [u32],
-    /// Element under the pointer (pre-highlight of what a click would pick).
-    pub hovered: Option<Element>,
+    /// What a click would pick, pre-highlighted: the element under the pointer (a face as
+    /// all the triangles it is drawn with).
+    pub hovered: &'a [Element],
     /// Light or dark style.
     pub theme: Theme,
     /// Sky and ground with the horizon line.
@@ -315,7 +316,7 @@ impl<'a> Scene<'a> {
             curves: &[],
             selected: &[],
             dimmed: &[],
-            hovered: None,
+            hovered: &[],
             theme: Theme::Light,
             horizon: true,
             silhouettes: true,

@@ -2133,3 +2133,6 @@ msgstr "Kliknięcia zaznaczają to, co widać w widoku; wyłącza widok przekroj
 
 msgid "Clicks pick only what reaches into the section slab on the active plane; shows the section"
 msgstr "Kliknięcia zaznaczają tylko to, co sięga do warstwy przekroju na aktywnej płaszczyźnie; pokazuje przekrój"
+
+msgid "Close message"
+msgstr "Zamknij komunikat"

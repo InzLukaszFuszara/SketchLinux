@@ -2126,3 +2126,6 @@ msgstr "Clicks pick whatever the view shows; turns the section view off"
 
 msgid "Clicks pick only what reaches into the section slab on the active plane; shows the section"
 msgstr "Clicks pick only what reaches into the section slab on the active plane; shows the section"
+
+msgid "Close message"
+msgstr "Close message"

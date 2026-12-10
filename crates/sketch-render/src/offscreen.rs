@@ -1010,9 +1010,9 @@ impl OffscreenRenderer {
         // Selection and hover: tint, outline (depth-tested and faintly see-through), markers.
         let marks: Vec<(Element, [f32; 4], f32)> = scene
             .hovered
+            .iter()
             .filter(|h| !scene.selected.contains(h))
-            .map(|h| (h, HOVERED, 0.18))
-            .into_iter()
+            .map(|h| (*h, HOVERED, 0.18))
             .chain(scene.selected.iter().map(|s| (*s, SELECTED, 0.32)))
             .collect();
         for colour in [HOVERED, SELECTED] {
