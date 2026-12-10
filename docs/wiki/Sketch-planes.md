@@ -12,18 +12,18 @@ A plane is placed by its **origin** and turned by three **angles**.
 **Position.** The **X**, **Y** and **Z** fields give the origin along the world axes as
 lengths in the document's unit, for example `100 mm`; a length in another unit is converted
 (`1 cm` shows as `10 mm` in a millimetre document), and `50 %` is a percent of the scale of
-100 % (see below). Press Enter or click **Apply**. You can also type the position in the
+100 % (see below). Press Enter in any of them to apply all three. You can also type the position in the
 **Measurements** box at the bottom of the window as percentages of the scale of 100 %: with
 100 % = 100 mm, `0; 0; 100` puts the origin 100 mm above the world origin; `0 %, 0 %, 100 %`
 and `x=0 y=0 z=100` work too. With `;` between the numbers you can use a decimal comma:
 `12,5; 0; 0`.
 
-**Angles.** The angle fields **X**, **Y** and **Z** turn the plane about its origin, starting
-from the floor plan: first about the world X axis, then about Y, then about Z. Press Enter or
-click **Turn**. The drop-down next to them chooses the **angle unit**, degrees (`°`) or
-radians (`rad`); the Modify tab offers the same choice, and SketchLinux remembers it. A value
-may carry its own unit: `90°` or `1,5708 rad`. In the Measurements box type
-`angles 90; 0; 30` (Polish: `kąty 90; 0; 30`), in degrees.
+**Angles.** The angles turn the plane about its origin, starting from the floor plan: first
+about the world X axis, then about Y, then about Z. Turn the plane with the rings of the
+**gizmo** (see below), or type the angles in the **Measurements** box: `angles 90; 0; 30`
+(Polish: `kąty 90; 0; 30`). A value may carry its own unit: `90°` or `1,5708 rad`. The
+**angle unit**, degrees (`°`) or radians (`rad`), is chosen on the **View** tab next to the
+units; it applies to every angle you type or see, and SketchLinux remembers it.
 
 | Angles X; Y; Z | Plane |
 |---|---|
@@ -34,8 +34,8 @@ may carry its own unit: `90°` or `1,5708 rad`. In the Measurements box type
 | `0; 0; 30` | Horizontal, its U axis turned 30° from X |
 
 The
-presets **Floor plan**, **Front**, **Right** and **45° slope** set the angles; they are on the
-tab and in the command palette (Ctrl+K). The status bar shows the active plane as
+presets **Floor plan**, **Front**, **Right** and **45° slope** set the angles from the command
+palette (Ctrl+K). The status bar shows the active plane as
 `Plane: Roof (0 %; 0 %; 100 % · 0°; −45°; 0°)`.
 
 Files from SketchLinux 0.3.0 and scripts may still give a plane a **plane vector** of three
@@ -80,14 +80,18 @@ the document. In scripts: `doc.active_plane.size = "2 m; 1 m"`, `= [2000, 1000]`
 
 Every plane passes through its **origin**. To move it:
 
-- type it in the **Origin** field of the Plane tab, e.g. `0; 0; 3 m`, and press Enter, or type
-  `origin 0; 0; 3 m` in the Measurements box;
-- click **Pick origin** and then click a point in the 3D view. A corner of the model snaps to
-  the vertex, a face gives the point on the face, and empty space gives the point on the
-  plane;
+- type it in the **Position** fields **X**, **Y** and **Z** of the Plane tab and press Enter,
+  or type `origin 0; 0; 3 m` in the Measurements box;
+- run *Pick the origin of the plane* from the command palette (Ctrl+K) and click a point in
+  the 3D view. A corner of the model snaps to the vertex, a face gives the point on the face,
+  and empty space gives the point on the plane;
 - drag the **gizmo**. While the Plane tab is open, the gizmo shows the plane's axes at the
-  origin: red U, green W and blue N. Drag an arrow to move the origin along it. Drag a ring to
-  tilt the plane; the angles change as you drag. Each drag is one step of undo;
+  origin: red U, green W and blue N, drawn over the model. It works as the gizmo of the Modify
+  tab: the axis under the pointer lights up amber; drag an arrow to move the origin along it,
+  and drag a ring to turn the plane about that axis (the rings about U and W tilt it, the ring
+  about N turns it in its own plane); the angles change as you drag. Right-click an arrow or a
+  ring (or hold the left button on it for a second) to type a length or an angle. Each drag is
+  one step of undo;
 - use the keyboard: in the 3D view, `Shift+←/→` and `Shift+↑/↓` move the origin along U and W,
   and `Shift+Page Up/Page Down` along N, by 10 % of the scale of 100 %. A screen reader
   announces where the plane is.

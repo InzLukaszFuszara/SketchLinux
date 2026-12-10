@@ -44,6 +44,11 @@ Feature: Every control can be used with a screen reader and the keyboard
       | win.appearance      |
       | win.welcome         |
 
+  Scenario: A message can be closed with a named button
+    When the main window opens with the action "win.select-all,win.delete,win.undo"
+    Then the texts of the report should include "Undone: Delete" and "Units: mm"
+    And every control should have an accessible name
+
   Scenario Outline: The size of the floor grid is set in the preferences
     When the main window opens with the action "win.appearance" in "<locale>"
     Then there should be controls named "Grid and axes", "Floor grid spacing" and "Floor grid size"
@@ -102,8 +107,26 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "plane" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls named "Look at plane", "Pick origin" and "Save plane"
+    And there should be controls named "Look at plane", "Plane grid" and "Save plane"
     And the 3D view should describe the plane gizmo and its keyboard keys
+
+    Examples:
+      | locale |
+      | en     |
+      | pl     |
+
+  @M3
+  Scenario Outline: The Plane tab sets the position; the gizmo turns the plane
+    When the main window opens on the "plane" tab in "<locale>"
+    Then the position fields of the plane should show "0 mm", "0 mm" and "0 mm"
+    And there should be no control named "Pick origin"
+    And there should be no control named "Gizmo"
+    And there should be no control named "Turn"
+    And there should be no control named "Front"
+    And there should be no control named "45° slope"
+    And there should be no control labelled "Plane origin"
+    And there should be no control labelled "Angle unit"
+    And the plane should have no angle fields
 
     Examples:
       | locale |
@@ -134,15 +157,14 @@ Feature: Every control can be used with a screen reader and the keyboard
     And there should be no control named "Tilt"
 
   @M3
-  Scenario Outline: The angles of the plane are shown in the angle unit chosen last time
-    When the main window opens on the "plane" tab in "<locale>" with the plane "angles 90; 0; 0" after "<unit>" was chosen as the angle unit
-    Then the angle fields of the plane should show "<x>", "<y>" and "<z>"
-    And the angle unit should be "<symbol>"
+  Scenario Outline: The angle unit chosen last time is on the View tab
+    When the main window opens on the "view" tab in "<locale>" with the plane "angles 90; 0; 0" after "<unit>" was chosen as the angle unit
+    Then the angle unit should be "<symbol>"
 
     Examples:
-      | locale | unit | x          | y   | z   | symbol |
-      | en     | deg  | 90°        | 0°  | 0°  | °      |
-      | pl     | rad  | 1,5708 rad | 0 rad | 0 rad | rad |
+      | locale | unit | symbol |
+      | en     | deg  | °      |
+      | pl     | rad  | rad    |
 
   Scenario Outline: The section mode and the slab are announced
     When the main window opens on the "section" tab in "<locale>" with the section mode "<mode>"
@@ -158,6 +180,11 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale | mode  |
       | en     | Cut   |
       | pl     | X-ray |
+
+  Scenario: Isolating the slab with the section off is announced as the mode Off, isolated
+    When the main window opens on the "section" tab in "en" with the section mode "Off+Isolate"
+    Then the 3D view should announce the section mode "Off" with the slab isolated
+    And the texts of the report should include "Section: Off, isolated" and "Units: mm"
 
   @M3
   Scenario Outline: The Select tab is reachable with a screen reader and has no soft selection
@@ -178,8 +205,10 @@ Feature: Every control can be used with a screen reader and the keyboard
     When the main window opens on the "modify" tab in "<locale>"
     Then every control should have an accessible name
     And every control should be reachable with the keyboard
-    And there should be controls labelled "Tool frame source", "Angle unit" and "Array"
-    And the tool frame should have position and angle fields for X, Y and Z
+    And there should be controls labelled "Tool frame source" and "Array"
+    And the tool frame should have position fields for X, Y and Z
+    And there should be no control labelled "Angle unit"
+    And the tool frame should have no angle fields
     And there should be no control labelled "Tool frame vector"
     And there should be no control labelled "Tool frame scale of 100 %"
     And there should be controls named "Lock"
@@ -259,3 +288,18 @@ Feature: Every control can be used with a screen reader and the keyboard
       | locale |
       | en     |
       | pl     |
+
+  Scenario: The report says which toggles are on, where the controls are and what texts the window shows
+    When the main window opens on the "plane" tab
+    Then every toggle in the report should say whether it is on
+    And the texts of the report should include "Position" and "Plane"
+    And every control of the ribbon should have its place inside the window
+
+  Scenario: A running window writes the report whenever it is asked
+    When the main window runs on the "plane" tab and writes the report on request
+    And the report is asked for twice
+    Then each answer should be a complete report of the window
+
+  Scenario: The inspector counts the faces of the box as a person sees them
+    When the main window shows the "box" sample and is asked for its report
+    Then the texts of the report should include "Vertices, edges, faces" and "8, 12, 6"

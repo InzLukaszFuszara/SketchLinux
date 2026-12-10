@@ -1,0 +1,269 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/viewport_mouse.feature",
+  "feature": "The 3D view answers the mouse as a person expects",
+  "scenarios": [
+    {
+      "name": "Dragging with the left button orbits the view",
+      "location": "visual/features/viewport_mouse.feature:15",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging with the left button orbits the view\n    Translated from features/viewport_navigation.feature: A drag on the trackball rotates by the angle between the sphere points\n\n    When I drag \"the middle of the 3D view\" 200 pixels to the right with the left button\n    Then the screen should show \"the box seen from another side than in the image before; the box stays whole\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "drag",
+          "from": "the middle of the 3D view",
+          "offset": [
+            200,
+            0
+          ],
+          "button": "left",
+          "from_at": [
+            550,
+            490
+          ],
+          "to_at": [
+            750,
+            490
+          ],
+          "step": "I drag \"the middle of the 3D view\" 200 pixels to the right with the left button"
+        },
+        {
+          "op": "expect",
+          "text": "the box seen from another side than in the image before; the box stays whole",
+          "step": "the screen should show \"the box seen from another side than in the image before; the box stays whole\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "Dragging with the middle button orbits the view too",
+      "location": "visual/features/viewport_mouse.feature:23",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging with the middle button orbits the view too\n    When I drag \"the middle of the 3D view\" 150 pixels down with the middle button\n    Then the screen should show \"the box seen from another angle than in the image before\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "drag",
+          "from": "the middle of the 3D view",
+          "offset": [
+            0,
+            150
+          ],
+          "button": "middle",
+          "from_at": [
+            550,
+            490
+          ],
+          "to_at": [
+            550,
+            640
+          ],
+          "step": "I drag \"the middle of the 3D view\" 150 pixels down with the middle button"
+        },
+        {
+          "op": "expect",
+          "text": "the box seen from another angle than in the image before",
+          "step": "the screen should show \"the box seen from another angle than in the image before\""
+        }
+      ]
+    },
+    {
+      "name": "Dragging with the right button pans the view",
+      "location": "visual/features/viewport_mouse.feature:28",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Dragging with the right button pans the view\n    When I drag from \"the box\" to \"the top-left part of the 3D view\" with the right button\n    Then the screen should show \"the box moved towards the top left of the view without turning\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "drag",
+          "from": "the box",
+          "to": "the top-left part of the 3D view",
+          "button": "right",
+          "from_at": [
+            600,
+            470
+          ],
+          "to_at": [
+            200,
+            230
+          ],
+          "step": "I drag from \"the box\" to \"the top-left part of the 3D view\" with the right button"
+        },
+        {
+          "op": "expect",
+          "text": "the box moved towards the top left of the view without turning",
+          "step": "the screen should show \"the box moved towards the top left of the view without turning\""
+        }
+      ]
+    },
+    {
+      "name": "Turning the wheel up zooms in at the pointer, turning it down zooms out",
+      "location": "visual/features/viewport_mouse.feature:33",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Turning the wheel up zooms in at the pointer, turning it down zooms out\n    Translated from features/viewport_navigation.feature: Zooming keeps the point under the cursor\n\n    When I turn the wheel up 5 times over \"the box\"\n    Then the screen should show \"the box drawn larger, still under the place the pointer was\"\n    When I turn the wheel down 5 times over \"the box\"\n    Then the screen should show \"the box drawn about as large as at the start\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "scroll",
+          "target": "the box",
+          "direction": "up",
+          "notches": 5,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I turn the wheel up 5 times over \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the box drawn larger, still under the place the pointer was",
+          "step": "the screen should show \"the box drawn larger, still under the place the pointer was\""
+        },
+        {
+          "op": "scroll",
+          "target": "the box",
+          "direction": "down",
+          "notches": 5,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I turn the wheel down 5 times over \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the box drawn about as large as at the start",
+          "step": "the screen should show \"the box drawn about as large as at the start\""
+        }
+      ]
+    },
+    {
+      "name": "A long press on a gizmo arrow asks for a typed distance",
+      "location": "visual/features/viewport_mouse.feature:42",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A long press on a gizmo arrow asks for a typed distance\n    When I long-press \"the red arrow of the gizmo\" with the left button\n    Then the screen should show \"a small box next to the red arrow asking for a distance along U\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "long_press",
+          "target": "the red arrow of the gizmo",
+          "button": "left",
+          "seconds": 1.5,
+          "at": [
+            352,
+            575
+          ],
+          "step": "I long-press \"the red arrow of the gizmo\" with the left button"
+        },
+        {
+          "op": "expect",
+          "text": "a small box next to the red arrow asking for a distance along U",
+          "step": "the screen should show \"a small box next to the red arrow asking for a distance along U\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "A long press on empty space neither selects nor orbits",
+      "location": "visual/features/viewport_mouse.feature:48",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The 3D view answers the mouse as a person expects\n  Dragging with the left or middle button orbits the view, dragging with the right button pans\n  it and the wheel zooms towards the pointer. Holding the left button still for a second acts as\n  a right click (Window and navigation).\n\n  How the view moves can only be seen (@visual); what a press opens or selects can also be read\n  from the window as text (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A long press on empty space neither selects nor orbits\n    When I long-press \"an empty part of the 3D view\" with the left button\n    Then the screen should show \"the same view as before, with nothing selected and no box asking for a value\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "long_press",
+          "target": "an empty part of the 3D view",
+          "button": "left",
+          "seconds": 1.5,
+          "at": [
+            120,
+            300
+          ],
+          "step": "I long-press \"an empty part of the 3D view\" with the left button"
+        },
+        {
+          "op": "expect",
+          "text": "the same view as before, with nothing selected and no box asking for a value",
+          "step": "the screen should show \"the same view as before, with nothing selected and no box asking for a value\""
+        }
+      ]
+    }
+  ]
+}

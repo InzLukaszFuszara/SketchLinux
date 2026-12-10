@@ -144,9 +144,6 @@ msgstr ""
 msgid "45° slope"
 msgstr ""
 
-msgid "Apply"
-msgstr ""
-
 msgid "Custom plane"
 msgstr ""
 
@@ -193,9 +190,6 @@ msgid "Parallel"
 msgstr ""
 
 msgid "Parallel projection instead of perspective"
-msgstr ""
-
-msgid "Presets"
 msgstr ""
 
 msgid "Ribbon"
@@ -1160,18 +1154,6 @@ msgstr ""
 msgid "origin"
 msgstr ""
 
-msgid "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)"
-msgstr ""
-
-msgid "Plane origin"
-msgstr ""
-
-msgid "Pick origin"
-msgstr ""
-
-msgid "Click a point in the 3D view to place the origin (snaps to vertices and faces)"
-msgstr ""
-
 msgid "Look at plane"
 msgstr ""
 
@@ -1182,12 +1164,6 @@ msgid "Plane grid"
 msgstr ""
 
 msgid "Show the grid of the active plane"
-msgstr ""
-
-msgid "Gizmo"
-msgstr ""
-
-msgid "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard"
 msgstr ""
 
 msgid "Named planes: choose one to make it active"
@@ -1372,9 +1348,6 @@ msgid "Picked geometry"
 msgstr ""
 
 msgid "Rotate"
-msgstr ""
-
-msgid "Rotate the selection about N through the frame's origin: type an angle, or u 45"
 msgstr ""
 
 msgid "Scale"
@@ -1973,18 +1946,6 @@ msgstr ""
 msgid "Position"
 msgstr ""
 
-msgid "Angle of the plane about its origin, turning about the world axis"
-msgstr ""
-
-msgid "Angle"
-msgstr ""
-
-msgid "Turn"
-msgstr ""
-
-msgid "Turn the plane by the typed angles: about X, then Y, then Z"
-msgstr ""
-
 msgid "angles"
 msgstr ""
 
@@ -2043,9 +2004,6 @@ msgid "Scope"
 msgstr ""
 
 msgid "Position of the plane's origin in the active unit, or 50 % of the scale of 100 %, along"
-msgstr ""
-
-msgid "Move the origin to the typed position"
 msgstr ""
 
 msgid "Delete the selected vertices, edges, faces and objects (Delete)"
@@ -2108,9 +2066,6 @@ msgstr ""
 msgid "Angle unit"
 msgstr ""
 
-msgid "Enter three angles, e.g. 0; 45; 0"
-msgstr ""
-
 msgid "Where the tool frame comes from: the active plane, the centre of the selection, typed values, the selected face, edge or vertices, the view or the world"
 msgstr ""
 
@@ -2118,12 +2073,6 @@ msgid "Position of the tool frame's origin in the active unit, along"
 msgstr ""
 
 msgid "Tool frame position"
-msgstr ""
-
-msgid "Angle of the tool frame about its origin, turning about the world axis"
-msgstr ""
-
-msgid "Tool frame angle"
 msgstr ""
 
 msgid "Type u; w; n to move the tool frame"
@@ -2172,4 +2121,7 @@ msgid "Clicks pick whatever the view shows; turns the section view off"
 msgstr ""
 
 msgid "Clicks pick only what reaches into the section slab on the active plane; shows the section"
+msgstr ""
+
+msgid "Close message"
 msgstr ""

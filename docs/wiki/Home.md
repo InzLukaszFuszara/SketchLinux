@@ -51,6 +51,7 @@ environment variable).
 - [[Simulation in MuJoCo]]: physics properties, joints and the export to MJCF
 - [[Keyboard shortcuts]]
 - [[Scripting with Ruby]]
+- [[Visual tests]]: mouse-driven scenarios whose screenshot sequences Claude reviews (for contributors)
 - [[Troubleshooting]]
 - [[Release history]]
 - Po polsku: [[Pierwsze kroki]]

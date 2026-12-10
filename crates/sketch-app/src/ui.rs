@@ -172,7 +172,7 @@ fn page(tr: &dyn Fn(&str) -> String, groups: &[gtk::Box]) -> gtk::Overlay {
     ribbon::scrolling(&p, tr)
 }
 
-/// A drop-down of the angle units (degrees, radians) for the Plane and Modify tabs.
+/// A drop-down of the angle units (degrees, radians) for the View tab.
 fn angle_unit_drop(t: &dyn Fn(&str) -> String, unit: sketch_core::AngleUnit) -> gtk::DropDown {
     let names: Vec<String> = sketch_core::AngleUnit::ALL
         .iter()
@@ -248,6 +248,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         .borrow_mut()
         .set_document(blank_document(unit), "", None);
     let toasts = adw::ToastOverlay::new();
+    crate::a11y::set_close_message_name(&t("Close message"));
     let commands = Commands::default();
     let empty_dismissed = Rc::new(Cell::new(false));
     let syncing = Rc::new(Cell::new(false));
@@ -394,6 +395,9 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         )
         .build();
     crate::a11y::name(&unit_drop, &t("Units"));
+    // The angle unit of every angle typed or shown (degrees or radians).
+    viewport.state.borrow_mut().angle_unit = settings.borrow().angle_unit;
+    let angle_drop = angle_unit_drop(&t, settings.borrow().angle_unit);
 
     let view_page = page(
         &t,
@@ -418,13 +422,17 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 ],
             ),
             group(&t("Orbit"), &[turntable.upcast_ref(), ortho.upcast_ref()]),
-            group(&t("Units"), &[unit_drop.upcast_ref()]),
+            group(
+                &t("Units"),
+                &[unit_drop.upcast_ref(), angle_drop.upcast_ref()],
+            ),
         ],
     );
 
     // ---------------------------------------------------------------- Plane tab
     // Position of the plane's origin along the world axes in the active unit (`50 %` is a
-    // percent of the scale of 100 %), and its angles about them in degrees ([MATH-2.9]).
+    // percent of the scale of 100 %); Enter in any field applies all three, as on the Modify
+    // tab. The gizmo turns the plane ([MATH-2.9]).
     let axis_field = |tooltip: String, label: String| {
         let e = gtk::Entry::builder()
             .text("0")
@@ -448,80 +456,20 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             )
         })
         .collect();
-    let apply_pov = ribbon_button(
-        "✓",
-        &t("Apply"),
-        &format!("{} (Enter)", t("Move the origin to the typed position")),
-    );
-    let angle_fields: Vec<gtk::Entry> = ["X", "Y", "Z"]
-        .iter()
-        .map(|axis| {
-            axis_field(
-                format!(
-                    "{} {axis} (Enter)",
-                    t("Angle of the plane about its origin, turning about the world axis")
-                ),
-                format!("{} {axis}", t("Angle")),
-            )
-        })
-        .collect();
-    let apply_angles = ribbon_button(
-        "✓",
-        &t("Turn"),
-        &format!(
-            "{} (Enter)",
-            t("Turn the plane by the typed angles: about X, then Y, then Z")
-        ),
-    );
-    let presets: Vec<(glam::DVec3, &str, &str, String)> = vec![
-        (glam::DVec3::ZERO, "▭", "floor", t("Floor plan")),
-        (glam::DVec3::new(90.0, 0.0, 0.0), "▯", "front", t("Front")),
-        (glam::DVec3::new(90.0, 0.0, 90.0), "◫", "right", t("Right")),
-        (
-            glam::DVec3::new(0.0, -45.0, 0.0),
-            "◿",
-            "slope",
-            t("45° slope"),
-        ),
+    // Preset turns of the plane, in the command palette.
+    let presets: Vec<(glam::DVec3, &str, String)> = vec![
+        (glam::DVec3::ZERO, "floor", t("Floor plan")),
+        (glam::DVec3::new(90.0, 0.0, 0.0), "front", t("Front")),
+        (glam::DVec3::new(90.0, 0.0, 90.0), "right", t("Right")),
+        (glam::DVec3::new(0.0, -45.0, 0.0), "slope", t("45° slope")),
     ];
-    let preset_buttons: Vec<gtk::Button> = presets
-        .iter()
-        .map(|(a, icon, key, name)| {
-            let b = ribbon_button(icon, name, &format!("{name}: {}°; {}°; {}°", a.x, a.y, a.z));
-            b.set_action_name(Some(&format!("win.plane-{key}")));
-            b
-        })
-        .collect();
     let fields_box: Vec<gtk::Widget> = pov_fields
         .iter()
         .zip(["X", "Y", "Z"])
         .map(|(e, l)| labelled_entry(l, e))
         .collect();
-    let mut angle_widgets: Vec<gtk::Widget> = angle_fields
-        .iter()
-        .zip(["X", "Y", "Z"])
-        .map(|(e, l)| labelled_entry(l, e))
-        .collect();
-    angle_widgets.push(apply_angles.clone().upcast());
-    viewport.state.borrow_mut().angle_unit = settings.borrow().angle_unit;
-    let plane_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
-    angle_widgets.push(plane_angle_unit.clone().upcast());
-    let mut vector_widgets: Vec<&gtk::Widget> = fields_box.iter().collect();
-    vector_widgets.push(apply_pov.upcast_ref());
-    // Origin, view and named planes (ROADMAP §7 M3.3).
-    let origin_entry = gtk::Entry::builder()
-        .width_chars(16)
-        .css_classes(["ribbon-field"])
-        .tooltip_text(t(
-            "Origin of the plane: x; y; z in any unit, e.g. 0; 0; 3 m (Enter)",
-        ))
-        .build();
-    origin_entry.update_property(&[gtk::accessible::Property::Label(&t("Plane origin"))]);
-    let pick_origin = ribbon_toggle(
-        "⌖",
-        &t("Pick origin"),
-        &t("Click a point in the 3D view to place the origin (snaps to vertices and faces)"),
-    );
+    let vector_widgets: Vec<&gtk::Widget> = fields_box.iter().collect();
+    // View and named planes (ROADMAP §7 M3.3).
     let look_button = ribbon_button(
         "⊡",
         &t("Look at plane"),
@@ -537,14 +485,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &t("Show the grid of the active plane"),
     );
     grid_toggle.set_active(true);
-    let gizmo_toggle = ribbon_toggle(
-        "✥",
-        &t("Gizmo"),
-        &t(
-            "Show the plane gizmo: drag the arrows to move the origin, the rings to tilt; Shift+arrows on the keyboard",
-        ),
-    );
-    gizmo_toggle.set_active(true);
     let planes_model = gtk::StringList::new(&[]);
     let planes_drop = gtk::DropDown::builder()
         .model(&planes_model)
@@ -576,7 +516,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     delete_plane.connect_clicked(|b| {
         let _ = b.activate_action("win.delete-plane", None);
     });
-    let origin_box = labelled_entry(&t("Origin"), &origin_entry);
     // Size of the active plane: width; height in any unit or in percent of its scale.
     let size_entry = gtk::Entry::builder()
         .width_chars(14)
@@ -595,15 +534,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         &t,
         &[
             group(&t("Position"), &vector_widgets),
-            group(&t("Angles"), &angle_widgets.iter().collect::<Vec<_>>()),
-            group(
-                &t("Origin"),
-                &[
-                    origin_box.upcast_ref(),
-                    pick_origin.upcast_ref(),
-                    gizmo_toggle.upcast_ref(),
-                ],
-            ),
             group(
                 &t("View"),
                 &[look_button.upcast_ref(), grid_toggle.upcast_ref()],
@@ -616,13 +546,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                     save_plane.upcast_ref(),
                     delete_plane.upcast_ref(),
                 ],
-            ),
-            group(
-                &t("Presets"),
-                &preset_buttons
-                    .iter()
-                    .map(|b| b.upcast_ref::<gtk::Widget>())
-                    .collect::<Vec<_>>(),
             ),
         ],
     );
@@ -865,14 +788,15 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     );
 
     // ---------------------------------------------------------------- Modify tab
-    let modify_angle_unit = angle_unit_drop(&t, settings.borrow().angle_unit);
     let (frame_groups, frame_label, tools_group, copy_toggle) = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            crate::a11y::show_message(
+                &toasts,
+                adw::Toast::builder().title(message).timeout(4).build(),
+            );
         });
-        let (frames, label) =
-            modify::frame_groups(&viewport, &tt, comma, &modify_angle_unit, error.clone());
+        let (frames, label) = modify::frame_groups(&viewport, &tt, comma, error.clone());
         let (tools, copy) = modify::tools_group(&viewport, &tt, error);
         (frames, label, tools, copy)
     };
@@ -1102,7 +1026,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let library = {
         let toasts = toasts.clone();
         let error: Rc<dyn Fn(String)> = Rc::new(move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build());
+            crate::a11y::show_message(
+                &toasts,
+                adw::Toast::builder().title(message).timeout(4).build(),
+            );
         });
         crate::library_panel::LibraryPanel::new(
             &viewport,
@@ -1184,7 +1111,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let sync = {
         let vp = viewport.clone();
         let size_entry = size_entry.clone();
-        let angle_fields = angle_fields.clone();
         let (fields, plane_label, unit_label, section_label) = (
             pov_fields.clone(),
             plane_label.clone(),
@@ -1193,12 +1119,8 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         );
         let (depth_entry, isolate_toggle) = (depth_entry.clone(), isolate_toggle.clone());
         let delete_plane = delete_plane.clone();
-        let (origin_entry, planes_model, planes_drop, plane_ids) = (
-            origin_entry.clone(),
-            planes_model.clone(),
-            planes_drop.clone(),
-            plane_ids.clone(),
-        );
+        let (planes_model, planes_drop, plane_ids) =
+            (planes_model.clone(), planes_drop.clone(), plane_ids.clone());
         let (mode_buttons, unit_drop, syncing) =
             (mode_buttons.clone(), unit_drop.clone(), syncing.clone());
         let tt = tt.clone();
@@ -1242,31 +1164,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
             syncing.set(false);
             let o = st.plane_origin;
-            if !origin_entry.has_focus() {
-                origin_entry.set_text(&format!(
-                    "{}; {}; {}",
-                    format_length(o.x, st.unit, 2, comma),
-                    format_length(o.y, st.unit, 2, comma),
-                    format_length(o.z, st.unit, 2, comma)
-                ));
-            }
-            origin_entry.remove_css_class("error");
             let plane = st.doc.active_plane();
             for (e, v) in fields.iter().zip([o.x, o.y, o.z]) {
                 if !e.has_focus() {
                     e.set_text(&format_length(v, st.unit, 3, comma));
-                }
-                e.remove_css_class("error");
-            }
-            let a = plane.angles;
-            for (e, v) in angle_fields.iter().zip([a.x, a.y, a.z]) {
-                if !e.has_focus() {
-                    e.set_text(&sketch_core::units::format_angle(
-                        v,
-                        st.angle_unit,
-                        3,
-                        comma,
-                    ));
                 }
                 e.remove_css_class("error");
             }
@@ -1282,6 +1183,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             size_entry.remove_css_class("error");
             let len = |v: f64| format_length(v, st.unit, 2, comma);
             let name = tt(&st.doc.active_plane().name);
+            let a = plane.angles;
             let deg = |v: f64| sketch_core::units::format_angle(v, st.angle_unit, 2, comma);
             plane_label.set_label(&format!(
                 "{}: {name} ({}; {}; {} · {}; {}; {})",
@@ -1293,7 +1195,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 deg(a.y),
                 deg(a.z)
             ));
-            section_label.set_label(&format!("{}: {}", tt("Section"), tt(st.mode.name())));
+            section_label.set_label(&crate::viewport::section_status(&st.locale, st.doc.state()));
             unit_label.set_label(&format!("{}: {}", tt("Units"), st.unit.symbol()));
             depth_entry.set_text(&format_length(st.slab_depth, st.unit, 2, comma));
             let section = &st.doc.state().section;
@@ -1349,12 +1251,14 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     let show_error = {
         let toasts = toasts.clone();
         move |message: String| {
-            toasts.add_toast(adw::Toast::builder().title(message).timeout(4).build())
+            crate::a11y::show_message(
+                &toasts,
+                adw::Toast::builder().title(message).timeout(4).build(),
+            )
         }
     };
 
-    // Typed position (percent of 100 %) and angles (degrees): three fields each, Enter in any
-    // of them or their ✓ button applies.
+    // Typed position (in any unit, or percent of 100 %): Enter in any field applies all three.
     let apply_fields = {
         let (vp, fields, sync, show_error, tt) = (
             viewport.clone(),
@@ -1399,109 +1303,11 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             }
         })
     };
-    let apply_angle_fields = {
-        let (vp, fields, sync, show_error, tt) = (
-            viewport.clone(),
-            angle_fields.clone(),
-            sync.clone(),
-            show_error.clone(),
-            tt.clone(),
-        );
-        Rc::new(move || {
-            let text = fields
-                .iter()
-                .map(|e| e.text().to_string())
-                .collect::<Vec<_>>()
-                .join(";");
-            let angle_unit = vp.state.borrow().angle_unit;
-            let r = match sketch_core::units::parse_angles_in(&text, angle_unit) {
-                Some(a) => vp
-                    .state
-                    .borrow_mut()
-                    .set_plane_angles(glam::DVec3::from(a))
-                    .map_err(|e| e.message_id().to_owned()),
-                None => Err("Enter three angles, e.g. 0; 45; 0".to_owned()),
-            };
-            match r {
-                Ok(()) => {
-                    sync();
-                    vp.refresh();
-                    vp.notify_document();
-                    vp.announce_plane();
-                }
-                Err(message) => {
-                    fields.iter().for_each(|e| e.add_css_class("error"));
-                    show_error(tt(&message));
-                }
-            }
-        })
-    };
-    for e in &angle_fields {
-        let f = apply_angle_fields.clone();
-        e.connect_activate(move |_| f());
-    }
-    {
-        let f = apply_angle_fields.clone();
-        apply_angles.connect_clicked(move |_| f());
-    }
     for e in &pov_fields {
         let f = apply_fields.clone();
         e.connect_activate(move |_| f());
     }
-    let f = apply_fields.clone();
-    apply_pov.connect_clicked(move |_| f());
 
-    // Plane origin: "x; y; z" in any unit (also "origin …").
-    {
-        let (vp, sync, show_error, tt) = (
-            viewport.clone(),
-            sync.clone(),
-            show_error.clone(),
-            tt.clone(),
-        );
-        origin_entry.connect_activate(move |e| {
-            let unit = vp.state.borrow().unit;
-            let text = e.text().to_string();
-            let origin = sketch_core::pov::parse_point(&text, unit).or_else(|| {
-                PovEntry::parse(&text, unit)
-                    .ok()
-                    .and_then(|entry| entry.origin)
-            });
-            match origin.map(|o| vp.state.borrow_mut().set_plane_origin(o, false)) {
-                Some(Ok(())) => {
-                    sync();
-                    vp.refresh();
-                    vp.notify_document();
-                    vp.announce_plane();
-                }
-                Some(Err(err)) => {
-                    e.add_css_class("error");
-                    show_error(tt(err.message_id()));
-                }
-                None => {
-                    e.add_css_class("error");
-                    show_error(tt(&sketch_core::PovParseError::Origin.to_string()));
-                }
-            }
-        });
-    }
-    {
-        let vp = viewport.clone();
-        pick_origin.connect_toggled(move |b| {
-            vp.state.borrow_mut().pick_origin = b.is_active();
-            if b.is_active() {
-                vp.widget.grab_focus();
-            }
-        });
-        // The toggle follows the viewport: the click that places the origin ends picking.
-        let (vp, b) = (viewport.clone(), pick_origin.clone());
-        viewport.connect_document(move || {
-            let picking = vp.state.borrow().pick_origin;
-            if b.is_active() != picking {
-                b.set_active(picking);
-            }
-        });
-    }
     {
         let vp = viewport.clone();
         grid_toggle.connect_toggled(move |b| {
@@ -1511,7 +1317,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     }
     // The gizmo shows while the Plane tab is open.
     let update_gizmo: Rc<dyn Fn()> = {
-        let (vp, stack, toggle) = (viewport.clone(), stack.clone(), gizmo_toggle.clone());
+        let (vp, stack) = (viewport.clone(), stack.clone());
         Rc::new(move || {
             // On the Section tab the gizmo moves and turns the slab while a mode is on.
             let tab = stack.visible_child_name();
@@ -1519,8 +1325,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 tab.as_deref() == Some("section") && vp.state.borrow().mode != SectionMode::Off;
             // On the Modify tab it moves and turns the tool frame.
             let on_frame = tab.as_deref() == Some("modify");
-            let show =
-                toggle.is_active() && (tab.as_deref() == Some("plane") || on_slab || on_frame);
+            let show = tab.as_deref() == Some("plane") || on_slab || on_frame;
             let changed = {
                 let st = vp.state.borrow();
                 st.gizmo != show || st.slab_gizmo != on_slab || st.frame_gizmo != on_frame
@@ -1542,8 +1347,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         })
     };
     {
-        let f = update_gizmo.clone();
-        gizmo_toggle.connect_toggled(move |_| f());
         let f = update_gizmo.clone();
         stack.connect_visible_child_notify(move |_| f());
         let f = update_gizmo.clone();
@@ -1820,19 +1623,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.notify_document();
         });
     }
-    // The angle unit, chosen on the Plane or the Modify tab (both show the same choice).
-    for drop in [&plane_angle_unit, &modify_angle_unit] {
-        let (vp, settings, sync, syncing) = (
-            viewport.clone(),
-            settings.clone(),
-            sync.clone(),
-            syncing.clone(),
-        );
-        let others = [plane_angle_unit.clone(), modify_angle_unit.clone()];
-        drop.connect_selected_notify(move |d| {
-            if syncing.get() {
-                return;
-            }
+    // The angle unit, chosen on the View tab, for every angle typed or shown.
+    {
+        let (vp, settings, sync) = (viewport.clone(), settings.clone(), sync.clone());
+        angle_drop.connect_selected_notify(move |d| {
             let Some(unit) = sketch_core::AngleUnit::ALL
                 .get(d.selected() as usize)
                 .copied()
@@ -1842,13 +1636,6 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.state.borrow_mut().angle_unit = unit;
             settings.borrow_mut().angle_unit = unit;
             settings.borrow().save();
-            syncing.set(true);
-            for o in &others {
-                if o.selected() != d.selected() {
-                    o.set_selected(d.selected());
-                }
-            }
-            syncing.set(false);
             sync();
             vp.refresh();
             vp.notify_document();
@@ -2321,7 +2108,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             vp.close_editing(true);
         },
     );
-    for (angles, _, key, name) in presets.iter().cloned() {
+    for (angles, key, name) in presets.iter().cloned() {
         let (vp, sync) = (viewport.clone(), sync.clone());
         commands.add(
             w,
@@ -2372,7 +2159,7 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
                 vp2.notify_document();
             },
         );
-        let b = pick_origin.clone();
+        let vp = viewport.clone();
         commands.add(
             w,
             "pick-plane-origin",
@@ -2380,7 +2167,10 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
             section("Plane"),
             None,
             None,
-            move || b.set_active(true),
+            move || {
+                vp.state.borrow_mut().pick_origin = true;
+                vp.widget.grab_focus();
+            },
         );
         let b = grid_toggle.clone();
         commands.add(
@@ -2803,12 +2593,18 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
     if let Some(name) = env("SKETCHLINUX_SAMPLE") {
         load_sample(&name);
     }
-    if let Some(mode) = env("SKETCHLINUX_SECTION_MODE")
-        && let Some(i) = SECTION_MODES
-            .iter()
-            .position(|m| m.name().eq_ignore_ascii_case(&mode))
-    {
-        mode_buttons[i].set_active(true);
+    if let Some(modes) = env("SKETCHLINUX_SECTION_MODE") {
+        // A mode, with `+Isolate` also pressing Isolate: `Off+Isolate`.
+        for mode in modes.split('+').map(str::trim) {
+            if mode.eq_ignore_ascii_case("isolate") {
+                isolate_toggle.set_active(true);
+            } else if let Some(i) = SECTION_MODES
+                .iter()
+                .position(|m| m.name().eq_ignore_ascii_case(mode))
+            {
+                mode_buttons[i].set_active(true);
+            }
+        }
     }
     if let Some(u) = env("SKETCHLINUX_UNIT").and_then(|u| Unit::from_symbol(&u)) {
         unit_drop.set_selected(Unit::ALL.iter().position(|x| *x == u).unwrap_or(0) as u32);
@@ -2898,33 +2694,62 @@ fn build_window(app: &adw::Application, locale: &str, file: Option<std::path::Pa
         let (win, app, locale) = (window.clone(), app.clone(), locale_owned.clone());
         let vp = viewport.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-            let (view, tool, planes) = {
-                let st = vp.state.borrow();
-                let doc = st.doc.state();
-                let named = |name: &str, origin: glam::DVec3, pov: sketch_core::Pov| {
-                    serde_json::json!({
-                        "name": name,
-                        "origin": [origin.x, origin.y, origin.z],
-                        "pov": [pov.x, pov.y, pov.z],
-                    })
-                };
-                let planes = serde_json::json!({
-                    "active": doc.planes.get(&doc.active_plane).map(|p| p.name.clone()),
-                    "planes": doc.planes.values()
-                        .map(|p| {
-                            let mut v = named(&p.name, p.origin, p.pov());
-                            v["angles"] = serde_json::json!([p.angles.x, p.angles.y, p.angles.z]);
-                            v
-                        }).collect::<Vec<_>>(),
-                    "section_planes": doc.section_planes.values()
-                        .map(|p| named(&p.name, p.origin, p.pov)).collect::<Vec<_>>(),
-                });
-                (st.description.clone(), st.tool.to_string(), planes)
-            };
-            crate::a11y::write_report(&win, &path, &locale, &view, &tool, planes);
+            write_a11y_report(&win, &vp, &path, &locale);
             app.quit();
         });
     }
+    if let Some(path) = env("SKETCHLINUX_A11Y_WATCH") {
+        // Test tools ask for a report while the window keeps running: they create
+        // `<path>.request`, the window writes `<path>` (through a temporary file, so that a
+        // reader never sees half a report) and removes the request.
+        let (win, locale) = (window.clone(), locale_owned.clone());
+        let vp = viewport.clone();
+        gtk::glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+            let request = format!("{path}.request");
+            if std::fs::remove_file(&request).is_ok() {
+                let partial = format!("{path}.partial");
+                write_a11y_report(&win, &vp, &partial, &locale);
+                if let Err(e) = std::fs::rename(&partial, &path) {
+                    eprintln!("sketchlinux: cannot write the accessibility report {path}: {e}");
+                }
+            }
+            gtk::glib::ControlFlow::Continue
+        });
+    }
+}
+
+/// Writes the accessibility report (`crate::a11y::write_report`) with the view's state: its
+/// description, the Modify tool and the document's planes.
+fn write_a11y_report(
+    win: &adw::ApplicationWindow,
+    vp: &crate::viewport::Viewport,
+    path: &str,
+    locale: &str,
+) {
+    let (view, tool, planes) = {
+        let st = vp.state.borrow();
+        let doc = st.doc.state();
+        let named = |name: &str, origin: glam::DVec3, pov: sketch_core::Pov| {
+            serde_json::json!({
+                "name": name,
+                "origin": [origin.x, origin.y, origin.z],
+                "pov": [pov.x, pov.y, pov.z],
+            })
+        };
+        let planes = serde_json::json!({
+            "active": doc.planes.get(&doc.active_plane).map(|p| p.name.clone()),
+            "planes": doc.planes.values()
+                .map(|p| {
+                    let mut v = named(&p.name, p.origin, p.pov());
+                    v["angles"] = serde_json::json!([p.angles.x, p.angles.y, p.angles.z]);
+                    v
+                }).collect::<Vec<_>>(),
+            "section_planes": doc.section_planes.values()
+                .map(|p| named(&p.name, p.origin, p.pov)).collect::<Vec<_>>(),
+        });
+        (st.description.clone(), st.tool.to_string(), planes)
+    };
+    crate::a11y::write_report(win, path, locale, &view, &tool, planes);
 }
 
 /// The section modes offered on the Section tab: *Slab* is the same as *Isolate*, which the
@@ -3047,7 +2872,8 @@ fn add_document_actions(
                 };
                 if let Some(label) = done {
                     let verb = if redo { tt("Redone") } else { tt("Undone") };
-                    toasts.add_toast(
+                    crate::a11y::show_message(
+                        &toasts,
                         adw::Toast::builder()
                             .title(format!("{verb}: {}", tt(label)))
                             .timeout(2)
@@ -3189,7 +3015,7 @@ fn add_document_actions(
                     st.edit(sketch_doc::Operation::Delete { elements })
                 };
                 if let Err(e) = r {
-                    toasts.add_toast(adw::Toast::new(&tt(e.message_id())));
+                    crate::a11y::show_message(&toasts, adw::Toast::new(&tt(e.message_id())));
                 }
                 vp.refresh();
                 vp.notify_document();

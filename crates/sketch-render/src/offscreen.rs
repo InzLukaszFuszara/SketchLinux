@@ -962,16 +962,9 @@ impl OffscreenRenderer {
         if scene.gizmo
             && let Some(frame) = scene.gizmo_frame.or(scene.plane)
         {
-            use sketch_core::construction::{
-                GizmoHandle, gizmo_shapes, gizmo_size, transform_gizmo_shapes,
-            };
+            use sketch_core::construction::{GizmoHandle, gizmo_shapes, gizmo_size};
             let size = gizmo_size(camera.distance);
-            let shapes = if scene.gizmo_turn {
-                transform_gizmo_shapes(&frame, size)
-            } else {
-                gizmo_shapes(&frame, size)
-            };
-            for (handle, line) in shapes {
+            for (handle, line) in gizmo_shapes(&frame, size) {
                 let hovered = scene.gizmo_hover == Some(handle);
                 let colour = if hovered {
                     GIZMO_HOVER
@@ -983,13 +976,8 @@ impl OffscreenRenderer {
                     }
                 };
                 let seg: Vec<DVec3> = line.windows(2).flat_map(|w| [w[0], w[1]]).collect();
-                // The slab's gizmo usually sits inside the model: draw it on top.
-                let pipeline = if scene.gizmo_frame.is_some() {
-                    p.overlay
-                } else {
-                    p.lines
-                };
-                add(&mut vertices, &mut draws, &seg, pipeline, 4.0, colour);
+                // Every gizmo is drawn on top: it often sits inside the model.
+                add(&mut vertices, &mut draws, &seg, p.overlay, 4.0, colour);
             }
         }
 
@@ -1022,9 +1010,9 @@ impl OffscreenRenderer {
         // Selection and hover: tint, outline (depth-tested and faintly see-through), markers.
         let marks: Vec<(Element, [f32; 4], f32)> = scene
             .hovered
+            .iter()
             .filter(|h| !scene.selected.contains(h))
-            .map(|h| (h, HOVERED, 0.18))
-            .into_iter()
+            .map(|h| (*h, HOVERED, 0.18))
             .chain(scene.selected.iter().map(|s| (*s, SELECTED, 0.32)))
             .collect();
         for colour in [HOVERED, SELECTED] {

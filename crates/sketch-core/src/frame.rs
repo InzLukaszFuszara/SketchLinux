@@ -95,6 +95,24 @@ impl Frame {
         })
     }
 
+    /// The frame turned by `angle_deg` about `axis` through its origin: `U`, `W` and `N` turn
+    /// together (a gizmo ring, `[MATH-3.3]`).
+    pub fn rotated(&self, axis: DVec3, angle_deg: f64) -> Result<Self, PovError> {
+        let a = axis.try_normalize().ok_or(PovError::ZeroLength)?;
+        if !angle_deg.is_finite() {
+            return Err(PovError::ZeroLength);
+        }
+        let q = DQuat::from_axis_angle(a, angle_deg.to_radians());
+        let n = (q * self.n).normalize();
+        Ok(Self {
+            origin: self.origin,
+            u: (q * self.u).normalize(),
+            w: (q * self.w).normalize(),
+            n,
+            pov: Pov::canonical_from_normal(n)?,
+        })
+    }
+
     /// Rotation matrix `F(p) = [u w m]`.
     pub fn matrix(&self) -> DMat3 {
         DMat3::from_cols(self.u, self.w, self.n)

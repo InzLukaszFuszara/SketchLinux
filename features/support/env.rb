@@ -7,8 +7,9 @@ $LOAD_PATH.unshift(File.expand_path("../../verification", __dir__))
 require "rspec/expectations"
 require "sketchlinux/testing"
 
+SKETCHLINUX_BIN = ENV.fetch("SKETCHLINUX_BIN", File.expand_path("../../target/debug/sketchlinux", __dir__))
 SketchLinux::Testing.launch(
-  binary: ENV.fetch("SKETCHLINUX_BIN", File.expand_path("../../target/debug/sketchlinux", __dir__)),
+  binary: SKETCHLINUX_BIN,
   vulkan: ENV.fetch("SKETCHLINUX_VULKAN", "lavapipe")
 )
 

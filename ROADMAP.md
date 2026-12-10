@@ -205,19 +205,21 @@ local → world:  x = o + F(p) · (a, b, c)
 ```
 
 **Plane gizmo.** At the plane's origin a gizmo shows `U`, `W` and `N` as arrows with a ring
-about `U` and one about `W`. Dragging an arrow moves the origin along its axis; dragging a ring
-tilts the plane and updates the percentages live (canonical POV `[MATH-13.1]`). One drag is one
-undo step. The pointer ray `r(s) = p + s·d` drives both:
+about each, drawn over the model; it is the same gizmo as on the Modify tab (hover highlight,
+right click or long press for a typed value). Dragging an arrow moves the origin along its
+axis; dragging a ring turns the whole plane (`U`, `W` and `N`) about that axis and updates its
+angles live: the rings about `U` and `W` tilt it, the ring about `N` turns it in its own plane.
+One drag is one undo step. The pointer ray `r(s) = p + s·d` drives both:
 
 ```
 arrow along unit a through o:  t = ((p − o)·a − ((p − o)·d)(a·d)/(d·d)) / (1 − (a·d)²/(d·d))
                                o' = o + (t_now − t_press) a                                  [MATH-3.2]
 ring about unit a through o:   xᵢ = rᵢ ∩ {(x − o)·a = 0},  vᵢ = xᵢ − o
-                               θ = atan2(a·(v₀ × v₁), v₀·v₁),   m' = rot(a, θ) m             [MATH-3.3]
+                               θ = atan2(a·(v₀ × v₁), v₀·v₁),   (U', W', N') = rot(a, θ)(U, W, N)  [MATH-3.3]
 ```
 
 **Transform gizmo.** On the Modify tab, with something selected, the same gizmo sits at the
-centre of the selection with the tool frame's axes, and a third ring turns about `N`. Dragging
+centre of the selection with the tool frame's axes. Dragging
 transforms the selection live, as one undo step: an arrow moves it by `Δt = t_now − t_press`
 along its axis (`[MATH-3.2]`), a ring rotates it about its axis through the centre by `θ`
 (`[MATH-3.3]`) with any tool (there is no Rotate button), and with Scale an arrow of length `g`
@@ -438,14 +440,14 @@ feature size.
 
 Every 3D modelling tool works in a **tool frame** `(origin o, POV p)` with axes `U, W, N`
 (§3.3) — exactly like sketch planes and slabs. The frame is set with the **same widget in every
-tool**, as a plane is: **Position** X, Y, Z in the document unit, **Angles** `[MATH-2.9]` in
-degrees or radians, *Lock*, and a source:
+tool**: **Position** X, Y, Z in the document unit, *Lock*, and a source that gives its turn
+(its angles `[MATH-2.9]` are typed only in scripts):
 
 | Source | Result |
 |---|---|
 | active sketch plane (default) | its origin and turn — extruding a sketch goes "straight out" of its plane |
 | selection | the centre of the selection, turned as the active plane |
-| typed | the position and angles typed (scripts may still give a POV or expression) |
+| typed | the position typed (scripts may also give angles, a POV or an expression) |
 | picked face, edge, two or three points | converted to the **canonical POV** below |
 | view / world | the view direction / the world axes |
 
@@ -693,7 +695,7 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 - **Display** uses the chosen unit, trailing zeros removed, decimal comma in Polish, feet and
   inches as `3' 6"`.
 - Lengths take fractions (`1/2 m`, `1 ¼ m`, `½ m`, also `1/4 %`); angles are shown and typed in
-  degrees or radians, as chosen next to the angle fields (0.3.4).
+  degrees or radians, as chosen on the View tab next to the units (0.3.6).
 - Later (M6): expressions mixing units (`2 in + 5 mm`) and per-dimension precision settings.
 
 ---
@@ -806,8 +808,9 @@ with constraints*, *two-colour print export*, *write a first extension*.
   (Adwaita/DejaVu/Noto), never emoji, and every button also has an accessible label.
 - **Plane tab**: three length fields for the position of the origin (X, Y, Z in the document's
   unit; `1 cm` is converted, `50 %` is a percent of the scale of 100 %; Enter applies, invalid
-  input is marked and explained in a toast), three angle fields (`[MATH-2.9]`, degrees or
-  radians), the plane's width × height, presets and named planes.
+  input is marked and explained in a toast), the plane's width × height and named planes; the
+  gizmo turns the plane (angles `[MATH-2.9]` also in the Measurements box); presets and picking
+  the origin by a click are in the command palette.
 - **Section tab**: the section view (Off · Highlight · X-ray · Cut, *Isolate* beside them),
   the slab depth, *Follow view*, section planes and *Slice into planes*.
 - **Select tab**: filter, operator, scope (*Anywhere* / *In section*), All, None, Invert and
@@ -953,6 +956,31 @@ Then("the sketch plane normal should be approximately {vector}") do |expected|
   expect(doc.active_plane.normal).to be_within(1e-4).of_vector(expected)
 end
 ```
+
+#### Visual tests (AI review of snapshot sequences)
+
+Scenarios in [`visual/features/`](visual/features/) drive the real window **with the mouse**:
+clicks, long presses, drags with the left, right and middle button, and the wheel. The keyboard
+only types values into fields the window shows. A snapshot is taken **after every operation**:
+a screenshot, a text snapshot (the accessibility report) or both, as the scenario's tags say
+(`@visual`, `@text`, both). Claude reviews the whole sequence against the scenario and the IDs in
+[`visual/preferred-behaviours.md`](visual/preferred-behaviours.md), and answers in `[INFO]`,
+`[WARNING]` and `[ERROR]` lines. An `[ERROR]` line fails the sequence.
+
+The work is done by the **VisualBDD_AI** gem (`ruby/VisualBDD_AI`). It is independent of
+SketchLinux and can move to its own repository. By default the review happens in the Claude
+Code chat (skill `visual-review`); the Claude API is an option (`VISUALBDD_AI_JUDGE=api`).
+
+- Most visual scenarios are translations of BDD scenarios (a line "Translated from …");
+  `visual/translation.yml` says why the others have none, and
+  `features/visual/plans/translation.log` lists both.
+- The feature files are converted to JSON plans (`rake visual:convert`, `features/visual/plans/`):
+  every scenario's mode and mouse and keyboard operations, which `visualbdd_ai replay` runs
+  again without Cucumber; problems go to `features/visual/plans/conversion.log`.
+- The gem's offline unit tests (`rake spec:visual`) are part of `rake`, and so is the check
+  that the plans and the translation log match the feature files (`rake visual:plans`).
+- The suite itself (`rake visual`) is opt-in: it needs a display.
+- It complements `@render` and `@ui`. It is a tool for the design review of §5.6, not a gate.
 
 ### 6.2 Independent mathematical verification
 
@@ -1202,7 +1230,8 @@ JSON-RPC coverage report lists no uncalled methods. Translations are complete
 - [x] Plane panel: three length fields for the origin and three angle fields `[MATH-2.9]` in
       degrees or radians (expressions later in M6), presets; **new documents open on the
       floor plan**; `.skl` format version 2 with a migration from version 1 (planes keep
-      their place); Ruby `Plane#angles=`, `Plane#origin_percent=`
+      their place); Ruby `Plane#angles=`, `Plane#origin_percent=`; the angle fields and
+      presets left the tab in 0.3.6 for the gizmo's rings (§12)
 - [x] Plane origin by click (snapping to vertices and faces) or typed (`origin x; y; z`);
       on-canvas gizmo `[MATH-3.2]` `[MATH-3.3]` with keyboard nudges and accessible names;
       plane-aligned grid (can be switched off); *look at plane* `[MATH-14.9]`; named planes
@@ -1551,3 +1580,6 @@ of withdrawn features in older files is upgraded or left out when they are opene
 | Picking by clicks on the Modify tab | 0.3.4 | Clicks changed the selection a tool was about to use | Select on the Select tab |
 | Box select (B) in the window | 0.3.5 | Did not work reliably | `selection.region` in scripts; region picks back in M4 |
 | *Rotate* button on the Modify tab | 0.3.5 | The gizmo rings rotate with any tool | Rings, right click or long press for a typed angle |
+| *Angles* group (tool frame angles, angle unit) on the Modify tab | 0.3.6 | The source turns the frame; the angle unit is chosen once | Sources (active plane, picked geometry, view, world); angles in scripts; the angle unit on the View tab |
+| *Angles* and *Presets* groups on the Plane tab | 0.3.6 | The gizmo turns the plane as on the Modify tab | Gizmo rings (also about N), `angles …` in the Measurements box, presets in the command palette, the angle unit on the View tab |
+| *Origin* field, *Pick origin* and *Gizmo* on the Plane tab | 0.3.6 | Two fields for one origin; the gizmo is always shown on the tab | *Position* X, Y, Z; *Pick the origin of the plane* in the command palette |

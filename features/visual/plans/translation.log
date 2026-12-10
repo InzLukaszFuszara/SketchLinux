@@ -1,0 +1,310 @@
+# Translation of the BDD suite into visual scenarios
+SKIPPED    features/accessibility.feature:9 [Every control of the main window has an accessible name] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+TRANSLATED features/accessibility.feature:20 [Every tab of the ribbon has accessible controls] -> visual/features/window_controls.feature:12 [Clicking a tab shows its groups]
+SKIPPED    features/accessibility.feature:34 [Dialogs have accessible controls] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:47 [A message can be closed with a named button] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:52 [The size of the floor grid is set in the preferences] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:61 [A narrow window keeps every control named] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:67 [A phone-sized window has the tabs as a menu and a ribbon that scrolls with arrows] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:74 [The empty document offers the component library] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+TRANSLATED features/accessibility.feature:80 [The outliner, the selection history, the library and the timeline are accessible] -> visual/features/window_panels.feature:30 [The outliner, the history and the library panels]
+SKIPPED    features/accessibility.feature:95 [A document named on the command line opens with its title] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:106 [The plane tools and the gizmo can be used with a screen reader] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+TRANSLATED features/accessibility.feature:119 [The Plane tab sets the position; the gizmo turns the plane] -> visual/features/plane_gizmo.feature:32 [The plane position can be typed]
+TRANSLATED features/accessibility.feature:137 [The position of the plane is shown in the document's unit] -> visual/features/window_panels.feature:13 [Typed lengths are shown in the document's unit]
+SKIPPED    features/accessibility.feature:147 [A new document starts in the unit chosen last time] needs a second start that remembers the first
+TRANSLATED features/accessibility.feature:154 [The Plane tab has no scale of 100 % and no tilt readout] -> visual/features/plane_tab.feature:16 [The default plane is the floor plan]
+SKIPPED    features/accessibility.feature:160 [The angle unit chosen last time is on the View tab] needs a second start that remembers the first
+TRANSLATED features/accessibility.feature:169 [The section mode and the slab are announced] -> visual/features/section_tab.feature:16 [Each section mode draws the box its own way]
+SKIPPED    features/accessibility.feature:184 [Isolating the slab with the section off is announced as the mode Off, isolated] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+TRANSLATED features/accessibility.feature:190 [The Select tab is reachable with a screen reader and has no soft selection] -> visual/features/selection.feature:16 [The Select tab has its filters, scopes and commands, and no soft selection]
+SKIPPED    features/accessibility.feature:204 [The tool frame widget is reachable with the keyboard and announced] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+TRANSLATED features/accessibility.feature:226 [The tool buttons of the Modify tab choose a tool without stopping the program] -> visual/features/modify_tab.feature:22 [The tool buttons choose a tool]
+SKIPPED    features/accessibility.feature:239 [A named plane is deleted from the Plane tab and the floor plan stays] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+TRANSLATED features/accessibility.feature:251 [The Section tab slices the model into section planes] -> visual/features/section_tab.feature:66 [Slicing the model into section planes]
+TRANSLATED features/accessibility.feature:257 [A section plane is added on the plane chosen on the Plane tab] -> visual/features/section_tab.feature:58 [Adding a section plane shows its whole slab]
+SKIPPED    features/accessibility.feature:268 [The open group or component and its breadcrumbs are announced] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:280 [The physics tags for MuJoCo can be typed with a screen reader] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:292 [The report says which toggles are on, where the controls are and what texts the window shows] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/accessibility.feature:298 [A running window writes the report whenever it is asked] tests the report the visual suite reads, not a behaviour of the window
+SKIPPED    features/accessibility.feature:303 [The inspector counts the faces of the box as a person sees them] checks the accessibility tree itself (names, keyboard reach, tooltips, announcements) in other locales, window sizes, dialogs or documents; the a11y scenarios read it directly
+SKIPPED    features/component_library.feature:12 [The bundled library holds 100 parts in 7 categories] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:18 [The library is searched in the interface language] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:28 [Parts and categories are named in the interface language] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:35 [An inserted part is a component standing on the active plane] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:42 [A part inserted again reuses its definition] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:48 [A part inserted on a tilted plane turns with the plane] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:55 [Parts from a folder of my own] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:65 [A damaged file in my folder is refused with a message] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/component_library.feature:73 [A folder that does not exist is refused] checks the library's contents and the placed parts by count, name and coordinates, and folders prepared by the test; dragging a part to a measured place is not part of the visual vocabulary yet
+SKIPPED    features/components.feature:14 [Editing one instance edits every instance] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:21 [Make unique splits one instance off] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:30 [Grouping and ungrouping keep the bodies] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:38 [Editing an open instance changes every instance] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:50 [After Make unique, editing the open instance changes only that one] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:60 [Faces inside an open instance can be picked; the rest cannot] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:75 [Groups open with what holds them, and only direct contents can be opened] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/components.feature:88 [Components survive save and load with the definition stored once] components, groups and open instances are made from scripts; the window has no tools to make them yet
+SKIPPED    features/constraints_parameters.feature:6 [A driving dimension follows a user parameter] @pending: the behaviour is not built yet
+SKIPPED    features/constraints_parameters.feature:14 [Tangency between two Bézier segments] @pending: the behaviour is not built yet
+SKIPPED    features/construction_planes.feature:13 [A plane through three points] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:20 [A plane tangent to a face at a point] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:26 [A plane at an angle to an edge] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:38 [A mid-plane between two parallel faces] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:44 [A mid-plane between two points] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:50 [A plane offset from a plane or a face] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:62 [A construction plane follows its inputs] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:69 [Changing the angle of a construction plane] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:76 [A construction plane is flagged when an input disappears] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:83 [Undoing the delete clears the flag] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:91 [Three points on one line are refused] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:97 [Faces that are not parallel give no mid-plane] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/construction_planes.feature:103 [Moving a construction plane by hand frees it from its inputs] construction planes need picked points, edges and faces at exact places of the model, which have no measured targets
+SKIPPED    features/crash_recovery.feature:9 [After a crash the next start recovers the work] needs a crash of the program and a second start
+SKIPPED    features/crash_recovery.feature:16 [A clean save removes the autosave] needs a crash of the program and a second start
+SKIPPED    features/curve_preparation.feature:10 [Equalising point counts] @pending: the behaviour is not built yet
+SKIPPED    features/curve_preparation.feature:16 [Aligning start points prevents a twisted mesh] @pending: the behaviour is not built yet
+TRANSLATED features/cut_out.feature:16 [Cutting a selected object closes both the rest and the slice] -> visual/features/modify_tab.feature:92 [Cutting out the slab of the selected box]
+SKIPPED    features/cut_out.feature:25 [Cutting a copy keeps the object whole] needs a selection of single faces at exact places of the model, which have no measured targets
+SKIPPED    features/cut_out.feature:32 [Cutting selected faces leaves both parts open] needs a selection of single faces at exact places of the model, which have no measured targets
+SKIPPED    features/cut_out.feature:45 [Cutting a copy of a face keeps the object closed] needs a selection of single faces at exact places of the model, which have no measured targets
+SKIPPED    features/cut_out.feature:51 [Nothing to cut outside the section] needs a selection of single faces at exact places of the model, which have no measured targets
+TRANSLATED features/cut_out.feature:56 [Without the section there is nothing to cut with] -> visual/features/modify_tab.feature:83 [Without the section there is nothing to cut out]
+TRANSLATED features/cut_out.feature:61 [Cut is on the Modify tab] -> visual/features/modify_tab.feature:83 [Without the section there is nothing to cut out]
+SKIPPED    features/delete_selection.feature:12 [Deleting a mesh element removes the faces around it] needs vertices, edges and faces picked at exact places of the model, which have no measured targets
+TRANSLATED features/delete_selection.feature:25 [Objects and faces of other objects go in one undoable step] -> visual/features/modify_tab.feature:70 [Deleting the selected box, and undoing it]
+SKIPPED    features/delete_selection.feature:31 [An object deleted with its own faces is deleted once] needs vertices, edges and faces picked at exact places of the model, which have no measured targets
+TRANSLATED features/delete_selection.feature:37 [The Delete tool is on the Modify tab only] -> visual/features/window_panels.feature:44 [The Delete tool is only on the Modify tab]
+SKIPPED    features/files.feature:9 [Saving and reopening gives the same document] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:18 [A new document is untitled and tracks unsaved changes] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:25 [A file from a newer SketchLinux is refused] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:31 [The format version 0 reference file opens and migrates] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:39 [A format version 0 file gets the default scale of 100 % of its unit] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:48 [The format version 1 reference file keeps its scales and its plane's place] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:57 [The format version 2 reference file keeps its turned plane] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:64 [The format version 3 reference file keeps its plane's size] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:69 [A section plane of a format version 3 file gets the turn of its vector] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:74 [The format version 4 reference file keeps its series of section planes] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:80 [The soft selection of a format version 4 file is dropped when it is opened] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:86 [The format version 5 reference file keeps the slice its section transform cut out] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/files.feature:93 [The format version 6 reference file keeps what Cut out took out of the columns] files and their format versions are checked by their contents; opening and saving go through file dialogs
+SKIPPED    features/mjcf.feature:14 [Physics tags are kept in the document] physics tags and MJCF export are checked as data, not on screen
+SKIPPED    features/mjcf.feature:20 [Simulation settings and an actuator] physics tags and MJCF export are checked as data, not on screen
+SKIPPED    features/mjcf.feature:26 [Every instance of a component becomes its own body] physics tags and MJCF export are checked as data, not on screen
+SKIPPED    features/mjcf.feature:38 [Contradictory tags are refused] physics tags and MJCF export are checked as data, not on screen
+SKIPPED    features/modelling_pov.feature:9 [Extrude goes straight out of the sketch plane by default] @pending: the behaviour is not built yet
+SKIPPED    features/modelling_pov.feature:15 [Oblique extrude along a typed POV] @pending: the behaviour is not built yet
+SKIPPED    features/modelling_pov.feature:22 [Picking a face gives its canonical POV] @pending: the behaviour is not built yet
+SKIPPED    features/modelling_pov.feature:27 [Revolve about the N axis of the tool frame] @pending: the behaviour is not built yet
+SKIPPED    features/modelling_pov.feature:34 [Circular array about a POV axis] @pending: the behaviour is not built yet
+SKIPPED    features/modelling_pov.feature:41 [A locked frame survives tool switches] @pending: the behaviour is not built yet
+SKIPPED    features/node_editing.feature:7 [Simplify keeps the shape within tolerance] @pending: the behaviour is not built yet
+SKIPPED    features/node_editing.feature:13 [Node sculpting fades the drag with the distance from the dragged node] @pending: the behaviour is not built yet
+SKIPPED    features/path_operations.feature:7 [Stroke to path produces a closed outline] @pending: the behaviour is not built yet
+SKIPPED    features/path_operations.feature:13 [Interpolating between two curves] @pending: the behaviour is not built yet
+SKIPPED    features/path_operations.feature:19 [POV array of a curve] @pending: the behaviour is not built yet
+SKIPPED    features/physics_simulation.feature:15 [A free body falls under gravity] runs in the physics runner without a window
+SKIPPED    features/physics_simulation.feature:21 [The mass of a body comes from its tags] runs in the physics runner without a window
+SKIPPED    features/physics_simulation.feature:32 [A hinged leg swings down to the limit of its joint] runs in the physics runner without a window
+SKIPPED    features/physics_simulation.feature:37 [Every instance of a component simulates as its own body] runs in the physics runner without a window
+SKIPPED    features/pick_methods.feature:12 [A rubber band from left to right is a window, from right to left a crossing] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+SKIPPED    features/pick_methods.feature:19 [Window and crossing on mesh faces] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+SKIPPED    features/pick_methods.feature:26 [Lasso, touch and paint] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+SKIPPED    features/pick_methods.feature:37 [Grow and shrink] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+SKIPPED    features/pick_methods.feature:45 [Faces within an angle of the picked face] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+TRANSLATED features/pick_methods.feature:52 [All, invert and connected] -> visual/features/selection.feature:33 [All, Invert and None]
+SKIPPED    features/pick_methods.feature:60 [Similar by size] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+SKIPPED    features/pick_methods.feature:66 [Loops and rings on the torus] rubber bands, lassos and loops need modifier keys or element targets at exact places of the model; the visual suite has neither
+TRANSLATED features/plane_tools.feature:12 [Typing the origin of the plane] -> visual/features/plane_tab.feature:53 [A typed origin moves the plane]
+TRANSLATED features/plane_tools.feature:18 [An incomplete origin is refused] -> visual/features/plane_tab.feature:60 [An incomplete origin is refused]
+SKIPPED    features/plane_tools.feature:25 [Clicking a corner of a box snaps the origin to the vertex] picks corners and faces at exact places, or moves the origin with arrow keys, which visual scenarios cannot press
+SKIPPED    features/plane_tools.feature:32 [Clicking a face puts the origin on the surface] picks corners and faces at exact places, or moves the origin with arrow keys, which visual scenarios cannot press
+SKIPPED    features/plane_tools.feature:39 [Clicking empty space puts the origin on the plane] picks corners and faces at exact places, or moves the origin with arrow keys, which visual scenarios cannot press
+TRANSLATED features/plane_tools.feature:48 [Dragging the U arrow of the gizmo moves the origin] -> visual/features/plane_gizmo.feature:18 [Dragging an arrow moves the plane along it]
+TRANSLATED features/plane_tools.feature:55 [Dragging the ring of the gizmo tilts the plane and updates its angles] -> visual/features/plane_gizmo.feature:25 [Dragging a ring turns the plane]
+SKIPPED    features/plane_tools.feature:63 [Dragging the ring about N of the gizmo turns the plane about its normal, as on the Modify tab] picks corners and faces at exact places, or moves the origin with arrow keys, which visual scenarios cannot press
+SKIPPED    features/plane_tools.feature:71 [Moving the origin with the keyboard] picks corners and faces at exact places, or moves the origin with arrow keys, which visual scenarios cannot press
+TRANSLATED features/plane_tools.feature:80 [The grid follows the active plane and can be switched off] -> visual/features/plane_tab.feature:88 [The plane grid can be switched off]
+TRANSLATED features/plane_tools.feature:88 [Looking at a plane] -> visual/features/plane_tab.feature:97 [Looking at the plane]
+SKIPPED    features/plane_tools.feature:96 [Looking at a plane from behind keeps the camera behind it] needs a plane turned away from the camera first and a precise camera check
+TRANSLATED features/plane_tools.feature:109 [Saving the active plane under a name] -> visual/features/plane_tab.feature:104 [Saving the plane under a name]
+SKIPPED    features/plane_tools.feature:119 [Activating a saved plane] choosing from the plane drop-down needs the place of an item in an open list, which is not measured
+TRANSLATED features/planes.feature:9 [The default plane is the floor plan] -> visual/features/plane_tab.feature:16 [The default plane is the floor plan]
+SKIPPED    features/planes.feature:19 [The origin is placed in percent of the scale of 100 %] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:33 [The plane turns about its origin by angles about the world axes] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:48 [Turning by -45° about Y gives the 45° slope of the vector 0; 0; 100] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+TRANSLATED features/planes.feature:54 [Typing the angles with the keyboard] -> visual/features/plane_tab.feature:23 [Typed angles turn the plane]
+TRANSLATED features/planes.feature:66 [Incomplete angles are refused] -> visual/features/plane_tab.feature:31 [Incomplete angles are refused]
+TRANSLATED features/planes.feature:75 [Tilting the floor plan by 100 % Z] -> visual/features/plane_tab.feature:38 [A typed vector tilts the plane]
+SKIPPED    features/planes.feature:82 [Reaching the Front plane] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:89 [Rejecting a degenerate vector] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+TRANSLATED features/planes.feature:95 [Typing the vector with the keyboard] -> visual/features/plane_tab.feature:38 [A typed vector tilts the plane]
+TRANSLATED features/planes.feature:109 [An incomplete typed vector is refused] -> visual/features/plane_tab.feature:46 [An incomplete vector is refused]
+TRANSLATED features/planes.feature:116 [Adding a named plane and making it active] -> visual/features/plane_tab.feature:104 [Saving the plane under a name]
+SKIPPED    features/planes.feature:125 [Deleting the active plane returns to the floor plan] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+TRANSLATED features/planes.feature:134 [The floor plan cannot be deleted] -> visual/features/plane_tab.feature:113 [The floor plan cannot be deleted]
+SKIPPED    features/planes.feature:141 [Renaming a plane] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:148 [Dragging the origin of a plane makes one undo step] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:154 [A typed vector can be checked before it is used] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:163 [A new document uses 100 of its unit as the scale of 100 %] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:169 [Setting the scale of 100 % in any unit] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:185 [Metre presets] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:198 [Typing the vector and the scale together] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:205 [A scale that is not a positive length is refused] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:218 [A decimal comma in the scale] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:226 [A percent length in a length field] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:233 [Changing the document's unit keeps the scale] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:241 [New planes take the document's default scale] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+TRANSLATED features/planes.feature:251 [The user sets the size of the active plane] -> visual/features/plane_tab.feature:74 [A new size of the plane is typed]
+SKIPPED    features/planes.feature:267 [A new plane is sized to the model] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+SKIPPED    features/planes.feature:272 [Sizing the active plane to the model again] checks exact numbers (normals, scales, percentages) through the Ruby API, or changes a setting the window shows only in a drop-down list
+TRANSLATED features/planes.feature:279 [A size that is not two positive lengths is refused] -> visual/features/plane_tab.feature:81 [A size that is not two positive lengths is refused]
+SKIPPED    features/print_export.feature:6 [Two painted materials end up on two tools in 3MF] @pending: the behaviour is not built yet
+SKIPPED    features/print_export.feature:17 [Overlapping bodies are made disjoint by priority] @pending: the behaviour is not built yet
+SKIPPED    features/print_export.feature:24 [Thin walls are reported before export] @pending: the behaviour is not built yet
+TRANSLATED features/section_planes.feature:13 [Adding a section plane shows its whole slab, on both sides of it] -> visual/features/section_tab.feature:58 [Adding a section plane shows its whole slab]
+SKIPPED    features/section_planes.feature:22 [Switching section planes on and off] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:32 [Switching section planes draws their slabs, also with a section mode on] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:43 [A section plane keeps its own depth when it is switched on] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:55 [Moving a section plane] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:61 [Exporting the outline of a section plane] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:69 [A tilted section plane cuts an ellipse] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:75 [Removing the active section plane restores the full view] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:82 [The view of a section plane] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:87 [The outline is exported as curves on the section plane] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+TRANSLATED features/section_planes.feature:93 [Slicing the model into section planes one section depth apart] -> visual/features/section_tab.feature:66 [Slicing the model into section planes]
+SKIPPED    features/section_planes.feature:102 [A tilted sketch plane slices the model across] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:109 [A section plane records the plane it was made on] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+SKIPPED    features/section_planes.feature:116 [The slabs of a series cover a model that ends between two planes] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+TRANSLATED features/section_planes.feature:122 [A new document's section is one of its unit deep] -> visual/features/section_tab.feature:76 [A new document's section is one of its unit deep]
+SKIPPED    features/section_planes.feature:126 [A series of more than 1000 planes is refused] works with several section planes chosen in the outliner, exports files or checks outlines as numbers
+TRANSLATED features/section_rendering.feature:13 [How each section mode draws the object] -> visual/features/section_tab.feature:16 [Each section mode draws the box its own way]
+TRANSLATED features/section_rendering.feature:28 [Isolate works on its own, whatever the section mode] -> visual/features/section_tab.feature:31 [Isolate works on its own, also with the section off]
+SKIPPED    features/section_rendering.feature:43 [The section outline follows the cut] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:48 [The active operation is highlighted inside the object] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:55 [Ending the move preview leaves the model as it was] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:63 [Selections from earlier slab positions stay visible] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:69 [An isolated slab shows no ghosts of earlier slab positions] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:80 [The see-through pass draws the moved selection] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:87 [Selected-elsewhere markers and the ghost of the earlier slab] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:93 [Picking reaches the inside in Slab mode] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:99 [Without a section the same click hits the near wall] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+SKIPPED    features/section_rendering.feature:105 [The GPU section outline agrees with the CPU reference] compares the GPU drawing with the CPU reference, or checks picking inside a slab at exact places, as numbers
+TRANSLATED features/section_rendering.feature:117 [Cut mode caps the section] -> visual/features/section_tab.feature:40 [Cut mode caps the section]
+TRANSLATED features/section_transforms.feature:16 [Moving in the section cuts the slice out of the box and moves it] -> visual/features/modify_tab.feature:100 [Moving in the section moves only the slice]
+SKIPPED    features/section_transforms.feature:24 [Dragging the gizmo in the section cuts once and moves the slice] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+SKIPPED    features/section_transforms.feature:30 [Rotating in the section turns only the slice] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+SKIPPED    features/section_transforms.feature:35 [A box wholly in the section moves whole] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+SKIPPED    features/section_transforms.feature:41 [Nothing selected in the section cannot be moved in the section scope] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+SKIPPED    features/section_transforms.feature:46 [In the free scope the whole box moves as before] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+SKIPPED    features/section_transforms.feature:53 [Moving a copy in the section keeps the box whole and moves a copy of the slice] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+TRANSLATED features/section_transforms.feature:60 [The transform gizmo sits in the middle of what lies in the section] -> visual/features/modify_tab.feature:14 [The gizmo sits at the centre of the selection]
+SKIPPED    features/section_transforms.feature:65 [Without a selection there is no transform gizmo] needs a selection of single elements at exact places, or checks the cut pieces as numbers
+SKIPPED    features/selection_queries.feature:9 [A query with mixed units selects the same faces as the oracle] queries and selection sets are typed in a dialog the visual targets do not cover yet, and checked against an oracle
+SKIPPED    features/selection_queries.feature:15 [A query that cannot be read points to the column] queries and selection sets are typed in a dialog the visual targets do not cover yet, and checked against an oracle
+SKIPPED    features/selection_queries.feature:21 [A live set follows the model, a static set keeps its ids] queries and selection sets are typed in a dialog the visual targets do not cover yet, and checked against an oracle
+SKIPPED    features/selection_queries.feature:32 [A live set made from the selection history replays it] queries and selection sets are typed in a dialog the visual targets do not cover yet, and checked against an oracle
+SKIPPED    features/selection_rules.feature:9 [Operators behave identically for every kind] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+SKIPPED    features/selection_rules.feature:30 [The selection survives tool, view and plane changes] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+SKIPPED    features/selection_rules.feature:37 [Splitting an element passes its selection to the children] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+SKIPPED    features/selection_rules.feature:43 [Splitting a mesh edge passes its selection to both halves] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+SKIPPED    features/selection_rules.feature:49 [Merged elements are selected if any parent was] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+SKIPPED    features/selection_rules.feature:55 [Deleted elements are reported, never silently dropped] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+TRANSLATED features/selection_rules.feature:62 [Selection steps have their own undo] -> visual/features/selection.feature:61 [Selection steps have their own undo]
+SKIPPED    features/selection_rules.feature:71 [Disabling a history step recomputes the selection] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+TRANSLATED features/selection_rules.feature:79 [The filter bar limits what a pick can select] -> visual/features/selection.feature:22 [The filter limits what a click selects]
+SKIPPED    features/selection_rules.feature:86 [Sticky mode adds without holding a key] splits, merges and history edits are made from scripts, or need modifier keys to add to a selection
+TRANSLATED features/selection_slabs.feature:12 [The section slab is centred on the sketch plane and moves with it] -> visual/features/section_tab.feature:47 [Slicing forward and back moves the slab]
+SKIPPED    features/selection_slabs.feature:20 [In the section scope a script's box picks only what lies in the slab, which is isolated] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+TRANSLATED features/selection_slabs.feature:34 [Going back to the free scope turns the section view off and keeps the selection] -> visual/features/selection.feature:47 [The section scope keeps the selection, and Anywhere ends the section view]
+TRANSLATED features/selection_slabs.feature:46 [Choosing the free scope when it is already chosen leaves the section view] -> visual/features/selection.feature:47 [The section scope keeps the selection, and Anywhere ends the section view]
+TRANSLATED features/selection_slabs.feature:52 [In the free scope All reaches only what the cut leaves in the view, and Invert everything else] -> visual/features/selection.feature:33 [All, Invert and None]
+SKIPPED    features/selection_slabs.feature:60 [A section plane's slab limits the free scope, and the selection outlives switching planes] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:74 [Points hidden by a tag are not picked by All in the free scope] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:79 [With no filter a box picks the objects it reaches] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:85 [In the section scope Invert selects everything that is not selected, also outside the slab] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:92 [Selecting points in a slab of given depth] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:99 [The selection is kept between slab rotations] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:108 [Subtracting a slab from the stored selection] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/selection_slabs.feature:115 [A slab works as a band on a flat sketch] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+TRANSLATED features/selection_slabs.feature:122 [Slicing through the model adds slice after slice] -> visual/features/section_tab.feature:47 [Slicing forward and back moves the slab]
+SKIPPED    features/selection_slabs.feature:131 [The slab follows the view and isolates its contents] picks single points or regions inside a slab at exact places, or rotates slabs from scripts
+SKIPPED    features/solids_timeline.feature:6 [Editing an earlier feature updates the solid] @pending: the behaviour is not built yet
+SKIPPED    features/tags.feature:15 [Hiding a tag hides its elements and they cannot be picked] tags are made and assigned from scripts; the window has no tag panel yet
+SKIPPED    features/tags.feature:22 [A locked tag protects its elements] tags are made and assigned from scripts; the window has no tag panel yet
+SKIPPED    features/timeline.feature:10 [Every edit is recorded on the timeline] the timeline is edited from scripts; its panel shows only direct modelling steps
+SKIPPED    features/timeline.feature:38 [Editing an early feature recomputes the later ones] the timeline is edited from scripts; its panel shows only direct modelling steps
+SKIPPED    features/timeline.feature:45 [Rolling back inserts new features at the marker] the timeline is edited from scripts; its panel shows only direct modelling steps
+SKIPPED    features/timeline.feature:56 [Suppressed and failing features are kept and flagged] the timeline is edited from scripts; its panel shows only direct modelling steps
+SKIPPED    features/timeline.feature:67 [Undo of a timeline edit restores the previous timeline] the timeline is edited from scripts; its panel shows only direct modelling steps
+SKIPPED    features/timeline.feature:75 [Direct modelling records the timeline, parametric mode shows it] the timeline is edited from scripts; its panel shows only direct modelling steps
+SKIPPED    features/tool_frame.feature:13 [The frame follows the active plane by default] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:19 [A typed vector] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:25 [Picked geometry gives the canonical vector] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:39 [Two picked points also set the scale] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:46 [The view direction] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:53 [The world frame] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:61 [A locked frame keeps its vector and scale across tool switches] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:71 [An unlocked frame returns to the active plane when the tool changes] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:78 [Typed frame coordinates place the origin] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:90 [Typing the scale of 100 %] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:95 [Changing the scale of the plane's frame makes it a typed frame] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:102 [Locking a picked frame keeps what was picked] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:109 [The frame at the centre of the selection] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:117 [The selection source needs a selection] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+SKIPPED    features/tool_frame.feature:122 [Typed angles turn the frame as a plane's] the frame's source is chosen in a drop-down list and its picks need exact places; its numbers are checked through the Ruby API
+TRANSLATED features/transform_gizmo.feature:13 [The gizmo sits at the centre of the selection] -> visual/features/modify_tab.feature:14 [The gizmo sits at the centre of the selection]
+SKIPPED    features/transform_gizmo.feature:17 [Dragging the N arrow with Move moves the selection] drags the gizmo of a selection whose place on screen is not measured; the gizmo of the plane is covered by visual/features/plane_gizmo.feature
+SKIPPED    features/transform_gizmo.feature:24 [Dragging the ring about N with Rotate turns the selection about its centre] drags the gizmo of a selection whose place on screen is not measured; the gizmo of the plane is covered by visual/features/plane_gizmo.feature
+SKIPPED    features/transform_gizmo.feature:30 [Dragging the U arrow with Scale scales along U about the centre] drags the gizmo of a selection whose place on screen is not measured; the gizmo of the plane is covered by visual/features/plane_gizmo.feature
+TRANSLATED features/transform_gizmo.feature:35 [Moving a copy with the gizmo keeps the original] -> visual/features/modify_tab.feature:41 [Moving a copy keeps the original]
+SKIPPED    features/transform_tools.feature:14 [Moving along N of a tilted frame] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:21 [Moving by the POV vector with a scale of 1 m] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:27 [Moving by typed frame coordinates in percent] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+TRANSLATED features/transform_tools.feature:33 [Moving a copy keeps the original] -> visual/features/modify_tab.feature:41 [Moving a copy keeps the original]
+SKIPPED    features/transform_tools.feature:42 [Rotating about N through the frame's origin] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:47 [A typed angle is in the chosen angle unit unless it carries its own] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:59 [A rotation dragged in steps is one undo step] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:65 [Scaling in the frame without scaling the world axes] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:71 [Mirroring across the U–W plane and keeping the original] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+TRANSLATED features/transform_tools.feature:79 [Mirroring without a copy] -> visual/features/modify_tab.feature:52 [Mirroring across the plane of the tool frame]
+TRANSLATED features/transform_tools.feature:85 [A linear array along W] -> visual/features/modify_tab.feature:62 [An array of the box]
+SKIPPED    features/transform_tools.feature:92 [A circular array about N] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:98 [Copies need whole objects] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:102 [A rotation is previewed in the see-through pass without changing the model] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/transform_tools.feature:108 [A dragged angle snaps to whole steps] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+TRANSLATED features/transform_tools.feature:113 [Values typed in the Measurements box for each tool] -> visual/features/modify_tab.feature:32 [A typed distance moves the box along N]
+SKIPPED    features/transform_tools.feature:132 [A typed value that does not fit the tool is refused] checks exact coordinates of corners after turned frames, POV vectors and snapping, through the Ruby API
+SKIPPED    features/undo.feature:12 [A hundred drag updates make one undo step] counts undo steps of scripted drags and pauses
+SKIPPED    features/undo.feature:20 [A pause starts a new undo step] counts undo steps of scripted drags and pauses
+TRANSLATED features/undo.feature:25 [Undo names what it undid, and redo brings it back] -> visual/features/modify_tab.feature:70 [Deleting the selected box, and undoing it]
+TRANSLATED features/undo.feature:34 [Nothing to undo] -> visual/features/window_panels.feature:22 [Nothing to undo at the start]
+TRANSLATED features/undo.feature:38 [Selection undo and redo leave the model alone] -> visual/features/selection.feature:61 [Selection steps have their own undo]
+SKIPPED    features/units.feature:9 [Typed lengths are converted to millimetres] converts and formats numbers; the window only shows the result in the chosen unit
+TRANSLATED features/units.feature:25 [Lengths are shown in the chosen unit and language] -> visual/features/window_panels.feature:13 [Typed lengths are shown in the document's unit]
+TRANSLATED features/units.feature:38 [Text that is not a length is refused] -> visual/features/plane_tab.feature:67 [Text that is not a length is refused]
+SKIPPED    features/units.feature:43 [The document keeps its units] converts and formats numbers; the window only shows the result in the chosen unit
+TRANSLATED features/viewport_navigation.feature:14 [The 3D object is rendered in the main window] -> visual/features/view_navigation.feature:16 [The model is drawn in the main window]
+TRANSLATED features/viewport_navigation.feature:17 [A drag on the trackball rotates by the angle between the sphere points] -> visual/features/viewport_mouse.feature:15 [Dragging with the left button orbits the view]
+TRANSLATED features/viewport_navigation.feature:21 [Returning to the press point restores the view exactly] -> visual/features/view_navigation.feature:23 [Dragging back to the press point restores the view]
+SKIPPED    features/viewport_navigation.feature:25 [Orbiting over the top never flips the view] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+SKIPPED    features/viewport_navigation.feature:30 [The camera quaternion stays a unit quaternion] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+TRANSLATED features/viewport_navigation.feature:34 [Standard views are reached by slerp] -> visual/features/view_navigation.feature:41 [The view buttons reach the standard views]
+TRANSLATED features/viewport_navigation.feature:39 [Zooming keeps the point under the cursor] -> visual/features/viewport_mouse.feature:33 [Turning the wheel up zooms in at the pointer, turning it down zooms out]
+TRANSLATED features/viewport_navigation.feature:43 [Zooming in and out again restores the view] -> visual/features/view_navigation.feature:32 [Zooming in and out again restores the view]
+SKIPPED    features/viewport_navigation.feature:48 [Reduced motion switches views instantly] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+TRANSLATED features/viewport_navigation.feature:53 [Turntable mode keeps Z up] -> visual/features/view_navigation.feature:53 [Turntable keeps Z up]
+SKIPPED    features/viewport_navigation.feature:58 [Orbit pivots around the point under the cursor] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+SKIPPED    features/viewport_navigation.feature:62 [Orbiting from the background turns about the pivot] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+SKIPPED    features/viewport_navigation.feature:66 [The navigation cube has 26 views] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+SKIPPED    features/viewport_navigation.feature:70 [Edges and corners of the navigation cube] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+TRANSLATED features/viewport_navigation.feature:83 [Picking finds the face under the cursor] -> visual/features/view_navigation.feature:62 [Clicking the box selects what is under the pointer]
+TRANSLATED features/viewport_navigation.feature:89 [Picking the background finds nothing] -> visual/features/view_navigation.feature:69 [Clicking the background selects nothing]
+SKIPPED    features/viewport_navigation.feature:93 [Selecting elements] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+SKIPPED    features/viewport_navigation.feature:99 [The dark theme with the horizon] checks invariants of the camera as numbers (unit quaternions, slerp, pivots, the 26 cube views) that a screenshot cannot show exactly
+SKIPPED    features/weaving.feature:9 [Two parallel lines become a strip of quads] @pending: the behaviour is not built yet
+SKIPPED    features/weaving.feature:16 [Spacing across curves inserts intermediate rows] @pending: the behaviour is not built yet
+SKIPPED    features/weaving.feature:23 [Chordal tolerance bounds the deviation from the curve] @pending: the behaviour is not built yet
+SKIPPED    features/weaving.feature:30 [Matching tolerance welds touching curves] @pending: the behaviour is not built yet
+SKIPPED    features/weaving.feature:37 [Weaving only the selected region] @pending: the behaviour is not built yet
+308 BDD scenario(s): 68 translated into 53 visual scenario(s), 240 skipped with a reason; 0 error(s)

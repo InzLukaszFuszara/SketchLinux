@@ -133,8 +133,8 @@ In dense models it lets you select slice by slice:
    always see the slab you work with.
 2. The slab always lies on the active sketch plane, centred on it: type its **Depth**, and
    place it by moving and turning the plane on the **Plane** tab, or click **Follow view** to
-   turn the plane, and the slab with it, to face you. With the **Gizmo** on, drag the arrows
-   to move the plane and its slab and the rings to turn them.
+   turn the plane, and the slab with it, to face you. Drag the gizmo's arrows to move the
+   plane and its slab and its rings to turn them.
 3. On the **Select** tab choose the scope **In section** and click **All** (Ctrl+A), or click
    elements: you pick only what lies in the slab.
 4. Press `]` to move the plane and its slab through the model by the slab's depth

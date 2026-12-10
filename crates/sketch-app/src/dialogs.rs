@@ -348,7 +348,9 @@ pub fn preferences(
             .join("\n");
         copy.connect_clicked(move |b| {
             b.clipboard().set_text(&text);
-            dialog.add_toast(adw::Toast::new(&msg));
+            let toast = adw::Toast::new(&msg);
+            crate::a11y::watch_message(&dialog, &toast);
+            dialog.add_toast(toast);
         });
     }
     let copy_group = adw::PreferencesGroup::new();

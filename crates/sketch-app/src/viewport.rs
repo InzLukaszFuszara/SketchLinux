@@ -16,9 +16,8 @@ use gtk::{gdk, glib};
 use sketch_core::camera::{DragStart, look_at_plane_from, slerp, view_transition_ms};
 use sketch_core::construction::{
     GizmoChange, GizmoHandle, Ray, gizmo_drag, gizmo_handle_at, gizmo_shapes, gizmo_size,
-    transform_gizmo_shapes,
 };
-use sketch_core::{Camera, CubeView, Frame, OrbitMode, Pov, Slab, Unit};
+use sketch_core::{Camera, CubeView, Frame, OrbitMode, Slab, Unit};
 use sketch_doc::{
     DocError, Document, EditReport, ElementRef, FrameSource, Operation, Operator, PickMethod,
     Section, ToolFrame, TransformKind,
@@ -149,6 +148,8 @@ pub struct ViewState {
     /// Highlighted buffer elements of the selection.
     pub selected: Vec<Element>,
     pub hovered: Option<Element>,
+    /// What the view pre-highlights for `hovered`: a face as all its drawn triangles.
+    hover_marks: Vec<Element>,
     renderer: Option<OffscreenRenderer>,
     pointer: (f64, f64),
     drag: Option<DragState>,
@@ -221,7 +222,7 @@ impl ViewState {
         self.name = name.to_owned();
         self.path = path;
         self.model_revision = None;
-        self.hovered = None;
+        self.set_hovered(None);
         self.sync();
         self.zoom_extents();
     }
@@ -239,7 +240,7 @@ impl ViewState {
             // Process-wide, so that the renderer never reuses a cache of another mesh.
             static REVISIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             self.revision = REVISIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            self.hovered = None;
+            self.set_hovered(None);
         }
         let st = self.doc.state();
         self.plane_angles = self.doc.active_plane().angles;
@@ -694,26 +695,32 @@ impl ViewState {
         let frame = self.gizmo_frame();
         let axis = handle.axis(&frame);
         let change = if handle.is_ring() {
-            GizmoChange::Normal(sketch_core::construction::tilt_normal(frame.n, axis, value))
+            GizmoChange::Turn(frame.rotated(axis, value)?)
         } else {
             GizmoChange::Origin(frame.origin + axis * value)
         };
         if self.frame_gizmo {
             return match change {
                 GizmoChange::Origin(o) => self.edit_tool_frame(|f| f.origin = o, false),
-                GizmoChange::Normal(n) => {
-                    let pov = Pov::canonical_from_normal(n)?;
-                    self.edit_tool_frame(|f| f.pov = pov, false)
-                }
+                GizmoChange::Turn(t) => self.turn_tool_frame(&t, false),
             };
         }
         match change {
             GizmoChange::Origin(origin) => self.set_plane_origin(origin, false),
-            GizmoChange::Normal(n) => {
-                let angles = frame.turned_to(n)?.angles();
-                self.set_plane_angles(angles)
-            }
+            GizmoChange::Turn(t) => self.set_plane_angles(t.angles()),
         }
+    }
+
+    /// Turns the tool frame to the axes of `turned` (a ring of its gizmo).
+    fn turn_tool_frame(&mut self, turned: &Frame, merge: bool) -> Result<(), DocError> {
+        let t = self.doc.state().tool_frame().turned(turned.angles())?;
+        self.edit_tool_frame(
+            |f| {
+                f.pov = t.pov;
+                f.angles = t.angles;
+            },
+            merge,
+        )
     }
 
     /// Whether the gizmo is drawn: on the Modify tab only while something is selected.
@@ -854,10 +861,7 @@ impl ViewState {
     /// The gizmo's shapes at the active plane, sized for the view.
     fn gizmo_shapes(&self) -> Vec<(GizmoHandle, Vec<DVec3>)> {
         let size = gizmo_size(self.camera.distance);
-        match self.transform_gizmo() {
-            Some(frame) => transform_gizmo_shapes(&frame, size),
-            None => gizmo_shapes(&self.gizmo_frame(), size),
-        }
+        gizmo_shapes(&self.gizmo_frame(), size)
     }
 
     /// The gizmo handle under a logical pointer position.
@@ -1050,6 +1054,26 @@ impl ViewState {
         )
     }
 
+    /// Sets the element under the pointer and what the view pre-highlights for it: a face
+    /// with all the triangles it is drawn with, so that no diagonal shows. Returns the
+    /// element it replaces.
+    fn set_hovered(&mut self, hovered: Option<Element>) -> Option<Element> {
+        self.hover_marks = match hovered {
+            Some(e) if e.kind == ElementKind::Face => self
+                .doc_scene
+                .face_triangles(e.index as usize)
+                .into_iter()
+                .map(|i| Element {
+                    kind: ElementKind::Face,
+                    index: i as u32,
+                })
+                .collect(),
+            Some(e) => vec![e],
+            None => Vec::new(),
+        };
+        std::mem::replace(&mut self.hovered, hovered)
+    }
+
     /// The renderer element to pre-highlight under the pointer (see `snapped`).
     fn hover_element(&self, pick: &sketch_render::Pick, x: f64, y: f64) -> sketch_render::Element {
         let Some((kind, index)) = self.snapped(pick, x, y) else {
@@ -1100,11 +1124,10 @@ impl ViewState {
         scene.plane_size = self.doc.active_plane().size;
         scene.gizmo = self.gizmo_shown();
         scene.gizmo_frame = (self.slab_gizmo || self.frame_gizmo).then(|| self.gizmo_frame());
-        scene.gizmo_turn = self.transform_gizmo().is_some();
         scene.gizmo_hover = self.gizmo_hover;
         scene.selected = &self.selected;
         scene.dimmed = &self.dimmed;
-        scene.hovered = self.hovered;
+        scene.hovered = &self.hover_marks;
         scene.theme = self.theme;
         scene.horizon = self.horizon;
         scene.silhouettes = self.silhouettes;
@@ -1210,6 +1233,7 @@ impl Viewport {
             orbit_about_cursor: true,
             selected: Vec::new(),
             hovered: None,
+            hover_marks: Vec::new(),
             renderer,
             pointer: (0.0, 0.0),
             drag: None,
@@ -1517,7 +1541,7 @@ impl Viewport {
                     .filter(|p| st.object_of(p).is_some())
                     .map(|p| st.hover_element(&p, x, y));
                 let changed = hovered != st.hovered;
-                st.hovered = hovered;
+                st.set_hovered(hovered);
                 changed
             };
             if changed {
@@ -1791,9 +1815,7 @@ impl Viewport {
                                 Some(GizmoChange::Origin(o)) => {
                                     st.edit_tool_frame(|f| f.origin = o, true)
                                 }
-                                Some(GizmoChange::Normal(n)) => Pov::canonical_from_normal(n)
-                                    .map_err(DocError::from)
-                                    .and_then(|pov| st.edit_tool_frame(|f| f.pov = pov, true)),
+                                Some(GizmoChange::Turn(t)) => st.turn_tool_frame(&t, true),
                                 None => Ok(()),
                             };
                             if let Err(e) = r {
@@ -1809,12 +1831,10 @@ impl Viewport {
                                 Some(Operation::SetPlaneOrigin { plane, origin })
                             }
                             // The plane turns with its U and W ([MATH-2.9]).
-                            Some(GizmoChange::Normal(n)) => {
-                                frame.turned_to(n).ok().map(|f| Operation::SetPlaneAngles {
-                                    plane,
-                                    angles: f.angles(),
-                                })
-                            }
+                            Some(GizmoChange::Turn(t)) => Some(Operation::SetPlaneAngles {
+                                plane,
+                                angles: t.angles(),
+                            }),
                             None => None,
                         };
                         if let Some(op) = op
@@ -1845,7 +1865,7 @@ impl Viewport {
                             d.start = st.camera.begin_drag_about(d.x0, d.y0, w, h, hit.point);
                         }
                     }
-                    st.hovered = None;
+                    st.set_hovered(None);
                 }
                 if d.pan {
                     st.camera.pan(dx - d.last.0, dy - d.last.1, h);
@@ -1954,7 +1974,7 @@ impl Viewport {
         motion.connect_leave(move |_| {
             let had = {
                 let mut st = this.state.borrow_mut();
-                st.gizmo_hover.take().is_some() | st.hovered.take().is_some()
+                st.gizmo_hover.take().is_some() | st.set_hovered(None).is_some()
             };
             if had {
                 this.refresh();
@@ -2216,6 +2236,27 @@ fn show_slab(s: &mut Section) {
     }
 }
 
+/// The section mode a person chose and whether Isolate is on. Isolate draws the slab alone
+/// whatever the mode (see `SectionMode::effective`), but the mode named is the one chosen; a
+/// document stored in the old Slab mode reads as Off, isolated.
+fn chosen_section_mode(s: &sketch_doc::Section) -> (SectionMode, bool) {
+    match SectionMode::parse(&s.mode) {
+        Some(SectionMode::Slab) => (SectionMode::Off, true),
+        mode => (mode.unwrap_or(SectionMode::Off), s.isolate),
+    }
+}
+
+/// The status bar's section field: the mode chosen, and whether the slab is isolated.
+pub fn section_status(locale: &str, st: &sketch_doc::DocumentState) -> String {
+    let t = |id: &str| crate::i18n::tr(locale, id);
+    let (mode, isolated) = chosen_section_mode(&st.section);
+    let mut text = format!("{}: {}", t("Section"), t(mode.name()));
+    if isolated {
+        text.push_str(&format!(", {}", t("isolated")));
+    }
+    text
+}
+
 /// The screen-reader text for the section display: mode, slab and keys.
 pub fn slab_description(
     locale: &str,
@@ -2228,7 +2269,8 @@ pub fn slab_description(
     let comma = locale == "pl";
     let s = &st.section;
     let len = |v: f64| sketch_core::units::format_length(v, unit, 1, comma);
-    let mut text = format!("{}: {}", t("Section view"), t(mode.name()));
+    let (chosen, isolated) = chosen_section_mode(s);
+    let mut text = format!("{}: {}", t("Section view"), t(chosen.name()));
     if mode != SectionMode::Off {
         let plane = &st.planes[&st.active_plane];
         let o = plane.origin;
@@ -2243,7 +2285,7 @@ pub fn slab_description(
             len(o.y),
             len(o.z),
         ));
-        if s.isolate {
+        if isolated {
             text.push_str(&format!(", {}", t("isolated")));
         }
         text.push_str(". ");

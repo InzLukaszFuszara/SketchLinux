@@ -42,6 +42,7 @@ Naming/MethodParameterName:
 Metrics/BlockLength:
   Exclude:
     - "features/**/*"
+    - "visual/**/*"
     - "verification/**/*"
     - "**/Rakefile"
     - "**/*.gemspec"
@@ -53,6 +54,7 @@ Metrics:
   Exclude:
     - "features/**/*"
     - "ruby/sketchlinux/spec/**/*"
+    - "visual/**/*"
     - "scripts/spec/**/*"
     - "verification/**/*"
     - "benchmarks/**/*"

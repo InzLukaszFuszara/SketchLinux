@@ -7,6 +7,8 @@
 //! test AT context) the window walks its widget tree once it is shown, writes one JSON entry per
 //! visible control (its accessible name source, whether the keyboard reaches it, its tooltip)
 //! and quits. The `sketchlinux` gem reads the file in `SketchLinux::Testing.a11y_report`.
+//! With `SKETCHLINUX_A11Y_WATCH=<file>` the window keeps running and writes the report each
+//! time a test tool creates `<file>.request` (the visual tests read the window as text).
 
 use adw::prelude::*;
 use gtk::{AccessibleProperty, glib};
@@ -83,6 +85,58 @@ pub fn name(w: &impl IsA<gtk::Widget>, label: &str) {
         l.retain(|(r, _)| r.upgrade().is_some());
         l.push((w.upcast_ref::<gtk::Widget>().downgrade(), label.to_owned()));
     });
+}
+
+thread_local! {
+    /// The name of a message's close button, in the language of the window.
+    static CLOSE_MESSAGE: std::cell::RefCell<String> = std::cell::RefCell::new("Close message".into());
+}
+
+/// Sets the name of a message's close button (see [`show_message`]) in the window's language.
+pub fn set_close_message_name(name: &str) {
+    CLOSE_MESSAGE.with(|c| *c.borrow_mut() = name.to_owned());
+}
+
+/// Names the close buttons of the messages shown inside `host`: libadwaita gives a toast's
+/// close button an icon only, which a screen reader announces as a nameless button.
+fn name_message_buttons(w: &gtk::Widget, in_toast: bool) {
+    let in_toast = in_toast || w.type_().name() == "AdwToastWidget";
+    if in_toast
+        && let Some(b) = w.downcast_ref::<gtk::Button>()
+        && b.label().is_none()
+        && b.tooltip_text().is_none_or(|t| t.trim().is_empty())
+    {
+        let label = CLOSE_MESSAGE.with(|c| c.borrow().clone());
+        b.set_tooltip_text(Some(&label));
+        name(b, &label);
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        name_message_buttons(&c, in_toast);
+        child = c.next_sibling();
+    }
+}
+
+/// Names the close button of `toast` once it shows in `host`, and that of the next queued
+/// message once this one goes. Call it before handing the toast to `host`.
+pub fn watch_message(host: &impl IsA<gtk::Widget>, toast: &adw::Toast) {
+    let host = host.upcast_ref::<gtk::Widget>().downgrade();
+    let name_soon = move || {
+        let host = host.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(h) = host.upgrade() {
+                name_message_buttons(&h, false);
+            }
+        });
+    };
+    name_soon();
+    toast.connect_dismissed(move |_| name_soon());
+}
+
+/// Shows a message in the window's message overlay, its close button named.
+pub fn show_message(overlay: &adw::ToastOverlay, toast: adw::Toast) {
+    watch_message(overlay, &toast);
+    overlay.add_toast(toast);
 }
 
 thread_local! {
@@ -171,6 +225,8 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
             "description": description_of(w),
             "tooltip": w.tooltip_text().map(|t| t.to_string()),
             "keyboard": reaches_keyboard(w),
+            "active": active_of(w),
+            "bounds": bounds_of(w),
         }));
         // The parts of a control (a drop-down's button, an entry's text) belong to it.
         return;
@@ -178,6 +234,48 @@ fn walk(w: &gtk::Widget, out: &mut Vec<Value>) {
     let mut child = w.first_child();
     while let Some(c) = child {
         walk(&c, out);
+        child = c.next_sibling();
+    }
+}
+
+/// Where a shown control is in the window, `[x, y, width, height]` in window pixels, so that
+/// test tools can point at it; `None` for a control that is not shown.
+fn bounds_of(w: &gtk::Widget) -> Option<[f64; 4]> {
+    if !w.is_mapped() {
+        return None;
+    }
+    let root = w.root()?;
+    let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
+    Some([b.x(), b.y(), b.width(), b.height()].map(|v| (f64::from(v) * 10.0).round() / 10.0))
+}
+
+/// Whether a toggle, check button or switch is on; `None` for other controls.
+fn active_of(w: &gtk::Widget) -> Option<bool> {
+    w.downcast_ref::<gtk::ToggleButton>()
+        .map(|b| b.is_active())
+        .or_else(|| w.downcast_ref::<gtk::CheckButton>().map(|b| b.is_active()))
+        .or_else(|| w.downcast_ref::<gtk::Switch>().map(|b| b.is_active()))
+}
+
+/// Every text the window shows, in the order of the widget tree (labels and the text of
+/// entries), for test tools that read the window as text.
+fn texts(w: &gtk::Widget, out: &mut Vec<String>) {
+    if !w.is_mapped() {
+        return;
+    }
+    let text = if let Some(label) = w.downcast_ref::<gtk::Label>() {
+        Some(label.text().to_string())
+    } else {
+        w.downcast_ref::<gtk::Text>().map(|t| t.text().to_string())
+    };
+    if let Some(text) = text.map(|t| t.trim().to_owned())
+        && !text.is_empty()
+    {
+        out.push(text);
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        texts(&c, out);
         child = c.next_sibling();
     }
 }
@@ -242,6 +340,8 @@ pub fn write_report(
         false,
         &mut ribbon_captions,
     );
+    let mut shown = Vec::new();
+    texts(window.upcast_ref(), &mut shown);
     let report = json!({
         "locale": locale,
         "at_context": std::env::var("GTK_A11Y").unwrap_or_default(),
@@ -253,6 +353,7 @@ pub fn write_report(
         "view_description": view,
         "tool": tool,
         "planes": planes,
+        "texts": shown,
     });
     if let Err(e) = std::fs::write(
         path,

@@ -1,0 +1,230 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/window_controls.feature",
+  "feature": "The window's controls are clear to a person who uses the mouse",
+  "scenarios": [
+    {
+      "name": "Clicking a tab shows its groups",
+      "location": "visual/features/window_controls.feature:12",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: Clicking a tab shows its groups\n    Translated from features/accessibility.feature: Every tab of the ribbon has accessible controls\n\n    When I click \"the Modify tab\"\n    Then the screen should show \"the Modify tab selected, with its tools and a Position group with X, Y and Z fields\"\n    When I click \"the View tab\"\n    Then the screen should show \"the View tab selected, with a caption under or next to every symbol\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Modify tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            986,
+            68
+          ],
+          "step": "I click \"the Modify tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the Modify tab selected, with its tools and a Position group with X, Y and Z fields",
+          "step": "the screen should show \"the Modify tab selected, with its tools and a Position group with X, Y and Z fields\""
+        },
+        {
+          "op": "click",
+          "target": "the View tab",
+          "button": "left",
+          "count": 1,
+          "at": [
+            450,
+            68
+          ],
+          "step": "I click \"the View tab\""
+        },
+        {
+          "op": "expect",
+          "text": "the View tab selected, with a caption under or next to every symbol",
+          "step": "the screen should show \"the View tab selected, with a caption under or next to every symbol\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "A right click on a gizmo arrow asks for a typed distance",
+      "location": "visual/features/window_controls.feature:22",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A right click on a gizmo arrow asks for a typed distance\n    When I right-click \"the green arrow of the gizmo\"\n    Then the screen should show \"a small box next to the green arrow asking for a distance along W\"\n    When I type \"10\" and press Enter\n    Then the screen should show \"the gizmo and the sketch plane moved along the green axis; no box asks for a value any more\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the green arrow of the gizmo",
+          "button": "right",
+          "count": 1,
+          "at": [
+            366,
+            518
+          ],
+          "step": "I right-click \"the green arrow of the gizmo\""
+        },
+        {
+          "op": "expect",
+          "text": "a small box next to the green arrow asking for a distance along W",
+          "step": "the screen should show \"a small box next to the green arrow asking for a distance along W\""
+        },
+        {
+          "op": "type",
+          "text": "10",
+          "step": "I type \"10\" and press Enter"
+        },
+        {
+          "op": "press",
+          "key": "Return",
+          "step": "I type \"10\" and press Enter"
+        },
+        {
+          "op": "expect",
+          "text": "the gizmo and the sketch plane moved along the green axis; no box asks for a value any more",
+          "step": "the screen should show \"the gizmo and the sketch plane moved along the green axis; no box asks for a value any more\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "A right click on the model does nothing surprising",
+      "location": "visual/features/window_controls.feature:30",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A right click on the model does nothing surprising\n    When I right-click \"the box\"\n    Then the screen should show \"no menu, no box asking for a value, no error message and nothing selected\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the box",
+          "button": "right",
+          "count": 1,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I right-click \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "no menu, no box asking for a value, no error message and nothing selected",
+          "step": "the screen should show \"no menu, no box asking for a value, no error message and nothing selected\""
+        }
+      ]
+    },
+    {
+      "name": "A middle click does not change the model",
+      "location": "visual/features/window_controls.feature:35",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: A middle click does not change the model\n    When I middle-click \"the box\"\n    Then the screen should show \"the same plane and object as before, with no menu, no error message and nothing selected\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the box",
+          "button": "middle",
+          "count": 1,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I middle-click \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the same plane and object as before, with no menu, no error message and nothing selected",
+          "step": "the screen should show \"the same plane and object as before, with no menu, no error message and nothing selected\""
+        }
+      ]
+    },
+    {
+      "name": "The wheel over the ribbon does not change the model",
+      "location": "visual/features/window_controls.feature:40",
+      "tags": [
+        "@visual"
+      ],
+      "mode": "visual",
+      "replayable": true,
+      "text": "Feature: The window's controls are clear to a person who uses the mouse\n  The ribbon's tabs answer clicks, every symbol has a caption, and a right click on a gizmo\n  handle asks for a typed value (Window and navigation). That a click changes nothing can be\n  read from the window as text (@text); captions and the ribbon's scrolling must be seen (@visual).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"plane\" tab\n\nScenario: The wheel over the ribbon does not change the model\n    When I turn the wheel down 3 times over \"the ribbon\"\n    Then the screen should show \"the same model and view as before\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "plane"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"plane\" tab"
+        },
+        {
+          "op": "scroll",
+          "target": "the ribbon",
+          "direction": "down",
+          "notches": 3,
+          "at": [
+            700,
+            110
+          ],
+          "step": "I turn the wheel down 3 times over \"the ribbon\""
+        },
+        {
+          "op": "expect",
+          "text": "the same model and view as before",
+          "step": "the screen should show \"the same model and view as before\""
+        }
+      ]
+    }
+  ]
+}

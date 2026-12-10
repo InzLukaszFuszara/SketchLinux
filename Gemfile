@@ -3,6 +3,9 @@
 source "https://rubygems.org"
 
 gem "sketchlinux", path: "ruby/sketchlinux"
+gem "VisualBDD_AI", path: "ruby/VisualBDD_AI"
+# Optional for VisualBDD_AI: its Claude API judge (VISUALBDD_AI_JUDGE=api).
+gem "anthropic", "~> 2.19"
 
 group :development do
   gem "rake-compiler", "~> 1.2"

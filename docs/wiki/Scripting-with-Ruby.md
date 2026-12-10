@@ -88,6 +88,7 @@ See [[Sketch planes]] for the position, the angles and the scale of 100 %.
 doc = SketchLinux.active_document
 frame = doc.tool_frame
 frame.pick(SketchLinux::Ref.face(body, face))  # the frame of a face; or frame.set(source: :view)
+frame.set(source: :typed, angles: [0, 45, 0])  # turn it by angles (degrees)
 frame.scale = "1 m"
 frame.lock                                     # keep it when the tool changes
 frame.to_world([0, 0, 100])                    # frame coordinates → world mm

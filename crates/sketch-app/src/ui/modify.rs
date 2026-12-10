@@ -2,18 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The tool frame widget of the Modify tab (ROADMAP §3.13, §7 M3.10): one frame for every
-//! modelling tool, with its source, its origin in the active unit, its angles in the chosen
-//! angle unit (as a plane's) and the lock. The frame is also shown in the status bar and drawn
+//! modelling tool, with its source, its origin in the active unit and the lock; its angles
+//! come from the source, the gizmo rings or scripts. The frame is also shown in the status bar and drawn
 //! as a gizmo on the Modify tab.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use glam::DVec3;
-use sketch_core::units::{format_angle, format_length, parse_angles_in};
+use sketch_core::units::{format_angle, format_length};
 use sketch_core::{AngleUnit, PovParseError};
-use sketch_doc::{DocError, ElementRef, FrameSource, Input, ToolFrame};
+use sketch_doc::{ElementRef, FrameSource, Input, ToolFrame};
 
 use super::{group, labelled_entry, ribbon_button, ribbon_toggle, strings};
 use crate::viewport::Viewport;
@@ -119,13 +118,12 @@ fn mark(fields: &[gtk::Entry], ok: bool) {
     }
 }
 
-/// Builds the Tool frame groups (source and lock; position; angles with the angle unit) and
+/// Builds the Tool frame groups (source and lock; position) and
 /// the status bar label, kept in step with the document.
 pub(super) fn frame_groups(
     viewport: &Viewport,
     tt: &Tr,
     comma: bool,
-    angle_unit: &gtk::DropDown,
     show_error: Rc<dyn Fn(String)>,
 ) -> (Vec<gtk::Box>, gtk::Label) {
     let t = |id: &str| tt(id);
@@ -153,18 +151,6 @@ pub(super) fn frame_groups(
                     t("Position of the tool frame's origin in the active unit, along")
                 ),
                 &format!("{} {axis}", t("Tool frame position")),
-            )
-        })
-        .collect();
-    let angles: Vec<gtk::Entry> = axes
-        .iter()
-        .map(|axis| {
-            axis_entry(
-                &format!(
-                    "{} {axis} (Enter)",
-                    t("Angle of the tool frame about its origin, turning about the world axis")
-                ),
-                &format!("{} {axis}", t("Tool frame angle")),
             )
         })
         .collect();
@@ -231,43 +217,6 @@ pub(super) fn frame_groups(
         }
     }
     {
-        let apply_angles = {
-            let (vp, apply, fields) = (viewport.clone(), apply.clone(), angles.clone());
-            Rc::new(move || {
-                let unit = vp.state.borrow().angle_unit;
-                let text = fields
-                    .iter()
-                    .map(|e| e.text().to_string())
-                    .collect::<Vec<_>>()
-                    .join(";");
-                let r = parse_angles_in(&text, unit)
-                    .ok_or_else(|| "Enter three angles, e.g. 0; 45; 0".to_owned())
-                    .and_then(|a| {
-                        let current = vp.state.borrow().doc.state().tool_frame();
-                        current
-                            .turned(DVec3::from(a))
-                            .map_err(|e| DocError::Pov(e).message_id().to_owned())
-                    })
-                    .and_then(|turned| {
-                        let frame = ToolFrame {
-                            source: FrameSource::Typed,
-                            ..turned
-                        };
-                        vp.state
-                            .borrow_mut()
-                            .store_tool_frame(frame, false)
-                            .map_err(|e| e.message_id().to_owned())
-                    });
-                mark(&fields, r.is_ok());
-                apply(r);
-            })
-        };
-        for e in &angles {
-            let f = apply_angles.clone();
-            e.connect_activate(move |_| f());
-        }
-    }
-    {
         let (vp, syncing, apply) = (viewport.clone(), syncing.clone(), apply.clone());
         lock.connect_toggled(move |b| {
             if syncing.get() {
@@ -285,10 +234,9 @@ pub(super) fn frame_groups(
     // Fields follow the document (undo, open, gizmo drags, scripts) and the units.
     let refresh = {
         let (vp, tt) = (viewport.clone(), tt.clone());
-        let (source, position, angles, lock, status, syncing) = (
+        let (source, position, lock, status, syncing) = (
             source.clone(),
             position.clone(),
-            angles.clone(),
             lock.clone(),
             status.clone(),
             syncing.clone(),
@@ -312,13 +260,6 @@ pub(super) fn frame_groups(
             for (e, v) in position.iter().zip(f.origin.to_array()) {
                 if !e.has_focus() {
                     e.set_text(&format_length(v, unit, 2, comma));
-                    e.set_css_classes(&["ribbon-field"]);
-                }
-            }
-            let a = f.angles().unwrap_or_default();
-            for (e, v) in angles.iter().zip(a.to_array()) {
-                if !e.has_focus() {
-                    e.set_text(&format_angle(v, angle_unit, 2, comma));
                     e.set_css_classes(&["ribbon-field"]);
                 }
             }
@@ -354,8 +295,6 @@ pub(super) fn frame_groups(
             .collect()
     };
     let position_w = labelled(&position);
-    let mut angles_w = labelled(&angles);
-    angles_w.push(angle_unit.clone().upcast());
     (
         vec![
             group(
@@ -363,7 +302,6 @@ pub(super) fn frame_groups(
                 &[source_w.upcast_ref(), lock.upcast_ref()],
             ),
             group(&t("Position"), &position_w.iter().collect::<Vec<_>>()),
-            group(&t("Angles"), &angles_w.iter().collect::<Vec<_>>()),
         ],
         status,
     )

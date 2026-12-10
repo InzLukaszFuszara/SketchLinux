@@ -72,8 +72,10 @@ impl Files {
     }
 
     fn toast(&self, message: &str) {
-        self.toasts
-            .add_toast(adw::Toast::builder().title(message).timeout(5).build());
+        crate::a11y::show_message(
+            &self.toasts,
+            adw::Toast::builder().title(message).timeout(5).build(),
+        );
     }
 
     /// Opens a document from a path (no question about unsaved changes).

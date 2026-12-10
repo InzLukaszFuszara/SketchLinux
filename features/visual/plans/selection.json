@@ -1,0 +1,361 @@
+{
+  "format": "visualbdd_ai-plan",
+  "version": 1,
+  "generator": "VisualBDD_AI 0.1.0",
+  "source": "visual/features/selection.feature",
+  "feature": "The Select tab selects as the BDD suite says",
+  "scenarios": [
+    {
+      "name": "The Select tab has its filters, scopes and commands, and no soft selection",
+      "location": "visual/features/selection.feature:16",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: The Select tab has its filters, scopes and commands, and no soft selection\n    Translated from features/accessibility.feature: The Select tab is reachable with a screen reader and has no soft selection\n\n    Then the screen should show \"the filters Vertices, Edges, Faces and Objects, the scopes Anywhere and In section, the buttons All, None, Invert and Query, and no control for a soft selection\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "select"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"select\" tab"
+        },
+        {
+          "op": "expect",
+          "text": "the filters Vertices, Edges, Faces and Objects, the scopes Anywhere and In section, the buttons All, None, Invert and Query, and no control for a soft selection",
+          "step": "the screen should show \"the filters Vertices, Edges, Faces and Objects, the scopes Anywhere and In section, the buttons All, None, Invert and Query, and no control for a soft selection\""
+        }
+      ]
+    },
+    {
+      "name": "The filter limits what a click selects",
+      "location": "visual/features/selection.feature:22",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: The filter limits what a click selects\n    Translated from features/selection_rules.feature: The filter bar limits what a pick can select\n\n    When I click \"the Faces filter\"\n    And I click \"the box\"\n    Then the screen should show \"the Faces filter pressed and exactly one face of the box selected in the inspector\"\n    When I click \"the Objects filter\"\n    And I click \"the box\"\n    Then the screen should show \"the Objects filter pressed and the object Box selected\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "select"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"select\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Faces filter",
+          "button": "left",
+          "count": 1,
+          "at": [
+            465,
+            114
+          ],
+          "step": "I click \"the Faces filter\""
+        },
+        {
+          "op": "click",
+          "target": "the box",
+          "button": "left",
+          "count": 1,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I click \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the Faces filter pressed and exactly one face of the box selected in the inspector",
+          "step": "the screen should show \"the Faces filter pressed and exactly one face of the box selected in the inspector\""
+        },
+        {
+          "op": "click",
+          "target": "the Objects filter",
+          "button": "left",
+          "count": 1,
+          "at": [
+            535,
+            114
+          ],
+          "step": "I click \"the Objects filter\""
+        },
+        {
+          "op": "click",
+          "target": "the box",
+          "button": "left",
+          "count": 1,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I click \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the Objects filter pressed and the object Box selected",
+          "step": "the screen should show \"the Objects filter pressed and the object Box selected\""
+        }
+      ]
+    },
+    {
+      "name": "All, Invert and None",
+      "location": "visual/features/selection.feature:33",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: All, Invert and None\n    Translated from features/pick_methods.feature: All, invert and connected\n    Translated from features/selection_slabs.feature: In the free scope All reaches only what the cut leaves in the view, and Invert everything else\n\n    When I click \"the Faces filter\"\n    And I click \"the All button\"\n    Then the screen should show \"every face of the box selected, as many as the inspector counts for the box\"\n    When I click \"the Invert button\"\n    Then the screen should show \"nothing selected, or no face selected\"\n    When I click \"the All button\"\n    And I click \"the None button\"\n    Then the screen should show \"Nothing selected\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "select"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"select\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Faces filter",
+          "button": "left",
+          "count": 1,
+          "at": [
+            465,
+            114
+          ],
+          "step": "I click \"the Faces filter\""
+        },
+        {
+          "op": "click",
+          "target": "the All button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            894,
+            114
+          ],
+          "step": "I click \"the All button\""
+        },
+        {
+          "op": "expect",
+          "text": "every face of the box selected, as many as the inspector counts for the box",
+          "step": "the screen should show \"every face of the box selected, as many as the inspector counts for the box\""
+        },
+        {
+          "op": "click",
+          "target": "the Invert button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            1034,
+            114
+          ],
+          "step": "I click \"the Invert button\""
+        },
+        {
+          "op": "expect",
+          "text": "nothing selected, or no face selected",
+          "step": "the screen should show \"nothing selected, or no face selected\""
+        },
+        {
+          "op": "click",
+          "target": "the All button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            894,
+            114
+          ],
+          "step": "I click \"the All button\""
+        },
+        {
+          "op": "click",
+          "target": "the None button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            964,
+            114
+          ],
+          "step": "I click \"the None button\""
+        },
+        {
+          "op": "expect",
+          "text": "Nothing selected",
+          "step": "the screen should show \"Nothing selected\""
+        }
+      ]
+    },
+    {
+      "name": "The section scope keeps the selection, and Anywhere ends the section view",
+      "location": "visual/features/selection.feature:47",
+      "tags": [
+        "@visual",
+        "@text"
+      ],
+      "mode": "visual+text",
+      "replayable": true,
+      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: The section scope keeps the selection, and Anywhere ends the section view\n    Translated from features/selection_slabs.feature: Going back to the free scope turns the section view off and keeps the selection\n    Translated from features/selection_slabs.feature: Choosing the free scope when it is already chosen leaves the section view\n\n    When I click \"the Objects filter\"\n    And I click \"the box\"\n    Then the screen should show \"the object Box selected\"\n    When I click \"the In section button\"\n    Then the screen should show \"the In section button pressed, the slab of the box isolated in the view, and the box still selected\"\n    When I click \"the Anywhere button\"\n    Then the screen should show \"the Anywhere button pressed, the whole box drawn again without a section view, and the box still selected\"\n    And the sequence should follow the preferred behaviours",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "select"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"select\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Objects filter",
+          "button": "left",
+          "count": 1,
+          "at": [
+            535,
+            114
+          ],
+          "step": "I click \"the Objects filter\""
+        },
+        {
+          "op": "click",
+          "target": "the box",
+          "button": "left",
+          "count": 1,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I click \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the object Box selected",
+          "step": "the screen should show \"the object Box selected\""
+        },
+        {
+          "op": "click",
+          "target": "the In section button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            808,
+            114
+          ],
+          "step": "I click \"the In section button\""
+        },
+        {
+          "op": "expect",
+          "text": "the In section button pressed, the slab of the box isolated in the view, and the box still selected",
+          "step": "the screen should show \"the In section button pressed, the slab of the box isolated in the view, and the box still selected\""
+        },
+        {
+          "op": "click",
+          "target": "the Anywhere button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            734,
+            114
+          ],
+          "step": "I click \"the Anywhere button\""
+        },
+        {
+          "op": "expect",
+          "text": "the Anywhere button pressed, the whole box drawn again without a section view, and the box still selected",
+          "step": "the screen should show \"the Anywhere button pressed, the whole box drawn again without a section view, and the box still selected\""
+        },
+        {
+          "op": "behaviours",
+          "step": "the sequence should follow the preferred behaviours"
+        }
+      ]
+    },
+    {
+      "name": "Selection steps have their own undo",
+      "location": "visual/features/selection.feature:61",
+      "tags": [
+        "@text"
+      ],
+      "mode": "text",
+      "replayable": true,
+      "text": "Feature: The Select tab selects as the BDD suite says\n  Visual versions of scenarios of the BDD suite (features/selection_slabs.feature,\n  features/selection_rules.feature, features/pick_methods.feature,\n  features/accessibility.feature): the same behaviour, clicked in the window. Each scenario\n  names the BDD scenario it was translated from.\n\n  What is selected is stated in the inspector, so most results are read as text (@text); the\n  section view that the scope buttons turn on and off is also seen (@visual @text).\n\nBackground:\n    Given SketchLinux shows the sample \"box\" on the \"select\" tab\n\nScenario: Selection steps have their own undo\n    Translated from features/selection_rules.feature: Selection steps have their own undo\n    Translated from features/undo.feature: Selection undo and redo leave the model alone\n\n    When I click \"the Objects filter\"\n    And I click \"the box\"\n    Then the screen should show \"the object Box selected\"\n    When I click \"the Undo button\"\n    Then the screen should show \"Nothing selected, and the box unchanged: still 8 vertices, 12 edges and 12 faces\"\n    When I click \"the Redo button\"\n    Then the screen should show \"the object Box selected again\"",
+      "steps": [
+        {
+          "op": "start",
+          "env": {
+            "SKETCHLINUX_SAMPLE": "box",
+            "SKETCHLINUX_TAB": "select"
+          },
+          "step": "SketchLinux shows the sample \"box\" on the \"select\" tab"
+        },
+        {
+          "op": "click",
+          "target": "the Objects filter",
+          "button": "left",
+          "count": 1,
+          "at": [
+            535,
+            114
+          ],
+          "step": "I click \"the Objects filter\""
+        },
+        {
+          "op": "click",
+          "target": "the box",
+          "button": "left",
+          "count": 1,
+          "at": [
+            600,
+            470
+          ],
+          "step": "I click \"the box\""
+        },
+        {
+          "op": "expect",
+          "text": "the object Box selected",
+          "step": "the screen should show \"the object Box selected\""
+        },
+        {
+          "op": "click",
+          "target": "the Undo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            103,
+            23
+          ],
+          "step": "I click \"the Undo button\""
+        },
+        {
+          "op": "expect",
+          "text": "Nothing selected, and the box unchanged: still 8 vertices, 12 edges and 12 faces",
+          "step": "the screen should show \"Nothing selected, and the box unchanged: still 8 vertices, 12 edges and 12 faces\""
+        },
+        {
+          "op": "click",
+          "target": "the Redo button",
+          "button": "left",
+          "count": 1,
+          "at": [
+            143,
+            23
+          ],
+          "step": "I click \"the Redo button\""
+        },
+        {
+          "op": "expect",
+          "text": "the object Box selected again",
+          "step": "the screen should show \"the object Box selected again\""
+        }
+      ]
+    }
+  ]
+}

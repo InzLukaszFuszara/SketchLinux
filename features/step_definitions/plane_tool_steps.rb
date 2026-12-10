@@ -59,6 +59,18 @@ When("I drag the ring about U of the gizmo by {float}°") do |degrees|
   plane.drag_gizmo(:tilt_u, [0, degrees / 3, 2 * degrees / 3, degrees].map(&ring), viewport: PLANE_VIEWPORT)
 end
 
+When("I drag the ring about N of the gizmo by {float}°") do |degrees|
+  plane = doc.active_plane
+  o = plane.origin
+  u = plane.u
+  w = plane.w
+  ring = lambda do |deg|
+    t = deg * Math::PI / 180
+    px(add_v(o, add_v(scale_v(u, 400 * Math.cos(t)), scale_v(w, 400 * Math.sin(t)))))
+  end
+  plane.drag_gizmo(:turn_n, [0, degrees / 3, 2 * degrees / 3, degrees].map(&ring), viewport: PLANE_VIEWPORT)
+end
+
 NUDGE_KEYS = { "Right" => :u, "Left" => :"-u", "Up" => :w, "Down" => :"-w",
                "Page Up" => :n, "Page Down" => :"-n" }.freeze
 

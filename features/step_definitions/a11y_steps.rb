@@ -120,6 +120,13 @@ Then("there should be controls named {string}, {string} and {string}") do |*name
   names.each { |n| expect(texts).to include(a_string_including(SketchLinux.t(n))) }
 end
 
+Then("there should be controls labelled {string} and {string}") do |*names|
+  labels = @report["controls"].map { _1["label"] }
+  names.each do |n|
+    expect(labels).to include(SketchLinux.t(n)), "no control labelled #{n.inspect} among #{labels.compact.inspect}"
+  end
+end
+
 Then("there should be controls labelled {string}, {string} and {string}") do |*names|
   labels = @report["controls"].map { _1["label"] }
   names.each do |n|
@@ -147,7 +154,8 @@ Then("the 3D view should describe the plane gizmo and its keyboard keys") do
   description = @report["view_description"]
   gizmo_keys = "Plane gizmo: Shift+arrows move the origin along U and W, Shift+Page Up and Page Down along the normal"
   expect(description).to include(t.call(gizmo_keys))
-  ["Move origin along U", "Move origin along W", "Tilt about U", "Tilt about W"].each do |id|
+  ["Move origin along U", "Move origin along W", "Tilt about U", "Tilt about W",
+   "Turn about the normal"].each do |id|
     expect(description).to include(t.call(id))
   end
 end
@@ -167,6 +175,13 @@ Then("the 3D view should announce the section mode {string} and the slab keys") 
   gizmo_keys = "Slab gizmo: Shift+arrows move the plane and its slab along U and W, " \
                "Shift+Page Up and Page Down by the slab's depth"
   expect(description).to include(t.call(gizmo_keys))
+end
+
+Then("the 3D view should announce the section mode {string} with the slab isolated") do |mode|
+  t = ->(id) { SketchLinux.t(id) }
+  description = @report["view_description"]
+  expect(description).to start_with("#{t.call("Section view")}: #{t.call(mode)} — ")
+  expect(description).to include(", #{t.call("isolated")}.")
 end
 
 Then("there should be controls labelled {string}, {string}, {string} and {string}") do |*names|
@@ -196,10 +211,10 @@ Then("the ribbon should offer the arrow {string} but not {string}") do |shown, h
   expect(tips).not_to include(a_string_starting_with(SketchLinux.t(hidden)))
 end
 
-Then("the tool frame should have position and angle fields for X, Y and Z") do
+Then("the tool frame should have position fields for X, Y and Z") do
   labels = @report["controls"].map { _1["label"] }
-  ["Tool frame position", "Tool frame angle"].product(%w[X Y Z]).each do |name, axis|
-    label = "#{SketchLinux.t(name)} #{axis}"
+  %w[X Y Z].each do |axis|
+    label = "#{SketchLinux.t("Tool frame position")} #{axis}"
     expect(labels).to include(label), "no control labelled #{label.inspect}"
   end
 end
@@ -263,6 +278,11 @@ Then("the window should list section planes from {string} on") do |first|
   expect(names.first).to eq(first.sub(/\ASection plane/, SketchLinux.t("Section plane")))
 end
 
+Then("the tool frame should have no angle fields") do
+  prefix = SketchLinux.t("Tool frame angle")
+  expect(@report["controls"].map { _1["label"].to_s }).not_to include(a_string_starting_with(prefix))
+end
+
 Then("there should be no control labelled {string}") do |name|
   labels = @report["controls"].map { _1["label"] }
   expect(labels).not_to include(SketchLinux.t(name))
@@ -279,18 +299,97 @@ When("the main window opens on the {string} tab in {string} with the plane {stri
   SketchLinux.reset!(locale: locale)
 end
 
-Then("the angle fields of the plane should show {string}, {string} and {string}") do |*texts|
-  fields = %w[X Y Z].map do |axis|
-    label = "#{SketchLinux.t("Angle")} #{axis}"
-    control = @report["controls"].find { _1["label"] == label }
-    expect(control).not_to be_nil, "no control labelled #{label.inspect}"
-    control["value"]
-  end
-  expect(fields).to eq(texts)
+Then("the plane should have no angle fields") do
+  # The only fields for X, Y and Z are the three position fields.
+  axes = @report["controls"].map { _1["label"].to_s }.grep(/ [XYZ]\z/)
+  expect(axes).to match_array(%w[X Y Z].map { "#{SketchLinux.t("Position")} #{_1}" })
 end
 
 Then("the angle unit should be {string}") do |symbol|
   controls = @report["controls"].select { _1["label"] == SketchLinux.t("Angle unit") }
   expect(controls).not_to be_empty
   controls.each { expect(_1["value"]).to start_with("#{symbol} ") }
+end
+
+Then("every toggle in the report should say whether it is on") do
+  toggles = @report["controls"].select { |c| c["type"].match?(/ToggleButton|CheckButton|Switch/) }
+  expect(toggles).not_to be_empty
+  states = toggles.map { |c| c["active"] }
+  expect(states).to all(be(true).or(be(false))), toggles.map { |c| describe_control(c) }.join("\n")
+  others = @report["controls"] - toggles
+  expect(others.map { |c| c["active"] }).to all(be_nil)
+end
+
+Then("every control of the ribbon should have its place inside the window") do
+  # The visual tests point at controls by these places (visual/targets.yml).
+  ribbon = @report["controls"].select { |c| c["bounds"] && c["bounds"][1].between?(90, 140) }
+  expect(ribbon.size).to be >= 5
+  ribbon.each do |c|
+    x, y, w, h = c["bounds"]
+    expect([x, y, w, h]).to all(be >= 0), describe_control(c)
+    expect(x + w).to be <= 1280
+    expect(y + h).to be <= 860
+    expect(w * h).to be > 0
+  end
+end
+
+Then("the texts of the report should include {string} and {string}") do |*texts|
+  expect(@report["texts"]).to include(*texts), @report["texts"].join(" | ")
+end
+
+# The visual tests ask a running window for its report after every operation
+# (SKETCHLINUX_A11Y_WATCH): the window deletes FILE.request and writes FILE.
+def watch_window(env)
+  @watch_dir = Dir.mktmpdir("sketchlinux-watch")
+  @watch = File.join(@watch_dir, "report.json")
+  vars = { "GTK_A11Y" => "test", "SKETCHLINUX_A11Y_WATCH" => @watch, "SKETCHLINUX_NO_WELCOME" => "1",
+           "SKETCHLINUX_SIZE" => "1280x860", "SKETCHLINUX_SAMPLE" => "torus",
+           "GSK_RENDERER" => "cairo", "XDG_CONFIG_HOME" => @watch_dir, "XDG_STATE_HOME" => @watch_dir,
+           "XDG_DATA_HOME" => @watch_dir }.merge(env)
+  command = [*SKETCHLINUX_BIN.split, "--locale=en"]
+  command = ["xvfb-run", "-a", *command] unless ENV["DISPLAY"] || ENV["WAYLAND_DISPLAY"]
+  @watch_pid = Process.spawn(vars, *command, out: File::NULL, err: File::NULL, pgroup: true)
+end
+
+def ask_for_report
+  FileUtils.rm_f(@watch)
+  FileUtils.touch("#{@watch}.request")
+  deadline = Time.now + 30
+  sleep 0.1 until File.exist?(@watch) || Time.now > deadline
+  raise "the window wrote no report within 30 s" unless File.exist?(@watch)
+
+  expect(File).not_to exist("#{@watch}.request")
+  JSON.parse(File.read(@watch))
+end
+
+When("the main window runs on the {string} tab and writes the report on request") do |tab|
+  watch_window("SKETCHLINUX_TAB" => tab)
+end
+
+# The inspector fills its rows once the window is up, so these checks ask a running window.
+When("the main window shows the {string} sample and is asked for its report") do |sample|
+  watch_window("SKETCHLINUX_SAMPLE" => sample)
+  @report = ask_for_report
+end
+
+When("the report is asked for twice") do
+  @answers = Array.new(2) { ask_for_report }
+end
+
+Then("each answer should be a complete report of the window") do
+  @answers.each do |report|
+    expect(report["at_context"]).to eq("test")
+    expect(report["controls"]).not_to be_empty
+    expect(report["texts"]).to include("Position")
+  end
+end
+
+After do
+  next unless @watch_pid
+
+  Process.kill("TERM", -@watch_pid)
+  Process.wait(@watch_pid)
+  FileUtils.rm_rf(@watch_dir)
+rescue Errno::ESRCH, Errno::ECHILD
+  FileUtils.rm_rf(@watch_dir)
 end
