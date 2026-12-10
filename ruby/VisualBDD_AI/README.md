@@ -191,6 +191,13 @@ messages, one per line:
 - `[ERROR]`: the images contradict the scenario or an expected result, an expected result is not
   visible, or a preferred behaviour is clearly broken.
 
+**A failure is not always the application's.** The test tool can be at fault too: a target
+that misses its control, a snapshot taken before the window settled, a wrong text snapshot or
+diff, or an expected result the application was never meant to show. The initial prompt asks
+the reviewer to say in the `[ERROR]` line when the snapshots point to the test tool, and the
+`visual-review` skill has Claude decide, for every failed scenario, which side is at fault and
+why.
+
 A sequence **passes** without `[ERROR]` lines; with `--strict` (or `VISUALBDD_AI_STRICT=1`) it
 also needs no `[WARNING]` lines.
 

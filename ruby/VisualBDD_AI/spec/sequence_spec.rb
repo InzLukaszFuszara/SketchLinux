@@ -117,7 +117,7 @@ end
 RSpec.describe VisualBDD_AI::Prompt do
   it "defines the answer as [INFO], [WARNING] and [ERROR] lines, one message per line" do
     expect(described_class::INITIAL).to include("[INFO]", "[WARNING]", "[ERROR]", "one message per line",
-                                                "No other text", "text snapshot")
+                                                "No other text", "text snapshot", "test tool")
   end
 
   it "shows the lines of a text snapshot that changed, in order, each after the line before it" do

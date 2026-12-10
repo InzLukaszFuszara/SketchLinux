@@ -51,5 +51,19 @@ are the reviewer.
    review is still missing. Tell the user the outcome and quote the `[ERROR]` and `[WARNING]`
    lines.
 
+4. For every failed scenario, also a scenario that could not be played at all, find out
+   whether the fault lies in the application or in the test tool (VisualBDD_AI, the suite's
+   settings, its targets or the scenario's text), and say which, with the evidence:
+   - **Test tool**: the pointer missed the named control (check the target's pixels against
+     the screenshot), an operation left no trace at all, a snapshot was taken before the window
+     settled, the text snapshot or its diff disagrees with the screenshot, a step failed with a
+     Ruby error, or the expected result asks for something the application was never meant to
+     do.
+   - **Application**: the operation clearly reached the right control and the window then
+     shows the wrong result.
+   When the cause is unclear, run that one scenario again once and compare; a failure that
+   does not repeat points to timing in the test tool. Fix a test-tool fault in the tool, the
+   settings or the scenario, not by loosening the expected result.
+
 Do not change the snapshots, `sequence.json` or `prompt.md`, and do not rerun a scenario
 just to get a different picture. Review what was recorded.

@@ -16,6 +16,14 @@ module VisualBDD_AI
       and the preferred behaviours of the interface when they are given. Judge only what the
       snapshots show; never assume what they do not show.
 
+      A failure can lie in the application or in the test tool that drove it. When the
+      snapshots suggest that an operation did not happen as named (the pointer missed the
+      control it names, nothing at all changed where something should have, a snapshot looks
+      taken before the window finished drawing, or a text snapshot contradicts its screenshot),
+      say so in the [ERROR] line and name the test tool as the likely cause, e.g. "#2: the
+      click at (334, 114) hit no button; likely a test-tool problem (wrong target)". Otherwise
+      the [ERROR] is about the application.
+
       Answer only with messages, one message per line. Every line starts with exactly one tag:
       [INFO] what the snapshots show that agrees with the expected behaviour;
       [WARNING] something doubtful or confusing for a person, a preferred behaviour that is not

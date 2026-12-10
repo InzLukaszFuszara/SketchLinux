@@ -144,7 +144,14 @@ line names the snapshots it is about:
 [INFO] #3: after Return the box is gone, the gizmo moved along the green axis and Position Y shows 10 mm.
 ```
 
-A sequence fails on an `[ERROR]` line. With `VISUALBDD_AI_STRICT=1` it also fails on a
+A sequence fails on an `[ERROR]` line. **A failed visual test means a fault either in
+SketchLinux or in the test tool** (the VisualBDD_AI gem, `visual/visualbdd_ai.rb`, a target in
+`visual/targets.yml` or the scenario's text). The reviewer says which, with the evidence: a
+click that missed its control, a snapshot taken too early or a text snapshot that disagrees
+with its screenshot points to the test tool; a correct operation followed by a wrong result
+points to SketchLinux. A failure that does not repeat when the scenario runs again points to
+timing in the test tool. Fix a test-tool fault in the tool, not by loosening the expected
+result. With `VISUALBDD_AI_STRICT=1` it also fails on a
 `[WARNING]` line.
 
 ## Writing a scenario
