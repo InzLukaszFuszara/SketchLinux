@@ -15,8 +15,8 @@ cannot see, for example:
 - whether a drag orbits the view;
 - whether the box that asks for a value appears where you clicked and goes away after Enter.
 
-The tests use the **VisualBDD_AI** gem (`ruby/VisualBDD_AI`). It does not depend on SketchLinux
-and may move to its own repository; its [README](https://github.com/InzLukaszFuszara/SketchLinux/blob/main/ruby/VisualBDD_AI/README.md)
+The tests use the standalone [VisualBDD_AI](https://github.com/InzLukaszFuszara/VisualBDD_AI) gem.
+Its [README](https://github.com/InzLukaszFuszara/VisualBDD_AI#readme)
 describes every step and option. The SketchLinux part is in `visual/`:
 
 | File | Contents |

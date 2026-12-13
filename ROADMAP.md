@@ -967,8 +967,8 @@ a screenshot, a text snapshot (the accessibility report) or both, as the scenari
 [`visual/preferred-behaviours.md`](visual/preferred-behaviours.md), and answers in `[INFO]`,
 `[WARNING]` and `[ERROR]` lines. An `[ERROR]` line fails the sequence.
 
-The work is done by the **VisualBDD_AI** gem (`ruby/VisualBDD_AI`). It is independent of
-SketchLinux and can move to its own repository. By default the review happens in the Claude
+The work is done by the [VisualBDD_AI](https://github.com/InzLukaszFuszara/VisualBDD_AI) gem.
+SketchLinux pins the standalone repository revision in its Gemfile. By default the review happens in the Claude
 Code chat (skill `visual-review`); the Claude API is an option (`VISUALBDD_AI_JUDGE=api`).
 
 - Most visual scenarios are translations of BDD scenarios (a line "Translated from …");

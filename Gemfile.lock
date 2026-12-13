@@ -1,7 +1,10 @@
-PATH
-  remote: ruby/VisualBDD_AI
+GIT
+  remote: https://github.com/InzLukaszFuszara/VisualBDD_AI
+  revision: 3ea50e593dea730011c69ea7e4722de2c00009d0
+  ref: 3ea50e593dea730011c69ea7e4722de2c00009d0
   specs:
-    VisualBDD_AI (0.1.0)
+    VisualBDD_AI (0.2.0)
+      base64 (~> 0.1)
       cucumber-gherkin (>= 26, < 40)
 
 PATH
@@ -170,7 +173,7 @@ DEPENDENCIES
   tomlrb (~> 2.0)
 
 CHECKSUMS
-  VisualBDD_AI (0.1.0)
+  VisualBDD_AI (0.2.0)
   anthropic (2.19.0) sha256=7e17a6b4bc1f92e9484f032522beb4168e0408bf4be069384d96ed52fca39859
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
