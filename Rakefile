@@ -51,7 +51,7 @@ namespace :spec do
 
   desc "Unit tests of the VisualBDD_AI gem (offline: a fake mouse backend and a fake Claude)"
   task :visual do
-    Dir.chdir("ruby/VisualBDD_AI") { sh "bundle exec rspec" }
+    Dir.chdir(Gem.loaded_specs.fetch("VisualBDD_AI").full_gem_path) { sh "bundle exec rspec" }
   end
 end
 

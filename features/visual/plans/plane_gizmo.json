@@ -1,7 +1,7 @@
 {
   "format": "visualbdd_ai-plan",
   "version": 1,
-  "generator": "VisualBDD_AI 0.1.0",
+  "generator": "VisualBDD_AI 0.2.0",
   "source": "visual/features/plane_gizmo.feature",
   "feature": "The gizmo of the sketch plane looks and moves as a person expects",
   "scenarios": [

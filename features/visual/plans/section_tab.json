@@ -1,7 +1,7 @@
 {
   "format": "visualbdd_ai-plan",
   "version": 1,
-  "generator": "VisualBDD_AI 0.1.0",
+  "generator": "VisualBDD_AI 0.2.0",
   "source": "visual/features/section_tab.feature",
   "feature": "The Section tab cuts and slices the model as the BDD suite says",
   "scenarios": [
