@@ -810,7 +810,7 @@ Developer documentation stays in `docs/` and the Ruby API reference in the gem.
 
 - **Sources in the repository.** The pages live in `docs/wiki/` and are changed in pull
   requests together with the code they describe, so they are reviewed like code. After a merge
-  to `main`, `.github/workflows/wiki.yml` publishes them to the Wiki. The Wiki itself is only a
+  to `main`, `.github/workflows/wiki.yml`, started by hand, publishes them to the Wiki. The Wiki itself is only a
   copy: an edit made there directly is overwritten.
 
 - **Written with every milestone.** A milestone is not done until the manual describes every

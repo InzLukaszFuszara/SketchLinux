@@ -1,13 +1,11 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
-# Publishes the user manual (docs/wiki/) to the GitHub Wiki after a merge to main (ROADMAP §5.8).
+# Publishes the user manual (docs/wiki/) of main to the GitHub Wiki (ROADMAP §5.8). It never starts
+# by itself: run it by hand on main (Actions → Wiki → Run workflow, or `gh workflow run wiki.yml`).
 # The Wiki is a copy: pages edited only in the Wiki are overwritten or removed.
 name: Wiki
 
 on:
-  push:
-    branches: [main]
-    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +17,8 @@ concurrency:
 
 jobs:
   publish:
+    # Only the manual of main is published, whichever branch the run was started on.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

@@ -2,7 +2,8 @@
 
 These files are the [user manual in the Wiki](https://github.com/InzLukaszFuszara/SketchLinux/wiki)
 (ROADMAP §5.8). Edit them here, in a pull request, together with the change they describe. After
-a merge to `main`, `.github/workflows/wiki.yml` copies them to the Wiki repository, so edits made
+a merge to `main`, `.github/workflows/wiki.yml` (started by hand on `main`) copies them to the Wiki
+repository, so edits made
 directly in the Wiki are overwritten.
 
 - One file per page. The file name is the page title with spaces replaced by `-`, for example
