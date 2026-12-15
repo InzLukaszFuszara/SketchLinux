@@ -634,7 +634,7 @@ Measurements box, readouts, grid spacing (10 mm metric, 1 in US) and the Ruby AP
 | i18n | gettext (`gettext-rs`), `po/en.po`, `po/pl.po`, shared with Ruby |
 | Testing | `cucumber` gem (main BDD) + `cucumber` crate; RSpec, `rantly`, `proptest`, `insta`, `criterion`, `benchmark-ips`, `cargo-fuzz`, RuboCop; Mesa lavapipe in CI |
 | Packaging | **AppImage** (`linuxdeploy`, GTK plugin, `appimagetool`; host Vulkan drivers) and a **Windows installer** (MSYS2 UCRT64 Rust and GTK, Inno Setup; system Vulkan driver). The Flatpak was dropped during M3 |
-| CI | GitHub Actions: partial check on every pull request, full check every week and before every release (§6.4); `cargo-deny`; REUSE |
+| CI | GitHub Actions, started by hand: partial check, full check (also before every release) (§6.4); `cargo-deny`; REUSE |
 | Design | Penpot (open source) files in `design/`; GNOME Icon Library style symbolic icons |
 | Later | OpenCASCADE (LGPL) for B-rep/STEP; slicer hand-off only via the slicer's own CLI |
 
@@ -927,13 +927,16 @@ doc.meshes.add_packed(mesh.vertices_f64, mesh.faces_u32)
 
 ### 6.4 The partial check, the full check and every milestone
 
-**Partial check** (`.github/workflows/ci.yml`), on every pull request and push to `main`: the
+No workflow starts by itself on a push, a pull request or a schedule; both checks are started by
+hand.
+
+**Partial check** (`.github/workflows/ci.yml`), by hand: the
 same steps a change goes through before it is committed — `cargo fmt --check`, `cargo clippy
 -D warnings`, `cargo test`, `bundle exec rake` (RuboCop, gem specs, translations, BDD in
 English and Polish, mathematical verification) and `reuse lint`.
 
-**Full check** (the Nightly workflow, `.github/workflows/nightly.yml`), every Sunday, by hand,
-and as part of every release; the release workflow publishes nothing unless it passes on the
+**Full check** (the Nightly workflow, `.github/workflows/nightly.yml`), by hand and as part of
+every release; the release workflow publishes nothing unless it passes on the
 release commit. It contains:
 
 - the partial check;
@@ -1392,7 +1395,7 @@ Every file carries an SPDX header (REUSE).
 | End-to-end BDD is slow | Program reused with `reset!`, parallel workers, `@core` locally, `@slow` nightly |
 | lavapipe renders differently from GPUs | Perceptual diff with tolerance; references generated on lavapipe |
 | Slicer 3MF metadata is unstandardised | Standard Materials extension first; per-slicer adapters; STL + manifest fallback |
-| GTK, Vulkan and file paths behave differently on Windows | Windows build with MSYS2's GTK in the weekly full check (installed, smoke-tested, window opened); Clippy for the Windows target; data under `%APPDATA%`/`%LOCALAPPDATA%` |
+| GTK, Vulkan and file paths behave differently on Windows | Windows build with MSYS2's GTK in the full check (installed, smoke-tested, window opened); Clippy for the Windows target; data under `%APPDATA%`/`%LOCALAPPDATA%` |
 | Feature richness overwhelms new users | Progressive disclosure, task-based onboarding, usability tests every milestone, defaults chosen from test results |
 | Section caps fail on non-manifold or open woven meshes | Outline-only fallback with a hint; capping enabled per watertight body |
 | Order-independent transparency is heavy on integrated GPUs | Weighted blended OIT (single pass); quality setting; X-ray off by default |

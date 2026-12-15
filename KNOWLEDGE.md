@@ -40,7 +40,7 @@ it replaces exploring the tree. Human rules live in [CONTRIBUTING.md](CONTRIBUTI
 | User manual (synced to the GitHub Wiki) | `docs/wiki/*.md` (`Pierwsze-kroki.md` is Polish) |
 | Release notes | `docs/releases/<version>.md`, `docs/wiki/Release-history.md` |
 | Mutation testing (by hand only, e.g. `cargo mutants -p sketch-doc`) | `.cargo/mutants.toml` (equivalent mutants, each with a reason) |
-| CI | `.github/workflows/ci.yml` (push), `nightly.yml` (Sundays: fuzz, fresh seeds, random-order BDD), `packages.yml`, `release.yml`, `wiki.yml` |
+| CI (no automatic runs: never start a workflow unless asked) | `.github/workflows/ci.yml` (partial), `nightly.yml` (full: fuzz, fresh seeds, random-order BDD), `packages.yml`, `release.yml`, `wiki.yml` |
 
 Large files — never read whole; `grep -n` then read ±40 lines: `ui.rs` (~3400), `sketch-scripting/src/lib.rs`
 (~3000), `viewport.rs` (~2000), `ops.rs` (~1800), `ROADMAP.md` (~1400), `po/pl.po` (~2200).

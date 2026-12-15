@@ -83,8 +83,8 @@ and we will try to move faster.
 - Untrusted inputs are fuzzed, including the `.skl` loader, the selection query language and the
   length and POV parsers (`fuzz/`). A crash found there becomes a regression test.
 - The loader limits the uncompressed size of every zip entry, against zip bombs.
-- Dependencies are checked every night with `cargo audit` against the RustSec advisory database.
-- `cargo deny` checks their licences on every pull request.
+- Dependencies are checked with `cargo audit` against the RustSec advisory database, and their
+  licences with `cargo deny`, in the full check (run by hand and before every release).
 - Code is scanned with CodeQL.
 - Releases come with `SHA256SUMS`: check the file you downloaded with
   `sha256sum -c SHA256SUMS --ignore-missing`.

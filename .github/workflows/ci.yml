@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
 #
-# The partial check of every pull request and push to main: the same steps a change goes
-# through before it is committed (CONTRIBUTING.md, "Before you commit"):
+# The partial check: the same steps a change goes through before it is committed
+# (CONTRIBUTING.md, "Before you commit"). It never starts by itself: run it by hand (Actions →
+# CI → Run workflow, or `gh workflow run ci.yml --ref <branch>`); nightly.yml calls it too.
 #
 #   cargo fmt --all --check
 #   cargo clippy --workspace --all-targets -- -D warnings
@@ -11,14 +12,11 @@
 #   reuse lint
 #
 # Packages, fuzzing, fresh random seeds, benchmarks and the dependency audit are the full check
-# in nightly.yml, which runs every week and before every release. Mutation testing is not run
+# in nightly.yml, run by hand and before every release. Mutation testing is not run
 # in CI; it is run by hand (CONTRIBUTING.md).
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
   workflow_call: # the full check (nightly.yml) starts with this one
 
@@ -26,9 +24,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request replaces its running check; main and callers run every commit.
+  # A new manual run on the same branch replaces the running one; callers run every commit.
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 env:
   CARGO_TERM_COLOR: always

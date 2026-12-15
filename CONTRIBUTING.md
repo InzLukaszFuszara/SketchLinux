@@ -27,8 +27,8 @@ desktop. Report security problems privately, as described in [SECURITY.md](SECUR
 
 ## Before opening a pull request
 
-These are the checks of every pull request in CI (`.github/workflows/ci.yml`); run them before
-you commit:
+These are the checks of the CI workflow (`.github/workflows/ci.yml`, started by hand; no workflow
+runs by itself on a push or a pull request); run them before you commit:
 
 ```bash
 cargo fmt --all --check
@@ -41,7 +41,7 @@ reuse lint
 `bundle exec rubocop -a` fixes the safe style findings. When touching geometry hot paths, also
 run `bundle exec rake bench`.
 
-The weekly **full check** (`.github/workflows/nightly.yml`) adds the packages (AppImage, Windows
+The **full check** (`.github/workflows/nightly.yml`, by hand) adds the packages (AppImage, Windows
 installer, gems), fuzzing, fresh random seeds, benchmarks, Clippy for Windows and the
 dependency audit; it also runs before every release.
 
@@ -53,7 +53,7 @@ e.g. `cargo mutants -p sketch-doc`, and add tests that catch the mutants it repo
 ## Fuzzing
 
 Fuzz targets live in `fuzz/` (`cargo +nightly fuzz run <target>`); a crash found there becomes a
-regression test. The weekly full check fuzzes every target for ten minutes.
+regression test. The full check fuzzes every target for ten minutes.
 
 ## Translations
 

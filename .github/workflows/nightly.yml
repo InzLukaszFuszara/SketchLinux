@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 SketchLinux contributors
 # SPDX-License-Identifier: CC0-1.0
-# The full check (ROADMAP §6.2–6.3), every week and before every release: the partial check of
+# The full check (ROADMAP §6.2–6.3), run by hand and before every release: the partial check of
 # ci.yml, the packages (AppImage, Windows installer, gems) built and tested as users get them,
 # fuzzing, fresh random seeds for the property, oracle and BDD suites, benchmarks with targets,
 # the code compiled for Windows, and the dependency licences and audit. release.yml calls this
@@ -9,8 +9,6 @@
 name: Nightly
 
 on:
-  schedule:
-    - cron: "43 1 * * 0" # Sundays
   workflow_dispatch:
   workflow_call:
 

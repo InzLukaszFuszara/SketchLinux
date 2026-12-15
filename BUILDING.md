@@ -106,7 +106,7 @@ VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a bundle exec ra
 The ICD path above is Debian's and Ubuntu's. On other distributions, look in
 `/usr/share/vulkan/icd.d/` for the lavapipe file (`lvp_icd*.json`).
 
-Slower checks, part of the weekly full check in CI:
+Slower checks, part of the full check in CI:
 
 ```bash
 bundle exec rake bench                        # benchmarks with targets
@@ -134,10 +134,13 @@ cd fuzz && cargo +nightly fuzz run skl_loader # fuzzing (cargo install cargo-fuz
 
 ## Continuous integration
 
-- **CI** (`.github/workflows/ci.yml`), on every pull request and push to `main`: the partial
+No workflow starts by itself on a push or a pull request; start them by hand (Actions → Run
+workflow, or `gh workflow run <file> --ref <branch>`).
+
+- **CI** (`.github/workflows/ci.yml`), by hand: the partial
   check, the same steps as before a commit (`cargo fmt --check`, `cargo clippy -D warnings`,
   `cargo test`, `bundle exec rake`, `reuse lint`).
-- **Full check** (`.github/workflows/nightly.yml`), every Sunday and before every release: the
+- **Full check** (`.github/workflows/nightly.yml`), by hand and before every release: the
   partial check, the packages (AppImage, Windows installer, gems) built, installed and tested
   (`.github/workflows/packages.yml`), fuzzing, fresh random seeds, benchmarks, Clippy for Windows,
   the dependency licences and the security audit.
